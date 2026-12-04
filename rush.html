@@ -25,7 +25,8 @@ html, body { margin: 0; height: 100%; background: #120c14; overflow: hidden; fon
 .shade.full { background: radial-gradient(ellipse at 50% 40%, rgba(30, 12, 24, .55), rgba(14, 6, 12, .88)); }
 .col { display: flex; flex-direction: column; justify-content: center; padding: 5vh 6vw; min-width: min(560px, 92vw); max-width: 720px; }
 .col.center { margin: 0 auto; align-items: stretch; }
-.logo { font-family: var(--display); font-weight: 900; line-height: .86; font-size: clamp(44px, 8.2vw, 124px); letter-spacing: -.03em; margin: 0 0 .12em;
+.logo { font-family: var(--display); font-weight: 900; line-height: .86; font-size: clamp(34px, min(7.4vw, 13vh), 124px); letter-spacing: -.03em; margin: 0 0 .12em;
+  width: max-content; max-width: none; white-space: nowrap; /* the gradient is clipped to the glyphs: the box must be as wide as the word */
   background: linear-gradient(180deg, #fff6d8 8%, #ffc247 42%, #ff6a1f 68%, #ff2e88 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 6px 0 rgba(120, 20, 60, .55)) drop-shadow(0 18px 40px rgba(255, 90, 30, .45)); transform: skewX(-8deg); transform-origin: left bottom; }
 .logo small { display: block; font-size: .2em; letter-spacing: .42em; font-weight: 600; margin-bottom: .7em; -webkit-text-fill-color: var(--cream); opacity: .9; }
@@ -130,7 +131,7 @@ h2.title { font-family: var(--display); font-weight: 900; font-size: clamp(26px,
 #toast.show { opacity: 1; transform: translate(-50%, 0) skewX(-12deg); }
 
 /* ── results ─────────────────────────────────────────── */
-.result-pos { font-family: var(--display); font-weight: 900; font-size: clamp(60px, 11vw, 170px); line-height: .9; transform: skewX(-8deg); transform-origin: left;
+.result-pos { font-family: var(--display); font-weight: 900; font-size: clamp(60px, 11vw, 170px); line-height: .9; transform: skewX(-8deg); transform-origin: left; width: max-content; white-space: nowrap;
   background: linear-gradient(180deg, #fff6d8, #ffc247 50%, #ff2e88); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 8px 0 rgba(120, 20, 60, .5)); }
 .result-sub { font-size: 26px; font-weight: 800; font-style: italic; letter-spacing: .1em; text-transform: uppercase; margin: 6px 0 2vh; }
 .stats { display: grid; grid-template-columns: repeat(3, auto); gap: 6px 34px; margin-bottom: 2vh; justify-content: start; }
@@ -144,7 +145,7 @@ h2.title { font-family: var(--display); font-weight: 900; font-size: clamp(26px,
 /* ── short viewports ─────────────────────────────────── */
 @media (max-height: 760px) {
   .col { padding: 3vh 5vw; }
-  .logo { font-size: clamp(38px, 11vh, 96px); }
+  .logo { font-size: clamp(34px, min(7.4vw, 11vh), 96px); }
   .tag { margin-bottom: 1.6vh; font-size: 15px; }
   .item { min-height: 38px; padding: 6px 20px 6px 24px; font-size: 20px; }
   .item.small { min-height: 30px; padding: 3px 16px 3px 20px; font-size: 15px; }
