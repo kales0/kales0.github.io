@@ -641,3 +641,9 @@ CORRECTION to the lines above: the ramps ARE visible from the car (the owner che
 LATEST PUBLISHED (supersedes the lines above): `1797182959-ddef` (the transom's drive glow moved clear of its housing; not yet seen on the owner's card).
 
 LATEST PUBLISHED (supersedes the lines above): `1797183308-4bf3` (far surfaces drawn rougher so they stop glinting; parked ships' engines dark). Neither has been seen on the owner's card: Chrome was not connected. Ask him whether the convoy's crates still flicker.
+
+LATEST PUBLISHED (supersedes the lines above): `1797184020-e124` (on parked ships only the engine wells are dark; the transom slot and power bays are lit again).
+
+LATEST PUBLISHED (supersedes the lines above): `1797184221-d43a` (the convoy's container ends no longer fight at distance; the freighter swaps to her far model at 450 m). OPEN, asked for by the owner: the flicker at the end of the stands' field (not understood: look first); whether the crates still flicker.
+
+LATEST PUBLISHED (supersedes the lines above): `1797184615-8b42` (the stands' ends closed with a raked cheek: the flicker there was a stepped shadow, now one straight edge). Still to hear from the owner: whether the convoy's crates still flicker; whether the transom's slot and the parked engines look right.

@@ -2635,3 +2635,41 @@ TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ign
   `gear`, the field in each well and in the transom's slot is all but out and the power bays are on standby. Not seen on his
   card either.
 - Published: `1797183308-4bf3` (over `1797182959-ddef`).
+
+- CORRECTION: on a parked ship ONLY THE ENGINE WELLS are dark. The coordinator had also dimmed the transom's slot and the power
+  bays, which the owner had not asked for ("I only asked engine, you seem to have darkened other things"): both are lit again.
+  DO WHAT WAS ASKED AND NO MORE.
+
+- THE DISTANCE FLICKER IS (ALSO) Z-FIGHTING, AND WHY (the owner's recording of the convoy, split into its 96 frames: the END
+  FACES of the freighter's containers change colour from frame to frame). THE DEPTH BUFFER CANNOT TELL NEAR-TOUCHING FACES
+  APART FAR AWAY: the world camera's near plane is 0.6 m and its far 90 km (render/Graphics.js), 24 bits: about 2 cm at 450
+  m, 10 cm at 1 km, 40 cm at 2 km. ANY TWO FACES CLOSER TOGETHER THAN THAT, ONE IN FRONT OF THE OTHER, FLICKER AT THAT RANGE.
+  That is why "stuff in the distance flickers in current builds and did less in older ones": rounds 12 and 13 added plates,
+  frames, trims and lamps standing a few centimetres proud of what they are on, everywhere. FIXED HERE: the freighter's
+  containers (prop `freighter`: a dark plate stood 10 cm in front of each coloured end; it is a collar short of the end
+  now); the new ship swaps to her far model at 450 m (her plating stands 4 cm proud). A props's `far` version is only drawn
+  for heavy batches (Scatter), so a few big things far off are drawn with every near detail.
+  NOT FIXED, AND WHERE TO LOOK: every other model with parts a few centimetres proud that is seen from far (stations,
+  domes, arrays, the other ships). SUGGESTIONS, the coordinator's own, not asked for by the owner: (1) raise the world
+  camera's near plane (0.6 -> 1.5 m is two and a half times the precision everywhere, at the risk of clipping things that
+  pass very close to the chase camera); (2) a logarithmic or reversed depth buffer (the real cure; every custom shader and
+  the post chain's use of depth would have to follow); (3) far versions that are actually drawn for big distant things.
+- Published: `1797184221-d43a` (over `1797184020-e124`). check quick starfall clear. Not seen on the owner's card (Chrome not connected).
+
+- NOT FIXED, REPORTED TWICE BY THE OWNER: flicker at the END of a gallery's field (three stills, 13 December: a sawtooth of
+  thin stripes low on the stand's end, by the deck, changing as the camera moves). The coordinator moved the field's end
+  fans from x = 22.2 to 22.62 WITHOUT HAVING SEEN THE FAULT, and it is still there. Not understood. Things within a few
+  centimetres of that plane: the end rib's foot (outer face 22.65), its collar (22.55), the stepped sides (22.45); the back
+  wall, sill and floor reach 23.0 and beyond, so the fan cuts through them. It may also be the stepped side's SHADOW on the
+  deck seen through the field. LOOK AT IT ON HIS CARD FROM HIS ANGLE (above and outside the stand's end) BEFORE CHANGING
+  ANYTHING; Chrome was not connected when this was written.
+
+- THE FLICKER AT THE STAND'S END, FOUND BY LOOKING (from the owner's angle: above and outside the +z end of the pit-side
+  gallery at z = -16). It was NOT the field and NOT z-fighting: it was the SHADOW of the stand's end on the deck. The end was
+  eight stepped low walls with the hollow under the tiers open behind them; in the sun that threw a staircase of a shadow,
+  and the shadow map's coarse texels made its teeth crawl as the camera moved; he saw it through the field. Each end is
+  closed below the tiers now by ONE raked cheek wall with a straight sloped top (a parapet 0.9 m over the tiers' nosings):
+  one straight shadow edge. Seen before and after on his card. (The earlier move of the field's end fans did nothing for
+  this.) GENERAL: a stepped or toothed silhouette in the sun throws a shadow whose teeth crawl; where it does not need to be
+  stepped, do not make it stepped.
+- Published: `1797184615-8b42` (over `1797184221-d43a`). check quick starfall clear; lap-test starfall boost PASS.

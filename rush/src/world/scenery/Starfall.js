@@ -2006,11 +2006,32 @@ function starProps() {
       g.box(44, 0.12, 0.12, 0, 15.2, -17.7, G.teal);
       // the sill along the front, low (nobody's view is through it), and a low stepped side to each tier
       s.box(46, 0.8, 0.8, 0, -0.2, 2.0, P.grey);
-      for (const k of [-1, 1])
-        for (let i = 0; i < 8; i++) {
-          s.box(0.3, 1.0, 2.2, k * 22.3, i * 1.2 + 1.2, -i * 2.2, P.grey);
-          s.box(0.36, 0.12, 2.2, k * 22.3, i * 1.2 + 2.2, -i * 2.2, P.dark);
-        }
+      // each END is closed below the tiers by a raked cheek wall with a straight sloped top, a parapet 0.9 m over the tiers'
+      // nosings. (It was a low wall to each tier, eight steps, with the hollow under the tiers open behind them: in the sun
+      // that threw a staircase of a shadow across the deck, its teeth crawling as the camera moved, which the owner saw
+      // through the field as flicker at the stand's end and reported twice. One straight edge throws one straight shadow.)
+      for (const k of [-1, 1]) {
+        s.add(
+          slab(
+            [
+              [0, 1.1],
+              [2.1, 1.1],
+              [10.5, -14.3],
+              [10.5, -17.6],
+              [0, -17.6],
+            ],
+            0.3,
+          ),
+          P.grey,
+          k * 22.3,
+          0,
+          0,
+          0,
+          0,
+          Math.PI / 2,
+        );
+        bar(s, P.dark, [k * 22.3, 2.16, 1.1], [k * 22.3, 10.56, -14.3], 0.36, 0.12);
+      }
       // the five ribs: a box girder in nine straight lengths, a foot bolted to the sill, a collar where it meets the wall;
       // on its inner face an emitter at every other joint (a dark housing, a lens of the field's colour)
       const N = 9;
@@ -2314,7 +2335,11 @@ function starProps() {
           s.box(9, 7, 10, x, y, z, col);
           s.surf('metal');
           if (far) continue;
-          for (const e of [-1, 1]) s.box(9.2, 7.2, 0.4, x, y - 0.1, z + e * 4.9, P.dark);
+          // (Z-FIGHTING A KILOMETRE OFF, seen by the owner as container ends flickering between colours: each end had a dark plate
+          //  standing 10 cm in front of the container's coloured end face. This far away the depth buffer cannot tell 10 cm
+          //  apart (near plane 0.6 m, far 90 km: about 10 cm at 1 km, 40 cm at 2 km), so the two took turns. The dark frame is a
+          //  collar round the container's end now, 10 cm short of it: nothing lies in front of the end face.)
+          for (const e of [-1, 1]) s.box(9.2, 7.2, 0.4, x, y - 0.1, z + e * 4.7, P.dark);
           for (const q of [-2.5, 0, 2.5]) s.box(0.25, 6.6, 0.3, x + k * 4.55, y + 0.2, z + q, col);
         }
     for (let z = -36; z <= 30; z += 11) {
@@ -3466,7 +3491,7 @@ function starProps() {
       {
         const xb = X + e * AP,
           zb = -9.1,
-          BLUE = gear ? [0.05, 0.16, 0.5] : [0.22, 0.7, 2.3]; // (parked: her power bays on standby)
+          BLUE = [0.22, 0.7, 2.3]; // (lit parked or flying: the owner asked for the ENGINES to be dark when she is parked, nothing else)
         s.box(0.06, 0.86, 1.36, xb, Y - 0.43, zb, BLK);
         for (const q of [-0.46, 0.46]) s.box(0.08, 0.06, 1.48, xb + e * 0.01, Y + q, zb, SHINE);
         for (const q of [-0.71, 0.71]) s.box(0.08, 0.98, 0.06, xb + e * 0.01, Y - 0.49, zb + q, SHINE);
@@ -3496,7 +3521,7 @@ function starProps() {
       s.box(W * 2 + 0.1, 0.46, 0.2, 0, y - 0.73, z - 0.08, BLK);
       // (the field stood 1 cm INSIDE the dark housing's after face: hidden from close astern, and showing from further off
       //  only because depth can no longer tell 1 cm apart there. It stands clear of that face now, behind the vanes.)
-      g.box(W * 2, 0.3, 0.04, 0, y - 0.65, z - 0.215, gear ? [0.02, 0.045, 0.06] : [0.5, 1.1, 1.4]);
+      g.box(W * 2, 0.3, 0.04, 0, y - 0.65, z - 0.215, [0.5, 1.1, 1.4]);
       for (let n = -9; n <= 9; n++) s.box(0.04, 0.4, 0.1, (n * W * 2) / 19.4, y - 0.7, z - 0.29, BLK);
       s.add(new CircleGeometry(0.55, 18), BLK, 0, y + 0.75, z - 0.03, 0, Math.PI, 0);
       s.add(new TorusGeometry(0.55, 0.06, 5, 20), SHINE, 0, y + 0.75, z - 0.08);
@@ -5445,7 +5470,7 @@ export class StarfallScenery extends SceneryBase {
     //  ribbon from her transom is drawn: three draws a ship for five)
     if (this._ferries)
       for (const f of this._ferries) {
-        const far = camera.position.distanceToSquared(f.g.position) > 700 * 700;
+        const far = camera.position.distanceToSquared(f.g.position) > 450 * 450; // (450 m, not 700: her courses of plate stand 4 cm proud, which the depth buffer cannot hold apart much beyond that)
         if (far !== f.far) {
           f.far = far;
           for (const m of f.near) m.visible = !far;
