@@ -2577,3 +2577,36 @@ TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ign
   gear with her ramp down, lying along the road 19 m outside its edge, her decals on her. Seen from the road (dark there: she
   is on the unlit side). The ramp's dark opening was not seen from below by the coordinator.
 - Published: `1797181309-7a08` (over `1797181106-2788`). check quick starfall clear; lap-test starfall boost PASS.
+
+- THE APRON BY THE START (the owner: "why have you not stuck a ship in this completely unused open spot?"; "this could fit 2, 3
+  ships easy.. maybe even at angles and ramp facing toward the road"; "you can get rid of those yellow things .. why are these
+  yellow things littered all over like garbage anyways? they don't seem intentionally placed or organized at all"). `park(f,
+  side, a)` in the galleries' loop: three freighters on the pit-side apron (side -1, u 55 / 71 / 87) and one at the end of
+  each row (u 112), each at 52 degrees to the road, nose and ramp towards it, 22 m outside its edge. THE DECK'S DEPOTS
+  (`tankd`: yellow tank clusters, sixteen random tries along the bay) ARE NO LONGER PLACED; their random numbers are still
+  drawn so nothing after them moved. The depots that float in space (`tank`) are untouched: he may mean those too; and what
+  he said about them is fair of any scattered prop: placed by dice, not by purpose.
+- Published: `1797181762-0de7` (over `1797181309-7a08`). check quick starfall clear; lap-test starfall boost PASS.
+
+- THE PARKED SHIPS, CORRECTED (the owner: "I said ramp toward the road and you angled them away, I want to see the ramp while
+  driving, also I suggested to the right of the wall and you put them left of it, you just aren't doing what I said"). "The
+  wall" is the third portal's leg (portals at z = -8, -70, -132; the start gate at -124). Now: two freighters BEYOND it on
+  the pit side (u 76 and 93: z -152 and -186) and one at each row's end (z -224), each at 54 degrees to the road with her
+  nose and ramp towards the road and BACK towards the cars coming. STILL WRONG, seen in a still from the driver's height:
+  the bay's deck is 2.6 m BELOW the road behind a barrier, so from a car only her upper hull shows and THE RAMP IS HIDDEN
+  whichever way she faces. To show the ramp she has to stand at road level: a raised landing pad under each (new prop), or a
+  gap in the barrier. Not done; the owner has been told.
+- Published: `1797181904-94d9` (over `1797181762-0de7`). check quick starfall clear; lap-test starfall boost PASS.
+
+- THE PARKED SHIPS, THIRD AND FOURTH CORRECTION (the owner: "why did you place 1 inside a wall .. why can't you put all 3
+  where I told you to?"; then "those 3 parked ships can be closer together, why is the left one almost in the wall and the
+  right one almost falling off"). "THE WALL" HE MEANT IS THE TOWER STANDING ON THE PIT APRON AT ABOUT z = -165, not the
+  portal's leg at -132 (the coordinator guessed, and put a ship's stern inside the tower). His three places are the three
+  beyond that tower: they are at z = -197, -224, -251 now (u 98.5, 112, 125.5; 27 m apart), clear of the tower and of the
+  deck's end; seen from above. One more stands at the end of the other row (side +1, z = -224): NOT looked at from above.
+  LESSON: when he points at a place in a picture, FIND THAT PLACE IN THE WORLD WITH THE CAMERA before placing anything, and
+  show him a still from his own angle.
+- THREE DEPOTS IN A ROW along the back wall between the last pit-side gallery and the start gate (his words: "this spot should
+  have yellow things still .. same sizes, like 3 equally spaced, intentionally placed"): `tankd`, size 0.6, the same way
+  round, 13 m apart (u 48, 54.5, 61). No other depot stands on the deck.
+- Published: `1797182504-096a` (over `1797181904-94d9`). check quick starfall clear (lap-test passed on the build before the ships were moved closer).

@@ -629,3 +629,9 @@ LATEST PUBLISHED (supersedes the lines above): `1797180855-53be` (decal support 
 LATEST PUBLISHED (supersedes the lines above): `1797181106-2788` (field domes on the hovering stands; parked ships removed from behind the stands; the ramp's dark opening). Open: where to park a ship in sight of the road; Starfall's frame time; the distance flicker; the decal sweep the owner pinned.
 
 LATEST PUBLISHED (supersedes the lines above): `1797181309-7a08` (a freighter parked at the end of each row of stands). Open: Starfall's frame time; the distance flicker; the decal sweep the owner pinned.
+
+LATEST PUBLISHED (supersedes the lines above): `1797181762-0de7` (five freighters parked by the start at an angle to the road; the deck's yellow depots gone). Open: Starfall's frame time; the distance flicker; the decal sweep the owner pinned.
+
+LATEST PUBLISHED (supersedes the lines above): `1797181904-94d9` (parked freighters beyond the third portal's leg, facing the cars coming). FIRST THING NEXT: their ramps cannot be seen from a car (deck 2.6 m below the road, behind a barrier): raise them on pads or open the barrier, as the owner decides. Then: Starfall's frame time; the distance flicker; the decal sweep.
+
+LATEST PUBLISHED (supersedes the lines above): `1797182504-096a` (three freighters beyond the apron's tower, 27 m apart; three depots in a row by the start gate). FIRST THING NEXT: their ramps cannot be seen from a car (deck 2.6 m below the road behind a barrier): pads or an opening, as the owner decides. Then Starfall's frame time, the distance flicker, the decal sweep.

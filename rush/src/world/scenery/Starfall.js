@@ -4411,29 +4411,63 @@ export class StarfallScenery extends SceneryBase {
     }
     if (spent()) yield;
     const deckY = mid.p.y - 2.6;
+    // A PARKING STAND: a freighter on her tall gear, ramp down, lying along the road where every driver passes her, in the room
+    // a gallery takes (46 m by 21: she is 27 by 14). (The owner: "just make some room for them next to the stands"; and of
+    // the open apron on the pit side by the start gate: "why have you not stuck a ship in this completely unused open spot?")
+    // (and of that apron: "this could fit 2, 3 ships easy.. maybe even at angles and ramp facing toward the road": so each
+    //  stands at 52 degrees to the road, her nose, and the ramp under it, towards the drivers.)
+    const park = (f, side, a = 0.95) => {
+      const px = f.p.x + f.r.x * side * (f.hw + 22),
+        pz = f.p.z + f.r.z * side * (f.hw + 22),
+        // (nose and ramp towards the road AND back up it, towards the cars coming: "I want to see the ramp while driving".
+        //  The first try turned them forward, so a driver saw her stern and the ramp was on her far side.)
+        dx = -f.t.x * Math.cos(a) - f.r.x * side * Math.sin(a),
+        dz = -f.t.z * Math.cos(a) - f.r.z * side * Math.sin(a),
+        yaw = Math.atan2(dx, dz);
+      sc.add('shuttle', px, deckY + 5.5, pz, yaw, 1.1);
+      const marks = new Mesh(ferryDecals(), decalMaterial());
+      marks.position.set(px, deckY + 5.5, pz);
+      marks.rotation.y = yaw;
+      marks.scale.setScalar(1.1);
+      marks.renderOrder = 2;
+      this.group.add(marks);
+      this._claimBall(px, deckY + 4, pz, 14);
+    };
     for (let u = 8; u < 124; u += 26) {
       if (spent(SL[25])) yield;
       for (const side of [1, -1]) {
         if (spent()) yield;
+        if (side < 0 && u === 60) {
+          // (the open apron on the pit side, between the galleries and the start gate's far leg)
+          // (BEYOND the third portal's leg, which stands at z = -132: "I suggested to the right of the wall and you put them
+          //  left of it". Two here and the one at the row's end make three in a line.)
+          // (AND AGAIN: "the wall" he meant is the tower that stands on this apron at about z = -165, not the portal's leg at
+          //  -132: the ship put at z = -152 had her stern inside it. His three places are the three BEYOND that tower: z = -186,
+          //  -224 (the row's end, placed below) and -260.)
+          // (27 m apart, not 37: "those 3 parked ships can be closer together, why is the left one almost in the wall and the
+          //  right one almost falling off": z = -197, -224, -251)
+          for (const uu of [98.5, 125.5]) park(this.frame(uu), side);
+          // THREE DEPOTS IN A ROW along the back wall between the last gallery and the start gate (the owner, of that spot:
+          // "this spot should have yellow things still .. same sizes, like 3 equally spaced, intentionally placed"): the same
+          // size, the same way round, 13 m apart.
+          for (let k = 0; k < 3; k++) {
+            const g2 = this.frame(48 + k * 6.5),
+              sz = 0.6,
+              ry = Math.PI / 2,
+              cx = g2.p.x + g2.r.x * side * (g2.hw + 43),
+              cz = g2.p.z + g2.r.z * side * (g2.hw + 43);
+            sc.add('tankd', cx - Math.sin(ry) * 4.2 * sz, deckY + 7.8 * sz, cz - Math.cos(ry) * 4.2 * sz, ry, sz);
+            this._claimBall(cx, deckY + 8 * sz, cz, 10.2 * sz);
+          }
+          continue;
+        }
         if (side < 0 && u > 34 && u < 90) continue;
         const f = this.frame(u),
           x = f.p.x + f.r.x * side * (f.hw + 10),
           z = f.p.z + f.r.z * side * (f.hw + 10);
         if (u > 100) {
-          // THE LAST PLACE IN EACH ROW IS A PARKING STAND, not a gallery (the owner: "just make some room for them next to the
-          // stands"): a freighter on her tall gear, ramp down, lying along the road where every driver passes her, in the
-          // room a gallery took (46 m by 21: she is 27 by 14).
-          const px = f.p.x + f.r.x * side * (f.hw + 19),
-            pz = f.p.z + f.r.z * side * (f.hw + 19),
-            yaw = Math.atan2(f.t.x, f.t.z);
-          sc.add('shuttle', px, deckY + 5.5, pz, yaw, 1.1);
-          const marks = new Mesh(ferryDecals(), decalMaterial());
-          marks.position.set(px, deckY + 5.5, pz);
-          marks.rotation.y = yaw;
-          marks.scale.setScalar(1.1);
-          marks.renderOrder = 2;
-          this.group.add(marks);
-          this._claimBall(px, deckY + 4, pz, 14);
+          // (the last place in each row is a parking stand, not a gallery)
+          park(f, side);
           continue;
         }
         const ry = Math.atan2(-f.r.x * side, -f.r.z * side);
@@ -4513,8 +4547,9 @@ export class StarfallScenery extends SceneryBase {
         x = cx - Math.sin(ry) * 4.2 * sz,
         z = cz - Math.cos(ry) * 4.2 * sz;
       if (!this.occ.free(cx, cz, R, deckY, deckY + 14) || !this._roomFree(cx, deckY + 8 * sz, cz, R, 1)) continue;
-      sc.add('tankd', x, deckY + 7.8 * sz, z, ry, sz); // (the same depot, stood on the deck: it shades the deck)
-      this._claimBall(cx, deckY + 8 * sz, cz, R);
+      // (NO DEPOTS ON THE DECK ANY MORE: the owner, of the yellow tanks standing about the apron: "you can get rid of those
+      //  yellow things". The numbers above are still drawn so that everything placed after this stays where it was.)
+      (void x, void z);
     }
     if (spent()) yield;
     for (const side of [1, -1]) {
