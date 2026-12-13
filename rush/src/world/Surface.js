@@ -25,8 +25,9 @@ export const SURF = {
   thatch: 11,
   ground: 12,
   tile: 13,
+  hull: 14, // a ship's plating: fine panel lines, small vents, fasteners, faded lettering (render/SurfaceTex.js)
 };
-export const SURF_COUNT = 14;
+export const SURF_COUNT = 15;
 
 const RULES = [
   [/^(d?wood|d?teak|d?timber|d?plank|bark|bamboo|char)$/, 'wood'],

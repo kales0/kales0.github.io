@@ -291,7 +291,11 @@ void main() {
   float fv = fract(v);
   float rim = smoothstep(0.50, 0.53, fv) * smoothstep(0.585, 0.555, fv) + smoothstep(0.885, 0.915, fv) * smoothstep(0.98, 0.95, fv);
   float dash = step(0.45, fract(vUv.y * 0.3));
-  float dry = (rim * 0.6 * (0.75 + 0.25 * pulse) + chev * 0.09) * (1.0 - edge * 0.6) + edge * 0.42 * dash;
+  // (THE OWNER, after round 13: "boost pads used to be bright but they are weirdly dark now". Round 13 had cut a road pad to
+  //  thin outlines at a third of its light, which left a dark grating with a few faint dashes. A road pad is BRIGHT: whole
+  //  chevron bands of its colour, pulsing, and a line of light down each edge, as it was before. rim and dash sharpen the
+  //  shape inside the bands; they no longer replace them.)
+  float dry = (chev * (0.82 + 0.18 * rim)) * (1.0 - edge * 0.6) * pulse + edge * (0.7 + 0.2 * dash);
   float thin0 = smoothstep(0.60, 0.65, fract(v)) * smoothstep(0.86, 0.80, fract(v));
   // a launch runway is the road's whole width: a solid line down each side and broad chevrons made it a glowing sheet. Studs
   // down both sides, slimmer chevrons, and a soft fall-off to the kerbs.
@@ -314,7 +318,7 @@ void main() {
   float a = mix(mix(dry, sea, wet), glass, gl);
   // (on a road its light stays well under clipping: the pad colour is HDR, 2-2.6 in its brightest channel, and a lit line of it
   //  under the car smeared in the motion blur into a flat cyan slab, the brightest thing in the frame: SOLSTICE-H2/STARFALL-H1)
-  a *= mix(0.5, 1.0, max(wet, gl));
+  a *= mix(mix(1.0, 0.5, ln), 1.0, max(wet, gl));       // (only a launch runway, the road's whole width, is held to half)
   a *= smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
   a *= smoothstep(0.0, 0.07, vK.x) * smoothstep(1.0, 0.93, vK.x);
   gl_FragColor = vec4(vColor * a, a);
@@ -2732,7 +2736,10 @@ export class TrackMesh {
             D = C + 1;
           idx.push(A, B, C, B, D, C);
         }
-      if (!wet) fixture(r0, r1, a0f, a1f, launch, color);
+      // (THE OWNER, after round 13: a boost pad is light on the road, "holograms or something digital on the ground"; a grating in
+      //  a raised frame "defeats the point of it being on a road, that would be a hazard to the cars". A road pad has NO built
+      //  parts: no plate, no frame, no lamps. Only a launch runway keeps its tread plates and lamps down the sides.)
+      if (!wet && launch) fixture(r0, r1, a0f, a1f, launch, color);
     };
     if (spent()) yield;
     for (const pad of t.pads) {

@@ -227,6 +227,41 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         await still();
         return o;
       },
+      // (HOW MUCH THE PICTURE FLICKERS as the camera creeps forward: n stills `step` metres apart from the drone's place, each
+      //  settled for three frames; for every pixel of the upper middle of the picture the brightness that does NOT follow from
+      //  its neighbours in time, |L(k-1) - 2 L(k) + L(k+1)|, which a smooth change leaves near nothing and a pixel that blinks
+      //  fills. `mean` is its average (0..255), `busy` the share of pixels over 24. Compare builds at the same s.)
+      async flicker(s, n = 12, step = 0.25) {
+        const src = window.__game.gfx.renderer.domElement,
+          w = Math.min(1280, src.width),
+          h = Math.min(520, Math.floor(src.height * 0.5)),
+          cv = document.createElement('canvas'),
+          L = [];
+        cv.width = w;
+        cv.height = h;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        for (let k = 0; k < n; k++) {
+          await act({ cmd: 'drone', s: s + k * step });
+          steps(3);
+          cx.drawImage(src, Math.floor((src.width - w) / 2), Math.floor(src.height * 0.08), w, h, 0, 0, w, h);
+          const d = cx.getImageData(0, 0, w, h).data,
+            l = new Float32Array(w * h);
+          for (let i = 0; i < l.length; i++) l[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
+          L.push(l);
+          await breath();
+        }
+        let sum = 0,
+          busy = 0,
+          cnt = 0;
+        for (let k = 1; k + 1 < n; k++)
+          for (let i = 0; i < w * h; i++) {
+            const v = Math.abs(L[k - 1][i] - 2 * L[k][i] + L[k + 1][i]);
+            sum += v;
+            if (v > 24) busy++;
+            cnt++;
+          }
+        return { s, mean: +(sum / cnt).toFixed(3), busy: +((busy / cnt) * 100).toFixed(3), w, h };
+      },
       // (milliseconds a frame, by hand: n frames one after another and the card made to finish them)
       async time(frames = 120) {
         const g = window.__game,

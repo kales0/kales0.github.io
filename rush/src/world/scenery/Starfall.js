@@ -18,6 +18,7 @@ import {
   Group,
   IcosahedronGeometry,
   LatheGeometry,
+  Matrix4,
   Mesh,
   Quaternion,
   SphereGeometry,
@@ -32,6 +33,10 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sparks } from '../../render/Particles.js';
 import { spindle, spindleWash, SPINDLE_STOREYS } from '../props/spindle.js';
 import { plumes } from '../../render/Plume.js';
+import { cometTail } from '../props/comet.js';
+import { standField } from '../props/standfield.js';
+import { shipLights } from '../props/shiplights.js';
+import { plasmaJets } from '../props/plasma.js';
 
 const SL = slots(31); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -1890,11 +1895,19 @@ function starProps() {
   def(
     'gallery',
     (s, g) => {
-      // A PRESSURISED VIEWING GALLERY. Eight rows stepping up and back (where the crowd sits), each riser with its dark
-      // kick strip; the floor slab under it all with its trim; the back wall the full height, its pilasters standing out;
-      // the side walls, each with a row of ports and its edge chamfered in plate; the roof on four beams of box girder, its
-      // blanket of foil over it; and the front all glazing, between mullions, a sill rail along the bottom and a header along
-      // the top with its light strip. Lamps under the roof.
+      // AN OPEN STAND UNDER A FIELD. (It was a pressurised box: solid side walls, a solid roof and a glazed front, and the
+      // crowd inside it could be seen from nowhere but square on. The owner: "why are the audiences in the stands .. encased
+      // in solid boxes? .. just add a forcefield protecting them .. they need to be able to see and if I can't see them they
+      // are just wasting compute".) Eight rows stepping up and back (where the crowd sits), each riser with its dark kick
+      // strip, on a floor slab with its trim; a back wall as the spine. No side walls, no roof, no glass: five slender ribs
+      // spring from feet at the front sill and arc up and over to the head of the back wall, each carrying field emitters
+      // along its inner face, and between the ribs the FIELD that holds the air in: a faint vault of light with its lines of
+      // force, closed at each end by a faint fan. The crowd is seen through it from the front, from both sides and from above.
+      const A = 20.6, // the vault: a quarter of an ellipse from the sill (z = 2.2) to the wall's head (z = -18.4, 15 m up)
+        B = 14.6,
+        Y0 = 0.4,
+        Z0 = -18.4,
+        arc = (q, o = 0) => [Y0 + (B + o) * Math.sin(q), Z0 + (A + o) * Math.cos(q)];
       s.surf('metal');
       for (let i = 0; i < 8; i++) {
         s.box(44, 1.2, 2.2, 0, i * 1.2, -i * 2.2, i % 2 ? P.hull : P.panel);
@@ -1902,65 +1915,56 @@ function starProps() {
       }
       s.box(46, 1.4, 22, 0, -1.4, -8.6, P.dark);
       s.box(46.4, 0.4, 22.4, 0, -1.6, -8.6, P.grey);
-      s.box(46, 20, 1.2, 0, 0, -18.4, P.dark);
-      for (let x = -20; x <= 20; x += 5) s.box(0.8, 20, 0.8, x, 0, -19.3, P.grey);
-      for (const k of [-1, 1]) {
-        const x = k * 22.6;
-        s.box(1, 20, 21, x, 0, -8.6, P.hull);
-        s.box(1.3, 20, 0.8, x, 0, 1.6, P.grey);
-        s.box(1.3, 0.8, 21.4, x, 19.4, -8.6, P.grey);
-        for (const z of [-15, -10.5, -6]) {
-          s.add(new CylinderGeometry(0.9, 0.9, 1.3, 10), P.dark, x, 14, z, 0, 0, Math.PI / 2);
-          g.add(new CircleGeometry(0.65, 10), G.warm, x + k * 0.66, 14, z, 0, (k * Math.PI) / 2, 0);
-        }
-        g.box(0.3, 17, 0.5, x - k * 0.3, 1, 2.1, G.teal);
-      }
-      // the roof, its beams and its blanket
-      s.box(46.4, 0.8, 23, 0, 20, -8.6, P.hull);
-      for (let x = -16.5; x <= 16.5; x += 11) {
-        s.box(1.0, 1.6, 21, x, 18.4, -8.6, P.grey);
-        s.box(0.5, 0.4, 21, x, 18.0, -8.6, P.dark);
-      }
-      s.surf('cloth');
-      s.box(45.6, 0.3, 22.2, 0, 20.8, -8.6, P.foil);
-      s.surf('metal');
-      // the glazing
+      // the back wall, its pilasters standing out, a coping along its head with the field's bus bar in it
+      s.box(46, 15, 1.2, 0, 0, -18.4, P.dark);
+      for (let x = -20; x <= 20; x += 5) s.box(0.8, 15, 0.8, x, 0, -19.3, P.grey);
+      s.box(46.6, 0.6, 1.8, 0, 15, -18.5, P.grey);
+      g.box(44, 0.12, 0.12, 0, 15.2, -17.7, G.teal);
+      // the sill along the front, low (nobody's view is through it), and a low stepped side to each tier
       s.box(46, 0.8, 0.8, 0, -0.2, 2.0, P.grey);
-      s.box(46, 1.4, 1.0, 0, 18.6, 2.1, P.grey);
-      for (let x = -16.5; x <= 16.5; x += 5.5) s.box(0.3, 18.2, 0.4, x, 0.6, 2.0, P.grey);
-      g.box(44, 0.4, 0.3, 0, 19.0, 2.65, G.violet);
+      for (const k of [-1, 1])
+        for (let i = 0; i < 8; i++) {
+          s.box(0.3, 1.0, 2.2, k * 22.3, i * 1.2 + 1.2, -i * 2.2, P.grey);
+          s.box(0.36, 0.12, 2.2, k * 22.3, i * 1.2 + 2.2, -i * 2.2, P.dark);
+        }
+      // the five ribs: a box girder in nine straight lengths, a foot bolted to the sill, a collar where it meets the wall;
+      // on its inner face an emitter at every other joint (a dark housing, a lens of the field's colour)
+      const N = 9;
+      for (let x = -22; x <= 22; x += 11) {
+        s.box(1.3, 1.5, 1.3, x, -0.2, 2.5, P.dark);
+        s.box(1.0, 0.3, 1.0, x, 1.3, 2.5, P.grey);
+        s.box(1.1, 1.0, 1.6, x, 14.6, -18.2, P.dark);
+        for (let n = 0; n < N; n++) {
+          const q0 = (n / N) * (Math.PI / 2),
+            q1 = ((n + 1) / N) * (Math.PI / 2),
+            a = arc(q0, 0.35),
+            b = arc(q1, 0.35);
+          bar(s, n % 2 ? P.hull : P.grey, [x, a[0], a[1]], [x, b[0], b[1]], 0.34, 0.55);
+          if (n % 2 && n < N - 1) {
+            const e = arc(q1, 0.05),
+              l = arc(q1, -0.22);
+            s.box(0.7, 0.4, 0.7, x, e[0] - 0.2, e[1], P.dark);
+            g.ball(0.2, x, l[0], l[1], G.teal, 1, 1, 1, 5);
+          }
+        }
+        // (a strip of light up the rib's lower third, where a driver passes it)
+        const f0 = arc(0.03, 0.08),
+          f1 = arc(0.42, 0.08);
+        bar(g, G.teal, [x, f0[0], f0[1] + 0.25], [x, f1[0], f1[1] + 0.25], 0.08, 0.08);
+      }
+      // (THE FIELD itself, the vault between the ribs and the fan at each end, is not in this prop: the kit's glow is opaque. It is
+      //  light added over each stand by props/standfield.js: see afterScatter.)
+      // downlights for the crowd under the wall's head, and a mast on it with its lamp
       for (let x = -18; x <= 18; x += 9) {
-        s.box(3.4, 0.4, 3.4, x, 19.6, -8, P.dark);
-        g.box(3, 0.2, 3, x, 19.5, -8, G.white);
-      }
-      // the pane: the glazing itself, a faint sheen of light across the front (the crowd is seen through it)
-      g.box(45.2, 18.1, 0.04, 0, 0.62, 1.9, [0.035, 0.045, 0.06]);
-      // the brow over the glazing, its downlights on the glass
-      s.box(46.4, 0.5, 1.6, 0, 20.0, 3.3, P.grey);
-      for (let x = -19.5; x <= 19.5; x += 6.5) g.box(1.6, 0.08, 0.5, x, 19.94, 3.4, G.white);
-      // on the roof: two radiator panels on their stand-offs, ribbed, warm along the edge; lamps at its front corners; a mast
-      for (const x of [-11, 11]) {
-        for (const z of [-14, -4]) s.box(0.5, 1.2, 0.5, x, 21.0, z, P.dark);
-        s.box(14, 0.2, 12, x, 22.1, -9, P.panel);
-        for (let q = -6; q <= 6; q += 1.5) s.box(0.14, 0.32, 11.6, x + q, 22.3, -9, P.grey);
-        g.box(14, 0.08, 0.14, x, 22.12, -2.94, [1.6, 0.6, 0.3]);
+        s.box(2.6, 0.3, 1.2, x, 14.5, -17.4, P.dark);
+        g.box(2.2, 0.1, 0.8, x, 14.42, -17.4, G.white);
       }
       for (const k of [-1, 1]) {
-        s.box(0.8, 0.6, 0.8, k * 22.4, 21.1, 1.8, P.dark);
-        g.box(0.5, 0.2, 0.5, k * 22.4, 21.7, 1.8, G.red);
+        s.box(0.8, 0.6, 0.8, k * 22.4, 15.6, -18.4, P.dark);
+        g.box(0.5, 0.2, 0.5, k * 22.4, 16.2, -18.4, G.red);
       }
-      s.cyl(0.12, 0.16, 5, 0, 21.1, -16, P.dark, 6);
-      g.ball(0.3, 0, 26.3, -16, G.white, 1, 1, 1, 5);
-      // on each side wall: frames and strakes standing proud, a service hatch at its foot with its lamp
-      for (const k of [-1, 1]) {
-        const x = k * 23.15;
-        for (const z of [-18.3, -12.75, -8.25, -2.5]) s.box(0.25, 19, 0.5, x, 0.4, z, P.grey); // (between the ports)
-        for (const y of [6.5, 11.5]) s.box(0.22, 0.35, 20.6, x, y, -8.6, P.panel);
-        s.box(0.3, 3.4, 2.4, x, 0.2, -5, P.dark);
-        s.box(0.4, 2.8, 1.8, x + k * 0.08, 0.4, -5, P.grey);
-        s.box(0.3, 0.3, 0.5, x + k * 0.1, 3.9, -5, P.dark);
-        g.box(0.12, 0.16, 0.3, x + k * 0.28, 3.95, -5, G.warm);
-      }
+      s.cyl(0.12, 0.16, 5, 0, 15.6, -18.4, P.dark, 6);
+      g.ball(0.3, 0, 20.8, -18.4, G.white, 1, 1, 1, 5);
       s.surf(null);
     },
     { cast: true },
@@ -2934,192 +2938,607 @@ function starProps() {
     geo.computeVertexNormals();
     return geo;
   };
-  // A STATION FERRY, nose to +z: the station's own boat, built the way this universe builds ships (the owner, 12 December: "this
-  // is not earth .. this is all in the same universe"; it was a copy of an Earth orbiter, double delta, fin and all). Her hull
-  // lofted through eight-sided sections, flat-bottomed and slab-sided, white plate over a gunmetal belly; a violet belt of colour
-  // round her middle with a teal light-line in it; her glazed visor wrapped over the nose, its panes lit; a row of lit ports down
-  // each side; the docking collar and its hatch on her back; twin radiators canted out over her quarters, ribbed, warm along
-  // their edges; short swept stub wings, and on each tip a drive nacelle with its intake ring and its glowing exhaust; the main
-  // drive in her stern; a quad of attitude jets each side of the nose; running lights red to port, green to starboard, a white
-  // strobe on the collar. Parked (`gear`) she stands on three legs with their pads, 3.2 m under her origin; flying, they are up.
-  const FERRY = [
-    [10.3, 0.5, 0.45, -0.35],
-    [8.6, 1.7, 1.15, -1.25],
-    [5.0, 2.7, 1.95, -1.95],
-    [-4.0, 2.95, 2.1, -2.05],
-    [-8.4, 2.6, 1.8, -1.85],
-    [-9.6, 2.2, 1.45, -1.55],
-  ];
-  const fsec = (w, top, bot, k = 1) => [
-    [w * 0.52 * k, top * k],
-    [w * k, top * 0.42 * k],
-    [w * k, bot * 0.42 * k],
-    [w * 0.68 * k, bot * k],
-    [-w * 0.68 * k, bot * k],
-    [-w * k, bot * 0.42 * k],
-    [-w * k, top * 0.42 * k],
-    [-w * 0.52 * k, top * k],
-  ];
-  const ferryW = (z) => {
-    for (let i = 1; i < FERRY.length; i++)
-      if (z >= FERRY[i][0]) {
-        const a = FERRY[i - 1],
-          b = FERRY[i],
-          t = (z - b[0]) / (a[0] - b[0]);
-        return [b[1] + (a[1] - b[1]) * t, b[2] + (a[2] - b[2]) * t, b[3] + (a[3] - b[3]) * t];
-      }
-    return FERRY[FERRY.length - 1].slice(1);
+  // A STATION FERRY, nose to +z. (The owner, of the one before, a slab-sided hull with stub wings, round nacelles and two thick
+  // radiators standing up like fins: "too.. simple, blocky, childish.. not sleek .. the back fins would do nothing in space but
+  // also are too thick .. the shape has no elegant curves (I do like edges but they are all straight on this design) and the
+  // engines .. are not scifi enough, and not emitting good light or trails.. round engines suggest chemical engines but these
+  // people are more advanced".) So: ONE HULL, a lifting body drawn in curves and kept in edges. Ten chine lines run her whole
+  // length, every one a curve: a needle nose swelling into the body, the body's flanks flowing out into a thin leaf of a wing
+  // that sweeps to its widest two thirds of the way back, droops a little at the tip, and curves in again to the stern. Along
+  // each strip between two chines the plating is smooth; across a chine it breaks hard. Nothing stands up from her: no fin, no
+  // radiator slab, no nacelle. A dark canopy band wrapped over the nose with a line of light under it; a dorsal spine and the
+  // docking collar; a paint line and a light-line following the wing's edge; lit ports under the shoulder. HER DRIVE is not a
+  // nozzle: a wide slot across the stern, a row of emitter vanes over a white-teal field, and a seam of the same field let
+  // into the trailing third of each wing's edge; in flight a flat ribbon of light streams from the slot (render/Plume.js, put
+  // on by whoever flies her). Parked (`gear`) she stands on three legs, their pads 3.2 m under her origin; flying, they are up.
+  const FERRY_S = 30;
+  // (THE OWNER, of the thin dart with fittings on it that came between: "that is not similar to my example images in the
+  //  slightest, you just glued shit to your design". His examples are small freighters whose BODY is the design: thick and
+  //  slab-sided, bevelled at every corner, a blunt nose curving down with the flight deck's glazing set into it, a raised
+  //  after deck, and the engines lying along the flanks as part of the hull. So the hull is that: an eight-sided slab with
+  //  a belt line down each side, 24 m long, 7 m wide and 3.4 m deep, its nose a bull nose, its after half a step higher.)
+  const ferrySec = (t) => {
+    const sm = (x) => {
+      x = Math.min(1, Math.max(0, x));
+      return x * x * (3 - 2 * x);
+    };
+    const q = (x, k) => Math.pow(Math.sin(Math.min(1, Math.max(0, x)) * (Math.PI / 2)), k);
+    // (and again: "chunkier .. less of a dart": 22 m long now, 8.6 m wide and 4.4 m deep, her nose blunter)
+    const z = 11 - 22 * t,
+      w = 2.4 + 1.6 * q(t / 0.26, 0.7) + 0.2 * sm((t - 0.45) / 0.3) - 0.25 * sm((t - 0.88) / 0.12),
+      top = 0.7 + 1.7 * q(t / 0.22, 0.7) + 0.45 * sm((t - 0.5) / 0.07) - 0.4 * sm((t - 0.92) / 0.08),
+      bot = -(1.0 + 1.0 * q(t / 0.2, 0.8) - 0.45 * sm((t - 0.75) / 0.25)),
+      tw = Math.max(0.3, w - 1.0),
+      bw = Math.max(0.3, w - 0.9),
+      y1 = top - 0.7 * Math.min(1, top / 2.4),
+      y3 = bot + 0.6 * Math.min(1, -bot / 2),
+      mid = (top + bot) / 2 - 0.1;
+    return {
+      z,
+      w,
+      fw: w,
+      top,
+      bot,
+      mid,
+      y1,
+      pts: [
+        [tw, top],
+        [w, y1],
+        [w + 0.12, mid],
+        [w, y3],
+        [bw, bot],
+        [-bw, bot],
+        [-w, y3],
+        [-w - 0.12, mid],
+        [-w, y1],
+        [-tw, top],
+      ],
+    };
   };
+  const FERRYSEC = Array.from({ length: FERRY_S + 1 }, (_, i) => ferrySec(i / FERRY_S));
+  const ferryAt = (t) => ferrySec(Math.min(1, Math.max(0, t)));
+  // the strips `ks` of her skin between stations i0 and i1, pushed `out` metres off the hull: smooth along each strip, a hard
+  // edge at every chine (the normals are each strip's own)
+  const ferrySkin = (ks, i0 = 0, i1 = FERRY_S, out = 0, cap = false) => {
+    const K = 10,
+      pos = [],
+      nor = [],
+      P3 = (i, k) => {
+        const S = FERRYSEC[i],
+          a = S.pts[((k % K) + K) % K];
+        return [a[0], a[1], S.z];
+      },
+      N = (i, k) => {
+        const a = P3(i, k),
+          b = P3(i, k + 1),
+          ia = Math.max(0, i - 1),
+          ib = Math.min(FERRY_S, i + 1),
+          p0 = P3(ia, k),
+          p1 = P3(ia, k + 1),
+          q0 = P3(ib, k),
+          q1 = P3(ib, k + 1),
+          ax = b[0] - a[0],
+          ay = b[1] - a[1],
+          az = b[2] - a[2],
+          lx = q0[0] + q1[0] - p0[0] - p1[0],
+          ly = q0[1] + q1[1] - p0[1] - p1[1],
+          lz = q0[2] + q1[2] - p0[2] - p1[2];
+        let nx = ay * lz - az * ly,
+          ny = az * lx - ax * lz,
+          nz = ax * ly - ay * lx;
+        const l = Math.hypot(nx, ny, nz) || 1;
+        return [nx / l, ny / l, nz / l];
+      };
+    for (const k of ks)
+      for (let i = i0; i < i1; i++) {
+        const v = [
+          [i, k],
+          [i, k + 1],
+          [i + 1, k + 1],
+          [i, k],
+          [i + 1, k + 1],
+          [i + 1, k],
+        ];
+        for (const [a, b] of v) {
+          const p = P3(a, b),
+            n = N(a, k);
+          pos.push(p[0] + n[0] * out, p[1] + n[1] * out, p[2] + n[2] * out);
+          nor.push(n[0], n[1], n[2]);
+        }
+      }
+    if (cap) {
+      const S = FERRYSEC[FERRY_S];
+      for (let k = 1; k < K - 1; k++)
+        for (const a of [S.pts[0], S.pts[k], S.pts[k + 1]]) {
+          pos.push(a[0], a[1], S.z);
+          nor.push(0, 0, -1);
+        }
+    }
+    if (cap && i0 === 0) {
+      const S = FERRYSEC[0];
+      for (let k = 1; k < K - 1; k++)
+        for (const a of [S.pts[0], S.pts[k + 1], S.pts[k]]) {
+          pos.push(a[0], a[1], S.z);
+          nor.push(0, 0, 1);
+        }
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+    return geo;
+  };
+  // (THE OWNER, of the slab hull with clipped wings and paint: "chunkier, not wings .. less of a dart .. and not colorful,
+  //  don't just cover the outside in tons of loose things, and it will need finer details in the texturing, panel lines,
+  //  small vents, little details, subtle faded alien lettering, greys on greys on greys with some white .. and shiny metallic
+  //  parts .. dark greys, dark lines, more detailed mechanical parts near engine areas"; "the angles should follow or run
+  //  along with the hull shape"; "a highlight stripe that runs along the back and bottom front to stern". So: nothing on her
+  //  but what is let into her; her detail is in her plating (the surface `hull`: render/SurfaceTex.js) and in courses of
+  //  plate swept back from her centreline like chevrons; no colour but greys, a white stripe down her back and her belly,
+  //  and the pale light of her drive; her engines against her flanks in a fairing, their machinery open amidships.)
   const ferryB = (s, g, gear) => {
+    const I = (tt) => Math.round(tt * FERRY_S),
+      edge = (i, k, lift = 0, inb = 0) => {
+        const S = FERRYSEC[i],
+          a = S.pts[k];
+        return [a[0] - Math.sign(a[0]) * inb, a[1] + lift, S.z];
+      };
+    const LIGHT = [0.6, 0.61, 0.63],
+      MID = [0.4, 0.41, 0.43],
+      DK = [0.2, 0.205, 0.215],
+      WHITE = [0.86, 0.87, 0.88],
+      BLK = [0.045, 0.045, 0.05],
+      SHINE = [0.74, 0.75, 0.77],
+      LAMP = [1.0, 0.85, 0.6];
+    const oct = (hw, hh) => {
+      const c = Math.min(hw, hh) * 0.36;
+      return [
+        [hw - c, hh],
+        [hw, hh - c],
+        [hw, -hh + c],
+        [hw - c, -hh],
+        [-hw + c, -hh],
+        [-hw, -hh + c],
+        [-hw, hh - c],
+        [-hw + c, hh],
+      ];
+    };
+    s.surf('hull');
+    // THE HULL: deck, bevels and upper sides light grey; below the belt dark grey; both ends closed
+    s.add(ferrySkin([9, 0, 8, 1, 7], 0, FERRY_S), LIGHT);
+    s.add(ferrySkin([2, 6, 3, 5, 4], 0, FERRY_S, 0, true), DK);
+    // COURSES OF PLATE SWEPT BACK FROM HER CENTRELINE: each a band across the deck, stepped aft down each bevel and again
+    // down each side, so its edges run as chevrons with her shape; greys, two of them white
+    const plate = (ks, t0, t1, col, out = 0.035) => s.add(ferrySkin(ks, I(Math.max(0, t0)), I(Math.min(1, t1)), out), col);
+    const chev = (t0, t1, col, sw = 0.035, out = 0.035) => {
+      plate([9], t0, t1, col, out);
+      plate([0, 8], t0 + sw, t1 + sw, col, out);
+      plate([1, 7], t0 + sw * 2, t1 + sw * 2, col, out);
+    };
+    chev(0.22, 0.27, MID);
+    chev(0.31, 0.33, WHITE, 0.035, 0.045);
+    chev(0.36, 0.45, MID, 0.03);
+    chev(0.58, 0.66, MID);
+    chev(0.7, 0.72, WHITE, 0.035, 0.045);
+    chev(0.76, 0.86, MID, 0.03);
+    // and under her, the same the other way up
+    for (const [t0, t1, col] of [
+      [0.18, 0.3, MID],
+      [0.4, 0.52, MID],
+      [0.66, 0.8, MID],
+    ]) {
+      plate([4], t0, t1, col);
+      plate([3, 5], t0 + 0.035, t1 + 0.035, col);
+      plate([2, 6], t0 + 0.07, t1 + 0.07, col);
+    }
+    // the belt line: a dark strake along each side
+    for (const k of [2, 7]) for (let i = I(0.06); i < FERRY_S; i++) bar(s, DK, edge(i, k), edge(i + 1, k), 0.12, 0.14);
+    // THE STRIPE: white, down the middle of her back from nose to stern and down the middle of her belly, and over the nose
+    // between them
+    // (painted ON her skin, a ribbon that follows it exactly: as planks laid along each station they overshot at the corner
+    //  where the nose's face meets the deck and stood up there like a loose panel: "looks like a mistake")
+    s.surf('paint');
+    const ribbon = (x0, x1, col, lift = 0.02) => {
+      const pos = [],
+        quad = (A, B, C, D) => pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+      for (let i = 0; i < FERRY_S; i++) {
+        const a = FERRYSEC[i],
+          b = FERRYSEC[i + 1];
+        quad([x0, a.top + lift, a.z], [x1, a.top + lift, a.z], [x1, b.top + lift, b.z], [x0, b.top + lift, b.z]);
+        quad([x0, a.bot - lift, a.z], [x0, b.bot - lift, b.z], [x1, b.bot - lift, b.z], [x1, a.bot - lift, a.z]);
+      }
+      const n0 = FERRYSEC[0];
+      quad([x0, n0.bot - lift, n0.z + lift], [x1, n0.bot - lift, n0.z + lift], [x1, n0.top + lift, n0.z + lift], [x0, n0.top + lift, n0.z + lift]);
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      geo.computeVertexNormals();
+      s.add(geo, col);
+    };
+    ribbon(-0.48, 0.48, WHITE, 0.055); // (just over the courses of plate, which stand 0.045 proud)
+    ribbon(0.48, 0.58, DK, 0.057);
+    ribbon(-0.58, -0.48, DK, 0.057);
     s.surf('metal');
-    s.add(loft(FERRY.map(([z, w, t, b]) => ({ pts: fsec(w, t, b), z }))), P.hull);
-    // the belly, gunmetal, a skin over the lower hull (its own loft, a hair outside the hull's lower faces)
-    s.add(
-      loft(
-        FERRY.slice(1, 5).map(([z, w, t, b]) => ({
-          pts: [
-            [w + 0.05, b * 0.3],
-            [w + 0.05, b * 0.42 - 0.05],
-            [w * 0.68 + 0.03, b - 0.06],
-            [-w * 0.68 - 0.03, b - 0.06],
-            [-w - 0.05, b * 0.42 - 0.05],
-            [-w - 0.05, b * 0.3],
-          ],
-          z,
-        })),
-      ),
-      P.dark,
-    );
-    // the belt of colour, its light-line
+    // THE FLIGHT DECK'S GLAZING, set into the bull nose each side of the stripe: dark panes across the deck and down both
+    // bevels, framed in grey, a thin line of lamp light along the sill
+    s.add(ferrySkin([0, 8], I(0.07), I(0.2), 0.03), BLK);
+    for (const e of [-1, 1])
+      for (let i = I(0.07); i < I(0.2); i++) {
+        const a = FERRYSEC[i],
+          b = FERRYSEC[i + 1];
+        const A = [e * 0.62, a.top, a.z],
+          B = [e * 0.62, b.top, b.z],
+          C = [e * (b.w - 1.0), b.top, b.z],
+          D = [e * (a.w - 1.0), a.top, a.z];
+        const geo = new BufferGeometry();
+        const P4 = e > 0 ? [A, D, C, A, C, B] : [A, C, D, A, B, C];
+        geo.setAttribute(
+          'position',
+          new Float32BufferAttribute(
+            P4.flatMap((v) => [v[0], v[1] + 0.03, v[2]]),
+            3,
+          ),
+        );
+        geo.computeVertexNormals();
+        s.add(geo, BLK);
+      }
+    for (let i = I(0.07); i <= I(0.2); i += 1) {
+      const wide = i === I(0.07) || i === I(0.2) ? 0.16 : 0.06;
+      for (const [ka, kb] of [
+        [0, 1],
+        [9, 8],
+      ])
+        bar(s, MID, edge(i, ka, 0.05), edge(i, kb, 0.05), wide, 0.07);
+      for (const e of [-1, 1])
+        bar(s, MID, [e * 0.62, FERRYSEC[i].top + 0.05, FERRYSEC[i].z], [e * (FERRYSEC[i].w - 1.0), FERRYSEC[i].top + 0.05, FERRYSEC[i].z], wide, 0.07);
+    }
+    for (let i = I(0.07); i < I(0.2); i++) {
+      for (const k of [1, 8]) bar(g, LAMP, edge(i, k, 0.03), edge(i + 1, k, 0.03), 0.04, 0.04);
+      for (const k of [0, 9]) bar(s, MID, edge(i, k, 0.05), edge(i + 1, k, 0.05), 0.08, 0.07);
+    }
+    // let into the nose's face each side of the stripe: a sensor bay behind slats
     {
-      const [w, t, b] = ferryW(2);
-      s.surf('paint');
-      s.add(
-        loft([
-          { pts: fsec(w, t, b, 1.025), z: 2.9 },
-          { pts: fsec(w, t, b, 1.025), z: 1.3 },
-        ]),
-        P.violet,
-      );
-      s.surf('metal');
-      for (const k of [-1, 1]) g.box(0.08, 0.14, 1.2, k * (w * 1.025 + 0.03), 0.02, 2.1, G.teal);
+      const n0 = FERRYSEC[0],
+        y = (n0.top + n0.bot) / 2;
+      for (const e of [-1, 1]) {
+        s.box(1.1, 0.5, 0.06, e * 1.35, y - 0.25, n0.z + 0.02, BLK);
+        for (let q = -0.4; q <= 0.41; q += 0.2) s.box(0.04, 0.5, 0.1, e * 1.35 + q, y - 0.25, n0.z + 0.03, MID);
+        g.box(0.16, 0.08, 0.04, e * 2.05, y + 0.1, n0.z + 0.03, [1.4, 1.4, 1.5]);
+      }
     }
-    // the visor over the nose, its panes lit, a frame between them
-    for (let i = 0; i < 4; i++) {
-      const z0 = 8.4 - i * 0.95,
-        z1 = z0 - 0.75,
-        [w0, t0] = ferryW(z0),
-        [w1, t1] = ferryW(z1),
-        y0 = t0 + 0.04,
-        y1 = t1 + 0.04,
-        q = [
-          [-w0 * 0.5, z0],
-          [w0 * 0.5, z0],
-          [w1 * 0.5, z1],
-          [-w1 * 0.5, z1],
+    // let into her deck: the docking ring (a bright metal ring flush in a dark well) forward of the step, and on the after
+    // deck an intake each side of the stripe, behind slats
+    {
+      const c = ferryAt(0.4);
+      for (const e of [-1, 1]) {
+        s.cyl(0.85, 0.85, 0.08, e * 2.0, c.top + 0.02, c.z, BLK, 16);
+        s.add(new TorusGeometry(0.85, 0.07, 6, 20), SHINE, e * 2.0, c.top + 0.06, c.z, Math.PI / 2, 0, 0);
+        s.add(new TorusGeometry(0.5, 0.04, 5, 16), MID, e * 2.0, c.top + 0.06, c.z, Math.PI / 2, 0, 0);
+        const S = ferryAt(0.74);
+        s.box(1.3, 0.06, 3.2, e * 1.75, S.top + 0.03, S.z, BLK);
+        for (let n = 0; n < 14; n++) s.box(1.2, 0.05, 0.1, e * 1.75, S.top + 0.07, S.z - 1.45 + n * 0.223, MID);
+        for (const q of [-1.65, 1.65]) s.box(1.42, 0.09, 0.1, e * 1.75, S.top + 0.045, S.z + q, SHINE);
+      }
+    }
+    // small lit ports in two short rows along her upper sides forward
+    for (const e of [-1, 1])
+      for (const [dy, n0, n1] of [
+        [0.62, 0, 6],
+        [0.22, 1, 5],
+      ])
+        for (let n = n0; n < n1; n++) {
+          const c = ferryAt(0.22 + n * 0.022),
+            x = e * (c.w + 0.08),
+            y = c.mid + dy;
+          s.box(0.08, 0.16, 0.34, x, y, c.z, BLK);
+          g.box(0.04, 0.07, 0.16, x + e * 0.04, y, c.z, LAMP);
+        }
+    // LETTERING, in the fleet's own figures (the owner: "alien lettering in spots suggesting it is numbering, company names,
+    // important mechanical info.. small and subtle, shades of grey but able to stand out from the hull"): her number, large,
+    // on each side forward and on her deck; her line's name along each side aft; and small blocks of two lines beside the
+    // things a crew must read before touching: the docking rings, the intakes, the transom's hatches (the engines carry
+    // theirs: below). Dark grey on light plate, pale grey on dark.
+    // (the owner: "closer to the color of the hull, it is too dark": a shade under the plate it is written on, no more)
+    const LET = [0.47, 0.48, 0.5],
+      LET2 = [0.5, 0.51, 0.53],
+      LET3 = [0.52, 0.53, 0.55];
+    const write = (ns, h, col, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const Lg = new Geo();
+      Lg.surf('paint');
+      // (the owner: "more circles in the lettering, and some curved lines too": each figure keeps at most two straight strokes
+      //  of the fleet's own, and has a small ring, an arc, or both)
+      ns.forEach((n, k) => {
+        const x0 = k * h * 0.8;
+        for (const [a0, b0, a1, b1] of GLYPH[n % 10].slice(0, n % 2 ? 2 : 1)) {
+          const dx = (a1 - a0) * h,
+            dy = (b1 - b0) * h,
+            L = Math.hypot(dx, dy) + h * 0.11;
+          Lg.add(new BoxGeometry(L, h * 0.11, 0.06), col, x0 + ((a0 + a1) / 2 - 0.3) * h, ((b0 + b1) / 2) * h, 0, 0, 0, Math.atan2(dy, dx));
+        }
+        if (n % 3 !== 2) Lg.add(new TorusGeometry(h * 0.17, h * 0.05, 4, 14), col, x0 + (n % 2 ? 0.14 : -0.1) * h, (n % 3 ? 0.42 : 0.8) * h, 0);
+        if (n % 2 === 0 || n % 3 === 2)
+          Lg.add(new TorusGeometry(h * 0.3, h * 0.05, 4, 12, Math.PI * (n % 4 === 0 ? 1 : 0.62)), col, x0 - 0.02 * h, 0.42 * h, 0, 0, 0, n * 0.9);
+      });
+      s.add(Lg.build(), [1, 1, 1], x, y, z, rx, ry, rz);
+    };
+    const note = (a, b2, h, col, x, y, z, rx, ry) => {
+      // two short lines, one over the other, as a plate of instructions
+      write(a, h, col, x, y, z, rx, ry);
+      if (rx) write(b2, h, col, x, y, z + (ry ? 0 : h * 1.5), rx, ry);
+      else write(b2, h, col, x, y - h * 1.5, z, rx, ry);
+    };
+    for (const e of [-1, 1]) {
+      const n = ferryAt(0.47), // (aft of the ports: it lay across them)
+        m = ferryAt(0.64),
+        ry = (e * Math.PI) / 2;
+      write([4, 7, 1, 8], 0.8, LET, e * (n.w + 0.11), n.mid + 0.62, n.z + e * 1.2, 0, ry); // (above the engine's housing, which hid its foot)
+      write([2, 9, 5, 3, 6, 1, 7], 0.36, LET2, e * (m.w + 0.11), m.mid + 1.05, m.z + e * 1.0, 0, ry);
+      note([6, 0, 3], [1, 8, 8, 2], 0.14, LET, e * (m.w + 0.11), m.mid + 0.6, m.z + e * 2.6, 0, ry);
+      const d = ferryAt(0.4),
+        v = ferryAt(0.74),
+        f = ferryAt(0.29);
+      write([4, 7], 1.1, LET2, e * 2.9 - 0.4, f.top + 0.04, f.z + 0.5, -Math.PI / 2, 0);
+      note([5, 2, 2], [9, 0, 4, 4], 0.13, LET, e * 2.0 - 0.3, d.top + 0.04, d.z + 1.3, -Math.PI / 2, 0);
+      note([3, 3, 7], [0, 6, 1], 0.13, LET, e * 1.75 - 0.3, v.top + 0.04, v.z + 2.2, -Math.PI / 2, 0);
+      const c = FERRYSEC[FERRY_S];
+      note([8, 1, 5], [2, 2, 9, 0], 0.12, LET3, e * 1.6 + 0.25, c.mid + 0.55, c.z - 0.04, 0, Math.PI);
+    }
+    // HER ENGINES, one against each flank from amidships aft, carried in a fairing that is part of her hull: an intake
+    // housing; a banded drum with one bright band; the machinery open amidships (the core between two injector rings, its
+    // heat-exchanger plates, six lines of pipe in their clamps, a pump on its elbows outboard, two cable runs over the
+    // top); an after housing; a ring of eight actuator rods; and the emitter, eight-sided, flaring round its field
+    // (THE OWNER, of round engines hung on her flanks with a flaring nozzle and rods round it: "these engines look very
+    //  unfinished .. this whole rear looks unimpressive"; "again no fins, why are there fins sticking up from the engines";
+    //  "the engines should not flare out, they should feel like an extension of the body but have stuff recessed in them".
+    //  So each engine is a BLOCK OF HER HULL: eight-sided, plated like her, hard against her flank, the same section from its
+    //  faired nose to its flat after end. Nothing stands off it. What it has is let INTO it: a bay amidships open to the
+    //  machinery, framed by the block's own four longerons; the power bay in its outboard face; intake slats in its top; and
+    //  its exhaust, a well a metre deep in its after end.)
+    const AP = 1.1, // the block's half-height and half-width (an even octagon)
+      RO = AP / Math.cos(Math.PI / 8),
+      roct = (a) => {
+        const c = a * 0.4142;
+        return [
+          [c, a],
+          [a, c],
+          [a, -c],
+          [c, -a],
+          [-c, -a],
+          [-a, -c],
+          [-a, c],
+          [-c, a],
+        ];
+      },
+      tubeZ = (r, L, inside) => {
+        const c = new CylinderGeometry(r, r, L, 8, 1, true, Math.PI / 8);
+        if (inside) c.scale(-1, 1, 1);
+        c.rotateX(Math.PI / 2);
+        return c;
+      };
+    for (const e of [-1, 1]) {
+      const X = e * 5.25,
+        Y = -0.25,
+        blk = (rings, col) => s.add(loft(rings.map(([z, a]) => ({ pts: roct(a), z }))), col, X, Y, 0);
+      s.surf('hull');
+      blk(
+        [
+          [1.9, 0.25],
+          [0.4, AP],
+          [-4.5, AP],
         ],
-        ang = Math.atan2(y0 - y1, z0 - z1);
-      const pane = slab(
-        q.map(([x, z]) => [x, (z - (z0 + z1) / 2) / Math.cos(ang)]),
-        0.12,
+        LIGHT,
       );
-      pane.rotateX(-ang);
-      s.add(pane, P.black, 0, (y0 + y1) / 2, (z0 + z1) / 2);
-      const lit = slab(
-        q.map(([x, z]) => [x * 0.86, ((z - (z0 + z1) / 2) / Math.cos(ang)) * 0.7]),
-        0.06,
+      blk(
+        [
+          [-7.5, AP],
+          [-11.0, AP],
+        ],
+        LIGHT,
       );
-      lit.rotateX(-ang);
-      g.add(lit, [1.6, 1.25, 0.8], 0, (y0 + y1) / 2 + 0.06, (z0 + z1) / 2);
-    }
-    // the ports down each side
-    for (const k of [-1, 1])
-      for (let z = 4.2; z > -7.6; z -= 1.6) {
-        if (Math.abs(z - 2.1) < 1.2) continue; // (not in the belt)
-        const [w] = ferryW(z);
-        s.box(0.16, 0.66, 0.9, k * (w + 0.04), 0.12, z, P.dark);
-        g.box(0.08, 0.42, 0.62, k * (w + 0.12), 0.24, z, (z * 7) % 3 > 1 ? G.teal : G.warm);
-      }
-    // the docking collar and its hatch, the strobe on it
-    s.cyl(1.25, 1.35, 0.55, 0, ferryW(-1)[1] - 0.15, -1, P.panel, 12);
-    s.cyl(0.95, 0.95, 0.12, 0, ferryW(-1)[1] + 0.38, -1, P.dark, 10);
-    g.ball(0.18, 1.1, ferryW(-1)[1] + 0.55, -1, G.white, 1, 1, 1, 5);
-    // the radiators over her quarters, canted out, ribbed, warm along the edge
-    for (const k of [-1, 1]) {
-      const r = new Geo();
-      r.surf('metal');
-      r.box(0.22, 3.4, 4.6, 0, 0, 0, P.panel);
-      for (let z = -1.9; z <= 1.95; z += 0.95) r.box(0.36, 3.5, 0.12, 0, -0.05, z, P.grey);
-      r.box(0.4, 0.5, 4.9, 0, -0.3, 0, P.dark); // (its root block)
-      s.add(r.build(), [1, 1, 1], k * 1.2, ferryW(-6)[1] * 0.78, -6.2, 0, 0, -k * 0.62);
-      const hg = new Geo();
-      hg.glow = true;
-      hg.box(0.12, 0.08, 4.4, 0, 3.42, 0, [1.6, 0.45, 2.4]);
-      g.add(hg.build(false), [1, 1, 1], k * 1.2, ferryW(-6)[1] * 0.78, -6.2, 0, 0, -k * 0.62);
-    }
-    // the stub wings and their nacelles
-    for (const k of [-1, 1]) {
-      const [w] = ferryW(-3);
-      s.add(
-        slab(
-          [
-            [k * (w - 0.3), 0.6],
-            [k * 6.6, -3.4],
-            [k * 6.6, -6.4],
-            [k * (w - 0.3), -7.4],
-          ],
-          0.55,
-        ),
-        P.panel,
-        0,
-        -1.15,
-        0,
-      );
-      const x = k * 7.2,
-        y = -1.15;
-      s.add(zcyl(1.05, 1.05, 6.4, P.hull, 10), [1, 1, 1], x, y, -4.6);
-      s.add(zcyl(0.7, 1.05, 1.2, P.panel, 10), [1, 1, 1], x, y, -0.8);
-      s.add(new TorusGeometry(0.72, 0.12, 4, 10), P.grey, x, y, -0.18);
-      g.add(new CircleGeometry(0.62, 10), [0.2, 0.25, 0.35], x, y, -0.16); // (the intake, dark)
-      s.surf('paint');
-      s.add(zcyl(1.08, 1.08, 0.6, P.violet, 10), [1, 1, 1], x, y, -3.0);
+      // a web of her own plate from her flank to the block, its whole length
+      s.box(0.9, 1.5, 12.6, e * 4.55, Y - 0.75, -4.7, MID);
       s.surf('metal');
-      bell(s, g, [x, y, -7.8], 0.95, 1.3, G.teal, P.dark, 10);
-      s.box(0.36, 0.5, 0.6, x + k * 1.05, y - 0.25, -4.2, P.dark);
-      g.box(0.14, 0.32, 0.4, x + k * 1.25, y - 0.16, -4.2, k > 0 ? G.green : G.red);
-    }
-    // the main drive in her stern, its mount, the plate round it
-    s.add(new CircleGeometry(1.5, 10), P.dark, 0, -0.1, -9.62, 0, Math.PI, 0);
-    bell(s, g, [0, -0.1, -9.7], 1.35, 1.9, G.teal, P.dark, 12);
-    // attitude jets each side of the nose
-    for (const k of [-1, 1]) {
-      const [w] = ferryW(7.2),
-        q = new Geo();
-      rcs(q, 0, 0, 0, 0.9);
-      s.add(q.build(), [1, 1, 1], k * (w + 0.1), -0.1, 7.2, 0, 0, (-k * Math.PI) / 2);
-    }
-    // the gear, down when she is parked: a leg from the belly to its pad, braced, at the nose and each side aft
-    if (gear)
-      for (const [x, z] of [
-        [0, 6.4],
-        [-2.2, -5.4],
-        [2.2, -5.4],
-      ]) {
-        const [, , b] = ferryW(z),
-          top = b * (x ? 0.85 : 1) + 0.15;
-        s.box(0.9, 0.3, 0.9, x, top - 0.25, z, P.dark); // the bay door's hinge block
-        tube(s, P.grey, [x, top, z], [x * 1.08, -2.9, z], 0.2, 6);
-        tube(s, P.panel, [x, top - 0.3, z + (z > 0 ? -0.9 : 0.9)], [x * 1.08, -2.4, z], 0.1, 5);
-        s.cyl(0.62, 0.7, 0.3, x * 1.08, -3.2, z, P.dark, 8);
+      // its after end: a sleeve a metre long, open; down the well a bright ring, the vanes in two layers, the spindle, and at
+      // the bottom the field
+      s.surf('hull');
+      s.add(tubeZ(RO, 1.1, false), LIGHT, X, Y, -11.55);
+      s.surf('metal');
+      s.add(tubeZ(RO - 0.1, 1.1, true), BLK, X, Y, -11.55);
+      s.add(new TorusGeometry(RO - 0.06, 0.06, 4, 8), SHINE, X, Y, -12.1, 0, 0, Math.PI / 8);
+      g.add(new CircleGeometry(RO - 0.12, 8), [0.5, 1.1, 1.45], X, Y, -11.05, 0, Math.PI, Math.PI / 8);
+      s.add(new TorusGeometry(0.72, 0.05, 5, 16), SHINE, X, Y, -11.3);
+      s.add(new TorusGeometry(0.4, 0.04, 5, 14), DK, X, Y, -11.45);
+      for (const q of [-0.5, 0, 0.5]) {
+        s.box(0.035, 2.05, 0.2, X + q, Y - 1.025, -11.6, BLK);
+        s.box(2.05, 0.035, 0.2, X, Y + q, -11.85, BLK);
       }
+      s.add(zcyl(0.2, 0.12, 0.7, DK, 10), [1, 1, 1], X, Y, -11.5);
+      // THE BAY AMIDSHIPS, three metres of the block left open between its four longerons: the core between two injector
+      // rings, a banded drum round its forward half with one bright band, heat-exchanger discs round its after half, six lines
+      // of pipe in clamps, a pump on its elbows, a bulkhead closing each end
+      for (const [dx, dy] of [
+        [0.78, 0.78],
+        [-0.78, 0.78],
+        [0.78, -0.78],
+        [-0.78, -0.78],
+      ])
+        s.box(0.2, 0.2, 3.2, X + dx * 1.16, Y + dy * 1.16 - 0.1, -6.0, MID);
+      for (const z of [-4.52, -7.48]) s.add(zcyl(RO - 0.06, RO - 0.06, 0.08, DK, 8), [1, 1, 1], X, Y, z, 0, 0, Math.PI / 8);
+      s.add(zcyl(0.5, 0.5, 3.0, DK, 12), [1, 1, 1], X, Y, -6.0);
+      for (const z of [-4.75, -7.25]) s.add(new TorusGeometry(0.66, 0.07, 6, 16), SHINE, X, Y, z);
+      s.add(zcyl(0.8, 0.8, 1.1, MID, 16), [1, 1, 1], X, Y, -5.45);
+      for (const z of [-5.0, -5.9]) s.add(zcyl(0.85, 0.85, 0.08, DK, 16), [1, 1, 1], X, Y, z);
+      s.add(zcyl(0.84, 0.84, 0.16, SHINE, 16), [1, 1, 1], X, Y, -5.45);
+      for (let z = -6.2; z > -7.1; z -= 0.15) s.add(zcyl(0.8, 0.8, 0.035, MID, 14), [1, 1, 1], X, Y, z);
+      for (let n = 0; n < 6; n++) {
+        const a = (n / 6) * 6.283 + 0.26,
+          dx = Math.cos(a) * 0.93,
+          dy = Math.sin(a) * 0.93;
+        tube(s, n % 2 ? SHINE : LIGHT, [X + dx, Y + dy, -4.56], [X + dx, Y + dy, -7.44], 0.05, 6);
+        s.box(0.14, 0.14, 0.08, X + dx, Y + dy, -6.05, DK);
+      }
+      s.add(zcyl(0.16, 0.16, 0.6, SHINE, 8), [1, 1, 1], X + e * 0.55, Y - 0.6, -6.6);
+      tube(s, LIGHT, [X + e * 0.55, Y - 0.6, -6.3], [X + e * 0.3, Y - 0.3, -6.1], 0.05, 5);
+      // intake slats let into the block's top forward
+      s.box(1.0, 0.04, 1.5, X, Y + AP + 0.005, -1.6, BLK);
+      for (let n = 0; n < 6; n++) s.box(0.9, 0.04, 0.1, X, Y + AP + 0.02, -1.0 - n * 0.24, MID);
+      note([7, 4, 0], [5, 5, 1, 8], 0.13, LET, X - 0.3, Y + AP + 0.03, -2.9, -Math.PI / 2, 0);
+      write([9, 1, 6], 0.2, LET, X + e * (AP + 0.03), Y + 0.5, -7.75 + e * 0.25, 0, (e * Math.PI) / 2);
+      // THE POWER BAY, let into the after block's outboard face behind a small access frame: five tubes standing side by
+      // side between bright collars, alight in blue (what feeds the field), in a dark well
+      {
+        const xb = X + e * AP,
+          zb = -9.1,
+          BLUE = [0.22, 0.7, 2.3];
+        s.box(0.06, 0.86, 1.36, xb, Y - 0.43, zb, BLK);
+        for (const q of [-0.46, 0.46]) s.box(0.08, 0.06, 1.48, xb + e * 0.01, Y + q, zb, SHINE);
+        for (const q of [-0.71, 0.71]) s.box(0.08, 0.98, 0.06, xb + e * 0.01, Y - 0.49, zb + q, SHINE);
+        for (let n = -2; n <= 2; n++) {
+          g.add(new CylinderGeometry(0.05, 0.05, 0.66, 8), BLUE, xb + e * 0.03, Y, zb + n * 0.25);
+          for (const q of [-0.36, 0.36]) s.cyl(0.065, 0.065, 0.08, xb + e * 0.03, Y + q - 0.04, zb + n * 0.25, SHINE, 8);
+        }
+        g.ball(0.03, xb + e * 0.04, Y + 0.6, zb + 0.6, [0.3, 0.8, 2.0], 1, 1, 1, 4);
+      }
+      // running lights: red to port, green to starboard, on the block's outboard face forward and aft; three tiny status
+      // lamps in a row on its top
+      for (const z of [-0.6, -10.6]) g.ball(0.045, X + e * (AP + 0.02), Y + 0.25, z, e > 0 ? [0.2, 1.6, 0.5] : [1.8, 0.2, 0.15], 1, 1, 1, 4);
+      for (let n = 0; n < 3; n++) g.ball(0.026, X - 0.3 + n * 0.14, Y + AP + 0.02, -8.0, n === 1 ? [1.4, 1.0, 0.4] : [0.9, 1.1, 1.4], 1, 1, 1, 4);
+    }
+    // HER TRANSOM is not a blank wall: a deep frame round it; let into it the slot of her manoeuvring drive behind its
+    // vanes, over that a round service port in a bright ring between two bays of louvres, and under the slot a row of
+    // four small sockets; her line's name across the top
+    {
+      const c = FERRYSEC[FERRY_S],
+        z = c.z,
+        y = c.mid + 0.1,
+        W = 1.9;
+      // (A BOX IN THIS KIT STANDS ON ITS y, IT IS NOT CENTRED ON IT. Every upright part of hers was written as if centred, so
+      //  each stood half its height too high: the transom's frame, the vanes in the engines' wells, the engines' heat plates
+      //  before them. Those were the "fins" the owner kept circling. The frame is gone; the rest are put where they belong.)
+      s.box(W * 2 + 0.3, 0.62, 0.14, 0, y - 0.81, z - 0.05, MID);
+      s.box(W * 2 + 0.1, 0.46, 0.2, 0, y - 0.73, z - 0.08, BLK);
+      g.box(W * 2, 0.3, 0.04, 0, y - 0.65, z - 0.15, [0.5, 1.1, 1.4]);
+      for (let n = -9; n <= 9; n++) s.box(0.04, 0.4, 0.14, (n * W * 2) / 19.4, y - 0.7, z - 0.22, BLK);
+      s.add(new CircleGeometry(0.55, 18), BLK, 0, y + 0.75, z - 0.03, 0, Math.PI, 0);
+      s.add(new TorusGeometry(0.55, 0.06, 5, 20), SHINE, 0, y + 0.75, z - 0.08);
+      s.add(new TorusGeometry(0.3, 0.035, 5, 16), MID, 0, y + 0.75, z - 0.08);
+      for (const e of [-1, 1]) {
+        s.box(1.5, 0.9, 0.06, e * 1.9, y + 0.3, z - 0.02, BLK);
+        for (let n = 0; n < 6; n++) s.box(1.4, 0.05, 0.1, e * 1.9, y + 0.4 + n * 0.14, z - 0.05, MID);
+        for (const q of [-0.48, 0.48]) s.box(1.6, 0.06, 0.1, e * 1.9, y + 0.75 + q, z - 0.05, SHINE);
+      }
+      for (let n = -1.5; n <= 1.5; n++) {
+        s.add(new CircleGeometry(0.11, 10), BLK, n * 0.9, y - 1.15, z - 0.03, 0, Math.PI, 0);
+        s.add(new TorusGeometry(0.11, 0.025, 4, 12), SHINE, n * 0.9, y - 1.15, z - 0.07);
+      }
+      write([2, 9, 5, 3, 6], 0.22, LET3, 1.9, c.top - 0.55, z - 0.04, 0, Math.PI);
+    }
+    // STEADY LAMPS, tiny, each where a crew or another pilot needs one: four round each docking ring (the approach marks); a
+    // white stern light high on the transom; an amber lamp over each transom hatch
+    // (the ones that BLINK are added to the ships that fly: props/shiplights.js)
+    {
+      const c = ferryAt(0.4),
+        tr = FERRYSEC[FERRY_S];
+      for (const e of [-1, 1]) {
+        for (let n = 0; n < 4; n++)
+          g.ball(0.035, e * 2.0 + Math.cos(n * 1.5708 + 0.785) * 1.02, c.top + 0.06, c.z + Math.sin(n * 1.5708 + 0.785) * 1.02, [1.2, 1.25, 1.4], 1, 1, 1, 4);
+        g.ball(0.035, e * 1.6, tr.mid + 1.72, tr.z - 0.04, [1.5, 1.0, 0.35], 1, 1, 1, 4);
+      }
+      g.ball(0.05, 0, tr.top - 0.25, tr.z - 0.03, [1.4, 1.4, 1.5], 1, 1, 1, 4);
+    }
+    // UNDER HER (the owner: "the underside should have some details suggesting hatches for landing gear, and a boarding
+    // ramp"): the ramp's door in her belly forward, wider than the stripe that crosses it, its seam, its two hinges aft,
+    // an actuator's slot each side, its lamp and its plate of instructions; and down each side the gear doors, a pair
+    // over each strut, seam and hinges. Flying, all of it is shut and flush. Parked, the ramp is down to the deck with its
+    // treads and a lit doorway over it, and the gear doors hang open beside the struts.
+    {
+      const r0 = ferryAt(0.3),
+        r1 = ferryAt(0.47),
+        zc = (r0.z + r1.z) / 2,
+        Lr = r0.z - r1.z,
+        yb = (r0.bot + r1.bot) / 2;
+      const frame = (x, z, wx, lz, y) => {
+        s.box(wx + 0.12, 0.03, 0.06, x, y - 0.035, z + lz / 2, BLK);
+        s.box(wx + 0.12, 0.03, 0.06, x, y - 0.035, z - lz / 2, BLK);
+        s.box(0.06, 0.03, lz, x - wx / 2, y - 0.035, z, BLK);
+        s.box(0.06, 0.03, lz, x + wx / 2, y - 0.035, z, BLK);
+      };
+      if (!gear) s.box(2.3, 0.04, Lr, 0, yb - 0.02, zc, MID);
+      frame(0, zc, 2.3, Lr, yb);
+      for (const e of [-1, 1]) {
+        s.box(0.3, 0.1, 0.24, e * 0.8, yb - 0.05, r1.z + 0.1, SHINE); // hinges, aft
+        s.box(0.12, 0.03, 1.4, e * 1.4, yb - 0.036, zc, BLK); // the actuators' slots
+        g.ball(0.03, e * 1.3, yb - 0.06, r0.z + 0.25, [1.5, 1.0, 0.35], 1, 1, 1, 4);
+      }
+      const Ln = new Geo();
+      Ln.surf('paint');
+      [3, 8, 0, 5].forEach((n, k) => glyph(Ln, n, k * 0.16, 0, 0, 0.2, LET2));
+      s.add(Ln.build(), [1, 1, 1], 1.5, yb - 0.03, r0.z + 0.5, Math.PI / 2, 0, 0);
+      if (gear) {
+        // the ramp, down: hinged aft, its foot on the deck forward; side stringers, treads, the doorway's light
+        const foot = [0, -4.94, r1.z + 7.4],
+          head = [0, r1.bot - 0.05, r1.z + 0.2];
+        bar(s, MID, head, foot, 2.2, 0.1);
+        for (const e of [-1, 1]) bar(s, SHINE, [e * 1.12, head[1], head[2]], [e * 1.12, foot[1] + 0.06, foot[2]], 0.08, 0.2);
+        for (let n = 1; n < 18; n++) {
+          const f = n / 18;
+          s.box(2.0, 0.04, 0.07, 0, head[1] + (foot[1] - head[1]) * f + 0.08, head[2] + (foot[2] - head[2]) * f, DK);
+        }
+        s.box(2.3, 0.06, Lr, 0, yb + 0.02, zc, BLK); // the open well
+        g.box(2.0, 0.04, 0.1, 0, yb - 0.01, r1.z + 0.5, LAMP);
+        for (const e of [-1, 1]) g.box(0.05, 0.04, 2.4, e * 1.05, yb - 0.01, zc, LAMP);
+      }
+      for (const e of [-1, 1])
+        for (const tt of [0.3, 0.52, 0.74]) {
+          const c = ferryAt(tt),
+            x = e * 2.1;
+          if (gear) {
+            s.box(1.0, 0.05, 1.9, x, c.bot + 0.02, c.z, BLK);
+            for (const q of [-1, 1]) s.box(0.04, 0.5, 1.9, x + q * 0.5, c.bot - 0.5, c.z, MID); // the doors, hanging open
+          } else {
+            s.box(1.0, 0.04, 1.9, x, c.bot - 0.02, c.z, MID);
+            s.box(0.04, 0.03, 1.9, x, c.bot - 0.042, c.z, BLK); // the seam between the pair
+          }
+          frame(x, c.z, 1.0, 1.9, c.bot);
+          for (const q of [-0.6, 0.6]) for (const k of [-1, 1]) s.box(0.1, 0.06, 0.2, x + k * 0.5, c.bot - 0.04, c.z + q, SHINE); // hinges
+        }
+    }
+    // PARKED, SHE STANDS TALL (the owner: "tall landing gear out, boarding ramp lowered"): six legs, three a side, out of
+    // their doors, their feet 5 m under her origin so there are 3 m of daylight under her belly. Each leg: an outer
+    // cylinder bolted to the bay's roof, a bright piston out of it, a torque link across the two, a drag brace forward to
+    // the bay and a side brace in to her keel, an ankle, and a broad foot with a toe plate.
+    if (gear)
+      for (const e of [-1, 1])
+        for (const tt of [0.3, 0.52, 0.74]) {
+          const c = ferryAt(tt),
+            x = e * 2.1,
+            xf = e * 2.75,
+            top = c.bot + 0.1,
+            GY = -5.0,
+            knee = [x + (xf - x) * 0.45, top + (GY - top) * 0.45, c.z];
+          tube(s, MID, [x, top, c.z], knee, 0.17, 8);
+          s.add(new TorusGeometry(0.19, 0.035, 5, 12), DK, knee[0], knee[1] + 0.06, knee[2], Math.PI / 2, 0, 0);
+          tube(s, SHINE, knee, [xf, GY + 0.3, c.z], 0.1, 8);
+          tube(s, DK, [x + e * 0.1, top - 0.5, c.z + 0.2], [knee[0] + e * 0.25, knee[1] - 0.4, c.z + 0.2], 0.04, 5); // torque link
+          tube(s, DK, [knee[0] + e * 0.25, knee[1] - 0.4, c.z + 0.2], [xf - e * 0.1, GY + 0.75, c.z + 0.2], 0.04, 5);
+          tube(s, MID, [x, top, c.z + 0.85], [knee[0], knee[1] - 0.2, c.z + 0.05], 0.07, 6); // drag brace
+          tube(s, MID, [e * 0.9, top - 0.05, c.z], [knee[0], knee[1] - 0.1, c.z], 0.06, 6); // side brace
+          s.add(new SphereGeometry(0.16, 8, 6), SHINE, xf, GY + 0.3, c.z);
+          s.cyl(0.52, 0.62, 0.2, xf, GY, c.z, DK, 12);
+          s.box(0.5, 0.08, 0.5, xf + e * 0.5, GY + 0.04, c.z, DK);
+          s.cyl(0.3, 0.3, 0.06, xf, GY + 0.2, c.z, MID, 10);
+        }
     s.surf(null);
   };
   def('shuttle', (s, g) => ferryB(s, g, true), { lod: false, cast: true }); // (parked in the bay: on its gear. Few: no far version)
   def('shuttlefly', (s, g) => ferryB(s, g, false), { lod: false }); // (the same boat in flight, its gear up: the traffic pattern)
-  def('comet', (s, g) => {
-    s.rock(9, 0, 0, 0, P.hull, 1, 1, 1, 8, 1, 0.4, P.panel);
-    g.add(zcyl(7, 0.2, 240, G.teal, 8), [1, 1, 1], 0, 0, -124);
-    g.add(zcyl(11, 0.5, 150, [0.5, 1.2, 1.6], 8), [1, 1, 1], 0, 0, -80);
+  // (THE COMET'S NUCLEUS only: two lobes of dark, dirty ice joined at a neck. Its coma and its two tails are gas, a volume drawn
+  //  by props/comet.js; the two glowing cones this used to trail were "just a glowing cone", the owner's words.)
+  def('comet', (s) => {
+    const dirt = [0.1, 0.095, 0.09],
+      frost = [0.42, 0.45, 0.47];
+    // (small: a nucleus is a speck in its coma, not a boulder with a halo)
+    s.rock(3.4, -1.5, 0.2, 0, dirt, 1.15, 0.9, 1, 8, 2, 0.42, frost);
+    s.rock(2.4, 2.6, -0.4, 0.5, dirt, 1, 0.95, 0.9, 23, 2, 0.4, frost);
+    s.rock(1.4, 0.7, 0, 0.2, dirt, 1.2, 0.8, 0.9, 41, 1, 0.3, dirt);
   });
   def('wheel', (s, g) => {
     // the old station, far off, still turning
@@ -3677,6 +4096,11 @@ export class StarfallScenery extends SceneryBase {
   // which keeps where each column tops out) throws its stream as a soft volume of violet plasma, the engines' exhaust shader
   // (render/Plume.js): no edge, a hot core, standing shocks over the throat, a frayed flickering top. All of them one draw.
   afterScatter() {
+    if (this._fields && this._fields.length) {
+      const uT = { value: 0 };
+      this.timeUniforms.push(uT);
+      this.group.add(standField(this._fields, uT));
+    }
     const sp = this._xSpouts || [];
     if (!sp.length) return;
     const list = sp.map((v) => ({ p: new Vector3(v.x, v.y - 76 + 1.3, v.z), d: UP, r: 4, len: 74, tint: [1.1, 0.55, 1.6] }));
@@ -3912,6 +4336,9 @@ export class StarfallScenery extends SceneryBase {
           z = f.p.z + f.r.z * side * (f.hw + 10);
         const ry = Math.atan2(-f.r.x * side, -f.r.z * side);
         this._stand('gallery', x, deckY, z, ry);
+        (this._fields || (this._fields = [])).push(
+          new Matrix4().compose(new Vector3(x, deckY, z), new Quaternion().setFromEuler(new Euler(0, ry, 0)), new Vector3(1, 1, 1)),
+        );
         // (its room: forty-seven metres along the road, from its glazing back twenty-one to its back wall, sixteen high)
         const Zg = new Vector3(Math.sin(ry), 0, Math.cos(ry)),
           Xg = new Vector3().crossVectors(UP, Zg);
@@ -3946,7 +4373,7 @@ export class StarfallScenery extends SceneryBase {
           if (portalAt.some((q) => Math.abs((x - q.x) * Z.x + (z - q.z) * Z.z) < 17)) continue;
           if (!this._roomFree(x, deckY + 4, z, 12.5, 1)) continue;
           if (this.occ.roadOver(x, z, 14, deckY + 14)) continue;
-          sc.add('shuttle', x, deckY + 3.5, z, yaw, 1.1); // (on its gear, its pads 3.2 m under its origin at full size, 3.5 at its size here)
+          sc.add('shuttle', x, deckY + 5.5, z, yaw, 1.1); // (on its gear, its pads 3.2 m under its origin at full size, 3.5 at its size here)
           this._claimBall(x, deckY + 4, z, 12.5);
           parked++;
           break;
@@ -4751,8 +5178,42 @@ export class StarfallScenery extends SceneryBase {
         o.position.set(cx + Math.cos(a) * R, y + Math.sin(a) * R * tilt, cz + Math.sin(a) * R * 0.8);
         o.rotation.set(0, -a + (sp > 0 ? 0 : Math.PI), Math.sin(t * 0.7 + ph) * 0.3);
       });
-      g.scale.setScalar(2 + (i % 3));
+      // (her drive's light in flight: a flat ribbon from the slot in her stern, and a short one off each wing's seam)
+      // (her light in flight: a jet of PLASMA out of each engine's well (props/plasma.js: a beam, not exhaust), and a flat
+      //  ribbon from the slot in her transom)
+      this._ferryTime = this._ferryTime || { value: 0 };
+      g.add(
+        plasmaJets(
+          [
+            { p: new Vector3(5.25, -0.25, -11.2), d: new Vector3(0, 0, -1), r: 1.0, len: 26 },
+            { p: new Vector3(-5.25, -0.25, -11.2), d: new Vector3(0, 0, -1), r: 1.0, len: 26 },
+          ],
+          this._ferryTime,
+        ),
+      );
+      g.add(
+        plumes(
+          [{ p: new Vector3(0, -0.05, -11.3), d: new Vector3(0, 0, -1), r: 1.9, r2: 0.14, len: 9, x: new Vector3(1, 0, 0), tint: [0.45, 0.85, 1.3] }],
+          this._ferryTime,
+        ),
+      );
+      // (her lights that blink, each very slowly: an anti-collision beacon on her back and one under her belly, out of step;
+      //  a red one at her nose; the power bays' blue, breathing)
+      g.add(
+        shipLights(
+          [
+            { p: [0, 2.98, -4.2], c: [1.5, 1.5, 1.7], size: 0.5, period: 5.5, phase: i * 0.37 },
+            { p: [0, -2.12, 1.5], c: [1.5, 1.5, 1.7], size: 0.5, period: 5.5, phase: i * 0.37 + 0.5 },
+            { p: [0, 0.85, 11.08], c: [1.8, 0.25, 0.2], size: 0.4, period: 7, phase: i * 0.21 },
+            { p: [6.4, -0.25, -9.1], c: [0.25, 0.7, 2.2], size: 0.9, period: 9, phase: i * 0.13 },
+            { p: [-6.4, -0.25, -9.1], c: [0.25, 0.7, 2.2], size: 0.9, period: 9, phase: i * 0.13 + 0.5 },
+          ],
+          this._ferryTime,
+        ),
+      );
+      g.scale.setScalar(2.2 + (i % 3) * 0.8); // (a small freighter: 53 to 91 m long)
     }
+    if (this._ferryTime) this.timeUniforms.push(this._ferryTime);
     // a convoy, in no hurry. (High over the ferries' traffic pattern, which takes the air from 130 to about 500 m over the highest
     //  road: at 330 m over the circuit's middle the convoy flew straight through the pattern, freighter and ferry in one place.)
     if (spent()) yield;
@@ -4792,13 +5253,25 @@ export class StarfallScenery extends SceneryBase {
         sp = 260 + i * 90,
         ph = i * 5000,
         dir = new Vector3(0.8, -0.16 - i * 0.1, i ? -0.58 : 0.58).normalize();
+      // (the comet's frame: +Z at the sun, so its tails stream dead away from it; the dust tail curves off the way it has come
+      //  from, which is told to its shader in that frame. Set every frame: the sun moves with the time of day.)
+      const tail = cometTail(this._cometTime || (this._cometTime = { value: 0 })),
+        lag = tail.material.uniforms.uLag.value,
+        at = new Vector3(),
+        qi = new Quaternion();
       const g = this._mover('comet', (o, t) => {
         const d = ((t * sp + ph) % span) - span / 2;
         o.position.set(cx + dir.x * d, cy + 900 + i * 500 + dir.y * d, cz + dir.z * d - 1500 + i * 3000);
+        o.lookAt(at.copy(o.position).add(this.sunDir));
+        lag.copy(dir).negate().applyQuaternion(qi.copy(o.quaternion).invert());
+        lag.z = 0;
+        if (lag.lengthSq() < 1e-4) lag.set(1, 0, 0);
+        lag.normalize();
       });
-      g.lookAt(dir);
+      g.add(tail);
       g.scale.setScalar(2.5);
     }
+    if (this._cometTime) this.timeUniforms.push(this._cometTime);
   }
 
   tick(dt, time, camera) {

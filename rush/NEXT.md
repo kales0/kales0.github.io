@@ -605,7 +605,19 @@ The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (serve
 http://localhost/kales0.github.io/rush/ ; `index.html` there is the deliverable). EVERY older mention of
 `C:\xampp\htdocs\Claude\Solstice Rush` or `http://localhost/Claude/Solstice%20Rush/` in these notes means this new folder
 and address. agents/gpu-fix.txt, gpu-review.txt and LAUNCH-r13.md already use the new ones (helper builds:
-`agents\builds\w-<name>.html`, git-ignored; resting page `agents/idle.html`); the older r13-*.txt briefs keep the paths
+`agents\builds\w-<name>.html`, git-ignored; resting page `agents/builds/idle.html`); the older r13-*.txt briefs keep the paths
 they were run with. The old `project\` folder and root `w-*.html` were not carried over.
 
 The ignore rules live ONE LEVEL UP, in `C:\xampp\htdocs\kales0.github.io\.gitignore` (lines anchored to `/rush/`): the git repository is `kales0.github.io`, and this project is its `rush/` folder. Do not write a `.gitignore` into `rush/`.
+
+TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ignored): `w-<name>.html` and `idle.html` (the resting page; address http://localhost/kales0.github.io/rush/agents/builds/idle.html ). No HTML in `agents/` itself.
+
+LATEST PUBLISHED: `1797176457-544c` (round 13 + bright flat pads + Starfall comets and open stands under a field). See HANDOFF.md, "AFTER ROUND 13, THE SAME DAY"; the distance flicker there is NOT fixed and is the first job next time.
+
+LATEST PUBLISHED (supersedes the line above): `1797176841-57c2` (adds Starfall's new station ferry). Open: the distance flicker (fix the measure first), and the other ships to the ferry's standard.
+
+LATEST PUBLISHED (supersedes the lines above): `1797178427-a4ca` (Starfall's ferry rebuilt as a chunky grey freighter; new surface `hull`). The owner has not yet judged it: see the end of HANDOFF.md.
+
+LATEST PUBLISHED (supersedes the lines above): `1797179331-78c4` (the Starfall freighter with engine blocks, lights, gear doors, ramp; parked on tall gear). The owner is still judging it: read the end of HANDOFF.md, his rules for ships above all.
+
+LATEST PUBLISHED (supersedes the lines above): `1797179706-b554` (freighter: fins gone, plasma jets). Read the end of HANDOFF.md first: `s.box` stands on its y; the owner's rules for ships.

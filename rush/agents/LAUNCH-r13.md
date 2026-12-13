@@ -30,6 +30,6 @@ every helper and successor left one behind. THE RULE NOW (it is in gpu-fix.txt a
 
 ## Where helper builds live (from round 14 on)
 Helper builds are throwaway (3 MB each): they go to `agents/builds/w-<name>.html` on the PC (git-ignored), served as
-http://localhost/kales0.github.io/rush/agents/builds/w-<name>.html . The resting page is `agents/idle.html` (committed: it
-is part of the method). Only `index.html` (the deliverable) lives in the root. gpu-fix.txt and gpu-review.txt already use
+http://localhost/kales0.github.io/rush/agents/builds/w-<name>.html . The resting page is `agents/builds/idle.html` (in the same ignored folder as the builds; if it is missing, the coordinator writes it
+again: its source is quoted in agents/README.md). Only `index.html` (the deliverable) lives in the root. gpu-fix.txt and gpu-review.txt already use
 these paths; the older r13-*.txt briefs still show the root paths they were run with.

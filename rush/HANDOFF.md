@@ -2405,7 +2405,121 @@ The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (serve
 http://localhost/kales0.github.io/rush/ ; `index.html` there is the deliverable). EVERY older mention of
 `C:\xampp\htdocs\Claude\Solstice Rush` or `http://localhost/Claude/Solstice%20Rush/` in these notes means this new folder
 and address. agents/gpu-fix.txt, gpu-review.txt and LAUNCH-r13.md already use the new ones (helper builds:
-`agents\builds\w-<name>.html`, git-ignored; resting page `agents/idle.html`); the older r13-*.txt briefs keep the paths
+`agents\builds\w-<name>.html`, git-ignored; resting page `agents/builds/idle.html`); the older r13-*.txt briefs keep the paths
 they were run with. The old `project\` folder and root `w-*.html` were not carried over.
 
 The ignore rules live ONE LEVEL UP, in `C:\xampp\htdocs\kales0.github.io\.gitignore` (lines anchored to `/rush/`): the git repository is `kales0.github.io`, and this project is its `rush/` folder. Do not write a `.gitignore` into `rush/`.
+
+TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ignored): `w-<name>.html` and `idle.html` (the resting page; address http://localhost/kales0.github.io/rush/agents/builds/idle.html ). No HTML in `agents/` itself.
+
+
+## AFTER ROUND 13, THE SAME DAY (the owner's own findings, fixed by the coordinator)
+- BOOST PADS (render/TrackMesh.js): round 13 had cut a road pad to thin outlines at a third of its light on a dark grating
+  in a raised frame. The owner: "used to be bright but they are weirdly dark now"; "they also read more as like holograms or
+  something digital on the ground and was gamified and I was fine with that .. a raised edge .. would be a hazard to the
+  cars". A road pad is LIGHT ON THE ROAD again: whole bright chevron bands, pulsing, a line down each edge, and NO built parts
+  (`fixture` is called for launch runways only). Do not rebuild pads as objects.
+- STARFALL COMETS (world/props/comet.js, new): were a rock trailing two glowing cones ("just a glowing cone.. like didn't even
+  try"). Now a small two-lobed nucleus in a coma, with an ion tail (thin, blue, straight) and a dust tail (broad, cream,
+  curving), drawn as one soft volume a comet (a box's back faces, 40 samples a ray crowded round the axis). The tails point
+  away from the SUN (`this.sunDir`), set every frame in the mover.
+- STARFALL STANDS (prop `gallery` in scenery/Starfall.js; world/props/standfield.js, new): were pressurised boxes with solid
+  sides and roof, and a front pane made of the kit's glow, WHICH IS OPAQUE (a "faint sheen" of it is a black wall: never use
+  glow geometry for anything meant to be seen through). The owner: "just add a forcefield .. they need to be able to see and
+  if I can't see them they are just wasting compute". Now an open stand: tiers, back wall, five ribs with emitters, and a
+  field of added light (rim, honeycomb that fades with distance, a climbing pulse), every stand in one draw.
+  Start line 3.30 ms a frame (before: 3.41). check quick clear, lap-test starfall boost PASS.
+- DISTANCE FLICKER (the owner: "stuff in the distance is flickering bad in current builds and did less so in much older
+  builds"): NOT FIXED. Tried: a ceiling on how bright far surfaces may be drawn (the idea: sub-pixel HDR lamps under 4x MSAA).
+  Measured with the new `__review.flicker(s)` (Remote.js): no difference (Starfall s 2377: 23.3 without, 23.5 with), so it was
+  taken out again. `flicker` moves the drone camera along the road, so a curving road inflates it: next time measure with a
+  camera that only slides sideways. Still to try, in this order: (1) draw larger than the screen where the card has room
+  (High is scale 1.0; frames are 2.3-4.7 ms of 6.06), (2) stop drawing sub-pixel detail far off (a far cut-off for fine
+  batches: lamps, lattice, windows), (3) roughness raised with distance on metal (glints), (4) check chromatic fringing and
+  motion blur at distance.
+- Published: `1797176457-544c` (over `1797175878-9eca`, the pads-only build, over round 13's `1797174501-a313`).
+
+- STARFALL'S STATION FERRY (props `shuttle`, `shuttlefly`: `ferrySec`/`ferrySkin`/`ferryB` in scenery/Starfall.js). The owner
+  of the old one: "too.. simple, blocky, childish.. not sleek .. back fins would do nothing in space .. no elegant curves (I do
+  like edges but they are all straight) .. engines not scifi enough, not emitting good light or trails .. round engines
+  suggest chemical engines but these people are more advanced". REBUILT as one lifting body: ten chine lines, each a curve,
+  through 31 stations (smooth along a strip, a hard edge across a chine: `ferrySkin` gives each strip its own normals); a
+  leaf-shaped wing flowing out of the flanks; nothing standing up (no fins, radiators or nacelles); canopy band, spine,
+  docking ring, light-line on the wing's edge; THE DRIVE is a slot with emitter vanes in the stern and a seam in each wing's
+  trailing edge, and in flight three flat ribbons of light (Plume.js slots, added to each mover). Seen flying from two sides
+  and parked on its gear. Starfall start line 3.37 ms. (What he said of that ferry is about that ferry: it is NOT a taste to apply to every other craft.)
+  The other ships (Starfall's freighters and convoy, Solstice's interceptors, the Dreadnought's fleet) have NOT been reworked
+  to this standard.
+- DISTANCE FLICKER, more: forcing the picture's scale to 1.41 by hand did almost nothing because High caps the picture at
+  2560x1440 (`maxPixels`), which is about the owner's window already; and `__review.flicker` varies run to run by a factor of
+  five at the same place (something passing through the view), so it cannot yet tell a fix from noise: fix the measure first
+  (a fixed camera, the shows stopped, several runs).
+- Published: `1797176841-57c2` (over `1797176457-544c`).
+
+- THE FERRY AGAIN, the same day (the notes just above describe a thin "lifting body" dart: THAT IS GONE; the owner threw it out
+  twice: first for being bare, then "you just glued shit to your design" when fittings were added to it). What he wants, in
+  his words and from three reference pictures of small freighters: "chunkier, not wings .. less of a dart .. not colorful,
+  don't just cover the outside in tons of loose things .. finer details in the texturing, panel lines, small vents, little
+  details, subtle faded alien lettering, greys on greys on greys with some white .. shiny metallic parts .. dark greys, dark
+  lines, more detailed mechanical parts near engine areas"; "angled lines and diagonal and diamond lines look more futuristic
+  than just rectangles"; "the angles should follow or run along with the hull shape"; "a highlight stripe that runs along the
+  back and bottom front to stern"; "alien lettering in spots suggesting it is numbering, company names, important mechanical
+  info"; "no weird fins"; "think small freighter, less of a single seater fighter". He also asked to be SENT PROGRESS STILLS
+  in the chat while this ship was being worked on (SendUserFile of the screenshots; they are saved under
+  /tmp/claude-tool-results/…).
+  WHAT IS BUILT (`ferrySec`, `ferrySkin`, `ferryB` in scenery/Starfall.js): a thick eight-sided slab hull 22 x 8.6 x 4.4 m, a
+  bull nose with the flight deck's glazing let into it, the after deck a step higher; no wings, no fins, nothing standing
+  off her; greys only, a white stripe down her back and her belly; courses of plate swept back like chevrons; two docking
+  rings and two slatted intakes let into the deck; her engines against her flanks in a fairing (intake housing, banded drum
+  with a bright band, open machinery: core, injector rings, plates, pipes, a pump; actuator rods; an eight-sided emitter);
+  lettering in the fleet's figures (`write`, `note`: hull number, line's name, instruction plates).
+  A NEW SURFACE `hull` (world/Surface.js index 14; render/SurfaceTex.js `MAKE.hull`): fine panel seams in courses, blocks
+  cut in diamonds and by diagonals, fasteners, small vents, inspection covers, faded figures. Any ship can use it
+  (`s.surf('hull')`).
+  NOT DONE on her: the owner had not yet judged the last stills (freighter2-*.jpg); from far off the plating is busy; the
+  parked one (prop `shuttle`) was not looked at again after the rebuild; the old comment above `FERRY_S` still describes the
+  dart; the other ships are untouched.
+- Published: `1797178427-a4ca` (over `1797176841-57c2`). check quick clear on 8; lap-test starfall boost PASS.
+
+- THE FREIGHTER, LATER STILL THE SAME DAY (each line is something the owner said after seeing a still; all are done unless
+  marked). PLATING (`MAKE.hull`): "too busy .. much larger panels and spaced lines, you fit like 4x the panel density" (courses
+  2 m deep now, R 4 / C 8); "panel lines thinner .. too thick, and too dark" (one texel, tone -0.3). LETTERING: "closer to the
+  color of the hull, it is too dark" (LET/LET2/LET3, a shade under the plate); "more circles in the lettering, and some
+  curved lines" (`write`: each figure at most two straight strokes plus a ring and/or an arc). "whats with these weird
+  fins?" (the engine's square heat plates stood out past its housings: gone). "the nose has a weird extra panel stick up"
+  (the stripe was planks that overshot at the nose's corner: it is a `ribbon` painted on the skin now). LIGHTS: "subtle
+  lights .. tiny .. some solid some very slow blinking .. chosen intentionally" (steady tiny lamps in the prop: docking ring
+  marks, stern light, hatch lamps, red/green on the engines, status lamps; blinking ones are points added to the flying
+  ships, world/props/shiplights.js: beacons on back and belly, a red nose lamp, the power bays' blue). "an exposed piece ..
+  emitting blue light .. a few vertical parallel tubes embedded into the engine side .. like a small access hatch" (THE
+  POWER BAY in each engine block's outboard face). ENGINES: "look very unfinished .. whole rear unimpressive"; "again no
+  fins, why are there fins sticking up from the engines" (the actuator rods: gone); "should not flare out, they should feel
+  like an extension of the body but have stuff recessed in them" (each engine is an eight-sided BLOCK OF THE HULL, plated,
+  hard against the flank on a web; a bay amidships open to the machinery between the block's four longerons; intake slats
+  let into its top; its exhaust a well a metre deep: ring, two layers of vanes, spindle, field; the transom has a frame,
+  the slot, a ringed port between two louvre bays, four sockets, the line's name). UNDERSIDE: "details suggesting hatches for
+  landing gear, and a boarding ramp" (ramp door, gear doors, hinges, seams, lamp, note; shut when flying). PARKED: "tall
+  landing gear out, boarding ramp lowered, the inside above the ramp can be a solid black opening" (six legs, feet 5 m under
+  her origin; prop `shuttle` is placed at deckY + 5.5 now; ramp down with treads and a lit doorway).
+  FOR THIS SHIP (not a rule for the project: the owner, later: "that was rules for this ship, stop mistaking things as a
+  project rule"): no fins, no wings, nothing sticking out or flaring; detail let into the body or in the texture; greys
+  with a little white; stills sent as it was worked on.
+  NOT YET JUDGED BY HIM: the engine blocks and transom, the lights, the underside, the parked mock-up (stills
+  freighter3-*.jpg were sent). Not looked at by the coordinator: the blinking lights in motion, the belly from below in
+  flight, q=medium.
+- Published: `1797179331-78c4` (over `1797178427-a4ca`). check quick starfall clear; lap-test starfall boost PASS.
+
+- THE "FINS" HE KEPT CIRCLING, AND WHY THEY KEPT COMING BACK: in the prop kit `s.box(w, h, d, x, y, z)` STANDS ON y (its
+  foot), it is not centred on it (world/Geo.js; `beam` is the centred one). The coordinator wrote every upright part of the
+  freighter as if centred, so each stood half its height too high: the engines' square heat plates, the vanes in the wells
+  (three black rods above each engine), the transom's frame (two posts above the deck), the web between hull and engine (a
+  dark plate beside each well). All put right or removed. CHECK THIS FIRST whenever something "sticks up".
+- PLASMA (world/props/plasma.js, new): the owner, of the engines' soft exhaust: "need more solid energy .. sorta plasma ..
+  they look too much like exhaust". Each engine well now throws a beam: a flat-topped near-white core narrowing to a quarter,
+  a thin blue sheath, knots running down it, two winding filaments, a clean end. A volume in a box, one draw a ship. (Its
+  first version gave pow() a negative base and drew a BLACK SQUARE at each well on the owner's card: never pow(x, 2.0) on a
+  value that can be negative; the shader now also refuses to write a number that is not one.) Plume.js still draws the flat
+  ribbon from the transom's slot, and everything else in the game.
+- Published: `1797179706-b554` (over `1797179331-78c4`). check quick starfall clear; lap-test starfall boost PASS.
+
+- SCOPE (the owner, 13 December): "that was rules for this ship, stop mistaking things as a project rule". What he says about one model, circuit or effect applies to that one. Only what he states as general (the standing preferences at the top of these notes) is general.

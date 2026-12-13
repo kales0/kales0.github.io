@@ -3,3 +3,14 @@
 Read `HANDOFF.md` before changing anything: it holds what the game is meant to be, the settled
 decisions, the owner's preferences (notes, not laws) and a guide to the engine. `README.md` has the
 build commands and the list of headless test tools.
+
+## Before building any model (learned the hard way, 13 December)
+
+- In the prop kit `s.box(w, h, d, x, y, z)` and `s.cyl(...)` STAND ON `y` (their foot). They are not centred on it;
+  `s.beam` is the centred box. An upright part written as if centred sits half its height too high and sticks out of
+  whatever it belongs to. When anything "sticks up", check this first.
+- The kit's glow (`g.`) is OPAQUE. Never use it for something meant to be seen through.
+- In a shader never `pow(x, 2.0)` a value that can be negative: on the owner's card it draws black.
+- What the owner asked of ONE model is not a rule for the project. His notes on Starfall's freighter (no fins, no wings,
+  nothing flaring, greys with a little white, detail let into the body, progress stills in the chat) were about that ship.
+  Do not carry them to other ships or props unless he says so; ask, or go by what he says about the thing in hand.

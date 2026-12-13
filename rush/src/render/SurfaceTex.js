@@ -13,11 +13,11 @@ import { SURF, SURF_COUNT } from '../world/Surface.js';
 const N = 256;
 // (metres one repeat covers; how deep its relief is, in metres; how strongly it lightens and darkens; roughness and metal it adds)
 //            paint  metal  iron  concr  wood  mason  rock  cloth  foliage plaster snow  thatch ground
-const TILE = [3.0, 4.0, 3.0, 5.0, 2.4, 3.2, 11.0, 1.2, 5.0, 6.0, 6.0, 2.0, 7.0, 2.4],
-  DEPTH = [0.003, 0.012, 0.012, 0.008, 0.012, 0.035, 0.3, 0.004, 0.14, 0.012, 0.06, 0.035, 0.07, 0.06],
-  TONE = [0.1, 0.2, 0.34, 0.24, 0.3, 0.32, 0.3, 0.12, 0.36, 0.18, 0.15, 0.32, 0.3, 0.3],
-  ROUGH = [0.0, -0.22, 0.06, 0.1, 0.02, 0.1, 0.12, 0.12, 0.1, 0.1, -0.1, 0.14, 0.1, 0.02],
-  METAL = [0.0, 0.5, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+const TILE = [3.0, 4.0, 3.0, 5.0, 2.4, 3.2, 11.0, 1.2, 5.0, 6.0, 6.0, 2.0, 7.0, 2.4, 8.0],
+  DEPTH = [0.003, 0.012, 0.012, 0.008, 0.012, 0.035, 0.3, 0.004, 0.14, 0.012, 0.06, 0.035, 0.07, 0.06, 0.012],
+  TONE = [0.1, 0.2, 0.34, 0.24, 0.3, 0.32, 0.3, 0.12, 0.36, 0.18, 0.15, 0.32, 0.3, 0.3, 0.62],
+  ROUGH = [0.0, -0.22, 0.06, 0.1, 0.02, 0.1, 0.12, 0.12, 0.1, 0.1, -0.1, 0.14, 0.1, 0.02, -0.16],
+  METAL = [0.0, 0.5, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5];
 
 // ── noise that tiles ──
 const hash = (x, y, s) => {
@@ -104,6 +104,112 @@ const MAKE = {
       0.5 + (brush - 0.5) * 0.5 + grime * 0.5,
       0.5 - groove * 0.45 + rivet * 0.4 + (brush - 0.5) * 0.04,
       cl(wear),
+    ];
+  },
+  // A SHIP'S PLATING (the owner, of Starfall's freighter: "finer details in the texturing, panel lines, small vents, little
+  // details, subtle faded alien lettering, greys on greys on greys with some white .. dark lines"). Eight courses of plate to
+  // a tile, each cut into panels of uneven length; some courses run two deep; every seam a dark line with fasteners along
+  // it and bare metal rubbed along its edge; panels differ in tone, a few nearly white, a few dark; here and there a small
+  // vent of slats, an inspection cover with its four screws, and a line of the fleet's figures stencilled on, half worn off.
+  hull: (u, v) => {
+    const R = 4, // (THE OWNER: "too busy .. I imagined much larger panels and spaced lines, you fit like 4x the panel density": courses 2 m deep now, panels 1 to 4 m long; the small things stay small)
+      C = 8,
+      row = Math.floor(v * R),
+      fv = fr(v * R),
+      col = Math.floor(u * C),
+      fu = fr(u * C),
+      has = (c, r, s, k) => hash(((c % C) + C) % C, ((r % R) + R) % R, s) > k;
+    // which seams this cell has: a vertical one on its left and right, a horizontal one under and over it
+    const L = has(col, row, 61, 0.52),
+      Rt = has(col + 1, row, 61, 0.52),
+      Bm = has(col >> 1, row, 62, 0.22),
+      Tp = has(col >> 1, row + 1, 62, 0.22);
+    let d = 1;
+    if (L) d = Math.min(d, fu / C);
+    if (Rt) d = Math.min(d, (1 - fu) / C);
+    if (Bm) d = Math.min(d, fv / R);
+    if (Tp) d = Math.min(d, (1 - fv) / R);
+    // (THE OWNER: "angled lines and diagonal and diamond lines look more futuristic than just rectangles or straight lines".
+    //  The tile is sixteen blocks; in a quarter of them the plate is cut in DIAMONDS, seams at 45 degrees both ways; in a
+    //  third a single family of diagonal seams crosses the courses, so the panels there are trapezia and chevrons; the rest
+    //  keep their straight courses.)
+    const blk = hash(Math.floor(u * 2), Math.floor(v * 2), 80),
+      dA = (seam(u + v, 2) / 2) * 0.7071,
+      dB = (seam(u - v + 1, 2) / 2) * 0.7071,
+      edge4 = Math.min(seam(u, 2), seam(v, 2)) / 2;
+    let diamond = -1;
+    if (blk > 0.7) {
+      d = Math.min(dA, dB, edge4);
+      diamond = hash(Math.floor((u + v) * 2), Math.floor((u - v + 1) * 2), 81);
+    } else if (blk < 0.3) d = Math.min(d, blk < 0.15 ? dA : dB);
+    const groove = 1 - ss(0.0004, 0.0026, d), // (the owner: "thinner, you made them too thick, and too dark": one texel, three centimetres)
+      lip = ss(0.014, 0.005, d) * (1 - groove);
+    // the panel this point lies in (near enough: the cell at the left end of its run of cells)
+    let c0 = col;
+    for (let k = 0; k < 6 && !has(c0, row, 61, 0.52); k++) c0--;
+    const pid = diamond >= 0 ? diamond : hash(((c0 % C) + C) % C, row + (blk < 0.3 ? Math.floor((blk < 0.15 ? u + v : u - v + 1) * 2) * 3 : 0), 63),
+      tone = (pid - 0.5) * 0.13 + (pid > 0.93 ? 0.17 : 0) - (pid < 0.1 ? 0.15 : 0); // (greys on greys: panels differ a little, a few are pale, a few dark; the LINES carry the pattern)
+    // fasteners along the seams
+    const fs = Math.hypot(Math.min(L ? fu / C : 1, Rt ? (1 - fu) / C : 1) - 0.006, seam(v, 64) / 64),
+      ft = Math.hypot(Math.min(Bm ? fv / R : 1, Tp ? (1 - fv) / R : 1) - 0.006, seam(u, 64) / 64),
+      rivet = 1 - ss(0.0016, 0.0034, Math.min(fs, ft));
+    // a small vent in one cell in eleven: a frame, slats; an inspection cover in one in nine: a disc, four screws
+    const kind = hash(col, row, 64),
+      inx = Math.abs(fu - 0.5),
+      iny = Math.abs(fv - 0.5);
+    let vent = 0,
+      frame = 0,
+      cover = 0;
+    if (kind > 0.86 && inx < 0.16 && iny < 0.14) {
+      frame = inx > 0.135 || iny > 0.115 ? 1 : 0;
+      vent = frame ? 0 : fr(fv * 20) < 0.55 ? 1 : 0;
+    } else if (kind < 0.11) {
+      const rr = Math.hypot(fu - 0.5, (fv - 0.5) * 2);
+      cover = ss(0.16, 0.15, rr) - ss(0.135, 0.125, rr) + (1 - ss(0.012, 0.02, Math.hypot(Math.abs(fu - 0.5) - 0.085, Math.abs((fv - 0.5) * 2) - 0.085)));
+    }
+    // lettering: in three courses of the eight a line of five figures, each a spine crossed by one to three slanted bars and
+    // a dot, as the fleet writes; worn by a slow noise
+    let ink = 0;
+    {
+      const lr = hash(row, 3, 65);
+      if (lr > 0.45) {
+        const x0 = Math.floor(hash(row, 5, 66) * 10) / C,
+          gh = 0.2 / R,
+          gw = gh * 0.62,
+          gx = (fr(u - x0 + 1) % 1) / gw,
+          n = Math.floor(gx),
+          y = (fv - 0.42) / 0.2;
+        if (n >= 0 && n < 5 && y > 0 && y < 1) {
+          const x = gx - n,
+            seg = (ax, ay, bx, by) => {
+              const px = x - ax,
+                py = y - ay,
+                dx = bx - ax,
+                dy = by - ay,
+                h = cl((px * dx + py * dy) / (dx * dx + dy * dy));
+              return Math.hypot(px - dx * h, py - dy * h);
+            };
+          let dd = seg(0.36, 0.06, 0.36, 0.94);
+          const nb = 1 + Math.floor(hash(n, row, 67) * 3);
+          for (let b = 0; b < nb; b++) {
+            const yy = 0.2 + hash(n * 7 + b, row, 68) * 0.6,
+              sl = (hash(n * 3 + b, row, 69) - 0.5) * 0.3;
+            dd = Math.min(dd, seg(0.1, yy - sl, 0.72, yy + sl));
+          }
+          dd = Math.min(dd, Math.hypot(x - 0.82, y - (hash(n, row, 70) > 0.5 ? 0.12 : 0.86)) + 0.02);
+          ink = (1 - ss(0.05, 0.085, dd)) * ss(0.32, 0.62, fbm(u, v, 24, 3, 71));
+        }
+      }
+    }
+    const brush = vn(u, v, 10, 160, 72),
+      blot = fbm(u, v, 5, 4, 73),
+      streak = ss(0.62, 0.9, vn(u, v, 96, 6, 74)) * ss(0.45, 0.7, blot),
+      grime = Math.exp(-d * 400) * 0.12 + (blot > 0.62 ? (blot - 0.62) * 0.7 : 0);
+    return [
+      0.5 + tone + (brush - 0.5) * 0.07 - groove * 0.3 - grime * 0.3 - streak * 0.12 - vent * 0.42 + frame * 0.1 + cover * 0.1 + rivet * 0.12 - ink * 0.2,
+      0.5 + (pid - 0.5) * 0.3 + grime * 0.4 + vent * 0.3 - lip * 0.2,
+      0.5 - groove * 0.3 - vent * 0.3 + frame * 0.2 + rivet * 0.3 + cover * 0.12,
+      cl(lip * (0.35 + 0.65 * ss(0.4, 0.7, fbm(u, v, 40, 2, 75))) + rivet * 0.6 + frame * 0.4),
     ];
   },
   iron: (u, v) => {

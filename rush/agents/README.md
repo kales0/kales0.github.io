@@ -14,4 +14,11 @@ Paths inside them are the cloud workspace's (`/home/claude/...`): `/home/claude/
   merges it, flagging overlaps. `courier-wait.sh`: waits for helper builds to deliver to the PC.
 - `logs/r12`, `logs/r13`: every helper's own log (what it did, how it verified, what is left).
 
-- `idle.html`: the page a helper's tab rests on between looks. `builds/` (git-ignored): where helper builds are served from.
+- `builds/` (git-ignored, temporary files only): helper builds `w-<name>.html` are served from it, and `builds/idle.html` is the
+  page a helper's tab rests on between looks. Nothing else in `agents/` is an HTML file. If `builds/idle.html` is missing,
+  write it again:
+
+```html
+<!doctype html><meta charset="utf-8"><title>Solstice Rush (helper tab: can be closed)</title>
+<body style="background:#111;color:#888;font:14px system-ui;padding:2em">A Claude helper's tab for Solstice Rush. Nothing is loaded here. If no work is running, this tab can be closed.</body>
+```
