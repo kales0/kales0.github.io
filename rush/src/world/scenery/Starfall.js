@@ -34,9 +34,93 @@ import { Sparks } from '../../render/Particles.js';
 import { spindle, spindleWash, SPINDLE_STOREYS } from '../props/spindle.js';
 import { plumes } from '../../render/Plume.js';
 import { cometTail } from '../props/comet.js';
-import { standField } from '../props/standfield.js';
+import { standField, standDome } from '../props/standfield.js';
 import { shipLights } from '../props/shiplights.js';
 import { plasmaJets } from '../props/plasma.js';
+import { decalGeo, decalMaterial } from '../props/decals.js';
+
+const ferrySec = (t) => {
+  const sm = (x) => {
+    x = Math.min(1, Math.max(0, x));
+    return x * x * (3 - 2 * x);
+  };
+  const q = (x, k) => Math.pow(Math.sin(Math.min(1, Math.max(0, x)) * (Math.PI / 2)), k);
+  // (and again: "chunkier .. less of a dart": 22 m long now, 8.6 m wide and 4.4 m deep, her nose blunter)
+  const z = 11 - 22 * t,
+    w = 2.4 + 1.6 * q(t / 0.26, 0.7) + 0.2 * sm((t - 0.45) / 0.3) - 0.25 * sm((t - 0.88) / 0.12),
+    top = 0.7 + 1.7 * q(t / 0.22, 0.7) + 0.45 * sm((t - 0.5) / 0.07) - 0.4 * sm((t - 0.92) / 0.08),
+    bot = -(1.0 + 1.0 * q(t / 0.2, 0.8) - 0.45 * sm((t - 0.75) / 0.25)),
+    tw = Math.max(0.3, w - 1.0),
+    bw = Math.max(0.3, w - 0.9),
+    y1 = top - 0.7 * Math.min(1, top / 2.4),
+    y3 = bot + 0.6 * Math.min(1, -bot / 2),
+    mid = (top + bot) / 2 - 0.1;
+  return {
+    z,
+    w,
+    fw: w,
+    top,
+    bot,
+    mid,
+    y1,
+    pts: [
+      [tw, top],
+      [w, y1],
+      [w + 0.12, mid],
+      [w, y3],
+      [bw, bot],
+      [-bw, bot],
+      [-w, y3],
+      [-w - 0.12, mid],
+      [-w, y1],
+      [-tw, top],
+    ],
+  };
+};
+
+// THE FREIGHTER'S MARKINGS, as decals (props/decals.js), each where a crew or another pilot would look for it: her number,
+// large, on each side and on her deck; her line's name along each side aft and across her transom; and plates of two short
+// lines beside the docking rings, the intakes, the transom's bays and on each engine. One mesh, 98 figures, 196 triangles.
+let FERRY_DECALS = null;
+function ferryDecals() {
+  if (FERRY_DECALS) return FERRY_DECALS;
+  const S = (z) => ferrySec((11 - z) / 22),
+    L = [],
+    side = (e, ns, h, z0, dy) =>
+      L.push({
+        ns,
+        h,
+        ax: [0, 0, -e],
+        up: [0, 1, 0],
+        at: (k) => {
+          const z = z0 - e * k * h * 0.86,
+            c = S(z);
+          return [e * (c.w + 0.14), c.mid + dy, z];
+        },
+      }),
+    deck = (ns, h, x0, z0, y) => L.push({ ns, h, ax: [1, 0, 0], up: [0, 0, -1], at: (k) => [x0 + k * h * 0.86, y ?? S(z0).top + 0.07, z0] }),
+    stern = (ns, h, x0, y, pale) => L.push({ ns, h, ax: [-1, 0, 0], up: [0, 1, 0], pale, at: (k) => [x0 - k * h * 0.86, y, -11.03] });
+  const tr = ferrySec(1);
+  for (const e of [-1, 1]) {
+    side(e, [4, 7, 1, 8], 0.8, 1.9 + e * 1.3, 0.62);
+    side(e, [2, 9, 5, 3, 6, 1, 7], 0.36, -3.1 + e * 1.2, 1.05);
+    side(e, [6, 0, 3], 0.14, -3.1 + e * 2.7, 0.66);
+    side(e, [1, 8, 8, 2], 0.14, -3.1 + e * 2.7, 0.45);
+    deck([4, 7], 1.1, e * 2.9 - 0.9, 5.2);
+    deck([5, 2, 2], 0.13, e * 2.0 - 0.2, 3.6);
+    deck([9, 0, 4, 4], 0.13, e * 2.0 - 0.2, 3.8);
+    deck([3, 3, 7], 0.13, e * 1.75 - 0.2, -3.2);
+    deck([0, 6, 1], 0.13, e * 1.75 - 0.2, -3.0);
+    stern([8, 1, 5], 0.12, e * 1.9 + 0.3, tr.mid + 1.5, true);
+    // on each engine block: its plate on top by the intake, its number on its outboard face aft
+    deck([7, 4, 0], 0.13, e * 5.25 - 0.3, -2.9, -0.25 + 1.1 + 0.02);
+    deck([5, 5, 1, 8], 0.13, e * 5.25 - 0.3, -2.7, -0.25 + 1.1 + 0.02);
+    L.push({ ns: [9, 1, 6], h: 0.22, ax: [0, 0, -e], up: [0, 1, 0], at: (k) => [e * (5.25 + 1.1 + 0.01), 0.2, -7.75 - e * (k * 0.19 - 0.25)] });
+  }
+  stern([2, 9, 5, 3, 6], 0.22, 0.5, tr.top - 0.5, true);
+  FERRY_DECALS = decalGeo(L);
+  return FERRY_DECALS;
+}
 
 const SL = slots(31); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -2957,44 +3041,6 @@ function starProps() {
   //  slab-sided, bevelled at every corner, a blunt nose curving down with the flight deck's glazing set into it, a raised
   //  after deck, and the engines lying along the flanks as part of the hull. So the hull is that: an eight-sided slab with
   //  a belt line down each side, 24 m long, 7 m wide and 3.4 m deep, its nose a bull nose, its after half a step higher.)
-  const ferrySec = (t) => {
-    const sm = (x) => {
-      x = Math.min(1, Math.max(0, x));
-      return x * x * (3 - 2 * x);
-    };
-    const q = (x, k) => Math.pow(Math.sin(Math.min(1, Math.max(0, x)) * (Math.PI / 2)), k);
-    // (and again: "chunkier .. less of a dart": 22 m long now, 8.6 m wide and 4.4 m deep, her nose blunter)
-    const z = 11 - 22 * t,
-      w = 2.4 + 1.6 * q(t / 0.26, 0.7) + 0.2 * sm((t - 0.45) / 0.3) - 0.25 * sm((t - 0.88) / 0.12),
-      top = 0.7 + 1.7 * q(t / 0.22, 0.7) + 0.45 * sm((t - 0.5) / 0.07) - 0.4 * sm((t - 0.92) / 0.08),
-      bot = -(1.0 + 1.0 * q(t / 0.2, 0.8) - 0.45 * sm((t - 0.75) / 0.25)),
-      tw = Math.max(0.3, w - 1.0),
-      bw = Math.max(0.3, w - 0.9),
-      y1 = top - 0.7 * Math.min(1, top / 2.4),
-      y3 = bot + 0.6 * Math.min(1, -bot / 2),
-      mid = (top + bot) / 2 - 0.1;
-    return {
-      z,
-      w,
-      fw: w,
-      top,
-      bot,
-      mid,
-      y1,
-      pts: [
-        [tw, top],
-        [w, y1],
-        [w + 0.12, mid],
-        [w, y3],
-        [bw, bot],
-        [-bw, bot],
-        [-w, y3],
-        [-w - 0.12, mid],
-        [-w, y1],
-        [-tw, top],
-      ],
-    };
-  };
   const FERRYSEC = Array.from({ length: FERRY_S + 1 }, (_, i) => ferrySec(i / FERRY_S));
   const ferryAt = (t) => ferrySec(Math.min(1, Math.max(0, t)));
   // the strips `ks` of her skin between stations i0 and i1, pushed `out` metres off the hull: smooth along each strip, a hard
@@ -3075,7 +3121,35 @@ function starProps() {
   //  but what is let into her; her detail is in her plating (the surface `hull`: render/SurfaceTex.js) and in courses of
   //  plate swept back from her centreline like chevrons; no colour but greys, a white stripe down her back and her belly,
   //  and the pale light of her drive; her engines against her flanks in a fairing, their machinery open amidships.)
-  const ferryB = (s, g, gear) => {
+  const ferryB = (s, g, gear, far = false) => {
+    if (far) {
+      // HER FAR VERSION (the ships that fly are 500 m to 2 km off, where her pipes, vanes, lamps and slats are smaller than a
+      // pixel and were being drawn all the same, 27,000 triangles a ship): her hull, her stripe, her engines as plain
+      // blocks, her glazing as a dark patch. About 800 triangles. scenery `tick` swaps it in beyond 700 m.
+      const LIGHT = [0.6, 0.61, 0.63],
+        DK = [0.2, 0.205, 0.215],
+        WHITE = [0.86, 0.87, 0.88],
+        pos = [],
+        quad = (A, B, C, D) => pos.push(...A, ...B, ...C, ...A, ...C, ...D);
+      s.surf('hull');
+      s.add(ferrySkin([9, 0, 8, 1, 7], 0, FERRY_S), LIGHT);
+      s.add(ferrySkin([2, 6, 3, 5, 4], 0, FERRY_S, 0, true), DK);
+      s.add(ferrySkin([0, 8], Math.round(0.07 * FERRY_S), Math.round(0.2 * FERRY_S), 0.03), [0.045, 0.045, 0.05]);
+      for (const e of [-1, 1]) s.beam(2.2, 2.2, 13.6, e * 5.25, -0.25, -5.2, LIGHT);
+      for (let i = 0; i < FERRY_S; i += 3) {
+        const a = FERRYSEC[i],
+          b = FERRYSEC[Math.min(FERRY_S, i + 3)];
+        quad([-0.48, a.top + 0.06, a.z], [0.48, a.top + 0.06, a.z], [0.48, b.top + 0.06, b.z], [-0.48, b.top + 0.06, b.z]);
+        quad([-0.48, a.bot - 0.06, a.z], [-0.48, b.bot - 0.06, b.z], [0.48, b.bot - 0.06, b.z], [0.48, a.bot - 0.06, a.z]);
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+      geo.computeVertexNormals();
+      s.surf('paint');
+      s.add(geo, WHITE);
+      s.surf(null);
+      return;
+    }
     const I = (tt) => Math.round(tt * FERRY_S),
       edge = (i, k, lift = 0, inb = 0) => {
         const S = FERRYSEC[i],
@@ -3241,6 +3315,9 @@ function starProps() {
       LET2 = [0.5, 0.51, 0.53],
       LET3 = [0.52, 0.53, 0.55];
     const write = (ns, h, col, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      // (NO LETTERING IS BUILT OF GEOMETRY ANY MORE. The owner had asked for it in the TEXTURING; figures made of boxes and
+      //  rings cost several thousand triangles a ship: "absurd". Her lettering is in her plating's texture: SurfaceTex `hull`.)
+      return;
       const Lg = new Geo();
       Lg.surf('paint');
       // (the owner: "more circles in the lettering, and some curved lines too": each figure keeps at most two straight strokes
@@ -3468,10 +3545,6 @@ function starProps() {
         s.box(0.12, 0.03, 1.4, e * 1.4, yb - 0.036, zc, BLK); // the actuators' slots
         g.ball(0.03, e * 1.3, yb - 0.06, r0.z + 0.25, [1.5, 1.0, 0.35], 1, 1, 1, 4);
       }
-      const Ln = new Geo();
-      Ln.surf('paint');
-      [3, 8, 0, 5].forEach((n, k) => glyph(Ln, n, k * 0.16, 0, 0, 0.2, LET2));
-      s.add(Ln.build(), [1, 1, 1], 1.5, yb - 0.03, r0.z + 0.5, Math.PI / 2, 0, 0);
       if (gear) {
         // the ramp, down: hinged aft, its foot on the deck forward; side stringers, treads, the doorway's light
         const foot = [0, -4.94, r1.z + 7.4],
@@ -3482,9 +3555,11 @@ function starProps() {
           const f = n / 18;
           s.box(2.0, 0.04, 0.07, 0, head[1] + (foot[1] - head[1]) * f + 0.08, head[2] + (foot[2] - head[2]) * f, DK);
         }
-        s.box(2.3, 0.06, Lr, 0, yb + 0.02, zc, BLK); // the open well
-        g.box(2.0, 0.04, 0.1, 0, yb - 0.01, r1.z + 0.5, LAMP);
-        for (const e of [-1, 1]) g.box(0.05, 0.04, 2.4, e * 1.05, yb - 0.01, zc, LAMP);
+        // (THE DARK OPENING the owner asked for: it had been put 2 cm ABOVE her belly's skin, inside her, under the stripe and
+        //  the plating: never seen. It hangs just under all of those now.)
+        s.box(2.3, 0.02, Lr, 0, yb - 0.1, zc, BLK);
+        g.box(2.0, 0.03, 0.08, 0, yb - 0.125, r1.z + 0.4, LAMP);
+        for (const e of [-1, 1]) g.box(0.05, 0.03, 2.4, e * 1.1, yb - 0.125, zc, LAMP);
       }
       for (const e of [-1, 1])
         for (const tt of [0.3, 0.52, 0.74]) {
@@ -3529,7 +3604,8 @@ function starProps() {
     s.surf(null);
   };
   def('shuttle', (s, g) => ferryB(s, g, true), { lod: false, cast: true }); // (parked in the bay: on its gear. Few: no far version)
-  def('shuttlefly', (s, g) => ferryB(s, g, false), { lod: false }); // (the same boat in flight, its gear up: the traffic pattern)
+  def('shuttlefly', (s, g) => ferryB(s, g, false), { lod: false });
+  def('shuttlefar', (s, g) => ferryB(s, g, false, true), { lod: false }); // (the same boat in flight, its gear up: the traffic pattern)
   // (THE COMET'S NUCLEUS only: two lobes of dark, dirty ice joined at a neck. Its coma and its two tails are gas, a volume drawn
   //  by props/comet.js; the two glowing cones this used to trail were "just a glowing cone", the owner's words.)
   def('comet', (s) => {
@@ -4095,11 +4171,20 @@ export class StarfallScenery extends SceneryBase {
   // THE PLASMA SPOUTS beside the Sunfields' jumps (r13, GPU2 STARFALL-H8): each emitter (kit `x_spout`, put down by Extras.js,
   // which keeps where each column tops out) throws its stream as a soft volume of violet plasma, the engines' exhaust shader
   // (render/Plume.js): no edge, a hot core, standing shocks over the throat, a frayed flickering top. All of them one draw.
+  // (every hovering stand is under a field too: see props/standfield.js, `standDome`)
+  _stand(prop, x, y, z, ry) {
+    super._stand(prop, x, y, z, ry);
+    if (prop === 'saucer')
+      (this._domes || (this._domes = [])).push(
+        new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, ry, 0)), new Vector3(1, 1, 1)),
+      );
+  }
   afterScatter() {
-    if (this._fields && this._fields.length) {
+    if ((this._fields && this._fields.length) || (this._domes && this._domes.length)) {
       const uT = { value: 0 };
       this.timeUniforms.push(uT);
-      this.group.add(standField(this._fields, uT));
+      if (this._fields && this._fields.length) this.group.add(standField(this._fields, uT));
+      if (this._domes && this._domes.length) this.group.add(standDome(this._domes, uT));
     }
     const sp = this._xSpouts || [];
     if (!sp.length) return;
@@ -4334,6 +4419,23 @@ export class StarfallScenery extends SceneryBase {
         const f = this.frame(u),
           x = f.p.x + f.r.x * side * (f.hw + 10),
           z = f.p.z + f.r.z * side * (f.hw + 10);
+        if (u > 100) {
+          // THE LAST PLACE IN EACH ROW IS A PARKING STAND, not a gallery (the owner: "just make some room for them next to the
+          // stands"): a freighter on her tall gear, ramp down, lying along the road where every driver passes her, in the
+          // room a gallery took (46 m by 21: she is 27 by 14).
+          const px = f.p.x + f.r.x * side * (f.hw + 19),
+            pz = f.p.z + f.r.z * side * (f.hw + 19),
+            yaw = Math.atan2(f.t.x, f.t.z);
+          sc.add('shuttle', px, deckY + 5.5, pz, yaw, 1.1);
+          const marks = new Mesh(ferryDecals(), decalMaterial());
+          marks.position.set(px, deckY + 5.5, pz);
+          marks.rotation.y = yaw;
+          marks.scale.setScalar(1.1);
+          marks.renderOrder = 2;
+          this.group.add(marks);
+          this._claimBall(px, deckY + 4, pz, 14);
+          continue;
+        }
         const ry = Math.atan2(-f.r.x * side, -f.r.z * side);
         this._stand('gallery', x, deckY, z, ry);
         (this._fields || (this._fields = [])).push(
@@ -4361,7 +4463,11 @@ export class StarfallScenery extends SceneryBase {
     const portalAt = this._portals;
     let parked = 0;
     for (const side of [-1, 1])
-      for (let i = 0; i < 18 && parked < 4; i++) {
+      // (NO SHIPS ARE PARKED HERE ANY MORE. The owner: "ships parked behind the stands are pointless, no one can even see them
+      //  there, and they are rotated clipping into the wall". These four stood 30-55 m off the road, behind the galleries,
+      //  seen from nowhere on the road; and the freighter is bigger than the ferry this room was measured for. The parked
+      //  prop (`shuttle`: tall gear, ramp down) is kept for a place a driver can see: none has been chosen yet.)
+      for (let i = 0; i < 18 && parked < 0; i++) {
         if (spent(SL[1])) yield;
         const u = 14 + i * 6,
           f = this.frame(u),
@@ -4373,7 +4479,16 @@ export class StarfallScenery extends SceneryBase {
           if (portalAt.some((q) => Math.abs((x - q.x) * Z.x + (z - q.z) * Z.z) < 17)) continue;
           if (!this._roomFree(x, deckY + 4, z, 12.5, 1)) continue;
           if (this.occ.roadOver(x, z, 14, deckY + 14)) continue;
-          sc.add('shuttle', x, deckY + 5.5, z, yaw, 1.1); // (on its gear, its pads 3.2 m under its origin at full size, 3.5 at its size here)
+          sc.add('shuttle', x, deckY + 5.5, z, yaw, 1.1); // (pads 5 m under her origin at full size)
+          {
+            const marks = new Mesh(ferryDecals(), decalMaterial());
+            marks.position.set(x, deckY + 5.5, z);
+            marks.rotation.y = yaw;
+            marks.scale.setScalar(1.1);
+            marks.renderOrder = 2;
+            this.group.add(marks);
+          }
+          // (on its gear, its pads 3.2 m under its origin at full size, 3.5 at its size here)
           this._claimBall(x, deckY + 4, z, 12.5);
           parked++;
           break;
@@ -5178,6 +5293,14 @@ export class StarfallScenery extends SceneryBase {
         o.position.set(cx + Math.cos(a) * R, y + Math.sin(a) * R * tilt, cz + Math.sin(a) * R * 0.8);
         o.rotation.set(0, -a + (sp > 0 ? 0 : Math.PI), Math.sin(t * 0.7 + ph) * 0.3);
       });
+      const marks = new Mesh(ferryDecals(), decalMaterial());
+      marks.renderOrder = 2;
+      g.add(marks);
+      const near = g.children.slice(),
+        farM = new Mesh(this.props.shuttlefar.solid, this.propMat);
+      farM.visible = false;
+      farM.castShadow = false;
+      g.add(farM);
       // (her drive's light in flight: a flat ribbon from the slot in her stern, and a short one off each wing's seam)
       // (her light in flight: a jet of PLASMA out of each engine's well (props/plasma.js: a beam, not exhaust), and a flat
       //  ribbon from the slot in her transom)
@@ -5185,18 +5308,18 @@ export class StarfallScenery extends SceneryBase {
       g.add(
         plasmaJets(
           [
-            { p: new Vector3(5.25, -0.25, -11.2), d: new Vector3(0, 0, -1), r: 1.0, len: 26 },
-            { p: new Vector3(-5.25, -0.25, -11.2), d: new Vector3(0, 0, -1), r: 1.0, len: 26 },
+            { p: new Vector3(5.25, -0.25, -11.75), d: new Vector3(0, 0, -1), r: 1.1, len: 26 },
+            { p: new Vector3(-5.25, -0.25, -11.75), d: new Vector3(0, 0, -1), r: 1.1, len: 26 },
           ],
           this._ferryTime,
         ),
       );
-      g.add(
-        plumes(
-          [{ p: new Vector3(0, -0.05, -11.3), d: new Vector3(0, 0, -1), r: 1.9, r2: 0.14, len: 9, x: new Vector3(1, 0, 0), tint: [0.45, 0.85, 1.3] }],
-          this._ferryTime,
-        ),
+      const ribbon = plumes(
+        [{ p: new Vector3(0, -0.05, -11.3), d: new Vector3(0, 0, -1), r: 1.9, r2: 0.14, len: 9, x: new Vector3(1, 0, 0), tint: [0.45, 0.85, 1.3] }],
+        this._ferryTime,
       );
+      g.add(ribbon);
+      (this._ferries || (this._ferries = [])).push({ g, near, farM, ribbon, far: false });
       // (her lights that blink, each very slowly: an anti-collision beacon on her back and one under her belly, out of step;
       //  a red one at her nose; the power bays' blue, breathing)
       g.add(
@@ -5247,26 +5370,30 @@ export class StarfallScenery extends SceneryBase {
       g.scale.setScalar(0.55); // (the height of a person in a hardsuit: see astroB)
     }
     if (spent()) yield;
-    for (let i = 0; i < 2; i++) {
+    // ONE COMET, AND ROUND THE EDGE. (The owner: "comets fly in a direction that does not put their tail behind their
+    // momentum, and they look silly .. they need to rotate so the tail is trailing behind their motion .. I'd prefer if only 1
+    // comet can appear at a time and at the edges of the map, not cut through the center". There were two, crossing over the
+    // middle, their tails pointing away from the sun whatever way they flew. Now there is one: it crosses along one edge of
+    // the circuit, well outside it, nose first with its tails streaming behind; the next pass is along the opposite edge,
+    // the other way.)
+    {
       if (spent(SL[23])) yield;
-      const span = 14000,
-        sp = 260 + i * 90,
-        ph = i * 5000,
-        dir = new Vector3(0.8, -0.16 - i * 0.1, i ? -0.58 : 0.58).normalize();
-      // (the comet's frame: +Z at the sun, so its tails stream dead away from it; the dust tail curves off the way it has come
-      //  from, which is told to its shader in that frame. Set every frame: the sun moves with the time of day.)
-      const tail = cometTail(this._cometTime || (this._cometTime = { value: 0 })),
-        lag = tail.material.uniforms.uLag.value,
+      const span = 15000,
+        sp = 270,
+        dir = new Vector3(0.82, -0.12, 0.56).normalize(),
+        perp = new Vector3(-dir.z, 0, dir.x).normalize(),
+        E = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 1500,
+        tail = cometTail(this._cometTime || (this._cometTime = { value: 0 })),
         at = new Vector3(),
-        qi = new Quaternion();
+        way = new Vector3();
+      tail.material.uniforms.uLag.value.set(0.8, 0.6, 0);
       const g = this._mover('comet', (o, t) => {
-        const d = ((t * sp + ph) % span) - span / 2;
-        o.position.set(cx + dir.x * d, cy + 900 + i * 500 + dir.y * d, cz + dir.z * d - 1500 + i * 3000);
-        o.lookAt(at.copy(o.position).add(this.sunDir));
-        lag.copy(dir).negate().applyQuaternion(qi.copy(o.quaternion).invert());
-        lag.z = 0;
-        if (lag.lengthSq() < 1e-4) lag.set(1, 0, 0);
-        lag.normalize();
+        const pass = Math.floor((t * sp) / span),
+          d = ((t * sp) % span) - span / 2,
+          sgn = pass % 2 ? -1 : 1;
+        way.copy(dir).multiplyScalar(sgn);
+        o.position.set(cx + perp.x * E * sgn + way.x * d, b.maxY + 700 + way.y * d, cz + perp.z * E * sgn + way.z * d);
+        o.lookAt(at.copy(o.position).add(way)); // (+Z the way it flies: its tails, along -Z, trail)
       });
       g.add(tail);
       g.scale.setScalar(2.5);
@@ -5275,6 +5402,18 @@ export class StarfallScenery extends SceneryBase {
   }
 
   tick(dt, time, camera) {
+    // (the freighters: beyond 700 m each is her far version, 800 triangles for 28,000, and neither her lamps' geometry nor the
+    //  ribbon from her transom is drawn: three draws a ship for five)
+    if (this._ferries)
+      for (const f of this._ferries) {
+        const far = camera.position.distanceToSquared(f.g.position) > 700 * 700;
+        if (far !== f.far) {
+          f.far = far;
+          for (const m of f.near) m.visible = !far;
+          f.farM.visible = far;
+          f.ribbon.visible = !far;
+        }
+      }
     if (!this.sparks) return;
     this._weldT = (this._weldT || 0) - dt;
     if (this._weldT <= 0 && this.welds.length) {

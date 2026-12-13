@@ -11,7 +11,7 @@
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, InstancedMesh, ShaderMaterial } from 'three';
 
 // the vault, as in the prop: semi-axes A (along z) and B (up), centred at (Y0, Z0); HALF its length along x
-export const FIELD = { A: 20.6, B: 14.6, Y0: 0.4, Z0: -18.4, HALF: 22.2 };
+export const FIELD = { A: 20.6, B: 14.6, Y0: 0.4, Z0: -18.4, HALF: 22.62 }; // (the end fans stand just outside the stand's stepped sides: at 22.2 they lay in the faces of those, and the two fought for the same pixels)
 
 function shell() {
   const { A, B, Y0, Z0, HALF } = FIELD,
@@ -61,7 +61,7 @@ function shell() {
   return g;
 }
 
-export function standField(list, uTime) {
+function field(geo, list, uTime) {
   const mat = new ShaderMaterial({
     uniforms: { uTime },
     side: DoubleSide,
@@ -110,11 +110,58 @@ export function standField(list, uTime) {
       }
     `,
   });
-  const m = new InstancedMesh(shell(), mat, list.length);
+  const m = new InstancedMesh(geo, mat, list.length);
   list.forEach((M, i) => m.setMatrixAt(i, M));
   m.instanceMatrix.needsUpdate = true;
   m.name = 'standfield';
   m.frustumCulled = false;
   m.renderOrder = 3;
   return m;
+}
+
+/** The vault over a `gallery` (the stands at the start). */
+export function standField(list, uTime) {
+  return field(shell(), list, uTime);
+}
+
+// THE DOME OVER A HOVERING STAND (the prop `saucer`: the owner, after the galleries got their field: "I see random stands in
+// the map in other spots that you did not match"). Those stand on a disc open to space all round, so their field is a dome
+// over the whole deck, rim to rim, high enough to clear the canopy: the same light, honeycomb and pulse.
+function dome(R, H, Y0) {
+  const S = 10,
+    T = 40,
+    pos = [],
+    nor = [],
+    uv = [],
+    idx = [];
+  for (let j = 0; j <= S; j++) {
+    const f = (j / S) * (Math.PI / 2),
+      c = Math.cos(f),
+      s = Math.sin(f);
+    for (let i = 0; i <= T; i++) {
+      const a = (i / T) * Math.PI * 2,
+        nx = (c * Math.cos(a)) / R,
+        ny = s / H,
+        nz = (c * Math.sin(a)) / R,
+        nl = Math.hypot(nx, ny, nz);
+      pos.push(R * c * Math.cos(a), Y0 + H * s, R * c * Math.sin(a));
+      nor.push(nx / nl, ny / nl, nz / nl);
+      uv.push((i / T) * Math.PI * 2 * R * (0.35 + 0.65 * c), f * (R + H) * 0.5);
+    }
+  }
+  for (let j = 0; j < S; j++)
+    for (let i = 0; i < T; i++) {
+      const a = j * (T + 1) + i,
+        b = a + T + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+export function standDome(list, uTime, R = 18.9, H = 12.5, Y0 = -0.4) {
+  return field(dome(R, H, Y0), list, uTime);
 }

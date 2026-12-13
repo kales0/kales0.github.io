@@ -2523,3 +2523,57 @@ TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ign
 - Published: `1797179706-b554` (over `1797179331-78c4`). check quick starfall clear; lap-test starfall boost PASS.
 
 - SCOPE (the owner, 13 December): "that was rules for this ship, stop mistaking things as a project rule". What he says about one model, circuit or effect applies to that one. Only what he states as general (the standing preferences at the top of these notes) is general.
+
+- THE FREIGHTER'S COST (the owner: "do all the ship performance fixes, and feel bad for making 3d text, absurd"). Measured on
+  his card at Starfall's start line, High: before any ship work 3.30-3.41 ms; with the finished ship 3.60 ms, 3.35 M
+  triangles, 686 calls. THE LETTERING BUILT OF BOXES AND RINGS WAS 16,000 OF HER 27,000 TRIANGLES: he had asked for lettering
+  in the TEXTURE. Never build lettering, markings or panel detail out of geometry: it goes in the surface texture.
+  DONE: (1) no geometry lettering (`write` returns at once; her figures are in SurfaceTex `hull`, now with rings and arcs);
+  the prop is 10,988 triangles. (2) a far version, prop `shuttlefar`, 696 triangles, swapped in beyond 700 m by scenery
+  `tick` (`this._ferries`); at the start line 8 of the 9 flying ones are far. (3) far off, her glow mesh and the ribbon from
+  her transom are not drawn (three draws a ship for five). (4) the plasma takes 10 or 16 samples a ray far off for 28.
+  NOW: 3.56 ms, 3.10 M triangles, 678 calls. The triangles are back where they were; the frame time is NOT (about 5 % over
+  the circuit before the ship; the measure wanders by 0.1 ms). What is left is most likely the nine ships' plasma and their
+  other see-through draws: not separated out yet. NOT DONE: sharing the plasma, ribbon and lamps of all nine ships in one
+  draw each (they ride on moving groups: it needs their matrices written every frame); the parked ships have no far version.
+- PLASMA, drawn in front: the jet was drawn on its box's back faces, so the engine's own vanes and sleeve hid it from astern
+  ("it feels like it is being drawn behind the engine"). It is drawn on the box's FRONT faces now, starts at the well's
+  mouth, and has a small bloom there; nothing of it may reach the box's walls (an earlier try showed the box as a square of
+  light).
+- Published: `1797180426-34f8` (over `1797179706-b554`). check quick starfall clear; lap-test starfall boost PASS.
+
+- DECALS (world/props/decals.js, new; the owner: "do make it support it, stop cutting corners"). `figureSheet()` is a sheet of
+  the fleet's ten figures (made by arithmetic, no canvas); `decalGeo(list)` makes one mesh of flat patches, two triangles a
+  figure, each placed exactly (`at`, `ax`, `up`); `decalMaterial()` is unlit and DARKENS what is under it by a third (or
+  lightens it, `pale`), so a marking is always a shade off its plate. The freighter's markings (`ferryDecals()` at the top
+  of scenery/Starfall.js; `ferrySec` was moved to module level for it): hull number on each side and on the deck, the line's
+  name along each side and across the transom, instruction plates by the docking rings, intakes, transom bays and on each
+  engine: 98 figures, 196 triangles, one draw; on the flying ships when near, and on each parked one.
+  A PROJECT EXPECTATION, stated by the owner as general: "I expect decals and textures to be used to keep our models'
+  performance good, if you have been using geometry when a decal would have looked the same if not better, you better fix
+  that when we do our next passes". PINNED BY HIM for a later session: sweep every model for geometry that a decal or the
+  texture would do as well (lettering, signs, panel lines, slats, small lamps, markings), and move it. His idea, not done:
+  give FAR versions a few large decals (the hull number) as cheap detail; it costs one more draw a far ship.
+- STARFALL'S COMET: the owner: "comets fly in a direction that does not put their tail behind their momentum, and they look
+  silly .. the tail trailing behind their motion .. only 1 comet at a time and at the edges of the map, not cut through the
+  center". One comet now, flying nose first (its frame's +Z is its way) along one edge of the circuit, 1500 m outside its
+  bounds; the next pass is along the opposite edge the other way. (props/comet.js's header still says the tails point away
+  from the sun: they trail.)
+- Published: `1797180855-53be` (over `1797180426-34f8`). check quick starfall clear; lap-test starfall boost PASS.
+
+- STARFALL, LAST THINGS OF 13 DECEMBER. (a) THE HOVERING STANDS (prop `saucer`, four of them) had no field: "random stands in
+  the map in other spots that you did not match". Each is under a dome of the same field now (`standDome` in
+  props/standfield.js; Starfall overrides `_stand` to collect them). (b) Z-fighting at a gallery's end: the field's end fans
+  lay in the faces of the stand's stepped sides: moved out (HALF 22.62). (c) THE PARKED SHIPS ARE GONE from behind the stands:
+  "pointless, no one can even see them there, and they are rotated clipping into the wall" (the loop is still there with its
+  limit at 0). The parked prop `shuttle` (tall gear, ramp down) is placed NOWHERE now: the owner has to say where a driver
+  should see one, or the next session picks a spot beside the road and shows him. (d) THE RAMP'S DARK OPENING was missing
+  ("the ship ramp is missing the dark opening I said I wanted"): the black panel had been put above the belly's skin; it
+  hangs under the stripe and plating now. NOT SEEN by the coordinator (no parked ship to look at).
+- Published: `1797181106-2788` (over `1797180855-53be`). check quick starfall clear; lap-test starfall boost PASS (before the last two small changes).
+
+- PARKED SHIPS, WHERE THEY ARE NOW (the owner: "just make some room for them next to the stands"): the last place in each row
+  of galleries (u > 100: s 224, both sides) is a parking stand in place of a gallery: one freighter each side on her tall
+  gear with her ramp down, lying along the road 19 m outside its edge, her decals on her. Seen from the road (dark there: she
+  is on the unlit side). The ramp's dark opening was not seen from below by the coordinator.
+- Published: `1797181309-7a08` (over `1797181106-2788`). check quick starfall clear; lap-test starfall boost PASS.

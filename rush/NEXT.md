@@ -621,3 +621,11 @@ LATEST PUBLISHED (supersedes the lines above): `1797178427-a4ca` (Starfall's fer
 LATEST PUBLISHED (supersedes the lines above): `1797179331-78c4` (the Starfall freighter with engine blocks, lights, gear doors, ramp; parked on tall gear). The owner is still judging it: read the end of HANDOFF.md, his rules for ships above all.
 
 LATEST PUBLISHED (supersedes the lines above): `1797179706-b554` (freighter: fins gone, plasma jets). Read the end of HANDOFF.md first: `s.box` stands on its y; the owner's rules for ships.
+
+LATEST PUBLISHED (supersedes the lines above): `1797180426-34f8` (freighter lighter: texture lettering only, far version, plasma in front). Open: Starfall still about 5 % over its frame time before the ship; the distance flicker.
+
+LATEST PUBLISHED (supersedes the lines above): `1797180855-53be` (decal support and the freighter's markings as decals; one comet at the map's edge, tail trailing). PINNED by the owner for a later session: the sweep of every model for geometry a decal or texture should replace. Still open: Starfall about 5 % over its old frame time; the distance flicker.
+
+LATEST PUBLISHED (supersedes the lines above): `1797181106-2788` (field domes on the hovering stands; parked ships removed from behind the stands; the ramp's dark opening). Open: where to park a ship in sight of the road; Starfall's frame time; the distance flicker; the decal sweep the owner pinned.
+
+LATEST PUBLISHED (supersedes the lines above): `1797181309-7a08` (a freighter parked at the end of each row of stands). Open: Starfall's frame time; the distance flicker; the decal sweep the owner pinned.

@@ -9,6 +9,9 @@ build commands and the list of headless test tools.
 - In the prop kit `s.box(w, h, d, x, y, z)` and `s.cyl(...)` STAND ON `y` (their foot). They are not centred on it;
   `s.beam` is the centred box. An upright part written as if centred sits half its height too high and sticks out of
   whatever it belongs to. When anything "sticks up", check this first.
+- Lettering, markings and panel detail are never built of geometry. Tiling detail goes in the surface texture
+  (render/SurfaceTex.js); anything that must be at an exact spot is a DECAL (world/props/decals.js). The owner expects
+  decals and textures to be used wherever they look as good as geometry.
 - The kit's glow (`g.`) is OPAQUE. Never use it for something meant to be seen through.
 - In a shader never `pow(x, 2.0)` a value that can be negative: on the owner's card it draws black.
 - What the owner asked of ONE model is not a rule for the project. His notes on Starfall's freighter (no fins, no wings,

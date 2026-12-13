@@ -190,7 +190,11 @@ const MAKE = {
               return Math.hypot(px - dx * h, py - dy * h);
             };
           let dd = seg(0.36, 0.06, 0.36, 0.94);
-          const nb = 1 + Math.floor(hash(n, row, 67) * 3);
+          // (rings and arcs: "more circles in the lettering, and some curved lines too")
+          const rk = hash(n, row, 76),
+            rd = Math.hypot(x - 0.4, y - (rk > 0.5 ? 0.7 : 0.34));
+          if (rk > 0.25) dd = Math.min(dd, Math.abs(rd - 0.2) + (rk > 0.7 && x < 0.4 ? 1 : 0));
+          const nb = 1 + Math.floor(hash(n, row, 67) * 2);
           for (let b = 0; b < nb; b++) {
             const yy = 0.2 + hash(n * 7 + b, row, 68) * 0.6,
               sl = (hash(n * 3 + b, row, 69) - 0.5) * 0.3;
@@ -206,7 +210,7 @@ const MAKE = {
       streak = ss(0.62, 0.9, vn(u, v, 96, 6, 74)) * ss(0.45, 0.7, blot),
       grime = Math.exp(-d * 400) * 0.12 + (blot > 0.62 ? (blot - 0.62) * 0.7 : 0);
     return [
-      0.5 + tone + (brush - 0.5) * 0.07 - groove * 0.3 - grime * 0.3 - streak * 0.12 - vent * 0.42 + frame * 0.1 + cover * 0.1 + rivet * 0.12 - ink * 0.2,
+      0.5 + tone + (brush - 0.5) * 0.07 - groove * 0.3 - grime * 0.3 - streak * 0.12 - vent * 0.42 + frame * 0.1 + cover * 0.1 + rivet * 0.12 - ink * 0.26,
       0.5 + (pid - 0.5) * 0.3 + grime * 0.4 + vent * 0.3 - lip * 0.2,
       0.5 - groove * 0.3 - vent * 0.3 + frame * 0.2 + rivet * 0.3 + cover * 0.12,
       cl(lip * (0.35 + 0.65 * ss(0.4, 0.7, fbm(u, v, 40, 2, 75))) + rivet * 0.6 + frame * 0.4),
