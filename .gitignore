@@ -1,0 +1,5 @@
+# rush (Solstice Rush)
+/rush/node_modules/
+/rush/dist/
+# helper builds made while agents work (throwaway)
+/rush/agents/builds/

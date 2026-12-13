@@ -1,0 +1,28 @@
+{
+  "name": "solstice-rush",
+  "version": "1.0.0",
+  "description": "Solstice Rush: a 3D stunt racer in one self-contained HTML file",
+  "main": "index.js",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node tools/check.mjs quick",
+    "test": "node tools/check.mjs quick",
+    "format": "prettier --write \"src/**/*.js\" \"tools/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"tools/**/*.mjs\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.170.0"
+  },
+  "type": "module",
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
+    "playwright": "^1.65.2",
+    "prettier": "^3.10.2",
+    "puppeteer-core": "^26.0.0"
+  }
+}

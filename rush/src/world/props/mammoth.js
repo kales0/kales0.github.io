@@ -1,0 +1,257 @@
+// THE MAMMOTHS OF MIRROR LAKE (the kit prop `x_mammoth`, world/kits/frostbite.js): the four that cross the road on the lake as
+// the race goes by (six times this size, 3.8 for the young one; moved by Extras.js as a whole, turning to face the way it walks:
+// no `anim` reaches a mover, so nothing in here is chosen by its position).
+//
+// The fault (driver's-seat review, round 11): from the car they "read as balls on posts". What it replaced: three balls on six
+// posts, two flat boards for ears, five four-sided cones on the back. A helper's first rebuild hung cones for hair, which "read
+// as SPIKES"; its second (the `drape` below) never loaded: one call gave the drape a seed that was not a whole number, the
+// colour it picked was `undefined`, and building it threw "Cannot read properties of undefined (reading '0')".
+//
+// What it is now: a high-shouldered beast. The barrel of the body, the hump over the shoulders and the lower haunch; a skirt of
+// long hair hanging from the flanks in locks, longer under the belly than at chest and rump, and a shorter cape over the hump,
+// so the outline is shag and not a ball and the legs are seen only below the knee; six legs, each a thigh in its own hair, a
+// shin and a broad foot with toenails; a domed skull with the brow over small dark eyes, small ears laid back, hair down the
+// cheeks; the trunk hanging in a curl, ringed, its tip turned up and closed; two great tusks of ice curving out, down and up
+// again, lit from inside; ice grown out of the hump in six-sided crystals with a light at their root; the tail and its tuft.
+// Hair dark brown, its ends rimed; the locks smooth `paint` (their strands are in the colours: the `thatch` grain laid bands across
+// them like tiles), the body under them `thatch`, hide `plaster` (creased, stained), the ice the kit's own.
+// Radius about 1.3, head at +Z, feet on y = 0. `far`: the same numbers without nails, eyes and tuft, a little coarser round.
+import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Vector3 } from 'three';
+import { Geo } from '../Geo.js';
+import { tubeGeo } from '../ShowTools.js';
+
+const FUR = 0x4a3a30,
+  FUR2 = 0x6e5644,
+  FUR3 = 0x352a24,
+  HIDE = 0x2e2622,
+  NAIL = 0xb8b0a0,
+  ICE = [0.7, 2.6, 3.1],
+  // (colours given as numbers here are LINEAR, as the GPU takes them; a hex colour is sRGB and is turned linear by three.js: a
+  //  first version wrote the hair as 0.37 and the like, and the beast came out pale lilac where its hide was dark)
+  HAIR = [
+    [0.06, 0.04, 0.028],
+    [0.1, 0.065, 0.042],
+    [0.04, 0.027, 0.019],
+    [0.08, 0.052, 0.034],
+    [0.14, 0.09, 0.055],
+  ];
+
+// A DRAPE OF HAIR: a band round (cx, cz) from y0 (radii rx0, rz0: inside the body) out to radii rx1, rz1 a fifth of the way down
+// and on down to its hem `len` below y0 (each column `jag` longer or shorter, longer at the sides than at the ends), flaring a
+// tenth wider as it goes. Each column is a lock: one shade of the hair, a little nearer or further out than the next (so the
+// fall is uneven, not a lampshade), its point paler. Both sides drawn (from under the hem it is hair, not nothing), each side
+// its own triangles. Shaded smooth ACROSS the locks (the normal is the way the hair faces there, not the facet's), so it reads
+// as a mass of hair; a first version shaded every facet flat and read as a pleated cloth.
+function drape(cx, cz, y0, rx0, rz0, rx1, rz1, len, jag, n, seed, crown = 0) {
+  const sd = Math.abs(Math.round(seed)),
+    pos = [],
+    nor = [],
+    col = [],
+    rnd = (i) => {
+      const v = Math.sin((i % n) * 12.9898 + sd * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    T = [0, 0.1, 0.2, 0.32, 0.45, 0.58, 0.72, 0.86, 1],
+    at = (i, t) => {
+      const a = (i / n) * 6.283,
+        // (the hem: "a little regular" (GPU review, round 12), every column its own length made an even saw-tooth. Now the
+        //  locks hang in clumps of two that share most of their length, the hem rises and falls in long waves round the body,
+        //  and one lock in five or six hangs well below the rest)
+        m = i % n,
+        L =
+          len * (0.75 + 0.35 * Math.abs(Math.sin(a))) * (1 + 0.13 * Math.sin(3 * a + sd) + 0.08 * Math.sin(7 * a + sd * 1.7)) +
+          jag * (rnd(Math.floor(m / 2) + 61) * 0.55 + rnd(m) * 0.3 + (rnd(m + 47) > 0.82 ? 0.75 : 0)),
+        s0 = t < 0.2 ? Math.sin((t / 0.2) * 1.5708) : 1,
+        // (`crown`: how far the top fifth drops, curving over like the back it lies on; 0: a fifth of a step, as off a flank)
+        c0 = t < 0.2 ? 1 - Math.cos((t / 0.2) * 1.5708) : 1,
+        // (round 13, FROST2-H10: "long flat faceted panels (a shingled skirt of planes), not hair". Every edge between two locks
+        //  now stands in or out of the next (the fall is fluted, as hair hangs in hanks), and its normal leans the way the flute
+        //  turns, so each hank is lit on one side and shaded on the other down its length; and each lock ends in a point)
+        fz = Math.round(i) % 2 ? 1 : -1,
+        fl = (1 + Math.max(0, t - 0.2) * 0.12) * (1 + (rnd(i + 17) - 0.5) * 0.09 * Math.min(1, t * 3)) * (1 + fz * 0.045 * Math.min(1, t * 4)),
+        rx = (rx0 + (rx1 - rx0) * s0) * fl,
+        rz = (rz0 + (rz1 - rz0) * s0) * fl,
+        y = crown ? y0 - crown * c0 - Math.max(0, t - 0.2) * 1.1 * L : y0 - (t < 0.2 ? t * 0.6 : 0.12 + (t - 0.2) * 1.1) * L,
+        // (the way it faces: out from the middle, tipped up where it comes off the body and a little down at the hem)
+        lean = fz * 0.45 * Math.min(1, t * 4),
+        nx = Math.sin(a) / rx + (Math.cos(a) * lean) / rx,
+        nz = Math.cos(a) / rz - (Math.sin(a) * lean) / rz,
+        ny = t < 0.2 ? (1 - t / 0.2) * (crown ? 3 : 0.9) * Math.hypot(nx, nz) : -0.08 * Math.hypot(nx, nz),
+        nl = Math.hypot(nx, ny, nz);
+      return [
+        [cx + Math.sin(a) * rx, y, cz + Math.cos(a) * rz],
+        [nx / nl, ny / nl, nz / nl],
+      ];
+    };
+  for (let i = 0; i < n; i++) {
+    const c = HAIR[Math.floor(rnd(i + 3) * 5)],
+      // (strands: within a lock the hair is a little lighter on one side than the other)
+      k2 = 0.9 + rnd(i + 5) * 0.2;
+    for (let r = 0; r < T.length - 1; r++) {
+      const [A, nA] = at(i, T[r]),
+        [B, nB] = at(i + 1, T[r]),
+        [C, nC] = at(i, T[r + 1]),
+        [D, nD] = at(i + 1, T[r + 1]),
+        // (darker at the root, in the shadow of the hair over it; the ends lighter and rimed with frost)
+        rime = (tt) => Math.max(0, tt - 0.7) * 0.6,
+        tone = (tt) => c.map((v, j) => v * (0.72 + tt * 0.42) * (1 - rime(tt)) + [0.5, 0.55, 0.62][j] * rime(tt)),
+        cA = tone(T[r]),
+        cC = tone(T[r + 1]),
+        cB = cA.map((v) => v * k2),
+        cD = cC.map((v) => v * k2);
+      // (outward: A C B, B C D; inward: the same turned over, its normals turned in)
+      for (const [P, N, q, s] of [
+        [A, nA, cA, 1],
+        [C, nC, cC, 1],
+        [B, nB, cB, 1],
+        [B, nB, cB, 1],
+        [C, nC, cC, 1],
+        [D, nD, cD, 1],
+        [A, nA, cA, -1],
+        [B, nB, cB, -1],
+        [C, nC, cC, -1],
+        [B, nB, cB, -1],
+        [D, nD, cD, -1],
+        [C, nC, cC, -1],
+      ]) {
+        pos.push(...P);
+        nor.push(N[0] * s, N[1] * s, N[2] * s);
+        col.push(...(s > 0 ? q : q.map((v) => v * 0.7))); // (the inside of the hair, in its own shadow)
+      }
+    }
+    // the point of the lock, below its hem, between its two edges (outward C E D, inward C D E)
+    {
+      const [C, nC] = at(i, 1),
+        [D, nD] = at(i + 1, 1),
+        [E] = at(i + 0.5, 1.13 + rnd(i + 29) * 0.12),
+        nE = [(nC[0] + nD[0]) / 2, (nC[1] + nD[1]) / 2, (nC[2] + nD[2]) / 2],
+        tip = c.map((v, j) => v * 0.9 * 0.7 + [0.5, 0.55, 0.62][j] * 0.25);
+      for (const [P, N, s] of [
+        [C, nC, 1],
+        [E, nE, 1],
+        [D, nD, 1],
+        [C, nC, -1],
+        [D, nD, -1],
+        [E, nE, -1],
+      ]) {
+        pos.push(...P);
+        nor.push(N[0] * s, N[1] * s, N[2] * s);
+        col.push(...(s > 0 ? tip : tip.map((v) => v * 0.7)));
+      }
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  geo.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  return geo;
+}
+
+export function mammoth(s, g, far = false) {
+  const V = (x, y, z) => new Vector3(x, y, z),
+    R = (n) => (far ? Math.max(6, Math.round(n * 0.75)) : n); // (round a section: 12 to 9, 8 to 6, never fewer than six)
+  // THE HAIR AND THE BODY UNDER IT
+  s.surf('thatch');
+  s.ball(1, 0, 1.3, -0.05, FUR, 0.72, 0.66, 1.05, R(12), FUR2); // (barrel)
+  s.ball(0.62, 0, 1.78, 0.32, FUR2, 0.95, 0.72, 1.0, R(10), FUR); // (hump over the shoulders)
+  s.ball(0.58, 0, 1.42, -0.72, FUR, 1.05, 0.9, 0.85, R(9), FUR3); // (haunch)
+  // the skirt: from inside the barrel out over its widest and down, the hem cut into locks
+  s.surf('paint');
+  s.add(drape(0, -0.05, 1.42, 0.66, 0.98, 0.78, 1.13, 0.46, 0.4, far ? 40 : 60, 3), [1, 1, 1]);
+  // a cape over the hump and shoulders, from the crown of the back down over the top of the skirt, so the hair is layered and
+  // not one fringe, and the back is hair and not a plateau (the ice comes up through it)
+  s.add(drape(0, 0.28, 2.3, 0.04, 0.05, 0.66, 0.76, 0.5, 0.18, far ? 24 : 36, 7, 0.36), [1, 1, 1]);
+  // THE LEGS: thigh in its hair, shin, broad foot, toenails
+  for (const k of [-1, 1])
+    for (const [j, z] of [-0.78, -0.12, 0.55].entries()) {
+      const x = k * 0.45;
+      s.surf('thatch');
+      s.cyl(0.2, 0.25, 0.62, x, 0.5, z, FUR, R(8));
+      s.cyl(0.17, 0.2, 0.5, x, 0.1, z, FUR3, R(8)); // (the shin, in its own shorter hair)
+      // the hair of the leg, from under the skirt down over the knee to the ankle, so the leg is a column of hair and not a post
+      s.surf('paint');
+      s.add(drape(x, z, 0.98, 0.17, 0.17, 0.27, 0.27, 0.74, 0.1, far ? 9 : 14, 5 + j * 3 + (k > 0 ? 1 : 0)), [1, 1, 1]);
+      s.surf('plaster');
+      s.cyl(0.21, 0.25, 0.14, x, 0, z, HIDE, R(10)); // (the foot: broad, its sole on the ice)
+      if (!far)
+        for (let t = 0; t < 4; t++) {
+          const a = -0.9 + t * 0.6;
+          s.ball(0.055, x + Math.sin(a) * 0.22, 0.05, z + Math.cos(a) * 0.21, NAIL, 1, 0.8, 0.7, 5);
+        }
+    }
+  // THE HEAD: skull, brow, face, eyes, ears, hair down the cheeks
+  s.surf('thatch');
+  s.ball(0.5, 0, 1.78, 1.02, FUR, 0.85, 1.0, 0.9, R(10), FUR2);
+  s.ball(0.3, 0, 2.08, 1.08, FUR2, 1.1, 0.8, 0.9, R(8));
+  s.surf('plaster');
+  s.ball(0.32, 0, 1.48, 1.3, HIDE, 0.9, 0.9, 0.8, R(8), FUR);
+  for (const k of [-1, 1]) {
+    if (!far) {
+      s.ball(0.05, k * 0.26, 1.86, 1.36, 0x0c0a10, 1, 1, 0.7, 6); // (an eye)
+      s.ball(0.08, k * 0.27, 1.92, 1.34, FUR3, 1.3, 0.5, 0.8, 6); // (the brow over it)
+    }
+    s.surf('thatch');
+    s.ball(0.17, k * 0.42, 1.86, 0.88, FUR3, 0.4, 1, 0.8, R(6)); // (an ear, laid back)
+    s.add(new ConeGeometry(0.12, 0.42, R(6)), FUR2, k * 0.38, 1.56, 1.12, Math.PI + 0.25, 0, -k * 0.3); // (hair down the cheek)
+    s.surf('plaster');
+  }
+  // THE TRUNK: hanging from the face in a curl, ringed, its tip turned up and closed
+  {
+    const P = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      P.push(V(0, 1.45 - t * 1.05 + Math.max(0, t - 0.8) * 1.1, 1.42 + Math.sin(t * 2.6) * 0.32 - Math.max(0, t - 0.75) * 0.5));
+    }
+    const hide = [0.045, 0.034, 0.028],
+      ring = [0.028, 0.021, 0.017];
+    s.add(
+      tubeGeo(
+        P,
+        (t) => 0.2 - t * 0.15,
+        R(8),
+        (t) => (Math.floor(t * 24) % 2 ? ring : hide),
+      ),
+      [1, 1, 1],
+    );
+    const e = P[P.length - 1];
+    s.ball(0.06, e.x, e.y, e.z, 0x2a2430, 1, 1, 1, 6); // (its tip: the tube is not left open)
+  }
+  // THE TUSKS OF ICE: out from the lip, down, forward and up again, tapering, lit
+  for (const k of [-1, 1]) {
+    const P = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      P.push(V(k * (0.2 + t * 0.42 - t * t * 0.18), 1.42 - Math.sin(t * 2.2) * 0.5 + t * t * 0.55, 1.28 + t * 0.85));
+    }
+    g.add(
+      tubeGeo(
+        P,
+        (t) => 0.085 * (1 - t * 0.92),
+        far ? 6 : 7,
+        (t) => [0.7 + t * 0.4, 2.6 + t * 0.3, 3.1],
+      ),
+      [1, 1, 1],
+    );
+    s.cyl(0.11, 0.12, 0.14, k * 0.2, 1.36, 1.28, HIDE, R(7), -1.2, 0); // (the socket in the lip the tusk comes out of)
+  }
+  // ICE GROWN OUT OF THE HUMP: six-sided crystals, each with its point, leaning out from the middle
+  s.surf(null);
+  for (let i = 0; i < 7; i++) {
+    const h = 0.42 + (i % 3) * 0.2,
+      w = 0.09 + (i % 2) * 0.04,
+      x = (i - 3) * 0.13,
+      z = 0.2 + Math.sin(i * 2.1) * 0.18,
+      q = new Geo();
+    q.add(new CylinderGeometry(w * 0.7, w, h * 0.75, 6, 1, true), 0x9fd8ee, 0, h * 0.375, 0, 0, i, 0, 1, 1, 1, 0xbfe8f6);
+    q.add(new ConeGeometry(w * 0.7, h * 0.25, 6, 1, true), 0xe8f8ff, 0, h * 0.875, 0, 0, i, 0);
+    s.add(q.build(), [1, 1, 1], x, 2.1 - Math.abs(i - 3) * 0.05, z, (z - 0.2) * 0.9, 0, -(i - 3) * 0.16);
+  }
+  g.ball(0.05, 0, 2.31, 0.22, ICE, 2.6, 0.6, 1.6, 5); // (the light at the crystals' root, where they break through the hair)
+  // THE TAIL and its tuft
+  s.surf('thatch');
+  // (its root in the haunch, 1.55 up; it hangs down and a little back, 0.2 clear of the rump at its end: the first rebuild had
+  //  it leaning the other way, its root a hand's breadth behind the body in the air)
+  s.add(new CylinderGeometry(0.04, 0.06, 0.6, R(6)), HIDE, 0, 1.27, -1.22, 0.35, 0, 0);
+  if (!far) s.add(new ConeGeometry(0.1, 0.28, 6), FUR3, 0, 0.877, -1.36, 0.35, 0, 0); // (the tuft, flaring from the tail's end)
+  s.surf(null);
+}

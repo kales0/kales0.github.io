@@ -1,0 +1,35 @@
+{
+ "solstice": {
+  "at": "Harbour Slalom@0.3|18,8,26|60,-4,8|55",
+  "tod": "golden",
+  "what": "the sea serpent arching over the Harbour Slalom as the cars come through, the sun on the sea behind"
+ },
+ "frostbite": {
+  "at": "Glacier Loop@0.0|30,10,44|90,-8,16|56",
+  "what": "the ice loop over the frozen plain, the ice spires, the aurora"
+ },
+ "cinder": {
+  "at": "Dragon's Spine@0.8|-20,9,30|60,6,10|56",
+  "what": "the burning ribs of the Dragon's Spine over the road, the volcano's cone and the Firefall Loop behind"
+ },
+ "starfall": {
+  "at": "Zero-G Tube@0.0|26,8,40|90,-6,8|58",
+  "what": "the glass Zero-G Tube running out between the garden domes and the asteroids, the nebula behind"
+ },
+ "rapids": {
+  "at": "Veil Wall@0.0|60,12,90|140,25,10|50",
+  "what": "the Veil from above the cliff: the river going over the edge into the lake, the road along the wall under it, the mountain's own falls and the jungle behind"
+ },
+ "wake": {
+  "at": "The Jawbone@0.0|30,10,44|90,-8,16|56",
+  "what": "the Jawbone: the loop standing inside the leviathan's ribs, the low sun on the ice"
+ },
+ "deeps": {
+  "at": "Kings' Gate@0.2|-14,7,60|70,0,22|52",
+  "what": "the two Kings at the foot of the Drop, their eyes lit and the fire pouring from their mouths, the cars coming through between them and a fall of fire down the wall dead ahead"
+ },
+ "dreadnought": {
+  "at": "Keelhaul@0.05|34,14,50|100,-10,4|55",
+  "what": "along the dreadnought's hull: the road running down the ship's flank with its lit ports, the asteroid field, the ringed planet's rings beyond"
+ }
+}

@@ -1,0 +1,6 @@
+node_modules
+dist
+attic
+src/ui/thumbs.js
+src/**/index.js
+tools/fingerprints

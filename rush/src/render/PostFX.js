@@ -1,0 +1,529 @@
+// HDR post-processing chain, hand-rolled so every pass earns its place:
+//
+//   scene (HDR, MSAA, depth) ─▶ camera motion blur ─▶ bloom pyramid ─▶ composite
+//
+// Composite folds god rays, lens ghosts, boost warp streaks, chromatic aberration,
+// vignette, exposure, filmic tone mapping, grading and dithering into one full-screen
+// draw. Everything renders with a single oversized triangle.
+import {
+  BufferAttribute,
+  BufferGeometry,
+  ClampToEdgeWrapping,
+  DepthTexture,
+  HalfFloatType,
+  LinearFilter,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  AdditiveBlending,
+  OrthographicCamera,
+  RawShaderMaterial,
+  RGBAFormat,
+  Scene,
+  UnsignedIntType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  GLSL3,
+} from 'three';
+
+const VERT = /* glsl */ `
+in vec3 position;
+out vec2 vUv;
+void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+const HEAD = /* glsl */ `
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+`;
+
+// Camera motion blur by depth reprojection. The cockpit lives in a reserved slice of the
+// depth range and is excluded both as a target and as a source, so the dash stays sharp
+// while the world streaks past.
+const BLUR_FRAG =
+  HEAD +
+  /* glsl */ `
+uniform sampler2D tColor;
+uniform sampler2D tDepth;
+uniform mat4 uReproject;
+uniform float uStrength;
+uniform float uCockpit;
+uniform float uSamples;
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main() {
+  vec3 col = texture(tColor, vUv).rgb;
+  float d = texture(tDepth, vUv).x;
+  if (d < uCockpit || uStrength <= 0.0) { outColor = vec4(col, 1.0); return; }
+  float dw = (d - uCockpit) / (1.0 - uCockpit);
+  vec4 ndc = vec4(vUv * 2.0 - 1.0, dw * 2.0 - 1.0, 1.0);
+  vec4 prev = uReproject * ndc;
+  vec2 vel = (ndc.xy - prev.xy / prev.w) * 0.5 * uStrength;
+  float len = length(vel);
+  if (len < 0.0006) { outColor = vec4(col, 1.0); return; }
+  vel *= min(1.0, 0.085 / len);
+  float j = ign(gl_FragCoord.xy) - 0.5;
+  vec3 acc = col; float w = 1.0;
+  for (float i = 0.0; i < 12.0; i++) {
+    if (i >= uSamples) break;
+    float t = (i + 0.5 + j) / uSamples - 0.5;
+    vec2 uv = vUv + vel * t;
+    float sd = texture(tDepth, uv).x;
+    float k = step(uCockpit, sd) * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    acc += texture(tColor, uv).rgb * k; w += k;
+  }
+  outColor = vec4(acc / w, 1.0);
+}
+`;
+
+// Bloom: 13-tap downsample pyramid (first level soft-thresholds and tames fireflies),
+// 9-tap tent upsample accumulated additively back up the chain.
+const DOWN_FRAG =
+  HEAD +
+  /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uFirst;
+uniform float uThreshold;
+vec3 pre(vec3 c) {
+  if (uFirst < 0.5) return c;
+  c = min(c, vec3(48.0));
+  float br = max(c.r, max(c.g, c.b));
+  float knee = uThreshold * 0.6;
+  float soft = clamp(br - uThreshold + knee, 0.0, 2.0 * knee);
+  soft = soft * soft / (4.0 * knee + 1e-4);
+  if (!(br >= 0.0) || br > 60000.0) return vec3(0.0);      // (not a number, or off the scale: it does not bloom at all)
+  return min(c, vec3(5.0)) * max(soft, br - uThreshold) / max(br, 1e-4);      // (nothing blooms harder than this however bright it is: one very bright pixel a long way off, there one frame and gone the next, was a flash across half the screen)
+}
+void main() {
+  vec2 t = uTexel;
+  vec3 a = pre(texture(tSrc, vUv + t * vec2(-2, 2)).rgb), b = pre(texture(tSrc, vUv + t * vec2(0, 2)).rgb), c = pre(texture(tSrc, vUv + t * vec2(2, 2)).rgb);
+  vec3 d = pre(texture(tSrc, vUv + t * vec2(-2, 0)).rgb), e = pre(texture(tSrc, vUv).rgb), f = pre(texture(tSrc, vUv + t * vec2(2, 0)).rgb);
+  vec3 g = pre(texture(tSrc, vUv + t * vec2(-2, -2)).rgb), h = pre(texture(tSrc, vUv + t * vec2(0, -2)).rgb), i = pre(texture(tSrc, vUv + t * vec2(2, -2)).rgb);
+  vec3 j = pre(texture(tSrc, vUv + t * vec2(-1, 1)).rgb), k = pre(texture(tSrc, vUv + t * vec2(1, 1)).rgb);
+  vec3 l = pre(texture(tSrc, vUv + t * vec2(-1, -1)).rgb), m = pre(texture(tSrc, vUv + t * vec2(1, -1)).rgb);
+  vec3 col = e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125;
+  outColor = vec4(col, 1.0);
+}
+`;
+const UP_FRAG =
+  HEAD +
+  /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uWeight;
+void main() {
+  vec2 t = uTexel;
+  vec3 c = texture(tSrc, vUv).rgb * 4.0;
+  c += (texture(tSrc, vUv + vec2(t.x, 0)).rgb + texture(tSrc, vUv - vec2(t.x, 0)).rgb + texture(tSrc, vUv + vec2(0, t.y)).rgb + texture(tSrc, vUv - vec2(0, t.y)).rgb) * 2.0;
+  c += texture(tSrc, vUv + t).rgb + texture(tSrc, vUv - t).rgb + texture(tSrc, vUv + vec2(t.x, -t.y)).rgb + texture(tSrc, vUv + vec2(-t.x, t.y)).rgb;
+  outColor = vec4(c / 16.0 * uWeight, 1.0);
+}
+`;
+
+const COMPOSITE_FRAG =
+  HEAD +
+  /* glsl */ `
+uniform sampler2D tColor;
+uniform sampler2D tBloom;
+uniform sampler2D tBloomWide;
+uniform vec2 uResolution;
+uniform vec3 uSunScreen;     // xy = uv, z = visibility 0..1
+uniform float uExposure;
+uniform float uBloom;
+uniform float uBoost;        // 0..1 boost intensity
+uniform float uSpeed;        // 0..1 normalised speed
+uniform float uTime;
+uniform float uFade;         // 0 = black, 1 = normal
+uniform float uFlash;        // white flash 0..1
+uniform float uImpact;       // landing / hit pulse
+uniform float uRoar;         // 0..1: something roared, and the picture itself shakes
+uniform vec2 uRoarAt;        // where it is on the screen (uv)
+uniform float uVignette;
+uniform sampler2D tDepth;
+uniform float uAO;           // 0: none. How dark the corners where things meet are made
+uniform vec3 uCam;           // near, far, and the depth below which a pixel is the player's own car
+uniform float uProjY;
+
+float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float noise(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+
+// ACES filmic (RRT + ODT fit, after Stephen Hill)
+vec3 aces(vec3 c) {
+  const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+  const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+  c = inM * c;
+  vec3 a = c * (c + 0.0245786) - 0.000090537;
+  vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
+  return clamp(outM * (a / b), 0.0, 1.0);
+}
+
+// THE SHADE IN CORNERS. (The owner, 11 December: things must "have layers and depth".) Where a surface is hemmed in by what is
+// next to it, the foot of a wall, the inside of a doorway, under an eave, between the parts of a machine, less of the sky
+// reaches it, and nothing in the lighting knows that. It can be read off the picture's own depths: a pixel whose
+// neighbours ON BOTH SIDES are nearer than it is lies in a hollow. Six pairs of neighbours, at two distances; a pair is believed only if both are within a couple of metres of the pixel (so
+// that a post does not shade the hill a mile behind it). A flat floor running away from the eye is not a hollow: its
+// neighbours are one nearer and one further, and the pair cancels.
+// (EVERY DEPTH IS READ FROM A WHOLE TEXEL, and each pair of neighbours is the same whole number of texels either side of the
+//  pixel's own. They were read at places between texels, from a picture that is not always the size of the screen: it is
+//  drawn at nine tenths or three quarters of it when the machine is working hard. The depth a place between texels gets is
+//  its nearest texel's, so on anything that slopes away, the sea above all, the two neighbours of a pair were not
+//  mirror images, the pair did not cancel, and the error came round again every ten rows or every four: dark lines across
+//  the sea, and a grid on every wall that was not square to the eye, at the distances where a texel is a big step in depth.
+//  The owner: "a weird grid pattern in shadows .. not visible when close or very far", "and the water".)
+float linD(float d) {
+  if (d <= uCam.z) return -1.0;
+  float z = (d - uCam.z) / (1.0 - uCam.z);
+  return uCam.x * uCam.y / (uCam.y - z * (uCam.y - uCam.x));
+}
+float corners(vec2 p, float aspect) {
+  ivec2 sz = textureSize(tDepth, 0), pc = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - 1);
+  float dc = linD(texelFetch(tDepth, pc, 0).x);
+  if (dc < 0.0 || dc > 220.0) return 1.0;
+  const float R = 1.2;
+  float rad = clamp(R * uProjY * 0.5 / dc, 0.0012, 0.05);
+  float occ = 0.0;
+  // (six pairs, the same six for every pixel: turned from pixel to pixel they showed as a stipple on every wall under an eave)
+  for (int i = 0; i < 6; i++) {
+    float a = float(i) * 0.5236 + 0.26;
+    ivec2 o = ivec2(round(vec2(cos(a) / aspect, sin(a)) * rad * (i % 2 == 0 ? 1.0 : 0.52) * vec2(sz)));
+    if (o == ivec2(0)) continue;
+    ivec2 q1 = pc + o, q2 = pc - o;
+    if (q1.x < 0 || q1.y < 0 || q1.x >= sz.x || q1.y >= sz.y || q2.x < 0 || q2.y < 0 || q2.x >= sz.x || q2.y >= sz.y) continue;
+    float d1 = linD(texelFetch(tDepth, q1, 0).x), d2 = linD(texelFetch(tDepth, q2, 0).x);
+    if (d1 < 0.0 || d2 < 0.0) continue;
+    float a1 = dc - d1, a2 = dc - d2;
+    float w = (1.0 - smoothstep(R, R * 2.2, abs(a1))) * (1.0 - smoothstep(R, R * 2.2, abs(a2)));
+    // (a hollow must be deeper than the depths can be told apart at that distance: they are coarser the further off)
+    occ += clamp((a1 + a2) / (R * 0.5) - 0.04 - dc * 0.0012, 0.0, 1.0) * w;
+  }
+  return 1.0 - uAO * occ * 0.1667 * (1.0 - smoothstep(110.0, 220.0, dc));
+}
+
+void main() {
+  vec2 uv = vUv;
+  vec2 c = uv - 0.5;
+  float aspect = uResolution.x / uResolution.y;
+  vec2 ca = vec2(c.x * aspect, c.y);
+  float r = length(ca);
+
+  // boost: the lens pinches, colours split at the edges
+  float pinch = uBoost * 0.045 + uImpact * 0.02;
+  vec2 duv = uv + c * (r * r) * pinch * -1.0;
+  float split = (0.0012 + uBoost * 0.0075 + uImpact * 0.004) * smoothstep(0.1, 0.9, r);
+  vec3 col;
+  if (uRoar > 0.002) {
+    // THE ROAR: rings go out through the picture from the mouth that made them, everything is pushed along them and back,
+    // and the colours come apart along them and smear: five taps, the red end one way and the blue the other
+    vec2 rd = vec2((uv.x - uRoarAt.x) * aspect, uv.y - uRoarAt.y);
+    float rl = length(rd);
+    vec2 rn = rd / max(rl, 1e-4); rn.x /= aspect;
+    float ring = sin(rl * 30.0 - uTime * 44.0);
+    float jit = hash(vec2(floor(uTime * 48.0), 7.0)) - 0.5;
+    duv += (rn * (ring * 0.007 + 0.004) * smoothstep(0.0, 0.12, rl) + vec2(jit, -jit) * 0.005) * uRoar;
+    vec2 sp = rn * (0.011 + 0.009 * ring) * uRoar + c * split;
+    vec3 a0 = texture(tColor, duv + sp).rgb, a1 = texture(tColor, duv + sp * 0.5).rgb, a2 = texture(tColor, duv).rgb,
+      a3 = texture(tColor, duv - sp * 0.5).rgb, a4 = texture(tColor, duv - sp).rgb;
+    col = vec3(a0.r * 0.6 + a1.r * 0.4, (a1.g + a2.g * 2.0 + a3.g) * 0.25, a3.b * 0.4 + a4.b * 0.6);
+  } else {
+    col.r = texture(tColor, duv + c * split).r;
+    col.g = texture(tColor, duv).g;
+    col.b = texture(tColor, duv - c * split).b;
+  }
+
+  if (uAO > 0.001) col *= corners(duv, aspect);
+
+  vec3 bloom = texture(tBloom, duv).rgb;
+  col += bloom * uBloom * 0.1667;
+
+  // crepuscular rays: smear the bright-pass towards the sun
+  if (uSunScreen.z > 0.001) {
+    vec2 sun = uSunScreen.xy;
+    vec2 delta = (sun - uv);
+    float dist = length(delta * vec2(aspect, 1.0));
+    vec2 stepv = delta / 20.0;
+    vec2 p = uv + stepv * hash(gl_FragCoord.xy + uTime);
+    vec3 rays = vec3(0.0); float decay = 1.0;
+    for (int i = 0; i < 20; i++) {
+      rays += texture(tBloomWide, p).rgb * decay;
+      decay *= 0.94; p += stepv;
+    }
+    col += rays * (1.0 / 20.0) * 0.14 * uSunScreen.z * smoothstep(1.5, 0.1, dist) * vec3(1.0, 0.82, 0.6);
+    // lens ghosts on the far side of the optical axis
+    vec2 g1 = 0.5 + (0.5 - uv) * 0.62, g2 = 0.5 + (0.5 - uv) * 1.45;
+    vec3 ghost = texture(tBloomWide, g1).rgb * vec3(0.5, 0.75, 1.0) * 0.02 + texture(tBloomWide, g2).rgb * vec3(1.0, 0.6, 0.4) * 0.012;
+    col += ghost * uSunScreen.z * smoothstep(0.75, 0.2, r);
+  }
+
+  // boost warp streaks racing out from the vanishing point
+  float streakAmt = max(uBoost, max(0.0, uSpeed - 0.78) * 1.6);
+  if (streakAmt > 0.01) {
+    float ang = atan(ca.y, ca.x);
+    float n = noise(vec2(ang * 60.0, uTime * 9.0 - r * 3.0)) * noise(vec2(ang * 17.0 + 9.0, uTime * 5.0));
+    float s = smoothstep(0.55, 0.9, n) * smoothstep(0.55, 1.05, r);
+    col += mix(vec3(1.0, 0.9, 0.75), vec3(0.45, 0.85, 1.4), uBoost) * s * streakAmt * 0.3;
+  }
+
+  col *= uExposure;
+  // vignette deepens with speed — tunnel vision
+  float vig = smoothstep(0.35, 1.25, r);
+  col *= 1.0 - vig * (uVignette + uSpeed * 0.22 + uBoost * 0.12);
+
+  col = aces(col);
+  // grade: warm highlights, teal shadows, a touch more colour
+  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(luma), col, 1.12);
+  col += (vec3(0.012, 0.004, -0.012) * smoothstep(0.4, 1.0, luma)) + (vec3(-0.008, 0.002, 0.012) * (1.0 - smoothstep(0.0, 0.35, luma)));
+  col = clamp(col, 0.0, 1.0);
+  col = mix(col, vec3(1.0), uFlash);
+  col *= uFade;
+  // linear -> sRGB, then dither away banding in the sky gradients
+  col = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
+  col += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
+  outColor = vec4(col, 1.0);
+}
+`;
+
+function makeMaterial(frag, uniforms, blending = NoBlending) {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: VERT,
+    fragmentShader: frag,
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    blending,
+    transparent: blending !== NoBlending,
+  });
+}
+
+export const COCKPIT_DEPTH = 0.02; // slice of the depth range reserved for the cockpit pass
+
+export class PostFX {
+  constructor(renderer, { msaa = 4, bloomLevels = 6, motionBlur = true } = {}) {
+    this.renderer = renderer;
+    this.msaa = msaa;
+    this.bloomLevels = bloomLevels;
+    this.motionBlur = motionBlur;
+    this.bloomEnabled = true;
+    this.raysEnabled = true;
+    this.width = 0;
+    this.height = 0;
+
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    this._tri = new Mesh(geo, null);
+    this._tri.frustumCulled = false;
+    this._scene = new Scene();
+    this._scene.add(this._tri);
+    this._cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    this.blurMat = makeMaterial(BLUR_FRAG, {
+      tColor: { value: null },
+      tDepth: { value: null },
+      uReproject: { value: new Matrix4() },
+      uStrength: { value: 1 },
+      uCockpit: { value: COCKPIT_DEPTH },
+      uSamples: { value: 10 },
+    });
+    this.downMat = makeMaterial(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 }, uThreshold: { value: 1.35 } });
+    this.upMat = makeMaterial(UP_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uWeight: { value: 1 } }, AdditiveBlending);
+    this.compositeMat = makeMaterial(COMPOSITE_FRAG, {
+      tColor: { value: null },
+      tBloom: { value: null },
+      tBloomWide: { value: null },
+      uResolution: { value: new Vector2(1, 1) },
+      uSunScreen: { value: new Vector3() },
+      uExposure: { value: 1 },
+      uBloom: { value: 0.5 },
+      uBoost: { value: 0 },
+      uSpeed: { value: 0 },
+      uTime: { value: 0 },
+      uFade: { value: 1 },
+      uFlash: { value: 0 },
+      uImpact: { value: 0 },
+      uRoar: { value: 0 },
+      uRoarAt: { value: new Vector2(0.5, 0.5) },
+      uVignette: { value: 0.28 },
+      tDepth: { value: null },
+      uAO: { value: 0 },
+      uCam: { value: new Vector3(0.5, 9000, 0) },
+      uProjY: { value: 1.5 },
+    });
+
+    this.sceneRT = null;
+    this.blurRT = null;
+    this.mips = [];
+    this._prevVP = new Matrix4();
+    this._vp = new Matrix4();
+    this._inv = new Matrix4();
+    this._hasPrev = false;
+    this._v4 = new Vector4();
+  }
+
+  setSize(w, h) {
+    w = Math.max(8, w | 0);
+    h = Math.max(8, h | 0);
+    if (w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    this.dispose();
+    const depth = new DepthTexture(w, h, UnsignedIntType);
+    depth.minFilter = depth.magFilter = NearestFilter;
+    this.sceneRT = new WebGLRenderTarget(w, h, {
+      type: HalfFloatType,
+      format: RGBAFormat,
+      samples: this.msaa,
+      depthTexture: depth,
+      depthBuffer: true,
+      stencilBuffer: false,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      wrapS: ClampToEdgeWrapping,
+      wrapT: ClampToEdgeWrapping,
+    });
+    // blur and bloom targets are created on first use, so tiers that skip them pay nothing
+    this._hasPrev = false;
+  }
+
+  /** Change the pass budget (quality tier switch). Targets are rebuilt on the next setSize. */
+  configure({ msaa, motionBlur }) {
+    if (msaa !== this.msaa) {
+      this.msaa = msaa;
+      const w = this.width,
+        h = this.height;
+      this.width = 0;
+      if (w) this.setSize(w, h);
+    }
+    this.motionBlur = motionBlur;
+    if (!motionBlur && this.blurRT) {
+      this.blurRT.dispose();
+      this.blurRT = null;
+    }
+  }
+
+  _targetOpts() {
+    return { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter };
+  }
+  _ensureMips() {
+    if (this.mips.length) return;
+    let mw = this.width,
+      mh = this.height;
+    for (let i = 0; i < this.bloomLevels; i++) {
+      mw = Math.max(2, mw >> 1);
+      mh = Math.max(2, mh >> 1);
+      this.mips.push(new WebGLRenderTarget(mw, mh, this._targetOpts()));
+    }
+  }
+
+  dispose() {
+    if (this.sceneRT) {
+      this.sceneRT.depthTexture.dispose();
+      this.sceneRT.dispose();
+    }
+    if (this.blurRT) this.blurRT.dispose();
+    for (const m of this.mips) m.dispose();
+    this.mips.length = 0;
+    this.sceneRT = null;
+    this.blurRT = null;
+  }
+
+  _pass(material, target) {
+    this._tri.material = material;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this._scene, this._cam);
+  }
+
+  /**
+   * Run the chain. The caller has already rendered world + cockpit into `sceneRT`.
+   * @param {import('three').PerspectiveCamera} camera world camera (for reprojection)
+   * @param {number} dt real frame time
+   * @param {number} blurAmount 0..1 user/gameplay scale for motion blur
+   */
+  render(camera, dt, blurAmount, outW, outH) {
+    const r = this.renderer;
+    const autoClear = r.autoClear;
+    r.autoClear = false;
+    let color = this.sceneRT.texture;
+
+    // camera motion blur
+    this._vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.motionBlur && this._hasPrev && blurAmount > 0.001) {
+      if (!this.blurRT) this.blurRT = new WebGLRenderTarget(this.width, this.height, this._targetOpts());
+      this._inv.copy(this._vp).invert();
+      const u = this.blurMat.uniforms;
+      u.uReproject.value.multiplyMatrices(this._prevVP, this._inv);
+      u.tColor.value = color;
+      u.tDepth.value = this.sceneRT.depthTexture;
+      // constant shutter time regardless of frame rate
+      u.uStrength.value = Math.min(2.5, 1 / 75 / Math.max(dt, 1 / 400)) * blurAmount;
+      this._pass(this.blurMat, this.blurRT);
+      color = this.blurRT.texture;
+    }
+    this._prevVP.copy(this._vp);
+    this._hasPrev = true;
+
+    // bloom pyramid — skipped outright (no passes, no targets) when bloom is off
+    const cu = this.compositeMat.uniforms;
+    cu.tDepth.value = this.sceneRT.depthTexture;
+    const bloomOn = this.bloomEnabled && cu.uBloom.value > 0.0001;
+    if (bloomOn) this._ensureMips();
+    else if (this.mips.length) {
+      for (const m of this.mips) m.dispose();
+      this.mips.length = 0;
+    }
+    const mips = this.mips;
+    if (bloomOn) {
+      let src = color,
+        sw = this.width,
+        sh = this.height;
+      for (let i = 0; i < mips.length; i++) {
+        const u = this.downMat.uniforms;
+        u.tSrc.value = src;
+        u.uTexel.value.set(1 / sw, 1 / sh);
+        u.uFirst.value = i === 0 ? 1 : 0;
+        this._pass(this.downMat, mips[i]);
+        src = mips[i].texture;
+        sw = mips[i].width;
+        sh = mips[i].height;
+      }
+      for (let i = mips.length - 1; i > 0; i--) {
+        const u = this.upMat.uniforms;
+        u.tSrc.value = mips[i].texture;
+        u.uTexel.value.set(1 / mips[i].width, 1 / mips[i].height);
+        u.uWeight.value = 1.0;
+        this._pass(this.upMat, mips[i - 1]);
+      }
+    }
+
+    cu.tColor.value = color;
+    cu.tBloom.value = bloomOn ? mips[0].texture : color;
+    cu.tBloomWide.value = bloomOn ? mips[Math.min(2, mips.length - 1)].texture : color;
+    cu.uResolution.value.set(outW, outH);
+    if (!bloomOn) cu.uBloom.value = 0;
+    if (!bloomOn || !this.raysEnabled) cu.uSunScreen.value.z = 0; // sun rays and lens ghosts read the bloom pyramid
+    this._pass(this.compositeMat, null);
+    r.autoClear = autoClear;
+  }
+
+  /** Project the sun into screen space for god rays; z carries an on-screen fade. */
+  setSun(camera, sunDir) {
+    const v = this._v4.set(sunDir.x, sunDir.y, sunDir.z, 0).applyMatrix4(camera.matrixWorldInverse);
+    const out = this.compositeMat.uniforms.uSunScreen.value;
+    if (v.z >= -0.02) {
+      out.z = 0;
+      return;
+    }
+    v.w = 1; // direction -> point at infinity
+    const p = camera.projectionMatrix.elements;
+    const cx = (p[0] * v.x + p[8] * v.z) / -v.z,
+      cy = (p[5] * v.y + p[9] * v.z) / -v.z;
+    out.x = cx * 0.5 + 0.5;
+    out.y = cy * 0.5 + 0.5;
+    const m = Math.max(Math.abs(cx), Math.abs(cy));
+    out.z = m < 1.0 ? 1 : Math.max(0, 1 - (m - 1.0) / 0.8);
+  }
+}
