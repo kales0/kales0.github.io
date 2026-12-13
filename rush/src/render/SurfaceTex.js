@@ -490,7 +490,14 @@ export function applySurface(sh, land = null) {
     .replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor + (S_ROUGH[int(gSurfL)] + (gSurf.g - 0.5) * 0.5) * uSurfGain, 0.08, 1.0);`,
+      roughnessFactor = clamp(roughnessFactor + (S_ROUGH[int(gSurfL)] + (gSurf.g - 0.5) * 0.5) * uSurfGain, 0.08, 1.0);
+      // FAR THINGS DO NOT GLINT (the owner, of the convoy's ships a kilometre off: "still seeing that rapid flickering on these
+      // distant ships .. seems to have something to do with the shiny highlights on the crates"). A polished face a long way
+      // off is a pixel or less; when it catches the sun it is many times brighter than white for one frame and not the next,
+      // as it or the camera moves, and four samples a pixel cannot average that. So the further off a surface is, the
+      // rougher it is drawn: nothing changes within 120 m; from 700 m on nothing is glossier than 0.72, which spreads the
+      // highlight wide and dim. (Close to, every surface is as shiny as it was.)
+      roughnessFactor = max(roughnessFactor, 0.72 * smoothstep(120.0, 700.0, length(vViewPosition)));`,
     )
     .replace(
       '#include <metalnessmap_fragment>',

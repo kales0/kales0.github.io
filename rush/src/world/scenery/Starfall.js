@@ -3420,7 +3420,9 @@ function starProps() {
       s.surf('metal');
       s.add(tubeZ(RO - 0.1, 1.1, true), BLK, X, Y, -11.55);
       s.add(new TorusGeometry(RO - 0.06, 0.06, 4, 8), SHINE, X, Y, -12.1, 0, 0, Math.PI / 8);
-      g.add(new CircleGeometry(RO - 0.12, 8), [0.5, 1.1, 1.45], X, Y, -11.05, 0, Math.PI, Math.PI / 8);
+      // (parked, her engines are shut down: the field at the bottom of each well is all but out. The owner: "if the ship is
+      //  parked shouldn't the engine be dark or darker at least?")
+      g.add(new CircleGeometry(RO - 0.12, 8), gear ? [0.02, 0.045, 0.06] : [0.5, 1.1, 1.45], X, Y, -11.05, 0, Math.PI, Math.PI / 8);
       s.add(new TorusGeometry(0.72, 0.05, 5, 16), SHINE, X, Y, -11.3);
       s.add(new TorusGeometry(0.4, 0.04, 5, 14), DK, X, Y, -11.45);
       for (const q of [-0.5, 0, 0.5]) {
@@ -3464,7 +3466,7 @@ function starProps() {
       {
         const xb = X + e * AP,
           zb = -9.1,
-          BLUE = [0.22, 0.7, 2.3];
+          BLUE = gear ? [0.05, 0.16, 0.5] : [0.22, 0.7, 2.3]; // (parked: her power bays on standby)
         s.box(0.06, 0.86, 1.36, xb, Y - 0.43, zb, BLK);
         for (const q of [-0.46, 0.46]) s.box(0.08, 0.06, 1.48, xb + e * 0.01, Y + q, zb, SHINE);
         for (const q of [-0.71, 0.71]) s.box(0.08, 0.98, 0.06, xb + e * 0.01, Y - 0.49, zb + q, SHINE);
@@ -3492,8 +3494,10 @@ function starProps() {
       //  before them. Those were the "fins" the owner kept circling. The frame is gone; the rest are put where they belong.)
       s.box(W * 2 + 0.3, 0.62, 0.14, 0, y - 0.81, z - 0.05, MID);
       s.box(W * 2 + 0.1, 0.46, 0.2, 0, y - 0.73, z - 0.08, BLK);
-      g.box(W * 2, 0.3, 0.04, 0, y - 0.65, z - 0.15, [0.5, 1.1, 1.4]);
-      for (let n = -9; n <= 9; n++) s.box(0.04, 0.4, 0.14, (n * W * 2) / 19.4, y - 0.7, z - 0.22, BLK);
+      // (the field stood 1 cm INSIDE the dark housing's after face: hidden from close astern, and showing from further off
+      //  only because depth can no longer tell 1 cm apart there. It stands clear of that face now, behind the vanes.)
+      g.box(W * 2, 0.3, 0.04, 0, y - 0.65, z - 0.215, gear ? [0.02, 0.045, 0.06] : [0.5, 1.1, 1.4]);
+      for (let n = -9; n <= 9; n++) s.box(0.04, 0.4, 0.1, (n * W * 2) / 19.4, y - 0.7, z - 0.29, BLK);
       s.add(new CircleGeometry(0.55, 18), BLK, 0, y + 0.75, z - 0.03, 0, Math.PI, 0);
       s.add(new TorusGeometry(0.55, 0.06, 5, 20), SHINE, 0, y + 0.75, z - 0.08);
       s.add(new TorusGeometry(0.3, 0.035, 5, 16), MID, 0, y + 0.75, z - 0.08);

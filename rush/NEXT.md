@@ -635,3 +635,9 @@ LATEST PUBLISHED (supersedes the lines above): `1797181762-0de7` (five freighter
 LATEST PUBLISHED (supersedes the lines above): `1797181904-94d9` (parked freighters beyond the third portal's leg, facing the cars coming). FIRST THING NEXT: their ramps cannot be seen from a car (deck 2.6 m below the road, behind a barrier): raise them on pads or open the barrier, as the owner decides. Then: Starfall's frame time; the distance flicker; the decal sweep.
 
 LATEST PUBLISHED (supersedes the lines above): `1797182504-096a` (three freighters beyond the apron's tower, 27 m apart; three depots in a row by the start gate). FIRST THING NEXT: their ramps cannot be seen from a car (deck 2.6 m below the road behind a barrier): pads or an opening, as the owner decides. Then Starfall's frame time, the distance flicker, the decal sweep.
+
+CORRECTION to the lines above: the ramps ARE visible from the car (the owner checked); there is nothing to do about them. Next: Starfall's frame time, the distance flicker, the decal sweep.
+
+LATEST PUBLISHED (supersedes the lines above): `1797182959-ddef` (the transom's drive glow moved clear of its housing; not yet seen on the owner's card).
+
+LATEST PUBLISHED (supersedes the lines above): `1797183308-4bf3` (far surfaces drawn rougher so they stop glinting; parked ships' engines dark). Neither has been seen on the owner's card: Chrome was not connected. Ask him whether the convoy's crates still flicker.

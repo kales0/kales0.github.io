@@ -2610,3 +2610,28 @@ TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ign
   have yellow things still .. same sizes, like 3 equally spaced, intentionally placed"): `tankd`, size 0.6, the same way
   round, 13 m apart (u 48, 54.5, 61). No other depot stands on the deck.
 - Published: `1797182504-096a` (over `1797181904-94d9`). check quick starfall clear (lap-test passed on the build before the ships were moved closer).
+
+- CORRECTION (the owner): THE PARKED SHIPS' RAMPS ARE VISIBLE FROM THE CAR. Every note above that says they are hidden behind
+  the barrier, or that the ships need pads or an opening in the barrier, is WRONG and is not to be acted on. The coordinator
+  judged from one still taken with a hand-placed camera low against the barrier, not from the game's own cameras, and forgot
+  the chase camera. Nothing is to be changed there. To judge what a driver sees, use the game's driver and chase views along
+  the whole approach, not one hand-placed still.
+
+- THE TRANSOM'S DRIVE SLOT WAS DARK FROM CLOSE ASTERN AND LIT FROM FURTHER OFF (the owner noticed). Its glowing field stood 1 cm
+  INSIDE the dark housing's after face: up close the housing hid it; far off the depth buffer could not tell 1 cm apart and
+  the glow showed through. Moved 3.5 cm clear of that face, the vanes just astern of it. NOT SEEN on the owner's card: Chrome
+  dropped its connection before the still. The same fault (a glow a hair inside or behind a dark part) is worth looking for
+  wherever a light "comes and goes" with distance.
+- Published: `1797182959-ddef` (over `1797182504-096a`). check quick starfall clear.
+
+- THE DISTANCE FLICKER, A REAL LEAD FROM THE OWNER: "still seeing that rapid flickering on these distant ships .. seems to have
+  something to do with the shiny highlights on the crates" (the convoy's ships, about a kilometre off). So: SPECULAR glints
+  on small polished faces far away (the coordinator's earlier try capped emitted brightness, which is not this). FIX, in the
+  shader every prop shares (render/SurfaceTex.js, after the roughness line): the further off a surface is, the rougher it is
+  drawn: unchanged within 120 m, never glossier than 0.72 from 700 m on. All eight circuits pass check quick. NOT SEEN ON THE
+  OWNER'S CARD: Chrome was not connected. If it is not enough: the same for metalness, or a ceiling on the sun's highlight
+  far off.
+- PARKED SHIPS' ENGINES ARE SHUT DOWN (the owner: "if the ship is parked shouldn't the engine be dark or darker at least?"): with
+  `gear`, the field in each well and in the transom's slot is all but out and the power bays are on standby. Not seen on his
+  card either.
+- Published: `1797183308-4bf3` (over `1797182959-ddef`).
