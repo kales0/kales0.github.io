@@ -68,6 +68,8 @@ import {
   RING,
   ROWS,
   S1,
+  SHEET_FRAG,
+  SHEET_VERT,
   SNOW,
   STREAK,
   TMP_C,
@@ -94,48 +96,7 @@ import {
   whiteout,
 } from '../ShowTools.js';
 
-// THE FRONT AND WHAT FOLLOWS IT (round 13, FRO-R1: the roof sat solid over the car for some 1.5 km at 150 m/s, barely faster
-// than a car, so the driver was never out from under its head, the fog stayed at its thickest the whole way and the masts and
-// gallery posts stuck up through it). Now the slide is let go BEHIND the car and runs at 220 m/s, so it overtakes: the HEAD
-// (about 200 m of solid roof) comes over and passes ahead, the whiteout is thickest for a second or two under it, a few
-// seconds of spindrift follow, and behind the head the body is torn streamers of snow with the sky and the dressing showing
-// through, with blowing snow round the car. Wherever something stands up through it (masts, arch feet, the stands' trestles,
-// the platforms) the snow parts round it with a heaped, broken edge and powder thrown up off it; over a gallery it runs on
-// over the gallery's roof, which is what those roofs are built for. The same two numbers drive the sheet's shader and the
-// whiteout, so what is seen overhead and what is felt in the car agree.
-const FRONT = 220,
-  BODY = 0.42, // (how much of the mass is left behind the head: streamers, not a roof)
-  NH = 16; // (gaps in the roof the shader is told about at once: the nearest to the car)
-const tails = (ts, s, sEnd) => (1 - smooth((ts - 11) / 4)) * (1 - smooth((s - (sEnd - 560)) / 300));
-const roofOf = (ts, s, sEnd) => smooth(ts / 0.35) * (BODY + (1 - BODY) * (1 - smooth((ts - 1.0) / 1.6))) * tails(ts, s, sEnd);
-const whiteOf = (ts, s, sEnd) => smooth(ts / 0.3) * (0.2 + 0.8 * (1 - smooth((ts - 0.8) / 2.4))) * tails(ts, s, sEnd);
-const ROOF_VERT = `attribute vec3 aP; uniform float uT, uS0, uS1; varying vec2 vUv; varying vec3 vP; varying float vD;
-void main() {
-  float ts = uT - abs(aP.x - uS0) / ${FRONT.toFixed(1)};
-  float head = 1.0 - smoothstep(1.0, 2.6, ts);
-  float I = smoothstep(0.0, 0.35, ts) * (${BODY.toFixed(2)} + ${(1 - BODY).toFixed(2)} * head) * (1.0 - smoothstep(11.0, 15.0, ts)) * (1.0 - smoothstep(uS1 - 560.0, uS1 - 260.0, aP.x));
-  vP = vec3(I, aP.y, aP.z); vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv;
-}`;
-const ROOF_FRAG = `precision highp float; uniform sampler2D uNoise; uniform float uTime, uFog; uniform vec3 uLit; uniform vec3 uH[${NH}]; varying vec2 vUv; varying vec3 vP; varying float vD;
-void main() {
-  float vI = vP.x, L = vP.y; if (vI < 0.002) discard;
-  float U = vUv.x - uTime * mix(15.0, 10.0, L), V = vUv.y + L * 37.0;
-  float b = texture2D(uNoise, vec2(U / 46.0, V / 38.0)).r;
-  float s1 = texture2D(uNoise, vec2(U / 34.0, V / 3.6) + b * 0.15).r, s2 = texture2D(uNoise, vec2(U / 11.0, V / 1.7)).r;
-  float c = texture2D(uNoise, vec2(U / 7.0, V / 6.0) + 0.5).r;
-  // gaps where something stands up through it: a ragged hole, the snow heaped and churned at its rim
-  float h = 9.0;
-  for (int i = 0; i < ${NH}; i++) { vec3 q = uH[i]; if (q.z > 0.0) h = min(h, length(vUv - q.xy) / q.z); }
-  float rag = (texture2D(uNoise, vUv / 3.1 + uTime * 0.21).r - 0.5) * 0.55;
-  float cut = smoothstep(0.85, 1.25, h + rag), rim = (1.0 - smoothstep(1.0, 1.9, h + rag)) * cut;
-  float dens = (0.62 + 0.5 * b + 0.22 * s1 + 0.12 * c) * vP.z * mix(1.0, 0.76, L) + (vI - 1.0) * 0.8 + rim * 0.35;
-  float a = smoothstep(0.42, 0.62, dens) * 0.98 * cut;
-  float l = clamp(0.02 + 0.95 * s1 + 0.5 * s2 + 0.6 * (c - 0.5) + 0.5 * (b - 0.5) + rim * 0.3, 0.0, 1.0), g = dot(uLit, vec3(0.34)) * mix(1.0, 0.82, L);
-  float ff = 1.0 - exp(-uFog * uFog * vD * vD);
-  gl_FragColor = vec4(mix(mix(vec3(0.6, 0.67, 0.82), vec3(1.2, 1.2, 1.22), l * l) * g, vec3(0.95, 0.97, 1.0), ff) * a, a);
-}`;
-
-const SL = slots(12); // (one count for each loop below that asks whether its time is up: core/Slice.js)
+const SL = slots(11); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
 export const show = {
   reach: 560,
@@ -208,8 +169,7 @@ export const show = {
       V0 = Math.min(V0, q.V - q.w - 24);
       V1 = Math.max(V1, q.V + q.w + 24);
     }
-    const sheds = S.snowSheds || [],
-      DU = 6,
+    const DU = 6,
       DV = 8,
       NU = Math.ceil((U1 - U0) / DU),
       NV = Math.ceil((V1 - V0) / DV),
@@ -238,30 +198,7 @@ export const show = {
           k = dist > 1 ? Math.abs(al) / dist : 0,
           out = Math.max(0, dist - best.w),
           reach = best.w + 12 + 34 * k;
-        let y = best.c.y + 0.9 - Math.sign(al) * out * 0.34 * k,
-          lift = false;
-        // over a gallery it runs on over the gallery's roof, a couple of metres of it on the boards
-        for (const [A, B, ridge, X] of sheds) {
-          const x = D.x * Uc + E.x * Vc,
-            z = D.z * Uc + E.z * Vc,
-            ax = B.x - A.x,
-            az = B.z - A.z,
-            L2 = ax * ax + az * az || 1,
-            t = Math.max(0, Math.min(1, ((x - A.x) * ax + (z - A.z) * az) / L2)),
-            px = A.x + ax * t,
-            pz = A.z + az * t,
-            dl = Math.hypot(x - px, z - pz),
-            ea = Math.max(0, -(((x - A.x) * ax + (z - A.z) * az) / Math.sqrt(L2)), ((x - B.x) * ax + (z - B.z) * az) / Math.sqrt(L2)),
-            // (over the boards a couple of metres of it, falling away to the eaves; past the eaves it pours off and down to
-            //  where it lies on the slope, so it is not a shelf standing out in the air)
-            top = A.y + (B.y - A.y) * t + (dl < X ? ridge + 2.6 - 3.8 * (dl / X) : ridge - 1.2 - (dl - X) * 1.5),
-            wgt = 1 - smooth(ea / 10);
-          if (wgt > 0 && top > y) {
-            y += (top - y) * wgt;
-            lift = true;
-          }
-        }
-        node.push({ U: Uc, V: Vc, y, lift, in: dist < best.w, s: best.s, m: smooth((reach - dist) / 12) });
+        node.push({ U: Uc, V: Vc, y: best.c.y + 0.9 - Math.sign(al) * out * 0.34 * k, in: dist < best.w, s: best.s, m: smooth((reach - dist) / 12) });
       }
     }
     for (let L = 0; L < 2; L++) {
@@ -270,7 +207,7 @@ export const show = {
       for (const q of node) {
         if (spent(SL[4])) yield;
         // (it sits on the rims and its under-layer dips just inside them: any higher and the sky showed in the gap)
-        pos.push(D.x * q.U + E.x * q.V, q.y - (L ? (q.in && !q.lift ? 2.2 : 0.5) : 0), D.z * q.U + E.z * q.V);
+        pos.push(D.x * q.U + E.x * q.V, q.y - (L ? (q.in ? 2.2 : 0.5) : 0), D.z * q.U + E.z * q.V);
         uvs.push(q.U, q.V);
         aP.push(q.s, L, q.m);
       }
@@ -295,8 +232,8 @@ export const show = {
     const sheet = new Mesh(
       sg,
       new ShaderMaterial({
-        vertexShader: ROOF_VERT,
-        fragmentShader: ROOF_FRAG,
+        vertexShader: SHEET_VERT,
+        fragmentShader: SHEET_FRAG,
         transparent: true,
         depthWrite: false,
         side: DoubleSide,
@@ -311,32 +248,9 @@ export const show = {
           uNoise: { value: noise() },
           uFog: { value: 0 },
           uLit: { value: new Vector3(1, 1, 1) },
-          uH: { value: Array.from({ length: NH }, () => new Vector3()) },
         },
       }),
     );
-    // what stands up through it (Frostbite.js records them: masts' legs, ice arches' feet, the stands' trestles, the platforms):
-    // each a gap in the sheet, with where the snow's surface is there (for the powder thrown up off its rim)
-    const holes = [];
-    for (const [x, y0, z, r] of S.snowHoles || []) {
-      const Uh = x * D.x + z * D.z,
-        Vh = x * E.x + z * E.z;
-      if (Uh < U0 || Uh > U1 || Vh < V0 || Vh > V1) continue;
-      let best = null,
-        bd = 1e18;
-      for (const q of st) {
-        const d = (q.U - Uh) ** 2 + (q.V - Vh) ** 2;
-        if (d < bd) {
-          bd = d;
-          best = q;
-        }
-      }
-      const a = Math.floor((Uh - U0) / DU + 0.5),
-        b = Math.floor((Vh - V0) / DV + 0.5),
-        nd = node[Math.max(0, Math.min(NV, b)) * (NU + 1) + Math.max(0, Math.min(NU, a))];
-      if (!nd || nd.m <= 0) continue;
-      holes.push({ U: Uh, V: Vh, r, x, y: nd.y, z, s: best.s });
-    }
     sheet.frustumCulled = false;
     sheet.renderOrder = 21;
     sheet.visible = false;
@@ -410,7 +324,7 @@ export const show = {
       S.group.add(m);
       return m;
     });
-    return { u: (u0 + u1) / 2, u0, st, ice, sheet, blk, D, bliz, veil, holes, nb: 0, rumble: 0, live: 0, T: -1, armed: true };
+    return { u: (u0 + u1) / 2, u0, st, ice, sheet, blk, D, bliz, veil, nb: 0, rumble: 0, live: 0, T: -1, armed: true };
   },
   sleep(sh, S) {
     sh.ice.visible = false;
@@ -428,11 +342,10 @@ export const show = {
   },
   tick(S, sh, fx, dt, P) {
     const d0 = P.ahead(sh.u0);
-    sh.carS = -d0 * S.track.ds; // (where the car is along the chute, in the same metres as the stations' s)
     // it lets go once the player is well inside the chute, from just ahead of where they are, and runs both ways from there
     const fade = (to) => {
       const was = sh.white || 0;
-      sh.white = was + (to - was) * Math.min(1, dt * (to > was ? 3.2 : 0.9));
+      sh.white = was + (to - was) * Math.min(1, dt * (to > was ? 1.8 : 0.7));
       if (sh.white < 0.004 && to === 0) sh.white = 0;
       if (sh.white !== was) whiteout(S, sh, sh.white);
     };
@@ -441,14 +354,14 @@ export const show = {
       if (sh.armed && d0 < -40 && d0 > -120) {
         sh.T = 0;
         sh.armed = false;
-        // (let go BEHIND the car: the head comes up from behind, passes over and runs on ahead)
-        sh.s0 = Math.max(0, -d0 * S.track.ds - 120);
+        sh.s0 = -d0 * S.track.ds + 50;
         const r = sh.st[Math.min(sh.st.length - 1, Math.round(sh.s0 / 16))].c;
         S.booms.push({ x: r.x, y: r.y, z: r.z, size: 1.6 });
       } else if (!sh.armed && (d0 > 60 || d0 < -1500)) sh.armed = true;
       return;
     }
     const T = (sh.T += dt),
+      FRONT = 150,
       FLOW = 15,
       U = sh.sheet.material.uniforms;
     let under = null,
@@ -479,7 +392,7 @@ export const show = {
       if (ts < 0) continue;
       // (it thins out over the last few hundred metres and is gone before the chute is: you come out of it into clear air, not out of the chute into it)
       const d = P.ahead(s.u),
-        I = roofOf(ts, s.s, sEnd),
+        I = smooth(ts / 0.35) * (1 - smooth((ts - 11) / (FLOW - 11))) * (1 - smooth((s.s - (sEnd - 560)) / 300)),
         c = s.c,
         r = s.r,
         tn = s.t,
@@ -488,7 +401,7 @@ export const show = {
         far = s.far;
       if (d > -4 && d < 6) {
         under = s;
-        uI = whiteOf(ts, s.s, sEnd);
+        uI = I;
       }
       if (d < -30 || d > 230) continue;
       const fine = d < 110,
@@ -643,45 +556,6 @@ export const show = {
         else {
           const q = rnd(-w + 2, w - 2);
           clod(c.x + r.x * q + tn.x * a, c.y + rnd(0.5, 2), c.z + r.z * q + tn.z * a, dx * rnd(6, 16), rnd(-8, -2), dz * rnd(6, 16), 0.85, rnd(0.2, 0.6), 20);
-        }
-      }
-    }
-    // the gaps round what stands up through it: the nearest to the car go to the shader, and where the mass is passing,
-    // powder is thrown up off the heaped rim on the side it comes from and torn off downstream
-    {
-      const hs = sh.holes,
-        me = sh.carS !== undefined ? sh.carS : 0,
-        H = U.uH.value;
-      hs.sort((a, b) => Math.abs(a.s - me) - Math.abs(b.s - me));
-      for (let i = 0; i < NH; i++) {
-        const h = hs[i];
-        if (!h || Math.abs(h.s - me) > 420) {
-          H[i].set(0, 0, 0);
-          continue;
-        }
-        H[i].set(h.U, h.V, h.r);
-        const ts = T - Math.abs(h.s - sh.s0) / FRONT;
-        if (ts < 0 || ts > FLOW || Math.abs(h.s - me) > 260) continue;
-        const I = roofOf(ts, h.s, sEnd);
-        let n = due(h, 'p', (2 + h.r * 0.9) * I, dt);
-        while (n--) {
-          const a = rnd(0, 6.2832),
-            rr = h.r * rnd(0.8, 1.3);
-          fx.emit(
-            POWDER,
-            CLOUD,
-            h.x + Math.cos(a) * rr - dx * h.r * 0.4,
-            h.y + rnd(-0.5, 1.5),
-            h.z + Math.sin(a) * rr - dz * h.r * 0.4,
-            dx * rnd(10, 26),
-            rnd(3, 9),
-            dz * rnd(10, 26),
-            rnd(0.9, 1.5),
-            rnd(2.5, 4) + h.r * 0.4,
-            rnd(7, 11) + h.r,
-            4,
-            0.75,
-          );
         }
       }
     }

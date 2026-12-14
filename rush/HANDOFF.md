@@ -3259,6 +3259,24 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     sight through the avalanche's snow, so the slide does not read as burying the road. Take the roofs off the chute's
     length (props/chute.js and where Frostbite.js places them), or have them go under with the slide. The avalanche's
     own design is his: do not touch it. NOT DONE. Frostbite only.
+  - THE AVALANCHE WAS CHANGED BY ROUND 13's HELPERS, UNASKED (he asked: "did any of the recent work mess with the avalanch?
+    like make it less solid, less oppressive, reduce the fog? I need to know if the agents messed with it"). YES: 4bg,
+    13 December afternoon, on a reviewer's finding FRO-R1 (world/shows/avalanche.js, "THE FRONT AND WHAT FOLLOWS IT").
+    BEFORE: a solid roof of snow over the car for some 1.5 km, running at 150 m/s, the fog at its thickest the whole way.
+    AFTER: let go behind the car at 220 m/s so it OVERTAKES: about 1.5 s of whiteout, 3 s of spindrift, then torn
+    streamers with "the sky and the dressing showing through". That is why the shed roofs are seen through it. THE
+    AVALANCHE'S DESIGN IS HIS AND WAS NOT TO BE TOUCHED. Since round 17 began: avalanche.js, ShowTools.js and every fog
+    line in Graphics/PostFX/Frostbite/Game are unchanged (diffed against the round-17 copies); this day only took the
+    chute's number boards and wall lamps away, at his word. TO PUT BACK: the round-12 version is in HIS git history
+    (before 13 Dec afternoon). ("I did not have git until recently I may not have that change".)
+    RESTORED THE SAME HOUR: an untouched copy from the morning of 13 December was still in this workspace
+    (/tmp/main-backup, the same file as the copies of 9 and 12 December: 644 lines). It is `src/world/shows/avalanche.js`
+    again; round 13's version is gone from the tree. A copy of the restored file is kept in his folder as
+    `agents/avalanche-before-round13.js`. It builds, Frostbite loads, a full boost lap passes with nothing thrown (138
+    sounds). NOT SEEN: no still inside the slide was taken; he sent an old-build still of it (white-out, the roof barely
+    seen overhead) to judge it against. Round 13 also changed things round it that the old file may not match (how the
+    snow parts round masts; the shed roofs "what those roofs are built for"): if something stands up through it oddly,
+    that is why. The roofs seen through it: look again now, they may be buried as before.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at
