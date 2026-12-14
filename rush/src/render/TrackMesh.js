@@ -619,14 +619,25 @@ function shellPlating(mat, ctx) {
  * wide, frayed, brightest at the seam, so the edge of the road still reads. Faint frost streaks drift along it between.
  * `gm` on the glass is metres from that seam (TrackMesh._buildChunkSteps).
  */
+const GLASS_T = { value: 0 }; // (the field on a pipe's glass moves: `glassLook`)
 function glassLook(mat, ctx) {
   const ours = (sh) => {
+    sh.uniforms.uGlassT = GLASS_T;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float gm;\nvarying float vGm;\nvarying vec2 vGuv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGm = gm;\n  vGuv = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGm;\nvarying vec2 vGuv;').replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying float vGm; varying vec2 vGuv; uniform float uGlassT;
+float glH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float glN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(glH(i), glH(i + vec2(1.0, 0.0)), f.x), mix(glH(i + vec2(0.0, 1.0)), glH(i + vec2(1.0, 1.0)), f.x), f.y); }`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
       {
         float fres = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 3.0);
         float n1 = fract(sin(dot(floor(vec2(vGuv.x * 40.0, vGuv.y * 6.0)), vec2(12.9898, 78.233))) * 43758.5453);
@@ -634,13 +645,25 @@ function glassLook(mat, ctx) {
         float streak = smoothstep(0.82, 1.0, n1) * (1.0 - smoothstep(1.5, 6.0, vGm)) * 0.35;
         float frost = clamp(edge + streak, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.94, 1.0), frost * 0.8);
-        // (GLASS WITH A LITTLE MORE BODY, AND NO PATTERN ON IT. A staggered lattice was tried for "more glass or forcfield
-        //  instead of full transparent"; the owner: "oh god that wall texture is bad", "you made it feel liek brickwork with
-        //  the grid". No grid of any kind on the wall. What is kept: twice the body it had, and more sheen at a glance.)
-        diffuseColor.a = clamp(0.075 + 0.42 * fres + 0.62 * frost, 0.0, 0.9);
-        totalEmissiveRadiance += vec3(0.55, 0.8, 1.0) * (frost * 0.06 + fres * 0.05);
+        // (A FORCEFIELD. The owner: "could the walls be made to feel a bit more glass or forcfield instead of full transparent";
+        //  of a staggered lattice tried first, "you made it feel liek brickwork with the grid"; then "I said forcefield or
+        //  glass, just try harder". NO CELLS OF ANY KIND. Three things, all soft and all moving: energy drifting up the wall
+        //  (two octaves of smooth noise, no edges in it); a band of light that climbs the wall every four or five seconds, as
+        //  a shield does when it is scanned; and a rim that lights where the wall is seen at a glance. Nothing here can be
+        //  not-a-number: no pow, no division, no normalize of nothing.)
+        vec2 fp = vec2(vGm, vGuv.y * 18.0);
+        float drift = glN(fp * 0.2 + vec2(-uGlassT * 0.9, uGlassT * 0.15)) * 0.6 + glN(fp * 0.52 + vec2(-uGlassT * 1.7, -uGlassT * 0.3)) * 0.4;
+        float rip = smoothstep(0.48, 0.82, drift);
+        float sw = fract(vGm / 18.0 - uGlassT * 0.22) - 0.5;
+        float scan = exp(-sw * sw * 110.0);
+        float body = 1.0 - frost;
+        // (and it is TINTED: "it should be tinted at the very least or you are not trying". The wall is a sheet of the field's
+        //  own blue-green, a fifth of the way to solid everywhere, so what is behind it is seen through a colour.)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.62, 0.78), body * 0.85);
+        diffuseColor.a = clamp(0.2 + 0.4 * fres + 0.55 * frost + body * (0.1 * rip + 0.16 * scan), 0.0, 0.92);
+        totalEmissiveRadiance += vec3(0.25, 0.78, 1.0) * (frost * 0.06 + fres * 0.12 + body * (0.05 + rip * 0.1 + scan * 0.26));
       }`,
-    );
+      );
   };
   const install = () => {
     const d = Object.getOwnPropertyDescriptor(mat, 'onBeforeCompile');
@@ -880,6 +903,7 @@ export class TrackMesh {
 
   update(time, dt = 0, cam = null) {
     this.padMat.uniforms.uTime.value = time;
+    GLASS_T.value = time;
     if (this.riverMat) this.riverMat.uniforms.uTime.value = time;
     if (!cam || (this._lodT -= dt) > 0) return;
     this._lodT = 0.2;

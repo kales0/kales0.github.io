@@ -3101,12 +3101,13 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     whole map will need a rereview for this problem". SOLSTICE, THE WHOLE CIRCUIT, district by district: for each, an
     old still and a new one from the same place, then the level between them that he picks. Show him pairs; do not
     choose the level for him.
-  SEVENTH CHECKPOINT `1797237271-6176`:
-  - PIPE WALLS: A LATTICE WAS TRIED AND REFUSED ("oh god that wall texture is bad", "you made it feel liek brickwork with
-    the grid"). REMOVED in `1797237271-6176`. NO GRID, BRICK, HEX OR TILE PATTERN ON THE GLASS. Kept: twice the body
-    (0.075) and more sheen at a glancing view. Not looked at since. His wish stands ("a bit more glass or forcfield
-    instead of full transparent"): next try something that MOVES or SHIMMERS without cells (a slow sweep of light up the
-    wall, a soft rim where the car is near), and show him a still before keeping it.
+  SEVENTH CHECKPOINT `1797237530-c79b`:
+  - PIPE WALLS ARE A TINTED, MOVING FORCEFIELD (`glassLook`, TrackMesh.js; time in `GLASS_T`). History, his words: "could
+    the walls be made to feel a bit more glass or forcfield instead of full transparent"; a staggered lattice: "oh god
+    that wall texture is bad", "you made it feel liek brickwork with the grid"; plain glass with more body: "I said
+    forcefield or glass, just try harder", "it should be tinted at the very least or you are not trying". NOW: a sheet of
+    blue-green a fifth solid, soft energy drifting up it (smooth noise, NO CELLS, GRID, BRICK, HEX OR TILE, EVER), a band
+    of light climbing the wall every 4.5 s, a rim at a glance. Still of The Barrel taken (frozen: the motion is unseen).
   - "could that tunnel just feel darker": NOT DONE. The tunnel's road and wall are bright from the night's general fill;
     it comes down with the Solstice night re-review above, not by a local trick.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
