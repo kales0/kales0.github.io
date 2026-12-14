@@ -193,7 +193,6 @@ export const Loading = {
     const begin = () => {
       if (this.state !== 'ready') return;
       this.audio.unlock();
-      this.audio.fadeIn(2); // (the title dismissed: the sound comes in from silence, whenever the context was made)
       if (this.audio.music) {
         this.audio.music.start();
         this.audio.music.setMood(0.25);

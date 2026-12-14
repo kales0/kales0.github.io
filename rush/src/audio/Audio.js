@@ -22,11 +22,7 @@ export class AudioEngine {
   /** Must be called from a user gesture. */
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended')
-        this.ctx
-          .resume()
-          .then(() => this.fadeIn(1.2))
-          .catch(() => {});
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -107,7 +103,6 @@ export class AudioEngine {
       this.music = new Music(this);
       this.applyVolumes();
       this.ready = true;
-      this.fadeIn(2); // (never open at full: see fadeIn)
     } catch {
       this.ctx = null;
     }
@@ -128,30 +123,10 @@ export class AudioEngine {
     this.applyVolumes();
   }
 
-  /**
-   * THE SOUND COMES IN FROM SILENCE, NEVER ALL AT ONCE (the owner, 14 December: on a fresh load "like 40% times I get a sound
-   * burst when I click 'press any key' and it hurts my ears … why is sound not starting muted and coming in soft"). The world is
-   * already running behind the title when the first key unlocks the sound, so whatever it was doing at that instant (a boost, a
-   * crash, wind at full speed, a show going off) came on at full level in one step. Now the master is held at nothing for a
-   * fifth of a second and then rises to the set volume over `secs`: at the first unlock, when a suspended context wakes, and
-   * when the title is dismissed. Volume changes asked for meanwhile take hold when the rise is done (`_fadeUntil`).
-   */
-  fadeIn(secs = 2) {
-    if (!this.ctx || !this.master) return;
-    const t = this.ctx.currentTime,
-      g = this.master.gain,
-      v = this.muted ? 0 : this.settings.get('master');
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(0, t);
-    g.setValueAtTime(0, t + 0.2);
-    g.linearRampToValueAtTime(v, t + 0.2 + secs);
-    this._fadeUntil = t + 0.25 + secs;
-  }
-
   /** Everything off, or back on (M): the engine, the world, the music. The volume settings are not touched. */
   setMuted(on) {
     this.muted = !!on;
-    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.settings.get('master'), Math.max(this.ctx.currentTime, this._fadeUntil || 0), 0.03);
+    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.settings.get('master'), this.ctx.currentTime, 0.03);
     return this.muted;
   }
   /**
@@ -173,7 +148,7 @@ export class AudioEngine {
     if (!this.ctx) return;
     const s = this.settings,
       t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : s.get('master'), Math.max(t, this._fadeUntil || 0), 0.05);
+    this.master.gain.setTargetAtTime(this.muted ? 0 : s.get('master'), t, 0.05);
     const fin = this._finish ? 1 : 0,
       tc = this._mixSlow ? 0.7 : 0.05;
     this.sfxBus.gain.setTargetAtTime(s.get('sfx'), t, 0.05);

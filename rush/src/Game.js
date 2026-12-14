@@ -425,10 +425,17 @@ export class Game {
   }
 
   _tick() {
+    // THE CAR'S OWN SOUNDS ONLY IN A RACE. This tick also runs behind the title and the menu (the attract race), where the
+    // player's car is hidden but still simulated: when the title was dismissed the attract race reset it onto the grid, and its
+    // landing, a boost pad under it, a launcher or a wall were PLAYED: the "sound burst" at 'press any key' the owner reported
+    // for days ("fix the … issue causing the burst of sound"), on the circuits whose start does one of those. Outside a race
+    // NONE of the car's events does anything: no sound, no rumble in the pad, no jolt or shake of the camera, no flash, no sparks,
+    // no race announcement (`racing`). (First cut silenced only the sounds and left the rest: the owner: "so fix it?")
     const race = this.race,
       p = race.player,
       input = this.input.state,
-      audio = this.audio;
+      audio = this.audio,
+      racing = this.state === 'race';
     this.prev.p.set(p.px, p.py, p.pz);
     this.prev.f.set(p.fx, p.fy, p.fz);
     this.prev.u.set(p.ux, p.uy, p.uz);
@@ -438,14 +445,14 @@ export class Game {
     race.step(DT, input);
 
     // vehicle events
-    if (p.evLand > 0) {
+    if (racing && p.evLand > 0) {
       this.rig.land(p.evLand);
       audio.land(p.evLand);
       this.impactFx = Math.min(1, p.evLand / 28);
       this.input.rumble(Math.min(1, p.evLand / 20), 0.6, 220);
       this.sparks.burst(24, p.px, p.py + 0.2, p.pz, p.vx * 0.3, 3, p.vz * 0.3, 14, 1.6, 1.3, 1.0, 0.5, 0.16, 12, 2);
     }
-    if (p.evWall > 0) {
+    if (racing && p.evWall > 0) {
       const side = p.a > 0 ? 1 : -1;
       audio.wall(p.evWall, side * 0.7);
       this.rig.addTrauma(Math.min(0.5, p.evWall * 0.035));
@@ -466,17 +473,17 @@ export class Game {
         0.09,
       );
     }
-    if (p.evPad) {
+    if (racing && p.evPad) {
       audio.pad();
       this.flashFx = 0.22;
       this.rig.addTrauma(0.18);
       this.input.rumble(0.3, 0.8, 200);
     }
-    if (p.evTurbo) {
+    if (racing && p.evTurbo) {
       audio.turbo(p.evTurbo);
       this.flashFx = 0.1;
     }
-    if (p.evLaunch) {
+    if (racing && p.evLaunch) {
       const f = this.track.featureAt(wrap(p.u + 3, this.track.count));
       if (f && /Cannon|Eruption|Bow Gun|Updraft|Catapult/.test(f.name)) {
         audio.cannon();
@@ -489,14 +496,14 @@ export class Game {
       }
     }
     const boostNow = p.boosting && input.boost && p.padTimer <= 0;
-    if (boostNow && !this._wasBoost) {
+    if (racing && boostNow && !this._wasBoost) {
       audio.boostStart();
       this.rig.addTrauma(0.3);
       this.input.rumble(0.5, 1, 250);
     }
     this._wasBoost = boostNow;
 
-    for (const e of race.events) this._onEvent(e);
+    if (racing) for (const e of race.events) this._onEvent(e);
     race.events.length = 0;
   }
 
@@ -843,7 +850,7 @@ export class Game {
       const d = districtAt(this.districts, wrap(p.u, this.track.count));
       if (d !== this.district) {
         this.district = d;
-        if (race.state === 'racing' && ui._annT <= 0 && !this.free) ui.announce(d.name, d.blurb, 3.0);
+        if (race.state === 'racing' && ui._annT <= 0 && !this.free) ui.announce(d.name, '', 3.0); // (names only: the owner, 14 December: "level descriptions cut, names only": a district's blurb is not shown)
       }
       if (!this.paused) ui.updateHud(real, race, d.name);
       this._passBys(real);

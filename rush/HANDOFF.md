@@ -2925,7 +2925,7 @@ seat at s 6200-7800; whether the stains read as too strong close up.
 
 **CHECKS:** `up()` errs empty on Frostbite and Deeps at High; cloud `check quick` all clear x8. No timing, no lap test.
 
-## 4bn. 14 December, later still: the sound burst, the two-step load, names only, the menu's world, spikes off the road. Published `1797228576-7690` (over `1797228373-7e06`, itself over `1797227815-63a4`). (Lean: the coordinator alone, few tests.)
+## 4bn. 14 December, later still: the sound burst, the two-step load, names only, the menu's world, spikes off the road. Published `1797229929-cac5` (the last of seven small publishes over `1797227815-63a4`). (Lean: the coordinator alone, few tests.)
 
 - **THE SOUND BURST AT "PRESS ANY KEY"** (audio/Audio.js `fadeIn`, game/Loading.js). The owner: "like 40% times I get a sound
   burst when I click 'press any key' and it hurts my ears … why is sound not starting muted and coming in soft … I did
@@ -2935,13 +2935,34 @@ seat at s 6200-7800; whether the stains read as too strong close up.
   level. Now the master is held at nothing for 0.2 s and rises to the set volume over 2 s: at the first unlock, when a
   suspended context wakes, and when the title is dismissed; volume changes asked for meanwhile take hold after the rise.
   IF HE STILL HEARS A BURST: it is something louder than the master can hide after two seconds: look at what plays then.
+  HE DID ("the sound burst is happening still it is just quieter and I hear it during the fade in, fix the … issue causing
+  the burst"; "you do not come back to me with I don;t know, you trace that code through"). THE REAL CAUSE, FOUND BY TRACING
+  EVERY CALL INTO THE SOUND ENGINE: `Game._tick` runs behind the title and the menu too (`simulating` is true in 'ready' and
+  'menu': the attract race), with the player's car hidden but simulated, and its vehicle-event sounds (`audio.land`,
+  `wall`, `pad`, `turbo`, `cannon`, `boostStart`) were NOT gated to a race. Dismissing the title calls `enterMenu` →
+  `race.startAttract()` → `reset`, which drops the hidden car onto the grid: its landing, a pad under it, a launcher or a
+  wall were PLAYED, on the circuits whose start does one of those (the menu's circuit is random: hence "40 % of the time").
+  FIX: in `_tick`, `audio` is the engine only when `state === 'race'`; otherwise `QUIET`, a do-nothing stand-in. In a race
+  nothing changed (lap-test: 14 sounds fired, as before). The fade-in stays as well. NOT heard by the coordinator.
+  THEN, AT HIS WORD ("so fix it? stop being like I saw my code was shit but I thought hey this is fun lets keep it"): the
+  whole family is gated: outside a race NONE of the car's events does anything in `_tick` (sound, gamepad rumble, camera
+  jolt and shake, flash, sparks: `racing && …`), and race events (`_onEvent`: countdown beeps, stunt and lap sounds, the
+  fanfare, announcements) are not dispatched. LESSON: a fault of the same family found while fixing one is FIXED THEN, not noted.
+  LESSON: when he reports a fault, TRACE IT TO ITS CAUSE before shipping anything; a cover (the fade) is not a fix.
+  THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at
+  first and fade in right, since that was defensive and not needed?". The sound opens at the set volume as it always did;
+  only the music fades in, as it was designed to.
 - **TWO-STEP LOAD** (ui/index.html). "load the fonts before showing the game loader, I hate seeing fonts pop in during
   loading.. do not show any loading ui for the fonts": the interface (`#ui`) is hidden (`html.fw`) until the six faces of
-  Barlow Condensed and Unbounded are in, or 4 s have passed, or they cannot be had; the game loads behind it meanwhile.
+  Barlow Condensed and Unbounded are in, or 10 s have passed, or they cannot be had; the game loads behind it meanwhile.
+  FIRST TRY FAILED AND HE SAW IT ("I said no ui before fonts why did I see the empty loading bar with no fonts"): it hid `#ui`
+  with `visibility: hidden`, and a screen sets its own `visibility: visible` (`.screen.show`), which shows through a hidden
+  parent. It is `opacity: 0 !important` on `#ui` now. NOT SEEN on a cold load by the coordinator: his eye is the test.
 - **NAMES ONLY** (ui/UI.js). "I need level descriptions cut, names only, and loading tips removed, and if prix have
   descriptions.. cut them too.. we are aiming for say less, intuitive ui, obvious things are cluttering the screen": the
   circuit's blurb is gone from the course card and the loading screen; the loading tips are gone (the `TIPS` list deleted);
   cups had no description (a name and "N races"). THE RULE: say less; nothing on screen that states the obvious.
+  Also the DISTRICT announcements in a race show the district's name only now (its blurb was shown under it: Game.js).
 - **SELECT COURSE OPENS ON WHAT THE MENU IS SHOWING** (Game.js `boot`). "when I click select course it takes extra long
   to load level previews … ensure it is not doing something dumb like loading level 1 prix 1 every time THEN the selected
   level"; then "or we jsut have select course default to what thye menu is showing". It was a RANDOM circuit behind the
