@@ -3030,6 +3030,39 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     ideas". Offered, none built: crisp-edged chevrons with a bright rim and a dim fill; a fine scanline/grid inside the
     fill so it reads as projected; a soft glow lifted a few cm over the road (a second faint layer) for depth; the
     chevrons speeding up as the car does. Show him stills of each before keeping any. PAD_FRAG, TrackMesh.js.
+  - `rush-old.html` (on his Desktop): a much older build he keeps. A VISUAL REFERENCE ONLY, through his screenshots. DO NOT
+    ASK FOR ITS CODE: "I did not give you the code cause I was afraid you may get confused what is current code vs old";
+    "we maybe did asthetic changes for a reason, still it can be a good reference sometimes".
+  FOURTH CHECKPOINT `1797235617-da63`:
+  - EVERY ARCH AND PIPE HOOP IS AT ITS COLOUR'S FULL STRENGTH, and every arch is lit on the faces the driver sees
+    (`arch(..., bright = !isHoop)`). The owner, of the gates at Lantern Bay beside the old game's: "I suspect these rings
+    are much dimmer then they used to be ..we need to check for other rings and spots we likely dimmed too much", "yup
+    used to be much more contrast". NO STILL TAKEN of a gate or a hoop since; only the launch rings were looked at.
+  - STILL TO DO ON "WE LOST A LOT OF THE LIGHTING": other glows cut in review rounds (kerb lines, lamps, signs), bloom,
+    and CONTRAST as a whole (the old game: black sky, hard bright lines). Work from his old/new still pairs.
+  - THE CROWD IN SOLSTICE'S START STANDS cannot be seen ("I cannot even see the crowd in the stands .. even though there
+    is lights in the ceilings above them"): the ceiling lamps light nothing under them. NOT DONE.
+  - THE VOLCANO: TWO TRIES, NEITHER CURED IT, BOTH TAKEN OUT (a skirt ring under the crater's edge; the outer wall's heat
+    at the notches). A still from his camera (1909,112,-3112 looking at 2030,170,-3060) shows a patch of the pool's cells
+    just under the near rim. Known: the crater's faces are wound facing DOWN (idx A, A+NA, B) and it is still seen from
+    above, so the rock is drawn two-sided and this is not culling. NEXT: cast a ray from that camera through the patch
+    and name the mesh it hits first; do not guess again.
+  - RUGS: a start was read, nothing changed. The lamp-lit material (`this.sc.mats.lamplit`, Deeps.js ~5828) is what the
+    house fronts use; the rugs need normals (up) and aSurf 7 to use it, and their layers (1.1 cm apart) then have no
+    polygon offset: watch for flicker far off.
+  - LANTERN BAY'S WATER (Solstice, the plunge): "the old build has lots of little lights in the water you could see on the
+    way down making it look very interesting .. the current build it feels less lit in comparison.. more empty". His old
+    still: lamps on posts along every pier, lit windows on the stilt houses, lanterns on the boats, dozens of warm points
+    over dark water. Find what became of them (cut for draws? dimmed? culled by reach?) and bring the points back. NOT DONE.
+  FIFTH CHECKPOINT `1797235911-b034`:
+  - BLACK SHARDS WITH HALOES ON SOLSTICE'S CLIFFS (his still at Lantern Bay, -7,183,-617: "this rock has shader glitches or
+    something"): MY OWN `landShade` of 4bl. Not-a-number where the land's smoothed normal is nothing or a face has no
+    screen slope; mix() carries it at weight 0. Guarded (SceneryBase.js). NOT SEEN FIXED: the cloud's software renderer
+    never showed the shards; the land still draws right there. If they remain on his card, `#landfacets=1` is the old way.
+    LESSON, THE SECOND TIME TODAY (the beam was the first): black pixels with a glow halo = not-a-number in a shader.
+    Every normalize(), pow(), sqrt() and division written from now on is guarded where its input can be 0 or negative.
+  - His old still of Fort Halberd (lanterns over the road, dozens, bright against a dark road and sky) goes with the
+    contrast note above: reference for how lit the game was.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at

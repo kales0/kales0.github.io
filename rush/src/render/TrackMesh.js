@@ -3516,9 +3516,12 @@ export class TrackMesh {
         gc = [];
       items.forEach((i, k) => {
         const f = t.flags[i];
-        if (isHoop) c.copy(k % 2 ? this.pal.magnet : this.pal.launch).multiplyScalar(0.5);
-        else c.copy(f & FLAG.LAUNCH ? this.pal.launch : f & FLAG.MAGNET ? this.pal.magnet : this.pal.base).multiplyScalar(f & FLAG.LAUNCH ? 1.0 : 0.6);
-        arch(i, lp, ln, lc, gp, gc, c.clone(), isHoop, !isHoop && !!(f & FLAG.LAUNCH));
+        if (isHoop)
+          c.copy(k % 2 ? this.pal.magnet : this.pal.launch); // (at the colour's full strength, as the arches are: it was half)
+        else c.copy(f & FLAG.LAUNCH ? this.pal.launch : f & FLAG.MAGNET ? this.pal.magnet : this.pal.base); // (EVERY ARCH, not only a launch runway's, is a ring of light at its colour's full strength: the owner, of the gates at
+        //  Lantern Bay, "I suspect these rings are much dimmer then they used to be ..we need to check for other rings and
+        //  spots we likely dimmed too much". They were at 0.6 and 0.42, one thin line each.)
+        arch(i, lp, ln, lc, gp, gc, c.clone(), isHoop, !isHoop);
       });
       const bg = new BufferGeometry();
       bg.setAttribute('position', new BufferAttribute(new Float32Array(lp), 3));

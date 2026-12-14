@@ -94,9 +94,21 @@ export function landShade(m) {
       '#include <normal_fragment_begin>',
       `#include <normal_fragment_begin>
 #ifdef LAND_FACET_MIX
-{ vec3 lfN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-  float lfUp = dot(lfN, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-  normal = normalize(mix(lfN, normal, smoothstep(0.70, 0.86, lfUp))); }
+{ // (nothing here may come out not-a-number: where the land's smoothed normal is nothing (corners whose faces cancel) or the
+  //  face is too small on screen to have a slope, normalize() of nothing is not a number, and mix() carries it even at a
+  //  weight of 0: black shards with the glow's halo round them down Solstice's cliffs. The owner: "this rock has shader
+  //  glitches or something". The face's own normal is used wherever the smoothed one is not to be had, and the smoothed
+  //  one wherever the face's is not.)
+  vec3 lfC = cross(dFdx(vViewPosition), dFdy(vViewPosition)); float lfL = length(lfC);
+  bool lfS = dot(vNormal, vNormal) > 1e-8;
+  if (lfL > 1e-20) {
+    vec3 lfN = lfC / lfL;
+    if (lfS) {
+      float lfUp = dot(lfN, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+      vec3 lfM = mix(lfN, normal, smoothstep(0.70, 0.86, lfUp)); float lfK = length(lfM);
+      normal = lfK > 1e-5 ? lfM / lfK : lfN;
+    } else normal = lfN;
+  } else if (!lfS) normal = vec3(0.0, 0.0, 1.0); }
 #endif`,
     );
   });
