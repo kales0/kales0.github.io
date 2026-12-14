@@ -364,8 +364,14 @@ export const Warm = {
     try {
       r.setRenderTarget(this.gfx.post.sceneRT); // programs are keyed on the target's colour space
       const p = r.compileAsync(this.gfx.scene, this.gfx.camera);
+      // (THE COCKPIT TOO. It is drawn by its own camera, which sees its own lights, so its six shaders are not the ones the
+      //  line above builds; they were built the first time the seat view was shown, which for anyone who starts in the
+      //  chase view is in the middle of a race. The owner, 14 December: "when I toggle cameras mid race I find there is
+      //  stutter when it switches to cockpit view". Measured: 77 programs before the first switch, 83 after, none after that.)
+      const ck = this.playerModel && this.playerModel.cockpit,
+        p2 = ck ? r.compileAsync(ck, this.gfx.cockpitCamera, this.gfx.scene) : null;
       r.setRenderTarget(prev);
-      return p.catch(() => {});
+      return Promise.all([p, p2]).catch(() => {});
     } catch {
       r.setRenderTarget(prev);
       return Promise.resolve();
