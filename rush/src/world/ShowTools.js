@@ -553,8 +553,12 @@ export function whiteout(S, sh, w) {
   // all round the car looked floodlit from nowhere, behind the lamps as much as in front of them. The veil across the
   // screen, the blizzard and the falling snow are all thinned to match; and Game dips the headlamps by `S.whiteout`, because
   // full beams into this are a wall of glare.)
+  // (THE OWNER'S WHITEOUT IS BACK, 14 December. With a still of his old build beside the current one: "the current.. feels ..
+  //  different", "like I can see further", "and there is less snow". The cause is the note above: by day everything below is
+  //  at the old build's strength again (white fog, +0.06, the veil, blizzard and falling snow at full). After dark it is as
+  //  the note above left it; Frostbite, the only circuit with a whiteout, is not a night circuit.)
   const night = !!(S.gfx && S.gfx.preset && S.gfx.preset.night),
-    thin = night ? 0.42 : 0.62;
+    thin = night ? 0.42 : 1;
   S.whiteout = Math.max(0, Math.min(1, w));
   const fog = S.gfx && S.gfx.scene && S.gfx.scene.fog;
   if (fog && fog.density !== undefined) {
@@ -565,10 +569,8 @@ export function whiteout(S, sh, w) {
         fog.density = sh.fog0.d;
         sh.fog0 = null;
       } else {
-        fog.color
-          .copy(sh.fog0.c)
-          .lerp(night ? DUSK_C : TMP_C.setRGB(...((S.gfx.preset && S.gfx.preset.fog) || [0.95, 0.97, 1])).lerp(WHITE_C, 0.55), Math.min(1, w * 1.5));
-        fog.density = sh.fog0.d + 0.032 * w;
+        fog.color.copy(sh.fog0.c).lerp(night ? DUSK_C : WHITE_C, Math.min(1, w * 1.5));
+        fog.density = sh.fog0.d + (night ? 0.032 : 0.06) * w;
       }
     }
   }
@@ -580,13 +582,13 @@ export function whiteout(S, sh, w) {
   }
   for (const [p, a] of sh.bliz || []) {
     p.visible = w > 0.004 && !S.covered;
-    p.material.uniforms.uAlpha.value = a * Math.min(1, w * 1.4) * (thin + 0.2);
+    p.material.uniforms.uAlpha.value = a * Math.min(1, w * 1.4) * Math.min(1, thin + 0.2);
   }
   for (const p of S.weather || []) {
     const u = p.material && p.material.uniforms;
     if (!u || !u.uAlpha || !u.uSize || p.userData.own) continue;
     const b = p.userData.base || (p.userData.base = { a: u.uAlpha.value, s: u.uSize.value });
-    u.uAlpha.value = b.a * (1 + 0.8 * w);
-    u.uSize.value = b.s * (1 + 0.7 * w);
+    u.uAlpha.value = b.a * (1 + (night ? 0.8 : 1.3) * w);
+    u.uSize.value = b.s * (1 + (night ? 0.7 : 1.0) * w);
   }
 }

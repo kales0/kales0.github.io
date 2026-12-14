@@ -100,12 +100,13 @@ import {
 // towards whispy from new build for a bit ] [THEN original dissapate point from my old build where the avalance starts to
 // reduce and snow storm slowly lessons]". So: the solid roof and full whiteout of the old file; then from WISP0 to WISP1 metres
 // before the slide's end the roof tears into round 13's streamers (BODY of its mass left) and the whiteout eases to THIN, and
-// holds there; then at 560 m before the end, the old file's point, all of it thins away as it always did (gone at 260 m).
+// holds there; then at 560 m before the end, the old file's point, the roof thins away as it always did (gone at 260 m)
+// and the snow in the air lessens slowly, to the chute's end.
 // The roof's own vertex shader below is the shared one (ShowTools.js SHEET_VERT) with that one factor more.
 const WISP0 = 960,
   WISP1 = 710,
   BODY = 0.42,
-  THIN = 0.3;
+  THIN = 0.5;
 const AV_VERT = `attribute vec3 aP; uniform float uT, uS0, uS1; varying vec2 vUv; varying vec3 vP; varying float vD;
 void main() { float ts = uT - abs(aP.x - uS0) / 150.0; float wisp = mix(1.0, ${BODY.toFixed(2)}, smoothstep(uS1 - ${WISP0.toFixed(1)}, uS1 - ${WISP1.toFixed(1)}, aP.x)); vP = vec3(smoothstep(0.0, 0.5, ts) * (1.0 - smoothstep(11.0, 15.0, ts)) * wisp * (1.0 - smoothstep(uS1 - 560.0, uS1 - 260.0, aP.x)), aP.y, aP.z); vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const SL = slots(11); // (one count for each loop below that asks whether its time is up: core/Slice.js)
@@ -415,7 +416,10 @@ export const show = {
         far = s.far;
       if (d > -4 && d < 6) {
         under = s;
-        uI = I0 * (1 + (THIN - 1) * wk);
+        // (the storm outlasts the roof: "right as soon as the overhead lets up but there is still snow", and of the current
+        //  build, "once the top goes, no snow". The roof is gone 260 m before the chute's end; the snow in the air lessens
+        //  from the same point as the roof but all the way to the end of the chute.)
+        uI = smooth(ts / 0.35) * (1 - smooth((ts - 11) / (FLOW - 11))) * (1 - 0.92 * smooth((s.s - (sEnd - 560)) / 560)) * (1 + (THIN - 1) * wk);
       }
       if (d < -30 || d > 230) continue;
       const fine = d < 110,
