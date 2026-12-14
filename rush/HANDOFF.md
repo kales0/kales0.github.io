@@ -3063,6 +3063,52 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     Every normalize(), pow(), sqrt() and division written from now on is guarded where its input can be 0 or negative.
   - His old still of Fort Halberd (lanterns over the road, dozens, bright against a dark road and sky) goes with the
     contrast note above: reference for how lit the game was.
+  - SQUIGGLES ON SOLSTICE'S LANTERN PARADE ROAD (7392 m, his still from above, an arrow at a dark wavy line: "why does the
+    road here have squiggles?"): THE SAME FAULT AS THE MARKET'S STRETCHED FLOOR. TrackMesh.js road uv, `w > 24`: the whole
+    width of a very wide road is squeezed into 3.1 m of the road texture, so its faint tyre lines, which wander a few cm,
+    are drawn ten to twenty times too wide: metres of wander. FIX (not done; it cannot be done in the uv alone, the road
+    has too few columns across to carry a fold): in the road's fragment shader, on wide stretches, fold the across
+    coordinate every 3.1 m measured in from the edge line (mirror, so it joins the kerb band and itself), so the surface
+    is at true scale everywhere. One fix for both places, and for any other road over 48 m wide.
+  - SOLSTICE, SERPENT RUN 9299 m (camera -782,102,-1228): "audience stands view blocked by mushroom". A giant mushroom
+    stands between a hover stand (`_hover`, Solstice.js ~2091) and the road it watches. RULE to build: nothing tall may
+    stand in a stand's sight of the road (clear a wedge from each stand to the road when the mushrooms are placed). NOT DONE.
+  - SOLSTICE, TRINITY III 8940 m: "what even is this thjing in the center": a `monolith` (Solstice.js 2086: six, random
+    place, height 60..150, random tilt) that landed low beside the road and reads as a leaning tower stuck in the island.
+    ANSWERED: "the 'monolith' looks poorly designed, and the weird circles under it look bad". REMOVED, all six (Solstice.js,
+    "NO MONOLITHS"); published `1797236359-b8a5`. If rings still hang where one was, they are placed apart: find and remove.
+  SIXTH CHECKPOINT `1797236712-4be3`:
+  - PIPE HOOPS ARE RINGS OF LIGHT (The Barrel, Solstice; every glass pipe): whole inner face and both seen faces lit. Still
+    taken: thick pink and cyan rings. PADS ON A PIPE'S GLASS are drawn as road pads are (bright), not lamps and an outline.
+  - NOT DONE, his words on The Barrel, old still beside new: "the road is much lighter oddly ... and the walls don't even
+    feel safe to drive up .. the current version feels like a real downgrade like the lighting got worse why is it so
+    bright, but also so .. unlite". THE OLD GAME: road near black, lit only by the headlamps and by what glows; glows
+    thick and saturated. THE NEW: road and pipe wall a flat mid grey from ambient/sky light, glows thin. The job is the
+    night's AMBIENT LEVEL and the road's albedo as much as the glows: bring the unlit level down so what is lit reads.
+    Start with Solstice at night, old/new pairs, one number at a time.
+  - THE HIGH PLANES WITH VAPOUR TRAILS (Solstice sky, his still from 1322 m up at Carnival Point): "the planes in the sky
+    look awful and seem to haver a front cone just floating fully disconnected, for your notes". Seen close it is a flat
+    grey cross (a bar for wings, a bar for the body) and a nose cone hanging in the air ahead of it, joined to nothing.
+    It is only ever meant to be seen as a speck at the head of its trails, but the free camera reaches it. Rebuild as one
+    joined aircraft (nose on the body, swept wings, tail), or draw nothing but a point of light past a distance. NOT DONE.
+  - RULE, HIS WORDS, FOR EVERY NIGHT CIRCUIT: "the fun of a night map is it being kind dark but there being lights in the
+    level design making it bright in areas, a general ambient brightness is lazy and terrible game design". A night is
+    DARK where nothing lights it; what is seen is seen because a lamp, a sign, a ring, a window, the car's headlamps or
+    fire lights it. NEVER raise ambient, sky fill or exposure to make a night scene readable: put a light there. This is
+    the first job of the next session (see the Barrel and Fort Halberd old/new pairs): find every place the night's
+    ambient or fill was raised in review rounds, bring it down, then light what goes black with real lights.
+    BUT NOT BACK TO THE OLD GAME OUTRIGHT: "maybe there is am middle ground it it was too dark but we went too far, this
+    whole map will need a rereview for this problem". SOLSTICE, THE WHOLE CIRCUIT, district by district: for each, an
+    old still and a new one from the same place, then the level between them that he picks. Show him pairs; do not
+    choose the level for him.
+  SEVENTH CHECKPOINT `1797237271-6176`:
+  - PIPE WALLS: A LATTICE WAS TRIED AND REFUSED ("oh god that wall texture is bad", "you made it feel liek brickwork with
+    the grid"). REMOVED in `1797237271-6176`. NO GRID, BRICK, HEX OR TILE PATTERN ON THE GLASS. Kept: twice the body
+    (0.075) and more sheen at a glancing view. Not looked at since. His wish stands ("a bit more glass or forcfield
+    instead of full transparent"): next try something that MOVES or SHIMMERS without cells (a slow sweep of light up the
+    wall, a soft rim where the car is near), and show him a still before keeping it.
+  - "could that tunnel just feel darker": NOT DONE. The tunnel's road and wall are bright from the night's general fill;
+    it comes down with the Solstice night re-review above, not by a local trick.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at

@@ -2078,13 +2078,9 @@ export class SolsticeScenery extends SceneryBase {
       if (this.occ.free(x, z, 6, y - 12, y + 6)) sc.add('jelly', x, y, z, 0, rng.range(0.8, 2.6));
     }
     if (spent()) yield;
-    for (let i = 0; i < 6; i++) {
-      if (spent(SL[19])) yield;
-      const x = cx + rng.range(-300, 300),
-        z = cz + rng.range(-400, 400),
-        y = rng.range(60, 150);
-      if (this.occ.free(x, z, 14, y, y + 60)) sc.add('monolith', x, y, z, rng() * 6, 1.3, null, 1.3, rng.range(-0.25, 0.25), rng.range(-0.25, 0.25));
-    }
+    // (NO MONOLITHS. Six black slabs with bars of light were hung about the Trinity islands at random heights and tilts; one came
+    //  down beside the road like a tower fallen into the island. The owner: "what even is this thjing in the center",
+    //  "the 'monolith' looks poorly designed, and the weird circles under it look bad". Taken out, rings and all.)
     if (spent()) yield;
     for (const n of ['Trinity I', 'Trinity II', 'Trinity III']) {
       if (spent(SL[49])) yield;

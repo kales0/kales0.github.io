@@ -372,7 +372,9 @@ void main() {
   sea = mix(sea, (chev * 0.3 + haze * 0.18) * smoothstep(0.66, 0.45, x) * (0.55 + 0.45 * pulse), ln);
   // on the glass of a pipe: no sheet of light across it, only its lamps and the faint outline of its chevrons in the glass
   float glass = lamp * 1.1 + thin * (1.0 - edge) * 0.3;
-  float a = mix(mix(dry, sea, wet), glass, gl);
+  // (ON THE GLASS OF A PIPE A PAD IS THE SAME BRIGHT LIGHT AS ON A ROAD. It was lamps and a faint outline there; the owner, in The
+  //  Barrel: "the boost on the ceiling seems dark still". One look for every pad.)
+  float a = mix(dry, sea, wet) + 0.0 * glass;
   // (on a road its light stays well under clipping: the pad colour is HDR, 2-2.6 in its brightest channel, and a lit line of it
   //  under the car smeared in the motion blur into a flat cyan slab, the brightest thing in the frame: SOLSTICE-H2/STARFALL-H1)
   // (a launch runway: the same light as a pad, at full strength, as it was. The owner, of the old game's: "brighter then current")
@@ -632,8 +634,11 @@ function glassLook(mat, ctx) {
         float streak = smoothstep(0.82, 1.0, n1) * (1.0 - smoothstep(1.5, 6.0, vGm)) * 0.35;
         float frost = clamp(edge + streak, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.94, 1.0), frost * 0.8);
-        diffuseColor.a = clamp(0.035 + 0.32 * fres + 0.62 * frost, 0.0, 0.9);
-        totalEmissiveRadiance += vec3(0.55, 0.8, 1.0) * (frost * 0.06 + fres * 0.02);
+        // (GLASS WITH A LITTLE MORE BODY, AND NO PATTERN ON IT. A staggered lattice was tried for "more glass or forcfield
+        //  instead of full transparent"; the owner: "oh god that wall texture is bad", "you made it feel liek brickwork with
+        //  the grid". No grid of any kind on the wall. What is kept: twice the body it had, and more sheen at a glance.)
+        diffuseColor.a = clamp(0.075 + 0.42 * fres + 0.62 * frost, 0.0, 0.9);
+        totalEmissiveRadiance += vec3(0.55, 0.8, 1.0) * (frost * 0.06 + fres * 0.05);
       }`,
     );
   };
@@ -3406,7 +3411,17 @@ export class TrackMesh {
           const [g0, h0] = Ph(rr - 0.155, ang(j)),
             [g1, h1] = Ph(rr - 0.155, ang(j + 1)),
             am = (ang(j) + ang(j + 1)) / 2;
-          quad([g0, h0, -0.06], [g1, h1, -0.06], [g1, h1, 0.06], [g0, h0, 0.06], [-Math.cos(am), -Math.sin(am), 0], glowK, true);
+          // (A RING OF LIGHT AGAIN, as the arches are. The owner, of The Barrel beside the old game's: "this used to have rings
+          //  that were lite .. the rings are not lite". The hoop had a 12 cm line of light in its inner face; its whole inner
+          //  face and the two faces the driver sees are lit now.)
+          quad([g0, h0, -0.2], [g1, h1, -0.2], [g1, h1, 0.2], [g0, h0, 0.2], [-Math.cos(am), -Math.sin(am), 0], glowK, true);
+          {
+            const [p0, q0] = Ph(rr - 0.14, ang(j)),
+              [p1, q1] = Ph(rr - 0.14, ang(j + 1)),
+              [s0, t0] = Ph(rr + 0.14, ang(j)),
+              [s1, t1] = Ph(rr + 0.14, ang(j + 1));
+            for (const z of [-0.215, 0.215]) quad([p0, q0, z], [p1, q1, z], [s1, t1, z], [s0, t0, z], [0, 0, Math.sign(z)], glowK, true);
+          }
         }
         for (let j = 0; j < SEG; j += 3) {
           const a = ang(j),
