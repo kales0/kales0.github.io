@@ -973,6 +973,7 @@ export class Game {
       }
     }
     try {
+      this.audio.world(inRace); // (outside a race nothing of the race is wired to the speakers: audio/Audio.js `world`)
       this.audio.heardFrom(this.free ? Math.max(0.01, Math.hypot(this.free.pos.x - p.px, this.free.pos.y - p.py, this.free.pos.z - p.pz)) : 0);
       this.audio.update(real, p, (inRace && !this.paused && race.state !== 'countdown') || (inRace && !this.paused), this._nearRival);
     } catch (e) {

@@ -2949,6 +2949,24 @@ seat at s 6200-7800; whether the stains read as too strong close up.
   jolt and shake, flash, sparks: `racing && …`), and race events (`_onEvent`: countdown beeps, stunt and lap sounds, the
   fanfare, announcements) are not dispatched. LESSON: a fault of the same family found while fixing one is FIXED THEN, not noted.
   LESSON: when he reports a fault, TRACE IT TO ITS CAUSE before shipping anything; a cover (the fade) is not a fix.
+  THE BURST WAS STILL THERE, IN FIREFOX (the owner sent a recording; "I could not recreate it occuring in chrome, but it
+  happens in firefox often"; "you should ALWAYS refer to firefox behavior when debugging, I am testing primairly on
+  firefox"). RULE: HE TESTS IN FIREFOX. Reason about Firefox first; the cloud has no Firefox (its download hosts are not
+  allowed) and nothing here can drive the one on his PC, so a Firefox-only fault is confirmed by him, and said so.
+  What the recording was (measured): the CAR'S LOOPS at full volume for 0.4 s: the rival engine at exactly its built
+  110 Hz, the boost whine gliding to 1100, the boost noise, the engine. They were made and started with the sound engine
+  at the title, volumes assigned 0 and held at 0 by `setTargetAtTime` each frame; in Firefox they opened at the node's
+  built-in 1 and died away at each one's rate (why Firefox does that with an assigned 0 is NOT proven; Chrome never did
+  it in three runs here). The owner: "why are they set as 'playing' but volume 0 ... why not just.. not play them, have
+  them entirely off, not just muted.. not mounted", and "it should be hard impossible for other sounds to occur by
+  design in the code at that stage". NOW, BY CONSTRUCTION (audio/Audio.js `world(on)`, called every frame by Game.js
+  with state === 'race'): the car's loops EXIST ONLY DURING A RACE (made at its start, stopped and taken apart at its
+  end: `_buildLoops`, `_dropLoops`); everything of the race leaves through `raceBus`/`raceVerb`, which are joined to
+  nothing outside a race and joined half a second after the loops are made; a race sound asked for outside a race is
+  refused before a node exists (`_worldOn`); only `ui()` clicks and the music can sound in the menu. Volumes that start
+  at nothing are made by `quiet()` (0 by construction, first event 0), never made at 1 and assigned.
+  Checked in Chrome only: menu loops none / race loops exist, race bus 0.145 / back in menu none; check quick clear;
+  lap-test PASS 14 sounds. Published `1797231979-0986`. NOT YET CONFIRMED BY HIM IN FIREFOX.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at
   first and fade in right, since that was defensive and not needed?". The sound opens at the set volume as it always did;
   only the music fades in, as it was designed to.

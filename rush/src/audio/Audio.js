@@ -64,10 +64,23 @@ export class AudioEngine {
       rg.connect(this.master);
       // everything that belongs to the race (the car, the wind, what it hits and passes) goes through these two, so it can be
       // faded right out on the score screens while the menus' own sounds and the fanfare stay
+      // OUTSIDE A RACE NOTHING OF THE RACE CAN SOUND, BY CONSTRUCTION (the owner, of a burst of the car's own loops at full
+      // volume on the title's key press, in Firefox, which he tests in: "no sounds should even be trying to play or buffer, and
+      // certainly if we have it set to only play music on the menu it should be hard impossible for other sounds to occur by
+      // design in the code at that stage"). Everything of the race leaves through `raceBus` and `raceVerb`, and those two are
+      // JOINED TO NOTHING until a race is on (`world`): no setting of any volume can make a thing heard that is not wired to
+      // the speakers. The car's loops exist only while a race is on (made at its start, stopped and taken apart at its end), and a sound of the race asked for outside one
+      // is refused before a node of it exists. The menu has the music and its own clicks (`ui`), and nothing else.
+      // (What that burst was: the loops were made with the sound engine, at the title, their volumes set to 0 and then held
+      //  at 0 by `setTargetAtTime` every frame. In Firefox a `setTargetAtTime` that is a parameter's FIRST event set out from
+      //  the node's built-in 1, not from the 0 assigned: every loop at full, dying away at its own rate. `quiet()` below makes
+      //  a volume that is 0 by construction and whose first event says so.)
+      this.raceBus = this.quiet();
+      this.raceVerb = this.quiet();
       this.worldBus = ctx.createGain();
-      this.worldBus.connect(this.sfxBus);
+      this.worldBus.connect(this.raceBus);
       this.worldVerb = ctx.createGain();
-      this.worldVerb.connect(this.reverb);
+      this.worldVerb.connect(this.raceVerb);
       // THE LAVA'S OWN BUS (the owner: "you sure lava explosions are making sounds? not sure I hear them"; measured, the nearest
       // of them was level with the engine and the music and most of it under 100 Hz, and one 300 m off was 16 dB under them).
       // Everything the lava does is driven into a soft clip here: one eruption comes out dense and loud, twenty at once
@@ -88,7 +101,7 @@ export class AudioEngine {
         out.gain.value = 0.78; // (the owner: "lava explosion audio could be reduced slightly": two decibels)
         drive.connect(clip);
         clip.connect(out);
-        out.connect(this.sfxBus);
+        out.connect(this.raceBus);
         this.lavaBus = drive;
         this.lavaTap = (node) => out.connect(node); // (tools/lava-level.mjs listens here)
       }
@@ -99,12 +112,56 @@ export class AudioEngine {
         this.sfxBus.gain.value = s.get('sfx');
         this.musicBus.gain.value = s.get('music') * 0.85;
       }
-      this._buildLoops();
       this.music = new Music(this);
       this.applyVolumes();
       this.ready = true;
     } catch {
       this.ctx = null;
+    }
+  }
+
+  /** A volume that is at nothing: made at 0 (not made at 1 and set), and its first event says 0, so nothing glides from 1. */
+  quiet() {
+    const g = new GainNode(this.ctx, { gain: 0 });
+    g.gain.setValueAtTime(0, 0);
+    return g;
+  }
+  /**
+   * A RACE IS ON, OR IS NOT (Game.js says which, every frame). Only while one is are the race's two outputs joined to
+   * anything; the car's loops are made when one starts, let out half a second after, and stopped and taken apart when it ends.
+   */
+  world(on) {
+    if (!this.ready) return;
+    on = !!on;
+    this._worldOn = on;
+    const ctx = this.ctx,
+      t = ctx.currentTime;
+    if (!on) {
+      if (this._worldWired) {
+        this._worldWired = false;
+        this.raceBus.disconnect();
+        this.raceVerb.disconnect();
+        for (const g of [this.raceBus.gain, this.raceVerb.gain]) {
+          g.cancelScheduledValues(0);
+          g.setValueAtTime(0, t);
+        }
+      }
+      this._dropLoops();
+      return;
+    }
+    if (!this.engGain) {
+      this._buildLoops();
+      this._loopsT = t;
+    }
+    if (!this._worldWired && ctx.state === 'running' && t >= this._loopsT + 0.5) {
+      this._worldWired = true;
+      this.raceBus.connect(this.sfxBus);
+      this.raceVerb.connect(this.reverb);
+      for (const g of [this.raceBus.gain, this.raceVerb.gain]) {
+        g.cancelScheduledValues(0);
+        g.setValueAtTime(0, t);
+        g.linearRampToValueAtTime(1, t + 0.2);
+      }
     }
   }
 
@@ -169,14 +226,15 @@ export class AudioEngine {
     s.buffer = this.noise;
     s.loop = true;
     s.start(0, Math.random() * 1.5);
+    this._loopSrc.push(s);
     return s;
   }
 
   _buildLoops() {
     const ctx = this.ctx;
+    this._loopSrc = []; // (everything started here, to be stopped when the race is over: `_dropLoops`)
     // ── engine: stacked saws + sub through a driven low-pass ──
-    const eg = (this.engGain = ctx.createGain());
-    eg.gain.value = 0;
+    const eg = (this.engGain = this.quiet());
     const filt = (this.engFilter = ctx.createBiquadFilter());
     filt.type = 'lowpass';
     filt.frequency.value = 600;
@@ -203,6 +261,7 @@ export class AudioEngine {
       o.connect(og);
       og.connect(shaper);
       o.start();
+      this._loopSrc.push(o);
       this.engOsc.push({ o, mul });
     }
     shaper.connect(filt);
@@ -214,8 +273,7 @@ export class AudioEngine {
     wf.type = 'bandpass';
     wf.frequency.value = 500;
     wf.Q.value = 0.6;
-    const wg = (this.windGain = ctx.createGain());
-    wg.gain.value = 0;
+    const wg = (this.windGain = this.quiet());
     wn.connect(wf);
     wf.connect(wg);
     wg.connect(this.worldBus);
@@ -230,8 +288,7 @@ export class AudioEngine {
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
       hp.frequency.value = 260;
-      const g1 = (this.waterGain = ctx.createGain());
-      g1.gain.value = 0;
+      const g1 = (this.waterGain = this.quiet());
       n1.connect(f1);
       f1.connect(hp);
       hp.connect(g1);
@@ -243,8 +300,7 @@ export class AudioEngine {
     tf.type = 'bandpass';
     tf.frequency.value = 1700;
     tf.Q.value = 5;
-    const tg = (this.skidGain = ctx.createGain());
-    tg.gain.value = 0;
+    const tg = (this.skidGain = this.quiet());
     tn.connect(tf);
     tf.connect(tg);
     tg.connect(this.worldBus);
@@ -254,8 +310,7 @@ export class AudioEngine {
     bf.type = 'bandpass';
     bf.frequency.value = 900;
     bf.Q.value = 0.9;
-    const bg = (this.boostGain = ctx.createGain());
-    bg.gain.value = 0;
+    const bg = (this.boostGain = this.quiet());
     bn.connect(bf);
     bf.connect(bg);
     bg.connect(this.worldBus);
@@ -263,11 +318,11 @@ export class AudioEngine {
     const wh = (this.whine = ctx.createOscillator());
     wh.type = 'triangle';
     wh.frequency.value = 900;
-    const whg = (this.whineGain = ctx.createGain());
-    whg.gain.value = 0;
+    const whg = (this.whineGain = this.quiet());
     wh.connect(whg);
     whg.connect(this.worldBus);
     wh.start();
+    this._loopSrc.push(wh);
     // ── rival engine (nearest car) ──
     const ro = (this.rivalOsc = ctx.createOscillator());
     ro.type = 'sawtooth';
@@ -275,19 +330,39 @@ export class AudioEngine {
     const rf = ctx.createBiquadFilter();
     rf.type = 'lowpass';
     rf.frequency.value = 900;
-    const rgn = (this.rivalGain = ctx.createGain());
-    rgn.gain.value = 0;
+    const rgn = (this.rivalGain = this.quiet());
     const rp = (this.rivalPan = ctx.createStereoPanner());
     ro.connect(rf);
     rf.connect(rgn);
     rgn.connect(rp);
     rp.connect(this.worldBus);
     ro.start();
+    this._loopSrc.push(ro);
+    this._loopOut = [eg, wg, this.waterGain, tg, bg, whg, rp];
+  }
+  /** The race is over: the car's loops are stopped and taken apart. Outside a race they do not exist. */
+  _dropLoops() {
+    if (!this.engGain) return;
+    for (const s of this._loopSrc) {
+      try {
+        s.stop();
+      } catch {}
+      s.disconnect();
+    }
+    for (const n of this._loopOut) n.disconnect();
+    this._loopSrc = this._loopOut = this.engOsc = null;
+    this.engGain = this.engFilter = this.windGain = this.windFilter = this.waterGain = this.waterFilter = null;
+    this.skidGain = this.skidFilter = this.boostGain = this.boostFilter = this.whine = this.whineGain = null;
+    this.rivalOsc = this.rivalGain = this.rivalPan = null;
   }
 
   /** Continuous sounds; call once per frame. */
   update(dt, car, active, nearRival) {
     if (!this.ready) return;
+    if (!this.engGain) {
+      if (this.music) this.music.update(dt); // (no race yet: there is the music, and no car to sound)
+      return;
+    }
     const ctx = this.ctx,
       t = ctx.currentTime,
       k = 0.04;
@@ -348,7 +423,7 @@ export class AudioEngine {
     node.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
   }
   _tone(freq, endFreq, dur, peak, type = 'sine', pan = 0, verb = 0, when = 0) {
-    if (!this.ready) return;
+    if (!this.ready || !(this._worldOn || this._ui)) return; // (outside a race: the menu's own clicks, and nothing else)
     const ctx = this.ctx,
       t = ctx.currentTime + when;
     const o = ctx.createOscillator();
@@ -361,18 +436,18 @@ export class AudioEngine {
     p.pan.value = pan;
     o.connect(g);
     g.connect(p);
-    p.connect(this._out || (this._direct ? this.sfxBus : this.worldBus));
+    p.connect(this._ui ? this.sfxBus : this._direct ? this.raceBus : this.worldBus);
     if (verb) {
       const vg = ctx.createGain();
       vg.gain.value = verb;
       p.connect(vg);
-      vg.connect(this._out ? this.reverb : this._direct ? this.reverb : this.worldVerb);
+      vg.connect(this._ui ? this.reverb : this._direct ? this.raceVerb : this.worldVerb);
     }
     o.start(t);
     o.stop(t + dur + 0.05);
   }
   _noise(f0, f1, dur, peak, q = 1, pan0 = 0, pan1 = 0, verb = 0, type = 'bandpass', when = 0) {
-    if (!this.ready) return;
+    if (!this.ready || !(this._worldOn || this._ui)) return;
     const ctx = this.ctx,
       t = ctx.currentTime + when;
     const s = ctx.createBufferSource();
@@ -391,12 +466,12 @@ export class AudioEngine {
     s.connect(f);
     f.connect(g);
     g.connect(p);
-    p.connect(this._out || (this._direct ? this.sfxBus : this.worldBus));
+    p.connect(this._ui ? this.sfxBus : this._direct ? this.raceBus : this.worldBus);
     if (verb) {
       const vg = ctx.createGain();
       vg.gain.value = verb;
       p.connect(vg);
-      vg.connect(this._out ? this.reverb : this._direct ? this.reverb : this.worldVerb);
+      vg.connect(this._ui ? this.reverb : this._direct ? this.raceVerb : this.worldVerb);
     }
     s.start(t, Math.random());
     s.stop(t + dur + 0.1);
@@ -443,7 +518,7 @@ export class AudioEngine {
   /** A big gun somewhere near: `vol` 0..1 by distance. */
   boom(vol) {
     const t = this.ctx ? this.ctx.currentTime : 0;
-    if (!this.ctx || t - (this._boomT || 0) < 0.12) return;
+    if (!this.ctx || !this._worldOn || t - (this._boomT || 0) < 0.12) return;
     this._boomT = t;
     this._tone(64, 22, 1.1, 0.55 * vol, 'sine', 0, 0.5);
     this._noise(170, 50, 1.0, 0.42 * vol, 0.6, 0, 0, 0.6, 'lowpass');
@@ -464,7 +539,7 @@ export class AudioEngine {
    * is cut. (Forty at the very most; the most measured on a lap is twenty-four of both kinds together.)
    */
   _lavaPlay(kind, vol, pan, size, d) {
-    if (!this.ready || this._finish || vol < 0.03) return false;
+    if (!this.ready || !this._worldOn || this._finish || vol < 0.03) return false;
     this.warmLava();
     const takes = kind ? this._lava.impact : this._lava.erupt;
     if (!takes.length) return false;
@@ -514,14 +589,14 @@ export class AudioEngine {
     const vg = ctx.createGain();
     vg.gain.value = Math.min(0.7, 0.22 + d / 450);
     p.connect(vg);
-    vg.connect(this.reverb);
+    vg.connect(this.raceVerb);
     src.start(t);
     L.push({ v, t0: t, end: t + buf.duration / rate });
     return true;
   }
   /** Makes the lava's sounds if they are not made (Game.js calls this at the first burst anywhere on the map, heard or not). */
   warmLava() {
-    if (this.ready && !this._lava) this._lava = renderLava(this.ctx);
+    if (this.ready && this._worldOn && !this._lava) this._lava = renderLava(this.ctx);
   }
   /** LAVA ERUPTING: the boom of the crust going, the fwoosh of the fountain and the fire in it. */
   eruption(vol, pan = 0, size = 1, d = 0) {
@@ -544,7 +619,7 @@ export class AudioEngine {
   roar(vol) {
     const ctx = this.ctx,
       t0 = ctx ? ctx.currentTime : 0;
-    if (!this.ready || this._finish || t0 - (this._roarT || 0) < 1.2) return;
+    if (!this.ready || !this._worldOn || this._finish || t0 - (this._roarT || 0) < 1.2) return;
     this._roarT = t0;
     const v = Math.min(1, vol),
       // (SLOWER AND DEEPER: the owner, "could you slow down the turtle roar and make it a bit more .. deeper?". Half as long
@@ -664,7 +739,7 @@ export class AudioEngine {
     env.gain.linearRampToValueAtTime(0.8 * v, t + 2 * SL);
     env.gain.exponentialRampToValueAtTime(0.0001, t + D);
     env.connect(out);
-    out.connect(this.sfxBus);
+    out.connect(this.raceBus);
     // the canyon gives it back
     for (const [dl, lv] of [
       [0.41, 0.34],
@@ -679,12 +754,12 @@ export class AudioEngine {
       env.connect(d);
       d.connect(lp);
       lp.connect(dg);
-      dg.connect(this.sfxBus);
+      dg.connect(this.raceBus);
     }
     {
       const vg = G(0.5);
       env.connect(vg);
-      vg.connect(this.reverb);
+      vg.connect(this.raceVerb);
     }
     // and what is felt: the blow as it starts, and the floor under all of it
     const was = this._direct;
@@ -698,7 +773,7 @@ export class AudioEngine {
   broadside(vol) {
     if (this._finish) return; // (the scores are up: only the music plays. The guns go out on their own bus, which the fade does not reach, so they are told here)
     const t = this.ctx ? this.ctx.currentTime : 0;
-    if (!this.ready || t - (this._bsT || 0) < 0.09) return;
+    if (!this.ready || !this._worldOn || t - (this._bsT || 0) < 0.09) return;
     this._bsT = t;
     // A naval gun, built to be heard on laptop speakers as well as felt on a subwoofer (the first version was nearly all below
     // 60 Hz, which most speakers do not make at all). It goes out on the effects bus, dry and loud, not through the world's.
@@ -718,7 +793,7 @@ export class AudioEngine {
   }
   /** A ship's horn: one long blast and one short. Reeds a fifth and an octave apart, slightly flat as they speak. */
   horn(vol = 1) {
-    if (this._finish || !this.ready) return;
+    if (this._finish || !this.ready || !this._worldOn) return;
     // (Loud, and with enough in the middle of it to be heard on small speakers and over an engine: the engine is turned down under it.)
     const ctx = this.ctx,
       t = ctx.currentTime + 0.05,
@@ -729,7 +804,7 @@ export class AudioEngine {
     lp.Q.value = 0.8;
     out.gain.value = 1.15 * Math.max(0.75, vol);
     lp.connect(out);
-    out.connect(this.sfxBus);
+    out.connect(this.raceBus);
     this._duckT = t + 4.25;
     const blast = (t0, dur) => {
       for (const [f, g, type] of [
@@ -766,14 +841,14 @@ export class AudioEngine {
     this._tone(500, 90, 0.5, 0.18, 'sawtooth', 0, 0.4);
   }
   ui(kind) {
-    this._direct = true;
+    this._ui = true;
     if (kind === 'move') this._tone(660, 660, 0.05, 0.07, 'triangle');
     else if (kind === 'back') this._tone(440, 300, 0.09, 0.08, 'triangle');
     else {
       this._tone(660, 990, 0.09, 0.09, 'triangle');
       this._tone(990, 1320, 0.12, 0.06, 'sine', 0, 0.3, 0.06);
     }
-    this._direct = false;
+    this._ui = false;
   }
   stunt(tier, combo) {
     const base = 523.25 * Math.pow(2, (Math.min(combo - 1, 8) / 12) * 2);
@@ -816,8 +891,7 @@ class Music {
     this.out.type = 'lowpass';
     this.out.frequency.value = 900;
     this.out.Q.value = 0.4;
-    this.fade = ctx.createGain();
-    this.fade.gain.value = 0;
+    this.fade = audio.quiet();
     this.fade.connect(audio.musicBus); // the music always arrives by fading in
     this.out.connect(this.fade);
     this.padGain = ctx.createGain();
@@ -867,7 +941,7 @@ class Music {
     this.nextTime = this.ctx.currentTime + 0.08;
     this.step = 0;
     this.fade.gain.cancelScheduledValues(0);
-    this.fade.gain.value = 0;
+    this.fade.gain.setValueAtTime(0, this.ctx.currentTime);
     this._fadeIn = 2.5; // the fade begins with the first note, whenever that turns out to be
   }
   /** Bring the music up from silence over `secs`, starting at time t. */
