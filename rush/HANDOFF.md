@@ -3110,6 +3110,42 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     of light climbing the wall every 4.5 s, a rim at a glance. Still of The Barrel taken (frozen: the motion is unseen).
   - "could that tunnel just feel darker": NOT DONE. The tunnel's road and wall are bright from the night's general fill;
     it comes down with the Solstice night re-review above, not by a local trick.
+  EIGHTH CHECKPOINT `1797238443-c3af` (the options screen, his layout, his words):
+  - "dynamic resolution on/off; super sampling on/off <-- (when dynamic is on); and when off.. offer options to chose your
+    own scale". Settings 'dynamicRes', 'superSample' (off by default), 'renderScale' (1). Rows carry `when:` and are hidden
+    when they do not apply (UI.js `item.refresh`; `_setFocus` steps over a hidden row). Graphics.js `_topScale`: dynamic
+    on = 1, or 2 with super sampling; off = the chosen scale, 50..200%. THE QUALITY LEVELS NO LONGER FORCE A SIZE (Low
+    was 0.75, Medium 0.9). Above the screen's own size dynamic resolution only climbs while frames are under 6.5 ms and
+    comes back at 8.5: super sampling is never bought with frame rate. Tested: 0.5, 2, 1 take on Medium; rows shown right.
+  - "Auto-lower if struggling" is "Lower quality to maintain performance".
+  - "motion blur should be on/off not a slider.. bloom, shake.. just on/off, we keep our current presets as just the on
+    value": three On/Off rows (`ONOFF`: on = 1, the game's own strength). "speed units no one cares": the row is removed
+    (the setting stays as saved, km/h by default).
+  - SLIDERS ARE DRAGGED ("these sliders suck on pc, I can't just click and drag ... was trying to lower effects volume and I
+    just can't"): a click only stepped one notch. Press on the bar sets it there and it follows the pointer. Tested with a
+    real mouse drag in Chrome on Effects: 0.9 -> 0.2. Field of view and the three volumes are the sliders left.
+  - "anything below high is a blurry mess": the forced upscaling was PART of it and is gone. WHAT ELSE Medium and Low turn
+    off that softens the picture (anti-aliasing kind, texture filtering, relief, post steps) is NOT LOOKED AT: compare
+    High and Medium stills at 100% next.
+  NINTH CHECKPOINT `1797238693-3b7e`:
+  - QUALITY INFO BOX on the options screen, to the right of the rows ("list on the options screen what low, medium, and high
+    are doing ... like a info box on the right side"): UI.js `_qualityInfo`, read from the level's own numbers. Screenshot
+    taken once (it sat at the top; moved level with the rows, measured, not looked at again).
+  - THE PER-LEVEL PIXEL CAP IS GONE (Graphics.js `resize`): Low was held to 1280x720 and Medium to 1920x1080 on any screen
+    and stretched. THIS, more than the scale, was "anything below high is a blurry mess" on his 1440p screen. One ceiling
+    for every level now, 4K.
+  - POLES IN THE ROAD, Deeps bazaar 6728 m (his still from 3394,29,-2082: "just random poles in the middle of the road here
+    wtf"): two black posts on round feet standing in the open street by the round house, near where the roof beam's
+    haunches were. NOT TRACED: find which prop (lampmast / mast / lampstick / a string's post) and why it is on the
+    road (the pavement's edge line crossing a junction?), remove those, and make the rule: no prop on any drivable street.
+  TENTH CHECKPOINT `1797239046-ac8e`:
+  - THE RACE SCREEN HAS LESS ON IT (his still with crosses through it; UI.js `_buildHud`, one style rule): hidden for good
+    are the stunt/trick feed in the middle (#feed), the score and combo (top right), the standings list (bottom left),
+    the "BOOST - SHIFT" reminder. The boost meter carries the word BOOST. "this ain't a trick game", "who cares about
+    scores it is about placement", "people know thier controls". They are HIDDEN, not removed: the code that fills them
+    still runs, AND IT STAYS: "the code can stay at this time". ALSO HIDDEN: the line under a place's name when it is
+    announced ("HAIRPIN", "LAUNCHER": `#announce .s`): "the description in the location popups can go, the name is plenty". NOT LOOKED AT in a race: check the word sits in the meter and nothing
+    else used #feed for something he needs (wrong way, final lap have their own elements).
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at

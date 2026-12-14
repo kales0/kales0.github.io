@@ -100,6 +100,8 @@ const DEFAULTS = {
   autoQuality: true, // pick a tier on first boot and step down if the machine struggles
   benchmarked: false,
   dynamicRes: true,
+  renderScale: 1, // (the size the picture is drawn at: render/Graphics.js `_topScale`)
+  superSample: false, // (with dynamic resolution on: may it draw up to twice the screen's size when there is time to spare)
   motionBlur: 1.0,
   bloom: 1.0,
   shake: 1.0,

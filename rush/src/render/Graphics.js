@@ -184,7 +184,7 @@ export class Graphics {
     this._struggle = 0;
 
     // dynamic resolution
-    this.scale = q.scale;
+    this.scale = this._topScale(settings);
     this._frameAvg = 1 / 60;
     this._resTimer = 0;
     this.exposure = 1;
@@ -412,7 +412,7 @@ export class Graphics {
     this.post.configure({ msaa: q.msaa, motionBlur: q.motionBlur });
     this.post.blurMat.uniforms.uSamples.value = q.blurSamples || 8;
     this.post.raysEnabled = q.rays;
-    this.scale = q.scale;
+    this.scale = this._topScale(settings);
     this._struggle = 0;
     this._frameAvg = 1 / 60;
     this._resTimer = 0;
@@ -444,9 +444,11 @@ export class Graphics {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let w = Math.max(320, Math.floor(this.canvas.clientWidth * dpr)),
       h = Math.max(180, Math.floor(this.canvas.clientHeight * dpr));
-    // cap the back buffer by the quality tier's pixel budget
+    // (THE QUALITY LEVEL DOES NOT CAP THE PICTURE'S SIZE ANY MORE. Low was held to 1280x720 and Medium to 1920x1080 whatever the
+    //  screen, and stretched: on a 2560x1440 screen Medium was a 1080p picture blown up, which is what the owner meant by
+    //  "anything below high is a blurry mess". The size is the player's (render scale); one ceiling for every level, 4K.)
     const px = w * h,
-      max = this.q.maxPixels;
+      max = 3840 * 2160;
     if (px > max) {
       const k = Math.sqrt(max / px);
       w = Math.floor(w * k);
@@ -467,6 +469,19 @@ export class Graphics {
   }
 
   /** Nudge internal resolution to hold frame rate. Steps are coarse to avoid reallocating often. */
+  /**
+   * THE SIZE THE PICTURE IS DRAWN AT IS THE PLAYER'S, NOT THE QUALITY LEVEL'S (settings 'renderScale': 1 is the screen's own
+   * size, 0.5 half of it stretched, 2 twice it and shrunk). Low used to force three quarters and Medium nine tenths, which
+   * is much of why the owner found "anything below high is a blurry mess". With dynamic resolution on, this is the most
+   * the picture is drawn at and it comes down from here under load; with it off, this is what it is drawn at, always.
+   */
+  _topScale(settings = this.settings) {
+    if (!settings || !settings.get) return 1;
+    // (dynamic resolution on: the screen's own size, or twice it with "super sampling"; off: the size the player chose)
+    if (settings.get('dynamicRes')) return settings.get('superSample') ? 2 : 1;
+    const v = +settings.get('renderScale');
+    return v >= 0.5 && v <= 2 ? v : 1;
+  }
   _dynamicRes(dt) {
     // (ONE LONG FRAME IS NOT A SLOW MACHINE. A frame of a quarter of a second or more is a hitch: a circuit being built, the
     //  tab coming back, a shader being compiled. It used to go into the average like any other, and one of them was enough
@@ -478,22 +493,27 @@ export class Graphics {
     if (this._resTimer < 1.5) return;
     this._resTimer = 0;
     const ms = this._frameAvg * 1000,
-      floor = this.q.minScale,
+      top = this._topScale(),
+      floor = Math.min(this.q.minScale, top),
       dyn = this.settings.get('dynamicRes');
     if (dyn) {
-      let s = this.scale;
-      if (ms > 19.5 && s > floor) s = Math.max(floor, s - (ms > 26 ? 0.15 : 0.08));
-      else if (ms < 12.5 && s < this.q.scale) s = Math.min(this.q.scale, s + 0.05);
+      let s = Math.min(this.scale, top);
+      // (ABOVE THE SCREEN'S OWN SIZE IT IS HELD TO A FAST FRAME: super sampling is drawn with what the machine has to spare and
+      //  never bought with frame rate. It goes up past 1 only while frames are under 6.5 ms and comes back at 8.5.)
+      const slow = s > 1.001 ? 8.5 : 19.5,
+        quick = s >= 0.999 ? 6.5 : 12.5;
+      if (ms > slow && s > floor) s = Math.max(floor, s - (ms > 26 ? 0.15 : 0.08));
+      else if (ms < quick && s < top) s = Math.min(top, s + 0.05);
       if (Math.abs(s - this.scale) > 0.001) {
         this.scale = s;
         this._applyScale();
       }
-    } else if (Math.abs(this.scale - this.q.scale) > 0.001) {
+    } else if (Math.abs(this.scale - top) > 0.001) {
       // TURNED OFF MEANS FULL SIZE AGAIN. (The picture was only ever put back up by the same code that takes it down: with
       // "dynamic resolution" switched off after it had dropped, the picture stayed at whatever it had dropped to, three
       // quarters of the screen or less, for the rest of the session. The owner, on High with it off, was looking at a
       // picture drawn small and stretched: "how did that happen?")
-      this.scale = this.q.scale;
+      this.scale = top;
       this._applyScale();
     }
     // resolution is already as low as this tier goes and frames are still slow: ask for a lower tier

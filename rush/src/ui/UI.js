@@ -57,6 +57,12 @@ export function trophySVG(tier, cls = '') {
 const outlineSVG = (pts, w = 5) =>
   `<svg class="outline" viewBox="-8 -8 116 116" aria-hidden="true"><polygon points="${pts.map((p) => (p[0] * 100).toFixed(1) + ',' + (p[1] * 100).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linejoin="round"/></svg>`;
 
+// (ON OR OFF, NO SLIDERS: the owner, "motion blur should be on/off not a slider.. bloom, shake.. just on/off, we keep our current
+//  presets as just the on value". On is the game's own strength, 1. The speed units row is gone too: "no one cares".)
+const ONOFF = [
+  { value: 1, label: 'On' },
+  { value: 0, label: 'Off' },
+];
 export class UI {
   constructor(root, settings, handlers) {
     this.root = root;
@@ -146,6 +152,49 @@ export class UI {
     return sc;
   }
 
+  /**
+   * WHAT THE CHOSEN QUALITY LEVEL DOES, in a box to the right of the options (the owner: "list on the options screen what low,
+   * medium, and high are doing ... like a info box on the right side"). Read from the level's own numbers (core/Settings.js),
+   * so it cannot say one thing while the game does another.
+   */
+  _qualityInfo() {
+    const sc = this.screens.options;
+    if (!sc || !sc.col) return;
+    let box = this._qBox;
+    if (!box) {
+      box = this._qBox = el('div');
+      box.style.cssText =
+        'position:absolute;left:100%;top:0;margin-left:36px;width:270px;padding:16px 18px;border-left:2px solid rgba(255,255,255,.28);background:rgba(8,10,20,.55);font-size:15px;line-height:1.55;letter-spacing:.02em;pointer-events:none';
+      sc.col.style.position = 'relative';
+      sc.col.appendChild(box);
+    }
+    // (beside the rows, its top level with the first of them)
+    box.style.left = sc.list.offsetLeft + sc.list.offsetWidth + 30 + 'px';
+    box.style.top = sc.list.offsetTop + 'px';
+    box.style.marginLeft = '0';
+    const Q = QUALITY[this.settings.get('quality')] || QUALITY.high,
+      on = (v) => (v ? 'On' : 'Off'),
+      pct = (v) => Math.round(v * 100) + '%',
+      rows = [
+        ['Shadows', Q.shadows === 'off' ? 'Off' : Q.shadows === 'single' ? 'Simple' : Q.softShadows ? 'Full, soft' : 'Full'],
+        ['Anti-aliasing', Q.msaa ? Q.msaa + '×' : 'Off'],
+        ['Corner shading', on(Q.ao)],
+        ['Surface relief', on(Q.relief !== false)],
+        ['Bloom', on(Q.bloom)],
+        ['Motion blur', on(Q.motionBlur)],
+        ['Light rays', on(Q.rays)],
+        ['Scenery', pct(Q.scenery)],
+        ['Crowds', pct(Q.crowd)],
+        ['Track detail to', Q.trackLod + ' m'],
+        ['Sky and clouds', Q.skySteps <= 40 ? 'Simple' : Q.skySteps <= 60 ? 'Standard' : Q.skySteps <= 90 ? 'Fine' : 'Finest'],
+      ];
+    box.innerHTML =
+      `<b style="display:block;margin-bottom:6px;letter-spacing:.12em">${Q.label.toUpperCase()}</b>` +
+      rows
+        .map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="opacity:.7">${k}</span><span>${v}</span></div>`)
+        .join('');
+  }
+
   _addItem(sc, it) {
     const row = el('div', 'item' + (it.small ? ' small' : '') + (it.primary ? ' primary' : '') + (it.feature ? ' feature' : ''));
     row.appendChild(el('span', '', it.label));
@@ -156,6 +205,8 @@ export class UI {
     }
     const item = { ...it, row, val };
     item.refresh = () => {
+      if (it.when) row.style.display = it.when() ? '' : 'none'; // (a row that only applies with another setting one way)
+      if (it.after) it.after();
       if (it.type === 'choice') {
         // every option's label is laid in the same cell and only the current one shown: the value is as wide as its WIDEST option
         // whichever is showing, so the arrows either side of it never move; and the arrows themselves are never rebuilt under the pointer
@@ -210,9 +261,45 @@ export class UI {
     row.addEventListener('pointerleave', () => {
       if (this.current === sc && this.mode === 'pointer' && !sc.grid) this._setFocus(sc._focus || 0, false, false);
     });
+    if (it.type === 'slider') {
+      // A BAR IS DRAGGED (the owner: "these sliders suck on pc, I can't just click and drag to adjust they don't respond properly
+      // at all, was trying to lower effects volume and I just can't"). A click only ever stepped it one notch, up or down by
+      // which half was hit. Pressing on the bar puts the value where the pointer is, and it follows the pointer while held.
+      const setAt = (e) => {
+        const bar = val.querySelector('.bar'),
+          r = bar ? bar.getBoundingClientRect() : null;
+        if (!r || !(r.width > 0)) return;
+        const k = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+          v = +(it.min + Math.round((k * (it.max - it.min)) / it.step) * it.step).toFixed(4);
+        if (v !== it.get()) {
+          it.set(v);
+          item.refresh();
+        }
+      };
+      val.style.touchAction = 'none';
+      val.style.cursor = 'pointer';
+      val.addEventListener('pointerdown', (e) => {
+        if (this.current !== sc) return;
+        item._drag = item._dragged = true;
+        try {
+          val.setPointerCapture(e.pointerId);
+        } catch {}
+        this._setFocus(idx, false);
+        setAt(e);
+        e.preventDefault();
+      });
+      val.addEventListener('pointermove', (e) => {
+        if (item._drag) setAt(e);
+      });
+      for (const ev of ['pointerup', 'pointercancel']) val.addEventListener(ev, () => (item._drag = false));
+    }
     row.addEventListener('click', (e) => {
       if (this.current !== sc) return;
       this._setFocus(idx, false);
+      if (it.type === 'slider' && item._dragged) {
+        item._dragged = false; // (the press on the bar has already set it: no step on top of that)
+        return;
+      }
       if (it.type === 'button') {
         this.h.sound('select');
         it.action();
@@ -584,6 +671,7 @@ export class UI {
           type: 'choice',
           small: true,
           label: 'Graphics quality',
+          after: () => this._qualityInfo(),
           options: Object.entries(QUALITY).map(([k, v]) => ({ value: k, label: v.label })),
           get: get('quality'),
           set: (v) => {
@@ -596,7 +684,7 @@ export class UI {
         {
           type: 'choice',
           small: true,
-          label: 'Auto-lower if struggling',
+          label: 'Lower quality to maintain performance',
           options: [
             { value: true, label: 'On' },
             { value: false, label: 'Off' },
@@ -613,26 +701,42 @@ export class UI {
             { value: false, label: 'Off' },
           ],
           get: get('dynamicRes'),
-          set: set('dynamicRes'),
+          set: (v) => {
+            set('dynamicRes')(v);
+            this.screens.options.items.forEach((i) => i.refresh()); // (the row under it changes with it: `when`)
+          },
         },
-        { type: 'slider', small: true, label: 'Motion blur', min: 0, max: 1.5, step: 0.25, get: get('motionBlur'), set: set('motionBlur') },
-        { type: 'slider', small: true, label: 'Bloom', min: 0, max: 2, step: 0.25, get: get('bloom'), set: set('bloom') },
-        { type: 'slider', small: true, label: 'Camera shake', min: 0, max: 2, step: 0.25, get: get('shake'), set: set('shake') },
+        {
+          // (the owner: "dynamic resolution on/off; super sampling on/off (when dynamic is on); and when off, offer options to
+          //  chose your own scale")
+          type: 'choice',
+          small: true,
+          label: 'Super sampling',
+          when: () => !!this.settings.get('dynamicRes'),
+          options: [
+            { value: true, label: 'On' },
+            { value: false, label: 'Off' },
+          ],
+          get: get('superSample'),
+          set: set('superSample'),
+        },
+        {
+          // (the owner: "most games just have a 'Render Scale' selector .. up to 200% (super sampling) or smaller and scaling up")
+          type: 'choice',
+          small: true,
+          label: 'Render scale',
+          when: () => !this.settings.get('dynamicRes'),
+          options: [0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2].map((v) => ({ value: v, label: Math.round(v * 100) + '%' })),
+          get: get('renderScale'),
+          set: set('renderScale'),
+        },
+        { type: 'choice', small: true, label: 'Motion blur', options: ONOFF, get: () => (this.settings.get('motionBlur') > 0 ? 1 : 0), set: set('motionBlur') },
+        { type: 'choice', small: true, label: 'Bloom', options: ONOFF, get: () => (this.settings.get('bloom') > 0 ? 1 : 0), set: set('bloom') },
+        { type: 'choice', small: true, label: 'Camera shake', options: ONOFF, get: () => (this.settings.get('shake') > 0 ? 1 : 0), set: set('shake') },
         { type: 'slider', small: true, label: 'Field of view', min: 60, max: 95, step: 5, get: get('fov'), set: set('fov') },
         { type: 'slider', small: true, label: 'Master volume', min: 0, max: 1, step: 0.1, get: get('master'), set: set('master') },
         { type: 'slider', small: true, label: 'Music', min: 0, max: 1, step: 0.1, get: get('music'), set: set('music') },
         { type: 'slider', small: true, label: 'Effects', min: 0, max: 1, step: 0.1, get: get('sfx'), set: set('sfx') },
-        {
-          type: 'choice',
-          small: true,
-          label: 'Speed units',
-          options: [
-            { value: 'kmh', label: 'km/h' },
-            { value: 'mph', label: 'mph' },
-          ],
-          get: get('units'),
-          set: set('units'),
-        },
         {
           type: 'choice',
           small: true,
@@ -900,6 +1004,12 @@ export class UI {
     const sc = this.current;
     if (!sc || !sc.items.length) return;
     i = (i + sc.items.length) % sc.items.length;
+    {
+      // (a row that is not shown is stepped over, the way the focus was going)
+      const n = sc.items.length,
+        dir = sc._focus === undefined || i === sc._focus ? 1 : (i - sc._focus + n) % n <= n / 2 ? 1 : -1;
+      for (let k = 0; k < n && sc.items[i].row.style.display === 'none'; k++) i = (i + dir + n) % n;
+    }
     if (this._touch && this.mode !== 'keys') visible = false; // a tap never leaves a row selected
     sc._shown = visible;
     sc.items.forEach((it, k) => it.row.classList.toggle('active', visible && k === i));
@@ -1324,6 +1434,19 @@ export class UI {
   _buildHud() {
     const h = el('div');
     h.id = 'hud';
+    {
+      // LESS ON THE SCREEN (the owner, a still of a race with crosses through it: "a lot of this ui can go .. the 'trick' popups in
+      // middle of screen we are just driving this ain't a trick game.. the combo popups and score top right who cares about
+      // scores it is about placement.. the 'boost L shift' reminder info is just garbage people know thier controls .. you
+      // could add the word boost into the boost meter; the list of players bottom left can go who cares"). Gone from the
+      // race: the stunt feed, the score, the combo, the standings list, the boost key reminder. The meter says BOOST itself.
+      const st = document.createElement('style');
+      st.textContent =
+        '#hud #feed,#hud #score,#hud #combo,#hud #order,#hud #boostlbl,#hud #announce .s{display:none!important}' +
+        '#hud #boostbar{position:relative}' +
+        "#hud #boostbar::after{content:'BOOST';position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:10px;line-height:1;letter-spacing:.34em;font-weight:700;color:#fff;mix-blend-mode:difference;pointer-events:none}";
+      document.head.appendChild(st);
+    }
     this.hud = h;
     this.root.appendChild(h);
     h.innerHTML = `
