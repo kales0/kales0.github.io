@@ -3146,6 +3146,26 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     still runs, AND IT STAYS: "the code can stay at this time". ALSO HIDDEN: the line under a place's name when it is
     announced ("HAIRPIN", "LAUNCHER": `#announce .s`): "the description in the location popups can go, the name is plenty". NOT LOOKED AT in a race: check the word sits in the meter and nothing
     else used #feed for something he needs (wrong way, final lap have their own elements).
+  ELEVENTH CHECKPOINT `1797239425-845d`:
+  - WHY THE BARREL'S ROAD WAS BRIGHT, FOUND IN THE CODE (he pressed: "so you have no explaination why that 1 road got crazy
+    bright"): TrackMesh.js `PIPE`, a top-up of light on the road inside ANY closed pipe, in the glass's blue (level 0.09),
+    put in for Wake's Blue Room (the road there was "a black strip in a bright tube") and applied to every pipe on every
+    circuit. With it, `SPILL` ([0.06 at the kerbs, 0.028 across]): the rail lines' light thrown on any dark road (DRE-G1,
+    r13). THESE TWO ARE THE GENERAL FILL ON ROADS that the night rule forbids; start the night re-review with them.
+    DONE: PIPE level 0.09 -> 0.03. Still of The Barrel: the road is darker, not yet night-dark. SPILL not touched.
+    Wake's Blue Room and Dreadnought's Borehole will be darker too: look at both.
+  - RESULTS SCREENS: the rows of a single race and of a cup round are one piece of code (still pictures, `_carImg`). The
+    turning car is the cup's PODIUM screen only (the garage's turntable). Offered: the turning car on a single race's
+    result too. Not answered.
+  TWELFTH CHECKPOINT `1797239827-2e82`:
+  - WAKE'S BLUE ROOM ("the wake tunnel makes no sense ... weirdly super bright, from the outside it is translucent and I can
+    see in, but from the inside it is solid opaque, why? this brightness decision was clearly poorly thought out").
+    TWO CAUSES. (1) MINE, THE SAME DAY: the forcefield (tint, body, glow) went on EVERY glass pipe; inside a shut tube
+    every sight line meets the wall at a glance, where it is thickest and glows. NOW ONLY ON SOLSTICE (`glassLook(mat,
+    ctx, field)`, `uGlassField`); every other circuit's pipes are the clear glass they were. (2) The `PIPE` road fill
+    (0.09, now 0.03). NOT LOOKED AT on Wake since either change. Even the old glass thickens at a glance (0.32 * fresnel):
+    if the Blue Room is still opaque from inside, that term is next.
+    LESSON: a change to a shared material is a change to every circuit that uses it. Look at each before shipping.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at

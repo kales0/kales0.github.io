@@ -428,7 +428,11 @@ const SPILL = { value: [0.06, 0.028, 1.0] }; // (light at the kerbs, fill across
 // (IN A PIPE: the light the pipe gives the road. A road inside a glass tube lit all round (Wake's Blue Room, in the ice) was a
 //  black strip in a bright tube, for the glowing ice lights nothing. In a closed pipe the road is topped up to a further level, in
 //  the glass's colour: `aPipe` on the road, 0 outside, 1 where the pipe is shut. rgb, level.)
-const PIPE = { value: [0.62, 0.9, 1.0, 0.09] }; // (0.16 as first tuned in Wake's Blue Room washed the road pale in Dreadnought's dark Borehole: one level serves both)
+// (DOWN TO A THIRD, 14 December. This top-up is why the road in Solstice's Barrel was a pale blue-grey and not night-dark: the
+//  owner, "the road is much lighter oddly", "could that tunnel just feel darker", "a general ambient brightness is lazy and
+//  terrible game design". It was put in for one pipe in the ice and applied to every pipe on every circuit. 0.03: a
+//  trace of the glass's colour on the road, and the rest of the light is the rings', the pads' and the headlamps'.)
+const PIPE = { value: [0.62, 0.9, 1.0, 0.03] }; // (0.16 as first tuned in Wake's Blue Room washed the road pale in Dreadnought's dark Borehole: one level serves both)
 function roadSpill(mat, ctx) {
   const ours = (sh) => {
     sh.uniforms.uSpill = SPILL;
@@ -620,9 +624,10 @@ function shellPlating(mat, ctx) {
  * `gm` on the glass is metres from that seam (TrackMesh._buildChunkSteps).
  */
 const GLASS_T = { value: 0 }; // (the field on a pipe's glass moves: `glassLook`)
-function glassLook(mat, ctx) {
+function glassLook(mat, ctx, field = false) {
   const ours = (sh) => {
     sh.uniforms.uGlassT = GLASS_T;
+    sh.uniforms.uGlassField = { value: field ? 1 : 0 };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float gm;\nvarying float vGm;\nvarying vec2 vGuv;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vGm = gm;\n  vGuv = uv;');
@@ -630,7 +635,7 @@ function glassLook(mat, ctx) {
       .replace(
         '#include <common>',
         `#include <common>
-varying float vGm; varying vec2 vGuv; uniform float uGlassT;
+varying float vGm; varying vec2 vGuv; uniform float uGlassT; uniform float uGlassField;
 float glH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float glN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(glH(i), glH(i + vec2(1.0, 0.0)), f.x), mix(glH(i + vec2(0.0, 1.0)), glH(i + vec2(1.0, 1.0)), f.x), f.y); }`,
@@ -656,12 +661,14 @@ float glN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         float rip = smoothstep(0.48, 0.82, drift);
         float sw = fract(vGm / 18.0 - uGlassT * 0.22) - 0.5;
         float scan = exp(-sw * sw * 110.0);
-        float body = 1.0 - frost;
-        // (and it is TINTED: "it should be tinted at the very least or you are not trying". The wall is a sheet of the field's
-        //  own blue-green, a fifth of the way to solid everywhere, so what is behind it is seen through a colour.)
+        // (ONLY WHERE THE PIPE IS A FIELD, uGlassField: Solstice. The field was put on every glass pipe, and in Wake's Blue Room, a
+        //  tube shut inside the berg, every line of sight from the seat meets the wall at a glance, where the field is
+        //  thickest and glows: the owner, "weirdly super bright, from the outside it is translucent and I can see in, but
+        //  from the inside it is solid opaque". Elsewhere the glass is as it was before that day: clear face on.)
+        float body = (1.0 - frost) * uGlassField;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.62, 0.78), body * 0.85);
-        diffuseColor.a = clamp(0.2 + 0.4 * fres + 0.55 * frost + body * (0.1 * rip + 0.16 * scan), 0.0, 0.92);
-        totalEmissiveRadiance += vec3(0.25, 0.78, 1.0) * (frost * 0.06 + fres * 0.12 + body * (0.05 + rip * 0.1 + scan * 0.26));
+        diffuseColor.a = clamp(mix(0.035, 0.2, uGlassField) + mix(0.32, 0.4, uGlassField) * fres + mix(0.62, 0.55, uGlassField) * frost + body * (0.1 * rip + 0.16 * scan), 0.0, 0.92);
+        totalEmissiveRadiance += mix(vec3(0.55, 0.8, 1.0) * (frost * 0.06 + fres * 0.02), vec3(0.25, 0.78, 1.0) * (frost * 0.06 + fres * 0.12 + body * (0.05 + rip * 0.1 + scan * 0.26)), uGlassField);
       }`,
       );
   };
@@ -763,7 +770,8 @@ export class TrackMesh {
         specularIntensity: 1.0,
       }),
     );
-    glassLook(this.glassMat, ctx);
+    // (the tinted field is Solstice's, whose pipes stand in the open sky; a pipe shut inside ice or rock keeps clear glass: see glassLook)
+    glassLook(this.glassMat, ctx, track && track.id === 'solstice');
     // a world whose road runs in a river: those rows are a strip of fast current lying on the river, fading out at its edges
     // (Its coordinates are metres across and metres along the lap, the same ones the river beside it is given by the scenery, so the
     // two are one sheet of water. `look.river.flip` names where the current turns round: see riverCoord.)
