@@ -2877,14 +2877,21 @@ thresholds (31 / 45 degrees) are one guess for every circuit: a circuit may want
   "chairlift to nothing, add a nice chalet that it connect to / that line terminates in .. put this in your notes". TO DO:
   a proper chalet as the line's terminus (the cabins run into it: a station hall with the bullwheel under its roof, a
   boarding deck, stairs down, lit windows, snow on the roof), standing on ground or a built footing, not on bare stilts.
+- **THE SKATERS ARE ALL HUMAN** (Frostbite's Mirror Lake: SceneryBase.js "Little figures gliding in figures-of-eight"
+  builds every one from Crowd.js `skater()` = the human figure): the owner: "who do I see no aliens skating? we agreed long
+  ago this universe is not only humans, so when you add people doing things it is forbidden to do humans only". TO DO: the
+  skaters drawn from the crowd's kinds (`crowdKinds`: the aliens too), each in a skating pose. A RULE FOR EVERYTHING, NOT ONLY
+  THE SKATERS: wherever people are shown doing something (skaters, workers, spectators, pilots, figures on boats and decks),
+  NEVER humans only: a mix of the universe's peoples. Check the other figure-makers for the same fault when this is done.
 - **UNDER THE LAKE** (Frostbite: the route a car takes when it falls through a hole in Mirror Lake's ice): the owner: "when
   we fall in the hole below the lake 1) it it not nearly deep enough, 2) it looks weirdly artifical down there, I want it to
   feel like we fell into a ice cave, more natural curved and angled ground, ice, and we are driving back out". TO DO: the
   under-route much deeper; an ice CAVE, not a built passage: curved and tilted floor, walls and roof of ice with the light of
   the lake coming through from above, nothing regular or man-made in it, and the way out a climb back up to the lake.
-- **THE AVALANCHE CHUTE'S NUMBER BOARDS** (Frostbite.js, "the boards: every 250 m of what is left to the jump": lit
-  seven-segment digits 3000, 2750, …): the owner: "whats with these weird numbers in the avalanch chute?". Told what they
-  are and asked: take them out, or a countdown with no numerals (lit bars that empty). UNANSWERED: do not change until he says.
+- (DONE) The Avalanche Chute's number boards are REMOVED (Frostbite.js): the owner: "why would I want countdowns in that
+  part of the road and no where else, they are dumb". NO COUNTDOWN BOARDS, NO NUMERALS ON THE WALLS, anywhere.
+  THE CHUTE'S WALL LAMPS (a lit strip every 20 m each side, round 13) are REMOVED too: "the added lights too are bad, the
+  point was the avalance reduces visiblity". DO NOT LIGHT THE CHUTE: poor visibility in the avalanche is the point of it.
 
 **THE FROZEN LAKE (render/TrackMesh.js, the ice-road shader).** The owner, of Frostbite's Mirror Lake: "the lake is all
 terrible now, why was a dark road added down the middle, it is a iced over lake"; "it should not have a secondary texture
@@ -2917,6 +2924,35 @@ NOT DONE: `cliffhall` and `clifftower` (the same two calls each, with positions 
 seat at s 6200-7800; whether the stains read as too strong close up.
 
 **CHECKS:** `up()` errs empty on Frostbite and Deeps at High; cloud `check quick` all clear x8. No timing, no lap test.
+
+## 4bn. 14 December, later still: the sound burst, the two-step load, names only, the menu's world, spikes off the road. Published `1797228576-7690` (over `1797228373-7e06`, itself over `1797227815-63a4`). (Lean: the coordinator alone, few tests.)
+
+- **THE SOUND BURST AT "PRESS ANY KEY"** (audio/Audio.js `fadeIn`, game/Loading.js). The owner: "like 40% times I get a sound
+  burst when I click 'press any key' and it hurts my ears … why is sound not starting muted and coming in soft … I did
+  complain about this days ago". Cause as read from the code (NOT reproduced: there is no sound in the tools): the world is
+  already running behind the title when the first key unlocks the sound, and the master volume was set to the saved level
+  in one step, so whatever the world was doing at that instant (a boost, a crash, full-speed wind, a show) came on at full
+  level. Now the master is held at nothing for 0.2 s and rises to the set volume over 2 s: at the first unlock, when a
+  suspended context wakes, and when the title is dismissed; volume changes asked for meanwhile take hold after the rise.
+  IF HE STILL HEARS A BURST: it is something louder than the master can hide after two seconds: look at what plays then.
+- **TWO-STEP LOAD** (ui/index.html). "load the fonts before showing the game loader, I hate seeing fonts pop in during
+  loading.. do not show any loading ui for the fonts": the interface (`#ui`) is hidden (`html.fw`) until the six faces of
+  Barlow Condensed and Unbounded are in, or 4 s have passed, or they cannot be had; the game loads behind it meanwhile.
+- **NAMES ONLY** (ui/UI.js). "I need level descriptions cut, names only, and loading tips removed, and if prix have
+  descriptions.. cut them too.. we are aiming for say less, intuitive ui, obvious things are cluttering the screen": the
+  circuit's blurb is gone from the course card and the loading screen; the loading tips are gone (the `TIPS` list deleted);
+  cups had no description (a name and "N races"). THE RULE: say less; nothing on screen that states the obvious.
+- **SELECT COURSE OPENS ON WHAT THE MENU IS SHOWING** (Game.js `boot`). "when I click select course it takes extra long
+  to load level previews … ensure it is not doing something dumb like loading level 1 prix 1 every time THEN the selected
+  level"; then "or we jsut have select course default to what thye menu is showing". It was a RANDOM circuit behind the
+  menu, and Select Course then built the REMEMBERED one on top of it. Now the random circuit behind the menu is written
+  down as the chosen course at boot (`settings.set('track', first)`), so Select Course opens on it with nothing to load.
+  (For an hour it booted on the remembered course instead: replaced by this at his word. The menu's world is random again.)
+- **ICE SPIKES THROUGH THE TRACK** (Frostbite.js). "frostbite peaks had some giant ice spikes that are going right through
+  the track": a stand of spikes reaches 11 of its units (small spikes 5.5 out, leaning spires more) and every placement
+  kept 5 clear (`r: 5`), so stands scaled 3-7 times leaned over the deck. Now `r: 11` in the scatters and the roadside
+  rows, and the stands by the raised road stand 9.5 units + 3 m off the deck's edge (was 5.8). Seen from the drone at
+  s 1200, 4930, 5990: beside the road, none over it in those views. NOT walked along the whole lap.
 
 ## THE PROJECT FOLDER MOVED (13 December, after round 13)
 The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (served by his XAMPP as

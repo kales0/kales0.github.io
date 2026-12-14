@@ -24,18 +24,6 @@ export const fmtTime = (t) => {
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(3)}`;
 };
 const ord = (n) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
-const TIPS = [
-  'Hold drift through a corner, then let go for a mini-turbo.',
-  'Stunts fill your boost meter. Showing off is the fast line.',
-  'When the rails change colour the road is magnetised — it will hold you on walls and ceilings.',
-  'Inside a full pipe the whole tube is road. Chase the pads up the wall and over the top.',
-  'A glowing runway is a launcher. Keep it straight and enjoy the view.',
-  'Glassy road is black ice: steer early, and less than you think.',
-  'A cup is four races. Every finish scores — a bad race is not the end of it.',
-  'Tuck in behind a rival to slipstream and charge your boost.',
-  'Floor the throttle just before GO for a rocket start. Too early and you lose it.',
-  'Every key and button can be changed under Controls.',
-];
 
 const CUP_NAMES = ['', 'Gold', 'Silver', 'Bronze'];
 const CAMERAS = { cockpit: 'Cockpit', chase: 'Chase', hood: 'Hood' };
@@ -129,7 +117,7 @@ export class UI {
     this.loadTip = L.querySelector('.loadtip');
     this.startPrompt = L.querySelector('#start-prompt');
     this.loadTrackEl = L.querySelector('.loadtrack');
-    this.loadTip.innerHTML = TIPS[Math.floor(Math.random() * TIPS.length)];
+    this.loadTip.innerHTML = ''; // (no loading tips)
     L.classList.add('show');
     this.toastEl = el('div');
     this.toastEl.id = 'toast';
@@ -1254,7 +1242,7 @@ export class UI {
   _trackCard(id) {
     const d = TRACKS[id],
       r = ((this.settings.get('records') || {}).tracks || {})[id] || {};
-    return `<div class="tc" style="--c1:${d.colors[0]};--c2:${d.colors[1]}">${outlineSVG(this.h.outline(id), 4)}<div><small>${d.place}</small><b>${d.name}</b><p>${d.blurb}</p><span>Best lap <i>${fmtTime(r.bestLap)}</i></span><span>Best finish <i>${r.bestPos ? ord(r.bestPos) : '—'}</i></span></div></div>`;
+    return `<div class="tc" style="--c1:${d.colors[0]};--c2:${d.colors[1]}">${outlineSVG(this.h.outline(id), 4)}<div><small>${d.place}</small><b>${d.name}</b><span>Best lap <i>${fmtTime(r.bestLap)}</i></span><span>Best finish <i>${r.bestPos ? ord(r.bestPos) : '—'}</i></span></div></div>`;
   }
 
   /** Under the main menu's buttons: the camera toggle and nothing else (best laps and scores belong with the circuits and the cups). */
@@ -1303,9 +1291,9 @@ export class UI {
     L.style.setProperty('--c2', def.colors[1]);
     t.children[0].textContent = def.place;
     t.children[1].textContent = def.name;
-    t.children[2].textContent = def.blurb;
+    t.children[2].textContent = ''; // (names only: the owner, 14 December: "I need level descriptions cut, names only, and loading tips removed … say less, intuitive ui, obvious things are cluttering the screen")
     this.startPrompt.classList.add('hidden');
-    this.loadTip.innerHTML = TIPS[Math.floor(Math.random() * TIPS.length)];
+    this.loadTip.innerHTML = ''; // (no loading tips)
     this.loadBar.style.width = '0%';
     this.loadLabel.textContent = 'Warming up';
     L.classList.add('show');

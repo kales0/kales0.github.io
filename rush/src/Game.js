@@ -247,7 +247,12 @@ export class Game {
     this._initActors();
     // the circuit behind the menu is a different one each time the game is started: any of them, at random (its time of day, where
     // the world has more than one, was rolled in the constructor: `_rollSky`). `#track=` in the address names one, for the tools.
+    // (SELECT COURSE OPENS ON WHAT THE MENU IS SHOWING. The owner, 14 December: "when I click select course it takes extra long
+    //  to load level previews … ensure it is not doing something dumb like loading level 1 prix 1 every time THEN the selected
+    //  level", and then: "or we jsut have select course default to what thye menu is showing". The random circuit behind the menu
+    //  is written down as the chosen course, so Select Course opens on it with nothing to load. `#track=` does not write it.)
     const first = TRACKS[HASH.get('track')] ? HASH.get('track') : TRACK_ORDER[Math.floor(Math.random() * TRACK_ORDER.length)];
+    if (!TRACKS[HASH.get('track')]) this.settings.set('track', first);
     this.loadTrack(first, () => this._ready());
   }
 

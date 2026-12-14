@@ -8,6 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,600;1,800&family=Unbounded:wght@600;900&display=swap" rel="stylesheet">
 <style>/*__CSS__*/</style>
+<!-- TWO-STEP LOAD (the owner, 14 December: "load the fonts before showing the game loader, I hate seeing fonts pop in during loading.. do not show any loading ui for the fonts"): the whole interface stays hidden until the six faces it uses are in (or four seconds have passed, or the fonts cannot be had); the game goes on loading behind it meanwhile. -->
+<style>html.fw #ui{visibility:hidden}</style>
+<script>(function(){var d=document.documentElement,done=function(){d.classList.remove('fw')};d.classList.add('fw');try{Promise.all(['500 1em "Barlow Condensed"','700 1em "Barlow Condensed"','italic 600 1em "Barlow Condensed"','italic 800 1em "Barlow Condensed"','600 1em "Unbounded"','900 1em "Unbounded"'].map(function(f){return document.fonts.load(f)})).then(done,done)}catch(e){done()}setTimeout(done,4000)})();</script>
 </head>
 <body>
 <canvas id="game"></canvas>

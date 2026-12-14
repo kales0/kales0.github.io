@@ -87,6 +87,9 @@ const LIFT_SAG = 1.4,
   GRIP_PIN = -0.22; // (the height of the pin the car hangs on, under the cable's top, 0.5 out)
 const BRIGHT = [0xff4f6a, 0x39c8e6, 0xffd34a, 0x9a6bff, 0x52d68a, 0xff8a3a];
 const ICESPIKES = ['icespike', 'icespike2', 'icespike3', 'icespike4'];
+// (A STAND OF SPIKES REACHES 11 OF ITS UNITS FROM ITS MIDDLE: its small spikes stand 5.5 out and its tall spires lean, their tips
+//  8 to 10 units off. Every placement kept only 5 units clear (`r: 5`), so a stand scaled 3 or 4 times stood its spires THROUGH THE
+//  ROAD: the owner, 14 December: "frostbite peaks had some giant ice spikes that are going right through the track". Now r: 11.)
 const FISHHUTS = ['fishhut', 'fishhut_b', 'fishhut_c', 'fishhut_d'];
 const FILLERS = new Set(['pine', 'pine_b', 'pine_c', 'drift', ...ICESPIKES, 'boulder', 'snowman', 'penguin', 'igloo', 'lantern', 'iceberg', 'gateflag']);
 
@@ -3783,7 +3786,7 @@ export class FrostbiteScenery extends SceneryBase {
     if (spent()) yield;
     for (const nm of ICESPIKES) {
       if (spent(SL[20])) yield;
-      yield* this._strewSteps(high, rng, 32, nm, { min: 225, sc: [0.7, 2.2], r: 5, height: 24, slopeMax: 30 });
+      yield* this._strewSteps(high, rng, 32, nm, { min: 225, sc: [0.7, 2.2], r: 11, height: 24, slopeMax: 30 });
     }
     if (spent()) yield;
     yield;
@@ -4139,62 +4142,13 @@ export class FrostbiteScenery extends SceneryBase {
         );
       }
       if (spent()) yield;
-      // the lamps in the walls, every 20 m each side (the two sides 10 m out of step)
-      for (let i = c0; i < c1; i++) {
-        if (!ok(i) || !ok(i + 1)) continue;
-        const sM = Math.round(i * t.ds);
-        for (const k of [-1, 1]) {
-          if ((sM + (k > 0 ? 0 : 10)) % 20 > 1) continue;
-          const F = at(i, k, 1.12, 0);
-          const C = (o) => F.c.clone().addScaledVector(F.Z, o);
-          s.surf('iron');
-          // (round 13: "small lamp boxes": each a long lit strip in an iron housing with its bezel and two brackets)
-          boxIn(s, 0x22262e, C(0.04), F.X, F.Y, F.Z, 2.4, 0.5, 0.08);
-          boxIn(s, 0x3a4250, C(0.07), F.X, F.Y, F.Z, 2.2, 0.36, 0.04); // (the bezel round the glass)
-          for (const dx of [-1.32, 1.32]) boxIn(s, 0x22262e, F.c.clone().addScaledVector(F.X, dx).addScaledVector(F.Z, 0.05), F.X, F.Y, F.Z, 0.16, 0.7, 0.1);
-          s.surf(null);
-          boxIn(g, [3.2, 2.9, 2.1], C(0.09), F.X, F.Y, F.Z, 2.0, 0.24, 0.02);
-        }
-      }
+      // (NO LAMPS IN THE WALLS. There was a lit strip in an iron housing every 20 m each side (round 13). The owner, 14 December:
+      //  "the added lights too are bad, the point was the avalance reduces visiblity". Removed: the chute is lit by what comes
+      //  down it and by its seams, nothing else.)
       if (spent()) yield;
-      // the boards: every 250 m of what is left to the jump, both walls
-      for (let i = c0; i < c1; i++) {
-        const left = (gate - i) * t.ds;
-        if (!(left > 300) || Math.round(left) % 250 > 1 || !ok(i - 3) || !ok(i + 3)) continue;
-        const num = String(Math.round(left / 50) * 50);
-        for (const k of [-1, 1]) {
-          const F = at(i, k, 1.39, 0),
-            C = (dx, dy, o) => F.c.clone().addScaledVector(F.X, dx).addScaledVector(F.Y, dy).addScaledVector(F.Z, o),
-            BS = 1.8, // (round 13: at 2.3 m tall the figures could not be read from the floor at 80 m: nearly twice the size, lit)
-            W = (1.0 * num.length + 0.9) * BS;
-          s.surf('wood');
-          boxIn(s, 0x3a2a1e, C(0, 0, 0.12), F.X, F.Y, F.Z, W + 0.4, 2.3 * BS, 0.36); // (deep: the wall curves 0.18 m in front of a flat board's top and foot) // (the frame)
-          s.surf('paint');
-          boxIn(s, 0x1c2c4c, C(0, 0, 0.31), F.X, F.Y, F.Z, W, 2.0 * BS, 0.04); // (the face)
-          // the figures: read left to right from the pipe, so along the run on the left wall and against it on the right
-          const dir = k > 0 ? -1 : 1;
-          [...num].forEach((ch, j) => {
-            const x0 = dir * (j - (num.length - 1) / 2) * 1.0 * BS,
-              h = 1.4 * BS,
-              w = 0.62 * BS,
-              b = 0.15 * BS,
-              bars = {
-                a: [0, h / 2, w, b],
-                g: [0, 0, w, b],
-                d: [0, -h / 2, w, b],
-                f: [-w / 2, h / 4, b, h / 2],
-                b: [w / 2, h / 4, b, h / 2],
-                e: [-w / 2, -h / 4, b, h / 2],
-                c: [w / 2, -h / 4, b, h / 2],
-              };
-            for (const q of SEG[+ch]) {
-              const [bx, by, bw, bh] = bars[q];
-              boxIn(g, [2.3, 2.3, 2.1], C(x0 + dir * bx, by, 0.35), F.X, F.Y, F.Z, bw, bh, 0.03); // (lit figures, as a course's boards are)
-            }
-          });
-          s.surf(null);
-        }
-      }
+      // (NO NUMBER BOARDS. There was a board every 250 m on both walls counting down the metres left to the jump in lit
+      //  seven-segment figures. The owner, 14 December: "why would I want countdowns in that part of the road and no where else,
+      //  they are dumb". Removed.)
       if (spent()) yield;
       for (const [geo, mat] of [
         [s, this.propMat],
@@ -4304,12 +4258,14 @@ export class FrostbiteScenery extends SceneryBase {
           const sc = Math.min(7, (drop + 16 + r1 * 12) / 20);
           // (the stand reaches 5.5 of its units out from its middle (its small spikes): kept that far and 3 m more off the deck's
           //  edge, so no spike stands over the road and the camera is never inside one)
-          d = f.hw + 5.8 * sc + 3 + r2 * 4;
+          // (r18: 9.5 units, not 5.8: its small spikes lean, and a stand scaled five to seven times leaned them over the deck:
+          //  the owner: "giant ice spikes that are going right through the track")
+          d = f.hw + 9.5 * sc + 3 + r2 * 4;
           x = f.p.x + f.r.x * side * d;
           z = f.p.z + f.r.z * side * d;
           g = this.groundAt(x, z, -9);
           y = g < 0.2 ? 0 : g;
-          if (this.roadNear(x, y, y + 22 * sc, z, 5.8 * sc + 1)) continue; // (no spike over any road: the Slot's other route runs beside it)
+          if (this.roadNear(x, y, y + 24 * sc, z, 9.5 * sc + 1)) continue; // (no spike over any road: the Slot's other route runs beside it)
           // (the stand's two long spires lean apart along its own x: turned so that runs along the road, so neither leans
           //  away from it and both tops stand over the deck's height beside it)
           this.sc.group('dress');
@@ -4564,7 +4520,7 @@ export class FrostbiteScenery extends SceneryBase {
         z = f.p.z + Math.sin(a) * d,
         s = rng.range(0.8, 2.6);
       if (palaces.some((q) => Math.hypot(x - q.x, z - q.z) < 46 * q.s + 5 * s)) continue; // (not through a palace's plinth)
-      if (this._onIce(x, z) && this.occ.free(x, z, 5 * s, 0, 24 * s)) sc.add(ICESPIKES[Math.abs(Math.round(x * 3 + z * 7)) % 4], x, 0, z, a, s);
+      if (this._onIce(x, z) && this.occ.free(x, z, 11 * s, 0, 24 * s)) sc.add(ICESPIKES[Math.abs(Math.round(x * 3 + z * 7)) % 4], x, 0, z, a, s);
     }
     if (spent()) yield;
     for (const k of [-50, -24]) {
@@ -4989,17 +4945,17 @@ export class FrostbiteScenery extends SceneryBase {
     if (spent()) yield;
     if (sp) {
       // (G5: s 1140-1260, the road a hundred metres over the snow at the summit's foot)
-      stats.g5 = put('g5', 'icespike_ns', sp.u1 - 80, sp.u1 + 30, 9, 20, 140, { sc: [2, 4.2], r: 5, height: 24 });
+      stats.g5 = put('g5', 'icespike_ns', sp.u1 - 80, sp.u1 + 30, 9, 20, 140, { sc: [2, 4.2], r: 11, height: 24 });
     }
     if (spent()) yield;
     if (M.slotA)
       stats.fro4 =
-        put('fro4', 'icespike_ns', M.slotA - 30, M.slotA + 70, 8, 15, 150, { sc: [2, 4.5], r: 5, height: 24, ice: true }) +
+        put('fro4', 'icespike_ns', M.slotA - 30, M.slotA + 70, 8, 15, 150, { sc: [2, 4.5], r: 11, height: 24, ice: true }) +
         put('fro4', 'iceberg', M.slotA - 30, M.slotA + 70, 40, 90, 220, { sc: [0.8, 1.6], r: 22, height: 14, ice: true, land: false, sink: 2 }); // (FRO-4: s 4920-5040)
     if (spent()) yield;
     if (cv)
       stats.g4 =
-        put('g4', 'icespike_ns', cv.u1 + 10, cv.u1 + 160, 8, 15, 150, { sc: [1.6, 4], r: 5, height: 24, ice: true }) +
+        put('g4', 'icespike_ns', cv.u1 + 10, cv.u1 + 160, 8, 15, 150, { sc: [1.6, 4], r: 11, height: 24, ice: true }) +
         put('g4', 'iceberg', cv.u1 + 10, cv.u1 + 160, 45, 90, 220, { sc: [0.8, 1.5], r: 22, height: 14, ice: true, land: false, sink: 2 }) +
         put('g4', 'boulder', cv.u1 + 10, cv.u1 + 160, 6, 8, 80, { sc: [1.2, 3], r: 6, height: 8 }); // (G4: s 5880-6120)
     if (spent()) yield;
