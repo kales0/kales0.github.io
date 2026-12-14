@@ -96,6 +96,18 @@ import {
   whiteout,
 } from '../ShowTools.js';
 
+// THREE STRETCHES, IN THE OWNER'S ORDER (14 December): "start -> [ my preferred style from old build ] [ transition / dissapate
+// towards whispy from new build for a bit ] [THEN original dissapate point from my old build where the avalance starts to
+// reduce and snow storm slowly lessons]". So: the solid roof and full whiteout of the old file; then from WISP0 to WISP1 metres
+// before the slide's end the roof tears into round 13's streamers (BODY of its mass left) and the whiteout eases to THIN, and
+// holds there; then at 560 m before the end, the old file's point, all of it thins away as it always did (gone at 260 m).
+// The roof's own vertex shader below is the shared one (ShowTools.js SHEET_VERT) with that one factor more.
+const WISP0 = 960,
+  WISP1 = 710,
+  BODY = 0.42,
+  THIN = 0.3;
+const AV_VERT = `attribute vec3 aP; uniform float uT, uS0, uS1; varying vec2 vUv; varying vec3 vP; varying float vD;
+void main() { float ts = uT - abs(aP.x - uS0) / 150.0; float wisp = mix(1.0, ${BODY.toFixed(2)}, smoothstep(uS1 - ${WISP0.toFixed(1)}, uS1 - ${WISP1.toFixed(1)}, aP.x)); vP = vec3(smoothstep(0.0, 0.5, ts) * (1.0 - smoothstep(11.0, 15.0, ts)) * wisp * (1.0 - smoothstep(uS1 - 560.0, uS1 - 260.0, aP.x)), aP.y, aP.z); vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const SL = slots(11); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
 export const show = {
@@ -232,7 +244,7 @@ export const show = {
     const sheet = new Mesh(
       sg,
       new ShaderMaterial({
-        vertexShader: SHEET_VERT,
+        vertexShader: AV_VERT,
         fragmentShader: SHEET_FRAG,
         transparent: true,
         depthWrite: false,
@@ -392,7 +404,9 @@ export const show = {
       if (ts < 0) continue;
       // (it thins out over the last few hundred metres and is gone before the chute is: you come out of it into clear air, not out of the chute into it)
       const d = P.ahead(s.u),
-        I = smooth(ts / 0.35) * (1 - smooth((ts - 11) / (FLOW - 11))) * (1 - smooth((s.s - (sEnd - 560)) / 300)),
+        wk = smooth((s.s - (sEnd - WISP0)) / (WISP0 - WISP1)),
+        I0 = smooth(ts / 0.35) * (1 - smooth((ts - 11) / (FLOW - 11))) * (1 - smooth((s.s - (sEnd - 560)) / 300)),
+        I = I0 * (1 + (BODY - 1) * wk),
         c = s.c,
         r = s.r,
         tn = s.t,
@@ -401,7 +415,7 @@ export const show = {
         far = s.far;
       if (d > -4 && d < 6) {
         under = s;
-        uI = I;
+        uI = I0 * (1 + (THIN - 1) * wk);
       }
       if (d < -30 || d > 230) continue;
       const fine = d < 110,

@@ -3578,3 +3578,17 @@ TEMPORARY FILES: everything the helpers serve lives in `agents/builds/` (git-ign
   this.) GENERAL: a stepped or toothed silhouette in the sun throws a shadow whose teeth crawl; where it does not need to be
   stepped, do not make it stepped.
 - Published: `1797184615-8b42` (over `1797184221-d43a`). check quick starfall clear; lap-test starfall boost PASS.
+
+### Checkpoint: chute wall bands removed (14 Dec)
+Owner, with a still from the Avalanche Chute: "so whats with these weirdly drawn stripes in the chute, they are messy, squiggly, strange".
+Cause: round 13 added `_chuteWalls` in `scenery/Frostbite.js` (five wavy ribbons of flat colour and two lit seams per wall, "strata"). Not in the source before round 13. No longer called; the function is left in the file. Still taken in the chute (walls bare), `check quick frostbite` clear. Frostbite only.
+
+### Checkpoint: avalanche thins 200 m sooner (14 Dec)
+Owner: "the avalanche begins to dissipate before we reach the end of the chute, it could start to dissapate a little sooner since there are props above the chute to see but while it is active the whiteout conditions are preferred .. just asking us to adjust the timing".
+`shows/avalanche.js`: `SOONER = 200`. Roof and whiteout now thin from 760 m to 460 m before the slide's end (was 560 to 260), full strength until then. Nothing else in the restored file changed. `check quick frostbite` clear. Not seen in motion here: the owner judges the timing.
+
+### Checkpoint: avalanche in three stretches (14 Dec). REPLACES the "thins 200 m sooner" checkpoint above (`SOONER` is gone).
+Owner: "if you wanted to bring in the whispy snow and keep it at the end that the other build had, we can have that soo start -> [ my preferred style from old build ] [ transition / dissapate towards whispy from new build for a bit ] [THEN original dissapate point from my old build where the avalance starts to reduce and snow storm slowly lessons]".
+`shows/avalanche.js` (the restored old file plus this only): `WISP0 = 960`, `WISP1 = 710`, `BODY = 0.42`, `THIN = 0.3`. The slide's end is 2324 m after it starts. Solid roof and full whiteout to 1364 m; roof tears to streamers and whiteout eases to 0.3 by 1614 m and holds; from 1764 m (the old file's point, 560 m before the end) everything thins, gone at 2064 m. The roof has its own vertex shader `AV_VERT` (the shared `SHEET_VERT` plus one factor): ShowTools.js is not touched. Round 13's holes round masts and its overtaking front are NOT brought back.
+Stills under the roof at 1000 / 1700 / 1950 m show solid, streamers with sky and gantries showing, thinning (whiteout fog not in those stills). `lap-test frostbite boost` PASS, nothing threw. Timing and feel are the owner's to judge.
+Owner on the wall bands already removed: "if those lines were snow that whatever agent did this work simply did not understand the astehtic of the game, those blue lines on the track were awful". NOT A RULE (I wrote one and he corrected it): "not sure if that is a rule, it just made no sense here at all, it added nothing narritively and it made this section not fit with the rest of the course". The test for dressing a stretch is his: does it add anything to the story of the place, and does the stretch still belong to the rest of the circuit.

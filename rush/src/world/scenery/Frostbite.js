@@ -3899,7 +3899,9 @@ export class FrostbiteScenery extends SceneryBase {
     if (spent()) yield;
     yield* this._chuteDress(u0, u1);
     if (spent()) yield;
-    yield* this._chuteWalls(u0, u1);
+    // (NO BANDS ON THE CHUTE'S WALLS. Round 13 laid five wavy ribbons of flat colour and two lit seams along each wall as
+    //  "strata" (_chuteWalls, below, not called). The owner, 14 December: "whats with these weirdly drawn stripes in the chute,
+    //  they are messy, squiggly, strange". The walls are the pipe's own ice again, as before round 13.)
     if (spent()) yield;
     this._line('boulder', u0, u1, 16, 26, { rng, jitter: 26, sc: [0.6, 1.8], r: 5 });
     if (spent()) yield;
