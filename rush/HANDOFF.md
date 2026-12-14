@@ -3019,6 +3019,17 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     owner: "the asthetic of those launch ramps are terrible now too, same problem". TrackMesh.js: `fixture` is no longer
     called; a runway is drawn with the pad's own light (whole chevron bands, edge lines) at 0.8, in its own colour.
     Still of Solstice's: pink bands, no plates. RULE: NOTHING IS BUILT ON ANY STRIP THAT SHOVES A CAR, pad or runway.
+  - THE LAUNCH RINGS AND RAMP AT THE OLD GAME'S BRIGHTNESS (the owner, an old still beside the new: "they both feel brighter
+    then current game really .. like we lost a lot of the lighting"). TrackMesh.js `arch(..., bright)`: over a launch
+    runway the arch's inner chord is lit on its two faces and its whole inner face, at the launch colour's full strength
+    (it was one 14 cm line at 0.42); the runway's light is at full (was 0.5, then 0.8). Still of Solstice's.
+    STILL OPEN, his wider point: the game as a whole has lost light against the old one (bloom, glow strengths cut over
+    many review rounds). Not looked at; compare old and new stills circuit by circuit before changing anything.
+  - THE HOLOGRAMS MAY BE IMPROVED (pads and launch runways; light only, never geometry). The owner: "feel free to improve
+    these holograms ... maybe those arrows could be crisper or look better somehow, I have no idea .. I am open to
+    ideas". Offered, none built: crisp-edged chevrons with a bright rim and a dim fill; a fine scanline/grid inside the
+    fill so it reads as projected; a soft glow lifted a few cm over the road (a second faint layer) for depth; the
+    chevrons speeding up as the car does. Show him stills of each before keeping any. PAD_FRAG, TrackMesh.js.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at

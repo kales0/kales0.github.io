@@ -375,7 +375,7 @@ void main() {
   float a = mix(mix(dry, sea, wet), glass, gl);
   // (on a road its light stays well under clipping: the pad colour is HDR, 2-2.6 in its brightest channel, and a lit line of it
   //  under the car smeared in the motion blur into a flat cyan slab, the brightest thing in the frame: SOLSTICE-H2/STARFALL-H1)
-  a *= mix(mix(1.0, 0.8, ln), 1.0, max(wet, gl));       // (a launch runway is the road's whole width: the same light as a pad, a little under it)
+  // (a launch runway: the same light as a pad, at full strength, as it was. The owner, of the old game's: "brighter then current")
   a *= smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
   a *= smoothstep(0.0, 0.07, vK.x) * smoothstep(1.0, 0.93, vK.x);
   gl_FragColor = vec4(vColor * a, a);
@@ -3329,7 +3329,7 @@ export class TrackMesh {
       plate = [0.16, 0.16, 0.17];
     // ── one portal, in the road's frame at sample i: x across (right), y up off the road, z along it ──
     const lampK = this.pal.white.clone().multiplyScalar(0.5);
-    const arch = (i, lp, ln, lc, gp, gc, glowK, isHoop = false) => {
+    const arch = (i, lp, ln, lc, gp, gc, glowK, isHoop = false, bright = false) => {
       const o = i * 3,
         R = [t.rgt[o], t.rgt[o + 1], t.rgt[o + 2]],
         N = [t.nrm[o], t.nrm[o + 1], t.nrm[o + 2]],
@@ -3457,7 +3457,19 @@ export class TrackMesh {
           a1 = th(j + 1),
           [x0, y0] = P(r0, a0),
           [x1, y1] = P(r0, a1);
-        quad([x0, y0, -0.07], [x1, y1, -0.07], [x1, y1, 0.07], [x0, y0, 0.07], [-Math.cos((a0 + a1) / 2), -Math.sin((a0 + a1) / 2), 0], glowK, true);
+        const hz = bright ? 0.27 : 0.07;
+        quad([x0, y0, -hz], [x1, y1, -hz], [x1, y1, hz], [x0, y0, hz], [-Math.cos((a0 + a1) / 2), -Math.sin((a0 + a1) / 2), 0], glowK, true);
+        // (OVER A LAUNCH RUNWAY THE RING IS A RING OF LIGHT AGAIN. The owner, with a still of the old game beside the new: "they
+        //  both feel brighter then current game really .. like we lost a lot of the lighting". The old ring was a glowing hoop;
+        //  the arch that replaced it had one 14 cm line of light in its inner face, at 0.42 of the colour, edge on to the
+        //  driver. Its inner chord is lit on the faces the driver sees now, and at the colour's full strength.)
+        if (bright) {
+          const [p0, q0] = P(rin - 0.24, a0),
+            [p1, q1] = P(rin - 0.24, a1),
+            [s0, t0] = P(rin + 0.2, a0),
+            [s1, t1] = P(rin + 0.2, a1);
+          for (const z of [-0.29, 0.29]) quad([p0, q0, z], [p1, q1, z], [s1, t1, z], [s0, t0, z], [0, 0, Math.sign(z)], glowK, true);
+        }
       }
       // lamp heads hung under the inner chord, their lenses looking down at the road
       for (const a of [0.62, 1.5708, 2.52]) {
@@ -3505,8 +3517,8 @@ export class TrackMesh {
       items.forEach((i, k) => {
         const f = t.flags[i];
         if (isHoop) c.copy(k % 2 ? this.pal.magnet : this.pal.launch).multiplyScalar(0.5);
-        else c.copy(f & FLAG.LAUNCH ? this.pal.launch : f & FLAG.MAGNET ? this.pal.magnet : this.pal.base).multiplyScalar(f & FLAG.LAUNCH ? 0.42 : 0.6);
-        arch(i, lp, ln, lc, gp, gc, c.clone(), isHoop);
+        else c.copy(f & FLAG.LAUNCH ? this.pal.launch : f & FLAG.MAGNET ? this.pal.magnet : this.pal.base).multiplyScalar(f & FLAG.LAUNCH ? 1.0 : 0.6);
+        arch(i, lp, ln, lc, gp, gc, c.clone(), isHoop, !isHoop && !!(f & FLAG.LAUNCH));
       });
       const bg = new BufferGeometry();
       bg.setAttribute('position', new BufferAttribute(new Float32Array(lp), 3));
