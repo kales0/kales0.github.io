@@ -1,6 +1,7 @@
 // Machinery every world's dressing shares: occupancy, instanced scatter, terrain islands,
 // spectator batching, things that move, weather particles, density control and teardown.
 // What gets built with it is entirely up to each world (see scenery/*.js).
+import { PX } from '../core/Px.js';
 import { Floats, Corners } from '../render/Grow.js';
 import { propKit, heavyBatch } from './PropDef.js';
 import { normalsSteps } from './NormalsSteps.js';
@@ -1792,7 +1793,7 @@ export class SceneryBase {
    * @param o { count, box, color:[r,g,b], size, vel:[x,y,z], sway, additive, twinkle }
    */
   _weather(o) {
-    const { count, box = 300, color, size = 2, vel = [0, -6, 0], sway = 3, additive = false, twinkle = 0, alpha = 1, streak = 0 } = o;
+    const { count, box = 300, color, size = 2, vel = [0, -6, 0], sway = 3, additive = false, twinkle = 0, alpha = 1, streak = 0, max = 9 } = o;
     const rng = makeRng(o.seed || 17),
       pos = new Float32Array(count * 3),
       seed = new Float32Array(count);
@@ -1822,8 +1823,14 @@ export class SceneryBase {
         uAlpha: { value: alpha },
         uStreak: { value: streak },
         uCam: { value: (this.camVel = this.camVel || new Vector3()) },
+        // (FLAKES ARE SIZED IN PIXELS, and the picture is no longer always one size: render scale 50-200 % and super sampling
+        //  (14 December) made the same flake half as big on the screen, or twice. uPx is the picture's scale against the
+        //  screen (core/Px.js): 1 at 100 %, where nothing changes. uMax is the biggest a flake's head may be, 9
+        //  everywhere but where a layer asks for more.)
+        uPx: PX,
+        uMax: { value: max },
       },
-      vertexShader: `attribute float seed; uniform float uTime, uBox, uSize, uSway, uTw, uStreak; uniform vec3 uVel, uCam; varying float vA; varying vec3 vDir;
+      vertexShader: `attribute float seed; uniform float uTime, uBox, uSize, uSway, uTw, uStreak, uPx, uMax; uniform vec3 uVel, uCam; varying float vA; varying vec3 vDir;
         void main(){
           vec3 p = position * uBox + uVel * uTime * (0.6 + seed * 0.8);
           p.x += sin(uTime * (0.5 + seed) + seed * 50.0) * uSway; p.z += cos(uTime * (0.4 + seed * 0.7) + seed * 31.0) * uSway;
@@ -1831,10 +1838,10 @@ export class SceneryBase {
           float d = length(p);
           vA = smoothstep(uBox * 0.5, uBox * 0.32, d) * smoothstep(1.5, 6.0, d) * (1.0 - uTw + uTw * (0.5 + 0.5 * sin(uTime * (3.0 + seed * 9.0) + seed * 90.0)));
           vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.0);
-          float base = clamp(uSize * (0.6 + seed * 0.8) * 420.0 / -mv.z, 1.0, 9.0);
+          float base = clamp(uSize * (0.6 + seed * 0.8) * 420.0 / -mv.z, 1.0, uMax) * uPx;
           // drawn as long as it travels across the screen in uStreak seconds: at speed, snow is lines coming at you, not dots
           vec3 rel = (viewMatrix * vec4(uVel - uCam, 0.0)).xyz; vec2 sv = (rel.xy * (-mv.z) + mv.xy * rel.z) / (mv.z * mv.z);
-          float len = min(length(sv) * uStreak * (1.0 + length(uCam) / 55.0) * 420.0, 72.0);      // and longer still the faster you go: speed has to show in it
+          float len = min(length(sv) * uStreak * (1.0 + length(uCam) / 55.0) * 420.0, 72.0) * uPx;      // and longer still the faster you go: speed has to show in it
           vDir = vec3(normalize(sv + vec2(1e-6, 0.0)) * vec2(1.0, -1.0), len / (base + len)); vA *= base / (base + len * 0.55);
           gl_PointSize = base + len;
           gl_Position = projectionMatrix * mv; }`,
@@ -3239,12 +3246,12 @@ export class SceneryBase {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uTime, uS: { value: new Vector3(size, speed, gap) } },
+      uniforms: { uPxK: PX, uTime, uS: { value: new Vector3(size, speed, gap) } },
       vertexShader: `attribute vec3 color; attribute float phase; uniform float uTime; uniform vec3 uS; varying vec3 vC;
-        void main(){ float k = pow(max(0.0, sin(phase * uS.z - uTime * uS.y)), 8.0);
+        uniform float uPxK; void main(){ float k = pow(max(0.0, sin(phase * uS.z - uTime * uS.y)), 8.0);
           vec4 mv = viewMatrix * vec4(position, 1.0);
           vC = color * (0.25 + 4.0 * k) * smoothstep(1500.0, 700.0, -mv.z);
-          gl_PointSize = clamp(uS.x * (0.7 + k) * 420.0 / -mv.z, 1.0, 30.0); gl_Position = projectionMatrix * mv; }`,
+          gl_PointSize = (clamp(uS.x * (0.7 + k) * 420.0 / -mv.z, 1.0, 30.0)) * uPxK; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `precision highp float; varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vC * a, a); }`,
     });
     const pts = new Points(g, mat);

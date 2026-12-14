@@ -14,6 +14,7 @@
 //     vines, and it runs on past both ends of the wall ride, swinging back from the river and coming down into the valley floor.
 // Everything is laid out in the wall's own coordinates: s metres along it from where the wall ride starts, d metres into the
 // rock behind the plane of the road, and e = d − df(s) metres behind the cliff's own face.
+import { PX } from '../core/Px.js';
 import { normalsSteps } from './NormalsSteps.js';
 import { spent, slots } from '../core/Slice.js';
 import { Vector3, BufferAttribute, BufferGeometry, Mesh } from 'three';
@@ -1294,6 +1295,7 @@ export function buildPlunge(S0, V, st) {
     depthWrite: false,
     blending: NormalBlending,
     uniforms: {
+      uPxK: PX,
       uTime,
       uNrm: B.nrm,
       uCol: { value: new Vector3(1, 1, 1) },
@@ -1301,7 +1303,7 @@ export function buildPlunge(S0, V, st) {
       uWind: { value: new Vector3(1.5, 0, 0.6) },
     },
     vertexShader: `attribute vec3 seed; uniform float uTime; uniform vec3 uOut, uWind; varying float vA; varying vec2 vR;
-      void main(){
+      uniform float uPxK; void main(){
         float kind = seed.z, life = kind < 0.5 ? 2.7 : kind < 1.5 ? 8.5 : 7.5;
         float ph = fract(uTime / life * (0.8 + seed.y * 0.4) + seed.x), e = 1.0 - (1.0 - ph) * (1.0 - ph);      // thrown up fast, slowing as it goes
         float rise = kind < 0.5 ? 6.5 : kind < 1.5 ? 27.0 : 5.0, outw = kind < 0.5 ? 6.0 : kind < 1.5 ? 11.0 : 46.0;
@@ -1311,7 +1313,7 @@ export function buildPlunge(S0, V, st) {
         float size = (kind < 0.5 ? 13.0 : kind < 1.5 ? 21.0 : 25.0) * (0.5 + ph * 1.7), a0 = kind < 0.5 ? 0.24 : kind < 1.5 ? 0.075 : 0.085;      // (the plume is thin, and it stops short of the height of the road: you drive behind the falls, and you have to be able to see where)
         vA = a0 * smoothstep(0.0, 0.1, ph) * (1.0 - ph) * smoothstep(2000.0, 1200.0, -mv.z) * smoothstep(5.0, 26.0, -mv.z);      // (and it lets go as it comes up to the eye: a puff does not fill the screen)
         vR = vec2(seed.x * 6.283 + ph * (seed.y - 0.5) * 2.4, seed.y);
-        gl_PointSize = clamp(size * 520.0 / -mv.z, 0.0, 230.0); gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = (clamp(size * 520.0 / -mv.z, 0.0, 230.0)) * uPxK; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `precision highp float; uniform sampler2D uNrm; uniform vec3 uCol; varying float vA; varying vec2 vR;
       void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0, cs = cos(vR.x), sn = sin(vR.x); vec2 r = vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
         float n = texture2D(uNrm, r * 0.33 + vR.y * 7.0).a, m = texture2D(uNrm, r * 0.9 + vR.y * 3.0).a;

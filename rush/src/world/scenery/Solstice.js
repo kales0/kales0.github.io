@@ -1,6 +1,7 @@
 // World dressing: the eleven districts of Halcyon. Everything is generated from the
 // track itself (so it always fits the circuit), instanced per district, and culled by
 // district bounds. Tens of thousands of objects, a few hundred draw calls.
+import { PX } from '../../core/Px.js';
 import { spent, slots } from '../../core/Slice.js';
 import {
   AdditiveBlending,
@@ -3496,12 +3497,12 @@ export class SolsticeScenery extends SceneryBase {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uTime: { value: 0 } },
+      uniforms: { uPxK: PX, uTime: { value: 0 } },
       vertexShader: `attribute float seed; uniform float uTime; varying float vA;
-        void main(){ vec3 p = position; float h = mod(p.y + uTime * (5.0 + seed * 6.0), 300.0);
+        uniform float uPxK; void main(){ vec3 p = position; float h = mod(p.y + uTime * (5.0 + seed * 6.0), 300.0);
           p.y = 6.0 + h; p.x += sin(uTime * 0.3 + seed * 40.0) * 8.0; p.z += cos(uTime * 0.25 + seed * 31.0) * 8.0;
           vA = smoothstep(0.0, 20.0, h) * smoothstep(300.0, 220.0, h) * (0.7 + 0.3 * sin(uTime * 3.0 + seed * 90.0));
-          vec4 mv = viewMatrix * vec4(p, 1.0); gl_PointSize = clamp(1500.0 / -mv.z, 1.5, 26.0); gl_Position = projectionMatrix * mv; }`,
+          vec4 mv = viewMatrix * vec4(p, 1.0); gl_PointSize = (clamp(1500.0 / -mv.z, 1.5, 26.0)) * uPxK; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `precision highp float; varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vec3(3.2, 1.3, 0.35) * a * a * vA, a * vA); }`,
     });
     if (spent()) yield;
@@ -3612,9 +3613,9 @@ export class SolsticeScenery extends SceneryBase {
     const mat = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uTime, uCol: { value: new Vector3(...color) }, uP: { value: new Vector3(life, size, alpha) } },
+      uniforms: { uPxK: PX, uTime, uCol: { value: new Vector3(...color) }, uP: { value: new Vector3(life, size, alpha) } },
       vertexShader: `attribute vec4 dir, prof; attribute vec3 seed; uniform float uTime; uniform vec3 uP; varying float vA;
-        void main(){
+        uniform float uPxK; void main(){
           float ph = fract(uTime / uP.x * (0.8 + seed.y * 0.4) + seed.x);
           float d = ph * dir.z;
           vec3 fw = vec3(dir.x, 0.0, dir.y), sd = vec3(-dir.y, 0.0, dir.x);
@@ -3623,7 +3624,7 @@ export class SolsticeScenery extends SceneryBase {
           vec3 p = position + fw * d + sd * seed.z * dir.w * (0.45 + 3.2 * off * ph) + vec3(0.0, y + 0.35 * ph * dir.w, 0.0);
           vec4 mv = viewMatrix * vec4(p, 1.0);
           vA = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.55, 1.0, ph)) * smoothstep(900.0, 500.0, -mv.z);
-          gl_PointSize = clamp(uP.y * dir.w * (0.55 + 1.3 * ph) * 520.0 / -mv.z, 0.0, 90.0);
+          gl_PointSize = (clamp(uP.y * dir.w * (0.55 + 1.3 * ph) * 520.0 / -mv.z, 0.0, 90.0)) * uPxK;
           gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `precision highp float; uniform vec3 uCol; uniform vec3 uP; varying float vA;
         void main(){ float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.05, r) * vA * uP.z; if (a < 0.004) discard; gl_FragColor = vec4(uCol, a); }`,

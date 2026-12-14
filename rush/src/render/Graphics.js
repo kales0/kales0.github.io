@@ -20,6 +20,7 @@ import {
 } from 'three';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
 import { PostFX, COCKPIT_DEPTH } from './PostFX.js';
+import { PX } from '../core/Px.js';
 import { setSurfaceRelief } from './SurfaceTex.js';
 import { installGpuBy } from './CardProf.js';
 
@@ -466,6 +467,7 @@ export class Graphics {
 
   _applyScale() {
     this.post.setSize(Math.round(this.outW * this.scale), Math.round(this.outH * this.scale));
+    PX.value = this.scale; // (everything sized in pixels follows the picture's scale: core/Px.js)
   }
 
   /** Nudge internal resolution to hold frame rate. Steps are coarse to avoid reallocating often. */

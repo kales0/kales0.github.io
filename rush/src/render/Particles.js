@@ -14,6 +14,7 @@ import {
   ShaderMaterial,
 } from 'three';
 import { makeRng, saturate } from '../core/math.js';
+import { PX } from '../core/Px.js';
 
 export class SpeedStreaks {
   constructor(count = 90) {
@@ -88,13 +89,14 @@ export class SpeedStreaks {
 }
 
 const P_VERT = /* glsl */ `
+uniform float uPxK;
 attribute vec4 color;
 attribute float size;
 varying vec4 vColor;
 void main() {
   vColor = color;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = size * (420.0 / max(0.5, -mv.z));
+  gl_PointSize = size * (420.0 / max(0.5, -mv.z)) * uPxK;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -124,7 +126,14 @@ export class Sparks {
     g.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage));
     g.setAttribute('color', new BufferAttribute(this.col, 4).setUsage(DynamicDrawUsage));
     g.setAttribute('size', new BufferAttribute(this.size, 1).setUsage(DynamicDrawUsage));
-    this.mat = new ShaderMaterial({ vertexShader: P_VERT, fragmentShader: P_FRAG, transparent: true, blending: AdditiveBlending, depthWrite: false });
+    this.mat = new ShaderMaterial({
+      uniforms: { uPxK: PX },
+      vertexShader: P_VERT,
+      fragmentShader: P_FRAG,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    });
     this.points = new Points(g, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 21;

@@ -298,10 +298,21 @@ export const show = {
     // (one layer to a slice: each is thousands of flakes given their places, and three at a go was a dropped frame)
     const bliz = [];
     for (const [o, a] of [
-      [{ count: 22000, box: 52, color: [1.7, 1.8, 2.0], size: 0.7, vel: [D.x * 24, -8, D.z * 24], sway: 1.6, alpha: 0, seed: 9, streak: 0.007 }, 0.95],
-      [{ count: 4000, box: 150, color: [1.6, 1.7, 1.9], size: 1.6, vel: [D.x * 30, -6, D.z * 30], sway: 4, alpha: 0, seed: 12, streak: 0.012 }, 0.7],
+      // (THE OWNER, 14 December, of the old build and this: "just not seeing the snow, are we walking the same thing, the snow
+      //  particles? there was more in the old build and just like nothing in this during the tunnel". At racing speed each
+      //  flake was drawn 72 pixels long and about two wide at a fifth of its strength, white on white air: hairlines. Now short
+      //  fat dashes (a third of the streak, heads up to 15 pixels), and the layer in shadow, the one that shows against
+      //  white, at full strength.)
+      [
+        { count: 22000, box: 52, color: [1.7, 1.8, 2.0], size: 0.7, vel: [D.x * 24, -8, D.z * 24], sway: 1.6, alpha: 0, seed: 9, streak: 0.0024, max: 15 },
+        0.95,
+      ],
+      [{ count: 4000, box: 150, color: [1.6, 1.7, 1.9], size: 1.6, vel: [D.x * 30, -6, D.z * 30], sway: 4, alpha: 0, seed: 12, streak: 0.004, max: 15 }, 0.7],
       // and flakes in shadow: against white air it is the darker ones you see coming at you
-      [{ count: 9000, box: 40, color: [0.56, 0.63, 0.78], size: 0.6, vel: [D.x * 22, -9, D.z * 22], sway: 1.2, alpha: 0, seed: 15, streak: 0.007 }, 0.55],
+      [
+        { count: 9000, box: 40, color: [0.5, 0.57, 0.74], size: 0.6, vel: [D.x * 22, -9, D.z * 22], sway: 1.2, alpha: 0, seed: 15, streak: 0.0024, max: 15 },
+        1.0,
+      ],
     ]) {
       if (spent(SL[6])) yield;
       bliz.push([layer(o), a]);

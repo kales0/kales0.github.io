@@ -15,6 +15,7 @@
 //   `crust`   a shelf of chilled crust round the lake's edge, broken into plates, the fire showing between them, its inner
 //             edge ragged and changing as plates break off and drift: no circle anywhere.
 // Nothing here is a polygon you can see the shape of: every sheet fades to nothing before its edge.
+import { PX } from '../../core/Px.js';
 import {
   AdditiveBlending,
   DoubleSide,
@@ -154,6 +155,7 @@ export function embers({ cx, cz, rIn, rOut, y0, y1, n = 2400, life = 14, size = 
     depthWrite: false,
     blending: AdditiveBlending,
     uniforms: {
+      uPxK: PX,
       uTime,
       uC: { value: [cx, cz, rOut, size] },
       uY: { value: [y0, y1, life, 0] },
@@ -161,7 +163,7 @@ export function embers({ cx, cz, rIn, rOut, y0, y1, n = 2400, life = 14, size = 
       uMid: { value: new Vector3(...LAVA.mid) },
     },
     vertexShader: `attribute vec4 aSeed; uniform float uTime; uniform vec4 uC, uY; varying float vA, vK;
-      void main(){
+      uniform float uPxK; void main(){
         float ph = fract(uTime / uY.z * (0.7 + aSeed.y * 0.6) + aSeed.x);
         float r = mix(position.y, uC.z * (0.75 + 0.25 * aSeed.w), pow(ph, 1.3));
         float a = position.x + ph * (aSeed.z - 0.5) * 1.6 + sin(ph * 9.0 + aSeed.w * 30.0) * 0.03;
@@ -169,7 +171,7 @@ export function embers({ cx, cz, rIn, rOut, y0, y1, n = 2400, life = 14, size = 
         vec4 mv = viewMatrix * vec4(p, 1.0);
         vK = ph;
         vA = smoothstep(0.0, 0.04, ph) * (1.0 - smoothstep(0.7, 1.0, ph)) * (0.55 + 0.45 * sin(uTime * (9.0 + aSeed.w * 8.0) + aSeed.z * 50.0));
-        gl_PointSize = clamp(uC.w * (1.0 - ph * 0.5) * 900.0 / -mv.z, 1.5, 18.0);
+        gl_PointSize = (clamp(uC.w * (1.0 - ph * 0.5) * 900.0 / -mv.z, 1.5, 18.0)) * uPxK;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `precision highp float; uniform vec3 uHot, uMid; varying float vA, vK;

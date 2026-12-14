@@ -4,6 +4,7 @@
 // they are points of light added to each ship that flies: a soft disc each, sized in metres, slowly swelling and fading.
 //
 //   shipLights(list, uTime) -> Points     list: [{ p: [x, y, z], c: [r, g, b], size (m), period (s), phase (0..1) }]
+import { PX } from '../../core/Px.js';
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial, Vector3 } from 'three';
 
 export function shipLights(list, uTime) {
@@ -32,7 +33,7 @@ export function shipLights(list, uTime) {
   const m = new Points(
     g,
     new ShaderMaterial({
-      uniforms: { uTime },
+      uniforms: { uPxK: PX, uTime },
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -41,12 +42,12 @@ export function shipLights(list, uTime) {
         attribute vec3 par;
         uniform float uTime;
         varying vec3 vC;
-        void main() {
+        uniform float uPxK; void main() {
           // (a slow breath: dark most of the time, a soft swell once a period)
           float a = par.y > 0.0 ? pow(0.5 + 0.5 * sin(6.2832 * (uTime / par.y + par.z)), 5.0) : 1.0;
           vC = color * a;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(par.x * length(modelMatrix[0].xyz) * projectionMatrix[1][1] * 700.0 / max(1.0, -mv.z), 2.0, 48.0);
+          gl_PointSize = (clamp(par.x * length(modelMatrix[0].xyz) * projectionMatrix[1][1] * 700.0 / max(1.0, -mv.z), 2.0, 48.0)) * uPxK;
           gl_Position = projectionMatrix * mv;
         }
       `,

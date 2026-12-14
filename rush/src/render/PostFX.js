@@ -269,9 +269,20 @@ float corners(vec2 p, float aspect) {
     float a1 = dc - d1, a2 = dc - d2;
     float w = (1.0 - smoothstep(R, R * 2.2, abs(a1))) * (1.0 - smoothstep(R, R * 2.2, abs(a2)));
     // (a hollow must be deeper than the depths can be told apart at that distance: they are coarser the further off)
-    occ += clamp((a1 + a2) / (R * 0.5) - 0.04 - dc * 0.0012, 0.0, 1.0) * w;
+    // (BOTH SIDES MUST BE NEARER, as the note above says and the sum alone never asked. Beside anything that stands in front
+    //  of a floor, one neighbour is on the thing (much nearer) and the other on the floor (level), the sum is large, and the
+    //  floor was shaded: six dark copies of the thing's outline, one for each pair, stepped in whole texels, round every car.
+    //  On a dark road they passed for its shadow; on pale ice and in the avalanche's white air they were plain. The owner, 14
+    //  December, parked on the Mirror Lake: "it is like the most fucked up shadow", "like I am being blurred to have a few
+    //  overlaid offset". A true hollow has both sides nearer and is shaded as before.)
+    float both = smoothstep(0.0, 0.03 + dc * 0.0012, min(a1, a2));
+    occ += clamp((a1 + a2) / (R * 0.5) - 0.04 - dc * 0.0012, 0.0, 1.0) * w * both;
   }
-  return 1.0 - uAO * occ * 0.1667 * (1.0 - smoothstep(110.0, 220.0, dc));
+  // (NOT ROUND THE PLAYER'S OWN CAR. What was left after the test above is true of any thing standing on a floor: the floor
+  //  beside it is in a corner, and is shaded out to R metres, and with six pairs that shade is the thing's outline six times
+  //  over, stepped. Round the car that fills the middle of the chase view it is the first thing seen. The shade fades out
+  //  nearer than 18 m and is none nearer than 9 m: the car has its real shadow there; the world further off keeps its corners.)
+  return 1.0 - uAO * occ * 0.1667 * (1.0 - smoothstep(110.0, 220.0, dc)) * smoothstep(9.0, 18.0, dc);
 }
 
 void main() {
