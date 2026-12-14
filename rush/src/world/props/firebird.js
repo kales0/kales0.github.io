@@ -109,7 +109,7 @@ const FRAG = /* glsl */ `
         vec3 ax = a + d * u;
         ax.x += sin(u * 0.42 - uTime * 4.6 + fj * 1.9) * u * 0.07;
         ax.y += sin(u * 0.31 - uTime * 3.7 + fj) * u * 0.05;
-        float r = 1.25 * pow(1.0 - w, 0.7) + 0.12;
+        float r = 1.25 * pow(max(1.0 - w, 0.0), 0.7) + 0.12;
         vec3 dd = p - ax;
         // (thin, and fraying as it goes: seen down its length the three tongues lie one behind the other, and a strong tail
         //  summed there to a flat block of light with straight edges)

@@ -243,6 +243,14 @@ export class Game {
 
   // ── boot ──────────────────────────────────────────────────────────────
   boot() {
+    try {
+      const last = localStorage.getItem('rush.box');
+      if (last && localStorage.getItem('rush.box.clean') !== '1') {
+        localStorage.setItem('rush.crash', last);
+        this._toastOnMenu = 'Last session was cut off: ' + last;
+      }
+      localStorage.removeItem('rush.box');
+    } catch {}
     this.world = new World(this.gfx);
     this._initActors();
     // the circuit behind the menu is a different one each time the game is started: any of them, at random (its time of day, where
@@ -974,6 +982,7 @@ export class Game {
     }
     try {
       this.audio.world(inRace); // (outside a race nothing of the race is wired to the speakers: audio/Audio.js `world`)
+      this._blackBox(gfx);
       this.audio.heardFrom(this.free ? Math.max(0.01, Math.hypot(this.free.pos.x - p.px, this.free.pos.y - p.py, this.free.pos.z - p.pz)) : 0);
       this.audio.update(real, p, (inRace && !this.paused && race.state !== 'countdown') || (inRace && !this.paused), this._nearRival);
     } catch (e) {
@@ -982,6 +991,40 @@ export class Game {
     this._frameEnd(real, input, gfx);
   }
 
+  /**
+   * THE BLACK BOX (the owner, of Firefox closing outright twice while he flew the free camera round Obsidian Deeps: "we will
+   * need to try to understand what could cause firefox to crash under these conditions and if it can be logged somehow").
+   * Every two seconds a line of where the game is and what it holds is written to localStorage, and on leaving the page
+   * properly it is marked clean. A session that ends with no such mark was cut off: the next start shows its last line
+   * on the menu (and keeps it in localStorage 'rush.crash'), so a screenshot of the menu says where it happened and
+   * whether anything was growing.
+   */
+  _blackBox(gfx) {
+    const now = performance.now();
+    if (now - (this._boxT || 0) < 2000) return;
+    this._boxT = now;
+    try {
+      if (!this._boxOn) {
+        this._boxOn = true;
+        this._boxN = 0;
+        addEventListener('pagehide', () => {
+          try {
+            localStorage.setItem('rush.box.clean', '1');
+          } catch {}
+        });
+        const cv = gfx.renderer.domElement;
+        cv.addEventListener('webglcontextlost', () => (this._boxLost = (this._boxLost || 0) + 1));
+        localStorage.removeItem('rush.box.clean');
+      }
+      const r = gfx.renderer.info,
+        f = this.free,
+        c = gfx.camera.position;
+      localStorage.setItem(
+        'rush.box',
+        `${this.trackId} ${this.state}${f ? ' free' : ''} at ${c.x | 0},${c.y | 0},${c.z | 0} · ${Math.round(now / 1000)} s in · geo ${r.memory.geometries} tex ${r.memory.textures} prog ${r.programs ? r.programs.length : 0} draws ${r.render.calls} tris ${Math.round(r.render.triangles / 1000)}k · lost ${this._boxLost || 0} · faults ${this._faults ? this._faults.seen.size : 0} · n ${++this._boxN}`,
+      );
+    } catch {}
+  }
   /** One thing the scenery fired this frame: heard, and felt, by how near it was. */
   _boom(b, gfx) {
     try {

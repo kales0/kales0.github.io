@@ -2696,9 +2696,14 @@ function deepsProps() {
         s.add(facet(body), col, 0, y0 + h / 2, zf - L / 2);
         s.box(w + 0.1, 0.12, L - h * 0.22 + 0.1, 0, y0 + h, zf - L / 2 - h * 0.11, DST);
         // glass: the windscreen in the raked face, the side windows; a pillar down the middle of the screen
-        const rake = Math.atan2(h * 0.22, h * 0.5);
-        g.add(new BoxGeometry(w * 0.86, h * 0.44, 0.06), GLASS, 0, y0 + h * 0.74, zf - h * 0.11 + 0.02, -rake, 0, 0);
-        s.add(new BoxGeometry(0.1, h * 0.46, 0.1), DST, 0, y0 + h * 0.74, zf - h * 0.11 + 0.05, -rake, 0, 0);
+        // (THE SCREEN LIES IN THE RAKED FACE. The face leans back 0.22 h over the cab's WHOLE height; the glass was leant as if over
+        //  half of it, twice as steep, and stood off the face from 3 cm at its head to 27 at its foot, its head's back edge in
+        //  the face itself: the owner, "these ships also have a issue causing the teal colored winsheilds to flicker buggy".
+        //  Now at the face's own lean, 5 cm proud of it all over.)
+        const rake = Math.atan2(h * 0.22, h),
+          zs = zf - h * 0.22 * 0.74;
+        g.add(new BoxGeometry(w * 0.86, h * 0.44, 0.06), GLASS, 0, y0 + h * 0.74, zs + 0.02, -rake, 0, 0);
+        s.add(new BoxGeometry(0.1, h * 0.46, 0.1), DST, 0, y0 + h * 0.74, zs + 0.05, -rake, 0, 0);
         for (const k of [-1, 1]) {
           g.box(0.06, h * 0.34, L * 0.42, k * (w / 2 + 0.01), y0 + h * 0.56, zf - L * 0.42, GLASS);
           // door seam, handle, steps, mirror
@@ -2952,7 +2957,10 @@ function deepsProps() {
         VIOL = [3.6, 1.1, 7],
         WHITE = [5, 5, 5.5];
       let ZF = 0.95;
-      const { neon, bent, ring, arc, write } = neonKit(g, () => ZF);
+      // (THE FACE IS BUILT ONCE AND PUT ON BOTH SIDES. The owner: "back of city sign could just be same as front". The back had
+      //  one line of writing; it is the whole sign now, turned about, so it reads the same from the market as from the road.)
+      const gf = new g.constructor();
+      const { neon, bent, ring, arc, write } = neonKit(gf, () => ZF);
       // the board
       s.box(W + 2, H + 2, 1.5, 0, -H / 2 - 1, 0, 0x15111b);
       for (const k of [-1, 1]) {
@@ -3103,9 +3111,9 @@ function deepsProps() {
           0.3,
           0.5,
         );
-      // its back: one line of the same writing, the other way round
-      ZF = -0.95;
-      write(24, -3.2, 3.7, 6.2, 1.75, [2, 6, 0, 4, 9, 1, 5, 8], VIOL, 0.32, -1);
+      const face = gf.build();
+      g.add(face, [1, 1, 1], 0, 0, 0);
+      g.add(face.clone(), [1, 1, 1], 0, 0, 0, 0, Math.PI, 0);
     },
     { reach: 2400, glowAnim: 'throb' },
   );
@@ -8083,7 +8091,20 @@ export class DeepsScenery extends NarrowsScenery {
         return { X, Zv: new Vector3().crossVectors(X, UPV) };
       };
       // is that face on a street (or is there another house against it, or the canyon wall)?
-      const open = (q, sg) => Z.free(q, cen(q) + sg * (c.half(q) + 2));
+      // (THE STRAIGHT TERRACE'S OWN RULE: a strip of ground beside it too thin to build on (under seven metres: layouts/deeps.js)
+      //  is not street and has no house on it, so the terrace's wall there was taken for a party wall and left with nothing on
+      //  it, fifty metres of it in plain sight of the road. The owner: "this weirdly bare section of wall". Its face is shut
+      //  only where another building really stands against it, or the canyon does.)
+      const against = (q, lat) =>
+        Math.abs(lat) > Z.hw ||
+        Z.chains.some(
+          (d) =>
+            d !== c &&
+            q >= d.s0 - 2 &&
+            q <= d.s1 + 2 &&
+            Math.abs(d.cen(Math.max(d.s0, Math.min(d.s1, q))) - lat) < d.half(Math.max(d.s0, Math.min(d.s1, q))) + 0.5,
+        );
+      const open = (q, sg) => Z.free(q, cen(q) + sg * (c.half(q) + 2)) || (roof && !against(q, cen(q) + sg * (c.half(q) + 2)));
       for (let i = 0; i < n; i++) {
         if (spent(SL[28])) yield;
         // (the straight terrace is one height, a metre under its roof; what stands against it stands over it; the rest as they please)
@@ -8458,18 +8479,10 @@ export class DeepsScenery extends NarrowsScenery {
         this.group.add(m);
       }
       yield;
-      // where the strips are (the layout's `pads`): not arrows painted on a road but the grilles of the lifters the town's sleds are
-      // charged from, let into the tiles and burning blue. A car over them is shoved along
-      for (const pd of rf.pads || []) {
-        if (spent()) yield;
-        for (let j = pd.u0 + 0.4; j < pd.u1; j += 1.3) {
-          if (spent(SL[65])) yield;
-          const f = frameOn(rf, j),
-            R = new Vector3(f.r.x, 0, f.r.z).normalize(),
-            T = new Vector3(f.t.x, f.t.y, f.t.z).normalize();
-          sc.addBasis('roofgrille', f.p.x, f.p.y + 0.11, f.p.z, R, new Vector3().crossVectors(T, R).negate(), T, 1, 1, 1);
-        }
-      }
+      // (NO GRILLES ON THE ROOF'S BOOST PADS. There was a row of the town's lifter grilles let into the tiles along every strip,
+      //  dark iron with a little blue in it, over the pad's own light. The owner: "the boost pads on the roofs don't look like
+      //  boost pads? ... boost pads are a gamy thing and should be neon holograms not mechanical or inconsistent". A pad is the
+      //  same light on every road of every circuit, and nothing is built on one.)
       yield;
       // THE TWO ENDS ARE BUILDINGS. (The owner: "the ramp should appear to be a intentional part of the buildings", "it should look
       // like a roof, also be a more extreme angle".) Each is the last house of the terrace: a lean-to, its walls the terrace's own
@@ -8555,9 +8568,12 @@ export class DeepsScenery extends NarrowsScenery {
           //  each edge of the roof AT one end of the gap, which is where an arch is lowest, so the way through was a wall with
           //  a crack under it. The owner: "if you take left path through market (not roof) there is geometry blocking the
           //  exit at end".)
-          const half = (g1 - g0) / 2,
-            e = Math.max(0, (Math.abs(x) * half - (half - 3)) / 3);
-          st3.push({ p: o.p, a: o.R, b: UPV, soffit: 0.4 + (Z.deck - 1.9) * (1 - e * e * e) });
+          // (AND NOW NO HAUNCH EITHER. The owner, with stills of a lone curved fin of stone standing in the street: "there is
+          //  invisible arches in the market ... this arch is just in the way of driving and should not be here". The beam is
+          //  0.9 m deep and hidden behind the roof's fascia from most of the street, so all that was seen of it was its two
+          //  haunches, which came down to the road as slivers, in the way through. A plain girder from stump to stump.)
+          void x;
+          st3.push({ p: o.p, a: o.R, b: UPV, soffit: Z.deck - 2.0 });
         }
         const g = yield* this._loftSteps(st3, (j, q) => [
           [-(W + 0.1), q.soffit, ...STONE2],
@@ -10976,9 +10992,13 @@ export class DeepsScenery extends NarrowsScenery {
             float t = max((e * b - d) / den, 0.0);
             float sAx = clamp(e + b * t, 0.0, vD.w);
             vec3 pr = cameraPosition + rd * t, pa = vL + ad * sAx;
-            float k = sAx / vD.w, r = mix(1.0, vR, k), q = clamp(length(pr - pa) / r, 0.0, 1.0);
-            float chord = sqrt(1.0 - q * q), soft = exp(-3.2 * q * q);
-            float along = (0.03 + 0.2 * pow(1.0 - k, 1.4)) * (1.0 - smoothstep(0.55, 0.92, k)) * smoothstep(0.0, 0.03, k);
+            // (k is held to 0..1 and nothing negative is raised to a power: sAx / vD.w at the beam's far end came out a hair over
+            //  1 on the owner's card, pow(1 - k, 1.4) of a negative is not a number, and not-a-number times the zero the beam has
+            //  there is still not a number: black pixels in a slab where the beam meets the road, with the glow's halo round
+            //  them. The owner: "big glitched thing in the road here ... seems to be from the spotlights".)
+            float k = clamp(sAx / vD.w, 0.0, 1.0), r = mix(1.0, vR, k), q = clamp(length(pr - pa) / r, 0.0, 1.0);
+            float chord = sqrt(max(1.0 - q * q, 0.0)), soft = exp(-3.2 * q * q);
+            float along = (0.03 + 0.2 * pow(max(1.0 - k, 0.0), 1.4)) * (1.0 - smoothstep(0.55, 0.92, k)) * smoothstep(0.0, 0.03, k);
             float a = soft * chord * along * 0.95;
             gl_FragColor = vec4(vT * a, 1.0); }`,
       }),

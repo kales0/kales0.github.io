@@ -877,7 +877,7 @@ export function machinery(pyres, uTime, way) {
         void main(){
           float u = vU.x, t = vU.y;
           float core = exp(-u * u * 22.0), sheath = exp(-u * u * 3.5) * 0.28;
-          float along = smoothstep(0.0, 0.015, t) * pow(1.0 - t, 1.7);
+          float along = smoothstep(0.0, 0.015, t) * pow(max(1.0 - t, 0.0), 1.7);
           float climb = 0.78 + 0.22 * sin(t * vB.z * 0.02 - uTime * 2.2 + vB.y);
           float fog = exp(-pow(vD * 0.00009, 2.0));
           vec3 c = mix(uLava * 0.6, uHot, core);

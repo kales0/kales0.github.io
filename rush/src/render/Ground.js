@@ -86,7 +86,7 @@ void main() {
   float depth = hash12(id) * 0.35 + milk * 0.65;
   vec3 N = normalize(vec3((n3 - 0.5) * 0.05 * detail + ridge * (n3 - 0.5) * 0.5, 1.0, (vnoise(p * 0.05 + 9.0) - 0.5) * 0.05 * detail));
   float ndv = max(dot(N, V), 0.0);
-  float fres = (0.06 + 0.94 * pow(1.0 - ndv, 5.0)) * (1.0 - milk * 0.45);
+  float fres = (0.06 + 0.94 * pow(max(1.0 - ndv, 0.0), 5.0)) * (1.0 - milk * 0.45);
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.01; R = normalize(R);
   vec3 refl = textureCube(uSky, R, 1.5 + milk * 2.5).rgb + aurora(R, uTime) * uAurora;
 

@@ -409,7 +409,7 @@ export function waterMaterial(
         vec3 scat = mix(uA, uB, clamp(0.25 + 0.45 * sunf + 0.35 * h, 0.0, 1.0));
         vec3 refr = mix(scat, bed * mix(vec3(1.0), uB * 2.4, 0.4), exp(-dep * vec3(0.66, 0.2, 0.24)));
         // seen in it: the sky, more of it the flatter the view; and the sun
-        float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        float fres = 0.02 + 0.98 * pow(max(1.0 - nv, 0.0), 5.0);
         vec3 R = reflect(-V, N); if (dot(R, Ng) < 0.0) R = reflect(R, Ng);
         vec3 refl = uEnv > 0.5 ? textureCube(uSky, R, 1.0).rgb : vec3(0.5, 0.66, 0.8);
         float nh = max(dot(N, normalize(V + uSun)), 0.0), spec = (min(pow(nh, 800.0) * 22.0, 3.0) + pow(nh, 110.0) * 0.7) * (1.0 - smoothstep(60.0, 260.0, length(vW - cameraPosition)));

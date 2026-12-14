@@ -48,7 +48,7 @@ export const Flow = {
     if (this.audio.music) this.audio.music.setMood(0.25, 0);
     this.fadeTarget = 1;
     if (this._toastOnMenu) {
-      this.ui.toast(this._toastOnMenu, 7);
+      this.ui.toast(this._toastOnMenu, /^Last session/.test(this._toastOnMenu) ? 45 : 7); // (the black box's line stays long enough to be read: Game.js `_blackBox`)
       this._toastOnMenu = null;
     }
   },

@@ -395,7 +395,13 @@ export class SceneryBase {
     if (this._landGrain) grain(this.terrainMat, this._landGrain);
     // (what gives light is drawn a hair nearer than it is: a lit pane lying IN the face of its wall, a tube in the face of its
     //  board, is then always seen, and never flickers against it: `polygonOffset`. tools/zfight.mjs lists these as lit/glow.)
-    this.glowMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    // (NO SLOPE FACTOR. It was -1: every glowing face was drawn nearer by a pixel's worth of its own depth slope, which for a face
+    //  seen nearly edge on, and from far off where a pixel is a third of a metre, is metres: the rims of a sign's tubes came
+    //  through the board from behind ("when I get far away the front is bleeding through"), and the edges of a shop's
+    //  letters through what stands in front of them, more or less as the view turned ("seeing highlights appear and
+    //  disappear as I turn my cameras a little"). A pane IN the face of its wall has that wall's own slope and needs only
+    //  the constant part.)
+    this.glowMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
     this.glowMat.onBeforeCompile = applyWindows; // (lit windows are not all alike: render/SurfaceTex.js)
     this.glowMat.customProgramCacheKey = () => 'win';
     if (spent()) yield;

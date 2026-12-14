@@ -98,7 +98,7 @@ function field(geo, list, uTime) {
       void main() {
         float dist = length(vV);
         float ndv = abs(dot(normalize(vN), vV / dist));
-        float rim = pow(1.0 - ndv, 3.0);                                   // seen edge on: the field's skin
+        float rim = pow(max(1.0 - ndv, 0.0), 3.0);                                   // seen edge on: the field's skin
         float e = hexEdge(vUv, 1.6);
         float w = max(fwidth(vUv.x), fwidth(vUv.y));                       // metres a pixel here
         float line = (1.0 - smoothstep(0.0, 0.05 + w * 1.2, e)) * (1.0 - smoothstep(0.12, 0.5, w));   // (gone before it could shimmer)

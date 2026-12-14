@@ -85,7 +85,7 @@ export function puffs(src, o, uTime) {
       void main(){
         float ph = fract(uTime / uA.x * (0.85 + aSeed.y * 0.3) + aSeed.x);
         // (it goes up fast where it leaves the heat and slows as it cools; it goes out as it goes up, hugging the crater's wall)
-        float up = 1.0 - pow(1.0 - ph, 1.45);
+        float up = 1.0 - pow(max(1.0 - ph, 0.0), 1.45);
         float le = pow(up, 0.8);
         vec3 c = aBase + vec3(aWind.x * le, uA.y * up, aWind.y * le);
         float an = aSeed.z * 6.283 + ph * 2.2 * (aSeed.w - 0.5);

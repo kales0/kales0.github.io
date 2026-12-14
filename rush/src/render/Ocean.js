@@ -240,7 +240,7 @@ void main() {
   N = normalize(mix(N, vec3(0.0, 1.0, 0.0), smoothstep(2500.0, 30000.0, dist) * 0.8));
 
   float ndv = max(dot(N, V), 0.0);
-  float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  float fres = 0.02 + 0.98 * pow(max(1.0 - ndv, 0.0), 5.0);
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R);
   vec3 refl = textureCube(uSky, R, 1.0).rgb;
 

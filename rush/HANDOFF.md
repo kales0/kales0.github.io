@@ -2967,6 +2967,60 @@ seat at s 6200-7800; whether the stains read as too strong close up.
   at nothing are made by `quiet()` (0 by construction, first event 0), never made at 1 and assigned.
   Checked in Chrome only: menu loops none / race loops exist, race bus 0.145 / back in menu none; check quick clear;
   lap-test PASS 14 sounds. Published `1797231979-0986`. NOT YET CONFIRMED BY HIM IN FIREFOX.
+  CHECKPOINT `1797233310-c4b4` (14 Dec, the owner at 10% of his tokens: "just focus on priority things, and save checkpoints
+  before working more"). The owner walked Obsidian Deeps' market with the free camera, IN FIREFOX. DONE in this build:
+  - the roof road's beam over the street (~6700 m): its two haunches came down into the road as lone fins ("invisible
+    arches ... in the way of driving"); a plain girder now. Stills from both sides.
+  - the straight terrace's bare wall (~6890 m): it has fronts wherever no building stands against it (`against`). Still.
+  - the organisers' beams: not-a-number in the shaft shader at the beam's far end (k a hair over 1, pow of a negative): a
+    slab of black dots with a halo in the road at Kiln Rollers 7968 m. k clamped; the same pow(1 - x) guarded in seven
+    other shaders. NOT SEEN FIXED: the cloud's software renderer never showed it; his card does.
+  - GLOW'S POLYGON OFFSET HAS NO SLOPE FACTOR NOW (SceneryBase `glowMat`, was -1): tube rims bled through the market
+    sign's board from behind at distance, shop letters came and went through what stands in front as the view turned.
+    RISK: a lit pane lying in a wall's face may fight it at a grazing view; if seen, give the constant part more.
+  - the market sign's back is the whole front, turned about. The haulers' cab glass lies in the raked face (it stood off
+    it at twice the lean: "winshields flicker").
+  NOT DONE, his notes from the same walk, in his order of saying:
+  - CLIFF HOUSES: awnings "placed like shit, clipped into columns here and curtains here" (the awning through the pier; the
+    awning through the hung cloth). Narrows.js `cliffhouse`.
+  - A FULL BROWSER CRASH (Firefox closed) in the free camera in the market "looking at some pipes along the wall". Not looked into.
+  - THE CANYON'S PIPES (`wallpipe`, `pipeclamp`, `pipevalve`): "much too small, this is a big tall canyon and I am driving
+    fast, they could be way larger and more important looking, given real space .. also they are clipping into the rock
+    and poorly placed" (his still: a thin pair running down the wall at 7168 m, broken where the rock swallows it).
+  - THE MARKET'S FLOOR looks stretched: it IS (TrackMesh.js road uv, `w > 24`: the whole width is squeezed into 3.1 m of
+    the road texture, so its grain and tyre lines are ten times too wide). Lay it at true scale.
+  - THE RUGS: "weirdly neon and untextured next to the builds". They are an unlit MeshBasicMaterial (Deeps.js `_rugs`,
+    'rugs and tile laid in the streets'): make them lit cloth (propMat clone + `_grain`, aSurf 7, normals up), toned down.
+  - THE BOOST PADS ON THE MARKET'S ROOFS (6588 m) "don't look like boost pads ... we went over this when reviewing a space
+    map, boost pads are a gamy thing and should be neon holograms not mechanical or inconsistent": on the roof road they
+    draw as dark grilles. RULE: every boost pad on every circuit is the same bright neon hologram; find what makes the
+    roof's different (the roof is "a colour by name: not a painted road", TrackMesh.js ~707) and make it the same.
+  - THE FIREFALL'S LIP (5968 m, his still): "anything we can do to not have this visible seam where the lava transitions
+    into the waterfall? .. like somehow align the textures better". The flow on top draws its cells in world x,z; the fall
+    (`_fallMat`, `lip: 8`) draws its own streaks in its own coordinates, so the two patterns stop and start at the edge.
+    Way: over the first metres below the lip, draw the fall with the TOP's pattern carried over the edge (the same world
+    x,z cells, stretched down the drop) and blend into the streaks; match brightness and colour at the lip exactly.
+  SECOND CHECKPOINT `1797234066-fd84`:
+  - ROOF BOOST PADS: DONE. They were never different pads: a row of `roofgrille` props was laid over every strip on the
+    roof road, hiding its light. The row is gone (Deeps.js, "NO GRILLES ON THE ROOF'S BOOST PADS"). Not looked at since.
+  - THE CRASHES (a second one: "crashed again same map, while free roaming camera.. dif spot, we will need to try to
+    understand what could cause firefox to crash ... and if it can be logged somehow"). Measured in Chrome: flying the free
+    camera over the whole of Deeps uploads every geometry (504 -> 2177 of them) but they are 114 MB in all and the count
+    levels off, the heap is level, nodes level: NOT a leak that shows here. Cause NOT KNOWN. NOT NEW, and not the audio
+    rewiring (I had guessed that; the owner: "no I had the game crash in the past infrequently it is not new").
+    THE BLACK BOX (Game.js `_blackBox`): every 2 s a line goes to localStorage 'rush.box' (circuit, state, free camera,
+    position, seconds in, geometries, textures, programs, draws, triangles, WebGL contexts lost, faults); 'pagehide'
+    marks a clean exit; a start after an unclean one shows "Last session was cut off: ..." on the menu for 45 s and keeps
+    it in 'rush.crash'. Tested: cut-off shows it, clean exit does not. ASKED OF HIM: a screenshot of that line after the
+    next crash, and the top entry of Firefox's about:crashes.
+  - THE VOLCANO AT THE TRIDENT (4432 m): "I have xray vision up through it": from below the cone's near wall is not drawn
+    and the crater's lava is seen through it. NOT DONE.
+  - LAUNCH RUNWAYS HAVE NO BUILT PARTS EITHER (third checkpoint): shown the steel tread plates down a runway's sides, the
+    owner: "the asthetic of those launch ramps are terrible now too, same problem". TrackMesh.js: `fixture` is no longer
+    called; a runway is drawn with the pad's own light (whole chevron bands, edge lines) at 0.8, in its own colour.
+    Still of Solstice's: pink bands, no plates. RULE: NOTHING IS BUILT ON ANY STRIP THAT SHOVES A CAR, pad or runway.
+  - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
+    falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at
   first and fade in right, since that was defensive and not needed?". The sound opens at the set volume as it always did;
   only the music fades in, as it was designed to.

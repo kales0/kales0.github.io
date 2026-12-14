@@ -360,7 +360,6 @@ void main() {
   // (and its edges are no longer light at all: at speed a stud every two metres blurred into a hot band down each side, the
   //  'glowing rectangles' of SOL-G2. The edges are steel plates with lamps set in them now, geometry: see _buildPads. The
   //  chevrons keep to the middle, and are half as bright.)
-  dry = mix(dry, smoothstep(0.66, 0.7, fract(v)) * smoothstep(0.8, 0.76, fract(v)) * (0.6 + 0.4 * pulse) * 0.3 * smoothstep(0.66, 0.5, x), ln);
   float thin = thin0;
   // (under water the light is soft: a broad haze of each chevron round a fine bright core, and the nozzle lamps stronger)
   float haze = smoothstep(0.30, 0.62, fract(v)) * smoothstep(1.0, 0.72, fract(v));
@@ -376,7 +375,7 @@ void main() {
   float a = mix(mix(dry, sea, wet), glass, gl);
   // (on a road its light stays well under clipping: the pad colour is HDR, 2-2.6 in its brightest channel, and a lit line of it
   //  under the car smeared in the motion blur into a flat cyan slab, the brightest thing in the frame: SOLSTICE-H2/STARFALL-H1)
-  a *= mix(mix(1.0, 0.5, ln), 1.0, max(wet, gl));       // (only a launch runway, the road's whole width, is held to half)
+  a *= mix(mix(1.0, 0.8, ln), 1.0, max(wet, gl));       // (a launch runway is the road's whole width: the same light as a pad, a little under it)
   a *= smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
   a *= smoothstep(0.0, 0.07, vK.x) * smoothstep(1.0, 0.93, vK.x);
   gl_FragColor = vec4(vColor * a, a);
@@ -3166,7 +3165,10 @@ export class TrackMesh {
       // (THE OWNER, after round 13: a boost pad is light on the road, "holograms or something digital on the ground"; a grating in
       //  a raised frame "defeats the point of it being on a road, that would be a hazard to the cars". A road pad has NO built
       //  parts: no plate, no frame, no lamps. Only a launch runway keeps its tread plates and lamps down the sides.)
-      if (!wet && launch) fixture(r0, r1, a0f, a1f, launch, color);
+      // (AND A LAUNCH RUNWAY HAS NONE EITHER NOW. Shown a still of one with its steel tread plates down the sides, the owner:
+      //  "the asthetic of those launch ramps are terrible now too, same problem". Every strip that shoves a car, pad or
+      //  runway, is light on the road and nothing else: the same chevrons, in the runway's own colour.)
+      void fixture;
     };
     if (spent()) yield;
     for (const pad of t.pads) {
