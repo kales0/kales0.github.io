@@ -412,7 +412,7 @@ export class Graphics {
     this.post.configure({ msaa: q.msaa, motionBlur: q.motionBlur });
     this.post.blurMat.uniforms.uSamples.value = q.blurSamples || 8;
     this.post.raysEnabled = q.rays;
-    this.scale = this._topScale(settings);
+    this.scale = this._topScale();
     this._struggle = 0;
     this._frameAvg = 1 / 60;
     this._resTimer = 0;

@@ -234,7 +234,7 @@ const LAKE_FRAG = `#include <map_fragment>
   //  cracked lake ice itself: "this texture is preferred". ON THE LAKE (not the pack ice, uPack) there is NO ploughed lane, no
   //  windrow, no painted edge line, no painted centre dash and no marker lamps now ("it's like you added a extra road down the
   //  center it even has a extra dotted line"): the lake's own ice from barrier to barrier, and the road's own centre lights.)
-  float iceRoad = step(0.5, uPack);
+  float iceRoad = 0.0; // (NO ROAD ON ANY ICE: Wake's pack too. The owner: "the lake on this map ALSO has a big road right down the middle when it used to be 1 surface of cracked ice ... I explicitly wanted open areas with no obvious road")
   float L = min(max(vLane.y, 1.0), 11.0), ax = abs(vLane.x), lx = ax / L;
   float lane = (1.0 - smoothstep(0.86, 0.92, lx)) * (1.0 - lead) * (1.0 - lip) * iceRoad;
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.12, 0.2), vec3(0.32, 0.47, 0.58), f2.r * 0.55 + f1.g * 0.35), lane * 0.9);
@@ -2853,7 +2853,7 @@ export class TrackMesh {
       if (t.halfWidth[i] > 55) continue;
       // (NO LINE ON THE FROZEN LAKE: the owner, 14 December, of Frostbite's Mirror Lake: "just removing the driving guide lines from
       //  the frozen lake part in that map, so it is just ice there when crossing the lake". Not Wake's pack ice (`look.packIce`).)
-      if (!this.look.packIce && this._isLake(i)) continue;
+      if (this._isLake(i)) continue; // (no guide lights on any frozen water, pack ice included)
       const g = t.guide && !Number.isNaN(t.guide[i]) ? t.guide[i] : null;
       // ON OPEN WATER there is no paint: the line to drive was three rows of lights, the middle one dashed, and from the boat they
       // read as yellow lane paint floating on the river (RAPIDS-G7). There it is a single line of marker lights down the line to

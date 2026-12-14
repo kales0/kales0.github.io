@@ -3179,6 +3179,14 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     (Wake.js, the Blue Room; and what TrackMesh draws as the pipe's shell there) and why it is the opaque ice material,
     and give it the same translucent ice as the outside, so from the seat you see out through the ice as you see in
     from outside. Do not call it glass to him. WAKE ONLY. FIRST JOB ON WAKE.
+    DONE ("just figure it out"): the wall was `inner` in Leviathan.js `_blue` (Wake's scenery is built on Leviathan's): a
+    loft hugging the tube, an unlit MeshBasicMaterial, OPAQUE, painted as "glacier ice seen from inside". It is the same
+    colours at opacity 0.34 now, no depth write. Stills inside and outside: from the seat the berg and the light are
+    seen through the wall; outside unchanged. Wake only. If he wants it clearer or bluer: that one opacity.
+    THEN "cancerous blotches of blue": caused by that change. `inIce` (bubbles, fractures, patches of light painted solid
+    to sit on the solid face) hung in the clear wall as blots; and the face's own painted patches showed. `inIce` is not
+    drawn (material visible:false) and the face's colour variation is cut to a sixth. Still from inside: clean clear ice.
+    OWED: put detail back IN the clear ice as fine bright cracks and bubbles that add light, no filled patches.
   - RULE, HIS WORDS, ABOVE ALL OTHERS FOR SHARED CODE: "can you stop editing all pipes at ocne the maps are all different we
     cannot be fucking up unrelated maps doing changes like this". A LOOK IS CHANGED ON THE CIRCUIT HE IS TALKING ABOUT AND
     NO OTHER. If the thing lives in shared code (TrackMesh, SceneryBase, Props, PostFX, a shared material or uniform), give
@@ -3189,6 +3197,68 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     STILL SHARED FROM THIS DAY, each touching every circuit, NOT looked at on the others: glow's polygon offset factor 0
     (SceneryBase), the land shading guard, pads on pipe glass drawn bright, pipe hoops lit on three faces, no per-level
     pixel cap. Tell him; put back per circuit anything he does not want.
+  - WAKE, THE WRECKED SHIP'S RAISED BOW (five stills from the free camera): "has this weird really thin part and it flickers
+    as I move.. the top used to look smoother it is the raised up front of the ship but it has liek weird jagged shapes
+    now at the tip there". At the very stem: a sliver of plate standing up past the deck edge, paper thin (seen edge on it
+    is a line), in the hull's underside red on one face; from the side the stem's top ends in a hooked, jagged point
+    where it was a smooth sheer. "Used to" = something changed it: look at what round 17 and this day did to that prop
+    (the hull loft's end station, `Geo._settle`, decals/plates at the stem) before reshaping anything. Nothing paper
+    thin is allowed. NOT TRACED, NOT DONE. Wake only.
+    HE ADDED: "used to as in dozens of revisions ago so who knows what did it, just need it fixed when we get back to work
+    next". So DO NOT hunt for the change: rebuild the stem's top as a smooth sheer with real thickness, take stills from
+    his five angles, and it is among the FIRST JOBS of the next session.
+  - WAKE'S WHALE AT THE SURFACE (his still): "thsi whale is not moving like.. at all.. just kinda bobbing, may as well be
+    dead". It floats in place and heaves. A whale swims: forward way, the tail driving up and down, the back arching,
+    rolling to breathe, a blow, sounding with the flukes up, coming up elsewhere. Same family as the mammoths' walk
+    (Frostbite): animals here must MOVE AS ANIMALS. NOT DONE. Wake only.
+  - (published `1797240738-06a3`) RULE, HIS WORDS: "none of the maps with big open areas should be forcing ugly roads down the middle like this itr defeats the whole point, it should feel like a open area to drive and chose your own path"; "it feels like all the open areas of maps got roads forced into them, when I explicitly wanted open
+    areas with no obvious road". AN OPEN AREA (a frozen lake, pack ice, a plaza, a market floor) HAS NO LANE, NO EDGE
+    LINES, NO CENTRE DASHES, NO GUIDE LIGHTS DRAWN ON IT. Done for both ice circuits (TrackMesh.js: `iceRoad` is 0; no
+    studs on any `_isLake` stretch): Wake's pack ice had a dark lane, pale windrows, white edge lines and yellow dashes
+    down its middle. NOT LOOKED AT after the change. Check every other open area on every circuit for the same.
+  - WAKE'S SEA SERPENT (the Leviathan; his still, an arrow at the foot of the neck): "something is very wrong with his neck
+    here". Where the raised neck comes down to the ice its tube pinches to a narrow waist and then flares out again into a
+    separate wedge lying on the ice, as if the neck were cut and set on a stand: the body does not carry through. (The
+    spines there also cross each other.) A loft pinched at a station, or two pieces meeting with nothing between.
+    NOT TRACED, NOT DONE: world/Colossus.js / Leviathan.js, the neck's sections where it meets the water line. Wake only.
+    SECOND STILL, FROM ABOVE: "his body turns to abrutpy here,.. like it should be a more curvy transition". The neck and
+    the back are two straight tubes that meet in a sharp V at the hole in the ice (about 60 degrees), with broken ice
+    heaped over the join. THE SAME FAULT SEEN TWO WAYS: the body's line has a corner where it goes through the ice.
+    FIX: one continuous spine curve through that point (a smooth bend of generous radius, the body's girth kept through
+    it), so the neck rises out of the water in an arc; the pinch at the waterline goes with it.
+    THIRD STILL, FROM HIGH ABOVE, a red line drawn along the animal (no words): the WHOLE serpent is four straight
+    sausages (neck, the arch over the road, a third, the tail), each coming out of its own hole in the ice, and the line
+    joining them turns in near right angles: head, down, hard left across the road, hard down, hard left to the tail.
+    No animal lies like that. THE WHOLE BODY IS ONE SINUOUS CURVE: lay one smooth S through all the places it shows, each
+    visible length a real arc of that curve (bent, rising and falling), so the eye joins them under the ice. Wake only.
+    HIS WORDS FOR IT: "make it more smooth, curvy" ("oh sorry nto now for your notes": NOT STARTED, nothing changed).
+    WHERE IT IS (read, not edited): world/Colossus.js. `arch(P0, P1, peak, r)` (~line 229) lays each length's centre line
+    as a STRAIGHT lerp from P0 to P1 in plan and only lifts it in y: that is why every length is a straight sausage. The
+    three arches are placed at lines ~292-296 (`A0`, `A1` over the road, `A2` with the sail); the neck is its own curve
+    (~336-348, a quadratic through a, b, c) and the tail another (~550). To do it: choose one plan curve through all the
+    holes first, then give `arch` a sideways bow (and end tangents) taken from that curve, and start the neck and the
+    tail along it. Keep `skip` (no spines under the road) and the road's clearance over `A1`.
+  - WAKE'S MOON AND THE CLOUDS (his still: "am I crazy or does it look liek the clouds are physically wrapping around the
+    moon?"). He is right. The moon's whole disc, dark side included, is drawn OVER the clouds, and its dark side is
+    painted the colour of clear sky: a round hole of sky cut in the cloud, the cloud's edge following the disc. A moon is
+    behind the clouds: draw the clouds over it (the sky body before the cloud layer, or the cloud's cover taken off the
+    moon's light), and where no cloud is, the dark side simply is the sky. render/Sky.js / Clouds.js. NOT DONE. The sky
+    code is shared: check which circuits have a moon or planet and look at each (Solstice's ringed planet is the
+    owner's own, do not restyle it).
+  - A FAULT I SHIPPED IN THE OPTIONS BUILD, FOUND BY HIM (red box: "frame: settings is not defined x240", the screen black,
+    on changing quality High -> Medium in a race on Frostbite): Graphics.js, the quality-change path called
+    `_topScale(settings)` where no `settings` exists. Fixed (`_topScale()`); tested by switching medium, low, high on
+    Frostbite: no faults. I HAD TESTED THE SCALE BUT NEVER CHANGED THE QUALITY LEVEL. Test the thing the change touches.
+  - The quality box no longer lists bloom and motion blur (they are his On/Off rows). STILL TRUE AND NOT CHANGED: the Low
+    level turns both off whatever the rows say (QUALITY.low.bloom / motionBlur false). HIS ANSWER: "it can force them"; and
+    the two rows are GREYED AND SHOW OFF ON LOW (UI.js `dim:`), cannot be changed there, and come back as he left them on
+    any other level. Tested high/low/medium. (I had offered greying as an option and he took it as promised: "you said
+    you would grey them". An offer made is a thing to do unless he says no.)
+  - FROSTBITE, THE AVALANCHE CHUTE (his still in the chute, a timber shed roof standing over the far wall): "thesr roofs ruin
+    the feeling of the avalanch cause you can see them through it". The snow sheds' roofs over the chute stay in plain
+    sight through the avalanche's snow, so the slide does not read as burying the road. Take the roofs off the chute's
+    length (props/chute.js and where Frostbite.js places them), or have them go under with the slide. The avalanche's
+    own design is his: do not touch it. NOT DONE. Frostbite only.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at

@@ -1623,11 +1623,23 @@ export class LeviathanScenery extends SceneryBase {
         for (let k = 0; k < KI; k++) {
           const a = (k / KI) * 6.283,
             [R, r, g, b] = face(s.u, s.need, a, m);
-          out.push([Math.cos(a) * R, Math.sin(a) * R, r, g, b]);
+          // (ONE EVEN TINT. The face was painted to be looked AT: dark and pale patches of blue, veins, seams. Made clear, each
+          //  patch is a blot of colour hanging in front of what is behind it: the owner, "cancerous blotches of blue". The
+          //  clear face keeps a sixth of that variation.)
+          out.push([Math.cos(a) * R, Math.sin(a) * R, 0.06 + (r - 0.06) * 0.16, 0.34 + (g - 0.34) * 0.16, 0.62 + (b - 0.62) * 0.16]);
         }
         return out;
       };
-    const inner = new Mesh(this._loft(st, hug, { closed: true }), new MeshBasicMaterial({ vertexColors: true })); // (a loft along the road's own right and normal faces inwards)
+    // (THE INSIDE IS THE SAME CLEAR ICE AS THE OUTSIDE. This face was solid: from the seat the tube was a bright blue wall, and from
+    //  outside the same berg a clear shell the tube showed through. The owner: "from the outside it is translucent and I can
+    //  see in, but from the inside it is solid opaque", "there is no glass they are both ice, but for some reason solid
+    //  opaque ice was used on the interior". It is a tint of the ice's colours now, a third solid, and the sea, the sky
+    //  and the berg's own rind are seen through it.)
+    const inner = new Mesh(
+      this._loft(st, hug, { closed: true }),
+      new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false }),
+    ); // (a loft along the road's own right and normal faces inwards)
+    inner.renderOrder = 1;
     if (spent()) yield;
     inner.matrixAutoUpdate = false;
     this.group.add(outer, inner);
@@ -1812,7 +1824,11 @@ export class LeviathanScenery extends SceneryBase {
       geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
       geo.setIndex(I);
       geo.computeBoundingSphere();
-      const inIce = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+      // (NOT DRAWN while the face is clear. These bubbles, fractures and patches of light were painted solid, each shading off
+      //  into the solid face's colour at its edge; on a clear face each is a blot of blue hanging in the wall: the owner,
+      //  "why does the inside of the wake tunnel have liek.. cancerous blotches of blue on it". To come back as things IN
+      //  clear ice: fine bright cracks and bubbles that add light, no filled patches.)
+      const inIce = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, visible: false }));
       inIce.matrixAutoUpdate = false;
       this.group.add(inIce);
     }

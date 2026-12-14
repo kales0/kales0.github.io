@@ -180,8 +180,7 @@ export class UI {
         ['Anti-aliasing', Q.msaa ? Q.msaa + '×' : 'Off'],
         ['Corner shading', on(Q.ao)],
         ['Surface relief', on(Q.relief !== false)],
-        ['Bloom', on(Q.bloom)],
-        ['Motion blur', on(Q.motionBlur)],
+        // (bloom and motion blur are not listed: they have their own On/Off rows. The owner: "those are user controlled toggles right?")
         ['Light rays', on(Q.rays)],
         ['Scenery', pct(Q.scenery)],
         ['Crowds', pct(Q.crowd)],
@@ -207,6 +206,12 @@ export class UI {
     item.refresh = () => {
       if (it.when) row.style.display = it.when() ? '' : 'none'; // (a row that only applies with another setting one way)
       if (it.after) it.after();
+      if (it.dim) {
+        // (greyed, and showing Off, while the quality level has it off whatever this row is set to: bloom and motion blur on Low)
+        const d = !!it.dim();
+        row.style.opacity = d ? '0.38' : '';
+        row.style.pointerEvents = d ? 'none' : '';
+      }
       if (it.type === 'choice') {
         // every option's label is laid in the same cell and only the current one shown: the value is as wide as its WIDEST option
         // whichever is showing, so the arrows either side of it never move; and the arrows themselves are never rebuilt under the pointer
@@ -235,6 +240,7 @@ export class UI {
       }
     };
     item.adjust = (dir) => {
+      if (it.dim && it.dim()) return true; // (greyed: not to be changed from here)
       if (it.type === 'choice') {
         const o = it.options;
         let i = o.findIndex((x) => x.value === it.get());
@@ -730,8 +736,24 @@ export class UI {
           get: get('renderScale'),
           set: set('renderScale'),
         },
-        { type: 'choice', small: true, label: 'Motion blur', options: ONOFF, get: () => (this.settings.get('motionBlur') > 0 ? 1 : 0), set: set('motionBlur') },
-        { type: 'choice', small: true, label: 'Bloom', options: ONOFF, get: () => (this.settings.get('bloom') > 0 ? 1 : 0), set: set('bloom') },
+        {
+          type: 'choice',
+          small: true,
+          label: 'Motion blur',
+          options: ONOFF,
+          dim: () => this.settings.get('quality') === 'low',
+          get: () => (this.settings.get('quality') !== 'low' && this.settings.get('motionBlur') > 0 ? 1 : 0),
+          set: set('motionBlur'),
+        },
+        {
+          type: 'choice',
+          small: true,
+          label: 'Bloom',
+          options: ONOFF,
+          dim: () => this.settings.get('quality') === 'low',
+          get: () => (this.settings.get('quality') !== 'low' && this.settings.get('bloom') > 0 ? 1 : 0),
+          set: set('bloom'),
+        },
         { type: 'choice', small: true, label: 'Camera shake', options: ONOFF, get: () => (this.settings.get('shake') > 0 ? 1 : 0), set: set('shake') },
         { type: 'slider', small: true, label: 'Field of view', min: 60, max: 95, step: 5, get: get('fov'), set: set('fov') },
         { type: 'slider', small: true, label: 'Master volume', min: 0, max: 1, step: 0.1, get: get('master'), set: set('master') },
