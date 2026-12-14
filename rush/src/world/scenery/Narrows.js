@@ -410,6 +410,39 @@ function narrowsProps() {
       C3[i + 2] = C3[i + 2] * (1 + 0.35 * k) + 0.05 * k;
     }
   };
+  // WEATHER BAKED INTO THE WALLS (r18; the owner, of the cliff town's houses: "Rebuild to the bar"; the review: "pale cubes …
+  // read as toy blocks": one clean tone from foot to parapet is what made them read so, and from across the canyon only tone
+  // carries). For each storey [y0, y1] every wall vertex in it is darkened and warmed toward its foot (dust, splash and rising
+  // damp over the lowest third) and a little under its head (soot under the parapet), unevenly from place to place. No triangle
+  // is added. Call it BEFORE `bakeLamps`, which lays the lamplight on what is there.
+  const weatherBake = (s, storeys) => {
+    const P3 = s.p,
+      N3 = s.n,
+      C3 = s.c;
+    for (let i = 0; i < P3.length; i += 3) {
+      if (Math.abs(N3[i + 1]) > 0.6) continue; // (walls, not roofs or floors)
+      const y = P3[i + 1];
+      for (const [y0, y1] of storeys) {
+        if (y < y0 - 0.05 || y > y1 + 0.05) continue;
+        const t = (y - y0) / (y1 - y0),
+          h = Math.sin(P3[i] * 12.9898 + P3[i + 2] * 78.233 + y * 37.719) * 43758.5453,
+          rnd = h - Math.floor(h),
+          k = (1 - Math.min(1, t / 0.34)) ** 1.5 * (0.2 + 0.2 * rnd) + Math.max(0, (t - 0.82) / 0.18) * (0.05 + 0.09 * rnd) + 0.05 * rnd;
+        C3[i] *= 1 - k * 0.85;
+        C3[i + 1] *= 1 - k * 1.0;
+        C3[i + 2] *= 1 - k * 1.1;
+        break;
+      }
+    }
+  };
+  // RAIN RUNS AND FALLEN PLASTER on the front of a battered wall (its face at z0 at its foot, leaning back `bat` over `h`; decals
+  // `stain`, `brickpatch`, render/DecalTex.js). `runs`: [x, yTop, wide, tall] hanging from yTop; `holes`: [x, y, wide, tall].
+  // (y in the wall's own height from its foot `yb`.) Keep them clear of the sunk windows: a decal lies on the face.
+  const wallwear = (s, z0, bat, h, yb, runs, holes) => {
+    const n = [0, bat / h, 1];
+    for (const [x, yT, w, t] of runs) s.decal('stain', w, t, x, yb + yT - t / 2, z0 - (bat * (yT - t / 2)) / h, { n, col: 0x4a3a38 });
+    for (const [x, y, w, t] of holes) s.decal('brickpatch', w, t, x, yb + y, z0 - (bat * y) / h, { n, col: 0x9a5a48 });
+  };
   // THREE COURSES OF PALE DRESSED STONE along the foot of a battered wall (its face at z0 at its foot, leaning back `bat` over `h`),
   // `w` wide about x, a course every `step`, `tall` high, each `shrink` narrower than the one under it. (Round 14, decals: each
   // course was a plain plate 4 cm proud, 12 triangles, that fought the wall far off; now an `ashlar` decal of dressed blocks with
@@ -458,10 +491,21 @@ function narrowsProps() {
     s.surf('rock');
     s.box(10.4, 0.5, 9.4, 0, -0.3, 0, P.dslate);
     s.surf('plaster');
-    s.add(battered(10, 6, 9, 0.12), [1, 1, 1], 0, 0, 0);
+    s.add(battered(10, 6, 9, 0.12, 5, 4), [1, 1, 1], 0, 0, 0);
     parapet(s, [0.94, 0.92, 0.94], 0, 6, 0, 9.76, 8.76);
-    s.add(battered(6, 4.4, 6, 0.1), [0.92, 0.9, 0.9], 1.6, 6, -1);
+    s.add(battered(6, 4.4, 6, 0.1, 3, 3), [0.92, 0.9, 0.9], 1.6, 6, -1);
     parapet(s, [0.88, 0.86, 0.88], 1.6, 10.4, -1, 5.8, 5.8, 0.45, 0.28);
+    // (r18: the parapets stepped up at their corners, a band of lime wash under each on the front, as the houses in the wall have)
+    for (const [x, z] of [
+      [-4.6, 4.1],
+      [4.6, 4.1],
+      [-4.6, -4.1],
+      [4.6, -4.1],
+    ])
+      s.box(0.7, 0.5, 0.7, x, 6.55, z, [0.94, 0.92, 0.94]);
+    for (const x of [-0.95, 4.15]) s.box(0.56, 0.42, 0.56, x, 10.85, 1.62, [0.88, 0.86, 0.88]);
+    band(s, [1.06, 1.04, 1.04], 0, 5.25, 0.6, 9.5, 4.5, 0.12, 6);
+    band(s, [1.0, 0.98, 0.98], 1.6, 6 + 3.72, 0.5, 5.6, 2.0, 0.1, 4.4);
     vigas(s, -4.4, 4.4, 5.35, 4.38, 6);
     vigas(s, -4.0, 4.0, 5.35, 4.88, 5, Math.PI / 2);
     vigas(s, -1.0, 4.2, 9.8, 1.9, 3);
@@ -495,6 +539,24 @@ function narrowsProps() {
     s.cyl(0.4, 0.3, 0.12, -4, 6.94, -3, 0xb9735a, 7);
     s.surf(null);
     ribbedDome(s, 2.3, 1.6, 10.4, -1, 1);
+    // (r18: weather: rain runs under the spouts and the upper parapet, plaster fallen from the brick by the door; dust at the feet)
+    wallwear(
+      s,
+      4.5,
+      0.12,
+      6,
+      0,
+      [
+        [-0.4, 5.2, 1.5, 3.0],
+        [3.7, 5.2, 1.3, 2.4],
+      ],
+      [[-4.1, 1.5, 1.3, 1.0]],
+    );
+    wallwear(s, 2.0, 0.1, 4.4, 6, [[0.4, 3.7, 1.2, 2.2]], []);
+    weatherBake(s, [
+      [0, 6],
+      [6, 10.4],
+    ]);
   };
   def('adobe', adobeNear, {
     cast: true,
@@ -728,6 +790,24 @@ function narrowsProps() {
     s.add(new BoxGeometry(3.6, 0.06, 1.6, 3, 1, 1), P.crimson, -3.4, 4.72, -0.72, 0.42, 0, 0);
     s.surf(null);
     for (const x of [-5.0, -1.8]) rod(s, P.iron, [x, 4.25, -1.6], [x, 4.4, 0.05], 0.05);
+    // (r18: weather: rain runs from under the lime bands, between the openings; plaster fallen from the brick; dust at the feet)
+    wallwear(
+      s,
+      -1.5,
+      0.14,
+      7,
+      0,
+      [
+        [-1.2, 6.1, 1.3, 2.6],
+        [2.0, 6.1, 1.5, 3.2],
+      ],
+      [[2.0, 2.3, 1.3, 1.0]],
+    );
+    wallwear(s, -2.4, 0.1, 5.6, 7.35, [[-1.0, 4.5, 1.4, 2.4]], [[-4.45, 2.3, 0.9, 0.8]]);
+    weatherBake(s, [
+      [0, 7],
+      [7.35, 12.95],
+    ]);
     // the light of its lamps on its own walls: the door lamp, the terrace lamp, the stair lamp, the gallery's two
     bakeLamps(s, [
       [0.2, 3.5, -1.0, 4.4, 1.0],

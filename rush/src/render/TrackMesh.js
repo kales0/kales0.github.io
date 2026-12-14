@@ -229,21 +229,27 @@ const LAKE_FRAG = `#include <map_fragment>
   //  the ploughed lane was drawn 80 % of THAT: the whole lake was lane, one dark sheet with a dash down it (FROST2-H1 Mirror Lake,
   //  WAKE-H2 the Pack). The plough clears 11 m either side of the line at most; the windrows stand outside that, banked high
   //  enough to read at speed, with a marker lamp set in each every 16 m; the lines are kept at least a pixel and a half wide.)
+  // (THE OWNER, 14 December, of Frostbite's Mirror Lake: "the lake is all terrible now, why was a dark road added down the
+  //  middle, it is a iced over lake … it should not have a secondary texture trying to force road visibility"; of the frosted,
+  //  cracked lake ice itself: "this texture is preferred". ON THE LAKE (not the pack ice, uPack) there is NO ploughed lane, no
+  //  windrow, no painted edge line, no painted centre dash and no marker lamps now ("it's like you added a extra road down the
+  //  center it even has a extra dotted line"): the lake's own ice from barrier to barrier, and the road's own centre lights.)
+  float iceRoad = step(0.5, uPack);
   float L = min(max(vLane.y, 1.0), 11.0), ax = abs(vLane.x), lx = ax / L;
-  float lane = (1.0 - smoothstep(0.86, 0.92, lx)) * (1.0 - lead) * (1.0 - lip);
+  float lane = (1.0 - smoothstep(0.86, 0.92, lx)) * (1.0 - lead) * (1.0 - lip) * iceRoad;
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.12, 0.2), vec3(0.32, 0.47, 0.58), f2.r * 0.55 + f1.g * 0.35), lane * 0.9);
   top = mix(top, 0.97, lane);
   gLane = lane;
-  float wr = smoothstep(0.9, 0.97, lx + (f1.r - 0.5) * 0.04) * (1.0 - smoothstep(1.16, 1.3, lx + (f2.r - 0.5) * 0.08)) * (1.0 - lip);
+  float wr = smoothstep(0.9, 0.97, lx + (f1.r - 0.5) * 0.04) * (1.0 - smoothstep(1.16, 1.3, lx + (f2.r - 0.5) * 0.08)) * (1.0 - lip) * iceRoad;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 1.0) * (0.86 + 0.14 * f2.r), wr);
   float fwx = fwidth(vLane.x);
   float lw = max(0.13, fwx * 1.5);
-  float edgeL = (1.0 - smoothstep(lw, lw + max(0.06, fwx), abs(ax - (L - 1.1)))) * (1.0 - lip);
-  float dash = (1.0 - smoothstep(lw * 0.85, lw * 0.85 + max(0.06, fwx), ax)) * step(fract(vLane.z / 12.0), 0.5) * (1.0 - lip);
+  float edgeL = (1.0 - smoothstep(lw, lw + max(0.06, fwx), abs(ax - (L - 1.1)))) * (1.0 - lip) * iceRoad;
+  float dash = (1.0 - smoothstep(lw * 0.85, lw * 0.85 + max(0.06, fwx), ax)) * step(fract(vLane.z / 12.0), 0.5) * (1.0 - lip) * iceRoad; // (the lake: the road's own centre lights mark the line; this was a second dotted line)
   // the marker lamps: a small warm light on the crest of each windrow
   vec2 lq = vec2(ax - L * 1.08, (fract(vLane.z / 16.0) - 0.5) * 16.0);
   float lampR = max(0.22, fwx * 1.2);
-  float mark = (1.0 - smoothstep(lampR, lampR * 1.6, length(lq))) * step(4.0, vLane.y) * (1.0 - lip);
+  float mark = (1.0 - smoothstep(lampR, lampR * 1.6, length(lq))) * step(4.0, vLane.y) * (1.0 - lip) * iceRoad;
   diffuseColor.rgb = mix(diffuseColor.rgb, uLine, edgeL * 0.95);
   diffuseColor.rgb = mix(diffuseColor.rgb, uDash, dash * 0.92);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.75, 0.4), mark);
@@ -2805,6 +2811,9 @@ export class TrackMesh {
       //  owner: "the follow line on the ground in the market should just be removed here, it is wavy and messy and the market has
       //  many paths anyways".)
       if (t.halfWidth[i] > 55) continue;
+      // (NO LINE ON THE FROZEN LAKE: the owner, 14 December, of Frostbite's Mirror Lake: "just removing the driving guide lines from
+      //  the frozen lake part in that map, so it is just ice there when crossing the lake". Not Wake's pack ice (`look.packIce`).)
+      if (!this.look.packIce && this._isLake(i)) continue;
       const g = t.guide && !Number.isNaN(t.guide[i]) ? t.guide[i] : null;
       // ON OPEN WATER there is no paint: the line to drive was three rows of lights, the middle one dashed, and from the boat they
       // read as yellow lane paint floating on the river (RAPIDS-G7). There it is a single line of marker lights down the line to

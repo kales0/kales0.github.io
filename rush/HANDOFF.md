@@ -2865,6 +2865,59 @@ and slope still follow the grid: take it per pixel from height and slope in the 
 Rapids, one white on Frostbite: a grass / soil / snow grain by texture near the road (`_landGrain` exists); (4) the
 thresholds (31 / 45 degrees) are one guess for every circuit: a circuit may want its own.
 
+## 4bm. 14 December, later: the frozen lake, the cliff town's weather, and things the owner logged. (Lean: the coordinator alone, few tests.) Published `1797227630-5576` (over `1797225451-4646`).
+
+**TO FIX, LOGGED BY THE OWNER, NOT STARTED:**
+- **THE MAMMOTHS' ANIMATION** (Frostbite): "mammoths are animated like shit they are not even trying to walk ot move like
+  animals.. don't do this now just log it as needed to be fixed". They need a real walk: a four-beat gait with the feet
+  planted while the body passes over them, shoulders and hips rising and falling, the head and trunk swinging, the coat
+  following. (They are movers instanced by kind: props/mammoth.js and the mover code.)
+- **THE CHAIRLIFT THAT ENDS AT NOTHING** (Frostbite, the gondola line's lower station standing on stilts on the sea ice by
+  the road near s ~8400: a bullwheel on a mast over a raised horseshoe platform, nothing else): the owner, with a still:
+  "chairlift to nothing, add a nice chalet that it connect to / that line terminates in .. put this in your notes". TO DO:
+  a proper chalet as the line's terminus (the cabins run into it: a station hall with the bullwheel under its roof, a
+  boarding deck, stairs down, lit windows, snow on the roof), standing on ground or a built footing, not on bare stilts.
+- **UNDER THE LAKE** (Frostbite: the route a car takes when it falls through a hole in Mirror Lake's ice): the owner: "when
+  we fall in the hole below the lake 1) it it not nearly deep enough, 2) it looks weirdly artifical down there, I want it to
+  feel like we fell into a ice cave, more natural curved and angled ground, ice, and we are driving back out". TO DO: the
+  under-route much deeper; an ice CAVE, not a built passage: curved and tilted floor, walls and roof of ice with the light of
+  the lake coming through from above, nothing regular or man-made in it, and the way out a climb back up to the lake.
+- **THE AVALANCHE CHUTE'S NUMBER BOARDS** (Frostbite.js, "the boards: every 250 m of what is left to the jump": lit
+  seven-segment digits 3000, 2750, …): the owner: "whats with these weird numbers in the avalanch chute?". Told what they
+  are and asked: take them out, or a countdown with no numerals (lit bars that empty). UNANSWERED: do not change until he says.
+
+**THE FROZEN LAKE (render/TrackMesh.js, the ice-road shader).** The owner, of Frostbite's Mirror Lake: "the lake is all
+terrible now, why was a dark road added down the middle, it is a iced over lake"; "it should not have a secondary texture
+trying to force road visibility"; "it's liek you added a extra road down the center it even has a extra dotted line"; and
+of the frosted, cracked lake ice itself: "this texture is preferred". The dark "ploughed lane" (rounds 12-13, FROST-G3 /
+FROST2-H1) with its snow windrows, painted edge lines, painted centre dash and marker lamps is OFF on the lake
+(`iceRoad = step(0.5, uPack)`: it remains only on Wake's pack ice, which he has not spoken of). The lake is its own ice
+from barrier to barrier with the road's own centre lights. Seen from the drone at s 7290.
+DO NOT bring back anything that marks the road on the lake by a second surface.
+THEN: "just removing the driving guide lines from the frozen lake part in that map, so it is just ice there when crossing
+the lake": the centre / guide lights (`_buildStuds`) are not laid on the lake either (`!look.packIce && _isLake(i)`). The
+boost pad on the lake stays. Seen from the drone at s 7290: plain ice from barrier to barrier.
+LOGGED, NOT DONE: "the dotted line on roads further away looks larger / thicken for some reason" (his stills were of the
+lake's three rows of guide lights, now gone): on other roads the centre lights are lit at 2.6x and the bloom fattens them far
+off: if he sees it elsewhere, cap their brightness or size with distance.
+
+**"NO EXTRA DASHED LINES" (again).** He sent a Frostbite still with a faint dash each side of the centre lights. The
+published build has none (RoadPaint.js paints no lane dashes since 4bk; the built file holds no such paint; a drone still
+of the published game at s 8400 shows centre lights only): his still was from a page loaded before that build. Told so.
+
+**THE CLIFF TOWN'S HOUSES (Deeps; world/scenery/Narrows.js; cells `stain`, `brickpatch` in render/DecalTex.js).** "Rebuild
+to the bar". Found: the four houses (`cliffhouse` x256, `cliffhall` x65, `clifftower` x103, `adobe` x131) were already
+rebuilt on 12 December with footings, buttresses, parapets, sunk windows, doors, galleries; what made them read as "pale
+cubes" from the seat was ONE CLEAN TONE from foot to parapet. Done for `cliffhouse` and `adobe`: `weatherBake(s, storeys)`
+darkens and warms every wall vertex toward its foot and a little under its head, unevenly (no triangles); `wallwear(…)`
+lays rain runs (`stain`) under the bands and spouts and a patch of fallen plaster with brick (`brickpatch`), clear of the
+openings; the adobe also got finer walls (so the bake has vertices), parapet corners stepped up and a lime band under each
+parapet (near 1482 → 1738, far 474 → 730; cliffhouse +10). Seen on the props sheet only (near and far), NOT from the seat.
+NOT DONE: `cliffhall` and `clifftower` (the same two calls each, with positions clear of their openings); a look from the
+seat at s 6200-7800; whether the stains read as too strong close up.
+
+**CHECKS:** `up()` errs empty on Frostbite and Deeps at High; cloud `check quick` all clear x8. No timing, no lap test.
+
 ## THE PROJECT FOLDER MOVED (13 December, after round 13)
 The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (served by his XAMPP as
 http://localhost/kales0.github.io/rush/ ; `index.html` there is the deliverable). EVERY older mention of

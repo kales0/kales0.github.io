@@ -100,6 +100,9 @@ export const DECAL_NAMES = [
   // (round 17, "card", for "rapids")
   'frond',
   'frondDry',
+  // (round 18, the cliff town)
+  'stain',
+  'brickpatch',
 ];
 export const DECAL_COUNT = DECAL_NAMES.length;
 export const DECAL = Object.fromEntries(DECAL_NAMES.map((n, i) => [n, i]));

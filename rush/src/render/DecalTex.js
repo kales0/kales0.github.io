@@ -755,6 +755,41 @@ const MAKE = {
   // (u runs along the quad's width, so the root is at the quad's -x end with n up and `up` +z; turn it with `rot`).
   frond: (u, v) => frond(u, v, 0),
   frondDry: (u, v) => frond(u, v, 1),
+  // STAIN (r18, the cliff town's walls): rain runs down plaster from under a ledge or a spout: six runs of different widths and
+  // lengths hanging from the TOP edge (v = 1), each fading and narrowing as it falls, under a broad wash of soot along the top.
+  // Soft: the alpha is the stain's strength. Made for about 1.6 m wide by 2.5 to 3.5 m tall. `col` the dirt (a dark brown).
+  stain: (u, v) => {
+    let a = 0;
+    for (let i = 0; i < 6; i++) {
+      const cx = 0.1 + 0.16 * i + (hash(i, 1, 811) - 0.5) * 0.1,
+        wd = 0.025 + hash(i, 2, 811) * 0.05,
+        len = 0.35 + hash(i, 3, 811) * 0.6,
+        t = (1 - v) / len;
+      if (t > 1) continue;
+      const d = Math.abs(u - cx - (vn(v, 0.5, 6, 1, 820 + i) - 0.5) * 0.03),
+        w = wd * (1 - 0.6 * t);
+      a = Math.max(a, (1 - ss(w * 0.4, w, d)) * Math.pow(1 - t, 0.8));
+    }
+    const wash = (1 - ss(0, 0.25, 1 - v)) * 0.55 * fbm(u, v, 8, 2, 830),
+      side = ss(0, 0.06, u) * ss(0, 0.06, 1 - u);
+    return [0.5 + (fbm(u, v, 16, 2, 831) - 0.5) * 0.15, 0.9, 0.5, Math.min(1, a * 0.5 + wash * 0.8) * side];
+  },
+  // BRICKPATCH (r18): where the plaster has fallen: a ragged hole with seven courses of mud brick in it, the joints paler and sunk,
+  // each brick its own tone, the broken edge of the plaster in shadow. Cut out to its ragged outline. About 1.5 x 1.1 m. `col`
+  // the brick.
+  brickpatch: (u, v) => {
+    const r = Math.hypot((u - 0.5) * 1.84, (v - 0.5) * 2),
+      edge = 0.62 + (fbm(u, v, 5, 3, 840) - 0.5) * 0.5,
+      inside = 1 - ss(edge - 0.03, edge, r),
+      lip = ss(edge - 0.16, edge - 0.03, r),
+      row = Math.floor(v * 7),
+      X = u * 3.5 + (row % 2) * 0.5,
+      bx = X - Math.floor(X),
+      by = v * 7 - row,
+      joint = Math.max(1 - ss(0.03, 0.07, Math.min(bx, 1 - bx)), 1 - ss(0.06, 0.14, Math.min(by, 1 - by))),
+      tone = hash(Math.floor(X), row, 841);
+    return [0.5 + (tone - 0.5) * 0.24 + joint * 0.2 - lip * 0.26, 0.92, 0.36 - joint * 0.08, inside];
+  },
 };
 // ── round 17 helpers ──
 /** the frond (dry 0 / 1): [tone, rough, height, coverage]. Worked in real proportions: X along it 0..4, Y across it -0.5..0.5 */
@@ -1016,6 +1051,8 @@ const DEPTH = {
     tuftstraw: 0,
     frond: 0.006,
     frondDry: 0.006,
+    stain: 0,
+    brickpatch: 0.03,
   },
   METAL = {
     louvre: 0.3,
