@@ -96,19 +96,23 @@ export function fishnet(s, g, far) {
     rod(s, BAMBOO, m, c, 0.06, 5);
   }
   s.surf('cloth');
-  if (!far) {
+  // (r16, the review of round 15: "the far version loses the net: the boom and its ropes end in the air over nothing". The net
+  //  IS the prop. Far off it is kept, coarser (four meshes a side, its cords thicker), with the ropes that hold the boom and
+  //  the counterpoise, which hung in the air without them.)
+  {
     // the net: cords both ways, sagging to its middle; its edge rope heavier
     const sag = (x, z) => 1.15 * (1 - (x / W) ** 2) * (1 - ((z - C[2]) / W) ** 2);
-    const N = 6,
-      M = 4;
+    const N = far ? 4 : 6,
+      M = far ? 2 : 4,
+      TH = far ? [0.07, 0.04] : [0.035, 0.018];
     for (let i = 0; i <= N; i++) {
       const t = -W + (2 * W * i) / N,
         edge = i === 0 || i === N;
       for (let j = 0; j < M; j++) {
         const a = -W + (2 * W * j) / M,
           b = -W + (2 * W * (j + 1)) / M;
-        rod(s, CORD, [a, 1.4 - sag(a, C[2] + t), C[2] + t], [b, 1.4 - sag(b, C[2] + t), C[2] + t], edge ? 0.035 : 0.018, 3, true);
-        rod(s, CORD, [t, 1.4 - sag(t, C[2] + a), C[2] + a], [t, 1.4 - sag(t, C[2] + b), C[2] + b], edge ? 0.035 : 0.018, 3, true);
+        rod(s, CORD, [a, 1.4 - sag(a, C[2] + t), C[2] + t], [b, 1.4 - sag(b, C[2] + t), C[2] + t], TH[edge ? 0 : 1], 3, true);
+        rod(s, CORD, [t, 1.4 - sag(t, C[2] + a), C[2] + a], [t, 1.4 - sag(t, C[2] + b), C[2] + b], TH[edge ? 0 : 1], 3, true);
       }
     }
     // the lifting cords and the stays from the A-frame's head to the boom
@@ -131,10 +135,8 @@ export function fishnet(s, g, far) {
   s.surf(null);
   s.cyl(0.2, 0.24, 0.12, head[0], head[1] - 0.9, head[2], DTEAK, 6);
   s.cyl(0.24, 0.2, 0.12, 0, D + 1.95, 0.0, DTEAK, 6);
-  if (!far) {
-    rod(s, CORD, [head[0], head[1] - 0.1, head[2]], [head[0], head[1] - 0.75, head[2]], 0.015, 3);
-    s.cyl(0.18, 0.18, 0.08, head[0], head[1] - 1.5, head[2], DTEAK, 6);
-  }
+  rod(s, CORD, [head[0], head[1] - 0.1, head[2]], [head[0], head[1] - 0.75, head[2]], far ? 0.04 : 0.015, 3); // (r16: kept far off: the lamp hung from nothing)
+  if (!far) s.cyl(0.18, 0.18, 0.08, head[0], head[1] - 1.5, head[2], DTEAK, 6);
   if (g) {
     g.ball(0.26, head[0], head[1] - 1.2, head[2], LAMP, 1, 1.3, 1, 7);
     g.ball(0.24, 0, D + 1.7, 0.0, LAMP, 1, 1.3, 1, 7);

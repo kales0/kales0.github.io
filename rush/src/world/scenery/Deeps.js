@@ -48,6 +48,7 @@ import { ribpair } from '../props/ribpair.js';
 import { hoodoo } from '../props/hoodoo.js';
 import { sweep } from '../props/sweep.js';
 import { rockarch } from '../props/rockarch.js';
+import { monoSeam } from '../props/monoseam.js';
 import {
   frontArch as frontArch0,
   frontShutter,
@@ -1150,23 +1151,34 @@ function deepsProps() {
   const crystalClump = (s, g, k, far = false) => {
     // crystal, where the rock is hot and wet: a clump of spars, the tallest six metres, lit from inside in their upper halves
     // (violet, or the blue-green of the town's lamps). Stands on y = 0, or is laid over on its side out of a wall
-    const body = k ? 0x1f6f78 : 0x5a2c86,
-      lit = k ? [0.35, 2.3, 2.5] : [1.8, 0.65, 2.9],
+    // (r17, the review of round 16, W3: "fans of bright prisms in candy colours, flat-shaded". A crystal of the deep reads as
+    //  MINERAL when most of it is dark, smoky stone of its own colour, the light sits deep inside it and only its point burns:
+    //  so the body darkens to its root, where it comes out of the host rock; the lit part begins at a different height in each
+    //  spar (not one band across the clump), and goes from a deep, saturated glow inside to a pale, nearly white light at the
+    //  point; one face of each spar catches the light far more than the rest (the bright edge), the one opposite is deepest.)
+    const body = k ? 0x1d5f68 : 0x4a2672,
+      deep = k ? [0.04, 0.32, 0.36] : [0.3, 0.07, 0.48],
+      pale = k ? [1.5, 2.7, 2.6] : [2.3, 1.55, 2.9],
+      GF = [1.3, 0.62, 0.42, 0.55, 0.88, 0.7, 1.35], // (the faces' share of the light: one bright edge, one deep face)
       B = rgb(body),
       RR = makeRng(71 + k),
-      // (one spar: the lower half the dark stone of it, the upper half lit from inside: two calls, one shape)
-      // (`fine` only in the dark lower half: the lit upper half is drawn at every distance (it lights the canyon), so it is
+      // (where the light begins in a spar: its own height, from its seed)
+      split = (seed) => 0.5 + ((seed * 37) % 7) * 0.033,
+      // (one spar, the lower part the dark stone of it, the upper lit from inside: two calls, one shape)
+      // (`fine` only in the dark lower part: the lit upper part is drawn at every distance (it lights the canyon), so it is
       //  kept plain, the same outline from the same seed; `lit`: false for the small spars of the crust, which are dark)
       spar = (x, y, z, h, r, rx, rz, seed, fine, top = 0, glows = true) => {
-        const o = { fine: fine && !far, seed, top };
+        const o = { fine: fine && !far, seed, top },
+          sp = split(seed);
         s.add(
           sparGeo(
             h,
             r,
             0,
-            top || !glows ? h : h * 0.5,
+            top || !glows ? h : h * sp,
             (t, f) => {
-              const q = (0.7 + 0.6 * t) * (0.85 + 0.15 * FACE[f]);
+              // (dark at the root, in the rock; a little lighter up the spar; each face its own shade)
+              const q = (0.38 + 0.95 * t) * (0.8 + 0.2 * FACE[f]);
               return [B[0] * q, B[1] * q, B[2] * q];
             },
             true,
@@ -1185,11 +1197,13 @@ function deepsProps() {
             sparGeo(
               h,
               r,
-              h * 0.5,
+              h * sp,
               h,
               (t, f) => {
-                const q = (0.3 + 1.1 * ((t - 0.5) / 0.5) ** 1.5) * FACE[f];
-                return [lit[0] * q, lit[1] * q, lit[2] * q];
+                const u = Math.max(0, (t - sp) / (1 - sp)),
+                  m = u * u * u,
+                  q = (0.55 + 0.6 * u) * GF[f];
+                return [(deep[0] + (pale[0] - deep[0]) * m) * q, (deep[1] + (pale[1] - deep[1]) * m) * q, (deep[2] + (pale[2] - deep[2]) * m) * q];
               },
               false,
               { seed, fine: false, top: 0, sameAs: fine && !far },
@@ -1212,13 +1226,14 @@ function deepsProps() {
     s.rock(0.7, -1.2, -0.3, 0.6, BASALT[4], 1.0, 0.55, 1.0, 44 + k, far ? 0 : 1, 0.45, 0x2a2030);
     s.surf(null);
     let n = 0;
+    // (sizes mixed, not a fan in steps: one great spar, one middling, the rest short and thick or long and thin)
     for (const [x, z, h, r, rx, rz] of [
       [0, 0, 6.2, 0.66, 0.06, -0.05],
-      [0.9, 0.3, 4.3, 0.5, 0.12, -0.44],
-      [-0.8, 0.5, 3.7, 0.44, 0.22, 0.46],
-      [0.2, -0.9, 3.1, 0.42, -0.5, 0.1],
-      [-0.5, -0.6, 2.3, 0.36, -0.42, 0.5],
-      [0.7, -0.5, 1.6, 0.3, -0.3, -0.6],
+      [0.9, 0.3, 3.4, 0.58, 0.12, -0.44],
+      [-0.8, 0.5, 4.6, 0.38, 0.22, 0.46],
+      [0.2, -0.9, 2.2, 0.48, -0.5, 0.1],
+      [-0.5, -0.6, 3.0, 0.3, -0.42, 0.5],
+      [0.7, -0.5, 1.3, 0.34, -0.3, -0.6],
     ])
       // (REBUILT, round 12, then grown properly in round 13: see `sparGeo`)
       spar(x, -0.3, z, h, r * 0.78, rx, rz, n++, true);
@@ -1238,6 +1253,7 @@ function deepsProps() {
         20 + i,
         false,
         i % 3 === 1 ? 0.45 + RR() * 0.2 : 0,
+        i % 4 === 0, // (r17: most of the crust dark, as its comment always said; a lit point here and there)
       );
     }
     // and one of the big ones snapped off low, its stump left in the bed
@@ -3168,40 +3184,120 @@ function deepsProps() {
       // paper lanterns that were here: "I don't like there being balloons outside on the surface .. this is a hot planet, a hot
       // balloon would have terrible lift .. make the surface way cooler, lots more stuff"). Black rind; the cut face a hollow
       // twelve metres across, lit, with crystal standing out of it as long as a mast. White here: coloured where it is put.
+      // (r17, the review of round 16, W5: "dark rocks with white spots like cow hide; read as toys". The spars were WHITE
+      //  light (the prop never took the colour it is put with: `tintGlow` was missing), and many stood out through the back of
+      //  the rind, which overlapped the hollow. Now it is built as a geode is: a rough rind, sawn flat across; the cut shows
+      //  a band of dark rind, then pale banded agate, then the hollow, a bowl lined with crystal: the spars grow from its
+      //  walls towards the opening, deep in their colour at the root and pale at the point, none through the rind.)
       const r = makeRng(53),
         TILT = 0.95,
         ny = Math.cos(TILT),
-        nz = Math.sin(TILT);
-      s.rock(6.8, 0, 2.2, -1.6, OBS, 1.15, 0.62, 1, 31, 1, 0.3);
-      s.cyl(6.2, 6.2, 1.2, 0, 3.6, 0.5, OBS2, 12, TILT);
-      g.cyl(5.2, 5.2, 1.3, 0, 3.7, 0.7, [0.4, 0.4, 0.4], 12, TILT);
-      for (let i = 0; i < 16; i++) {
+        nz = Math.sin(TILT),
+        C = [0, 3.7, 0.7], // (the middle of the cut face; it looks along (0, ny, nz))
+        E2 = [0, -nz, ny], // (across the face, the other way from x)
+        RH = 5.0, // (the hollow's radius at the cut)
+        DEPTH = 2.4,
+        bowlW = (d) => (d < RH ? -DEPTH * (1 - (d / RH) ** 2) : -0.05),
+        at = (u, v, w) => [C[0] + u, C[1] + v * E2[1] + w * ny, C[2] + v * E2[2] + w * nz];
+      // the rind: a boulder, sawn across: whatever of it stood above the cut is pressed down on to it, and inside the hollow's
+      // ring down on to the bowl, so the rind itself is the hollow's wall
+      const v0 = s.p.length;
+      s.rock(6.6, C[0], C[1] - 2.2 * ny, C[2] - 2.2 * nz, 0x2a2428, 1.12, 0.95, 1.08, 31, 2, 0.28, OBS); // (big enough across the cut for the agate's ring to lie on it all round)
+      {
+        const P = s.p,
+          N = s.n,
+          Cc = s.c;
+        for (let i = v0; i < P.length; i += 3) {
+          const dx = P[i] - C[0],
+            dy = P[i + 1] - C[1],
+            dz = P[i + 2] - C[2],
+            w = dy * ny + dz * nz,
+            u = dx,
+            v = dy * E2[1] + dz * E2[2],
+            d = Math.hypot(u, v),
+            wt = bowlW(d);
+          if (w <= wt) continue;
+          const q = at(u, v, wt);
+          ((P[i] = q[0]), (P[i + 1] = q[1]), (P[i + 2] = q[2]));
+          if (d < RH) {
+            // (the bowl's wall: facing into the hollow, and lit by its crystal)
+            const k = d / RH,
+              gx = (-u / RH) * k * 0.9,
+              gv = (-v / RH) * k * 0.9,
+              L = Math.hypot(gx, gv, 1);
+            N[i] = gx / L;
+            N[i + 1] = (gv * E2[1] + ny) / L;
+            N[i + 2] = (gv * E2[2] + nz) / L;
+            for (let c = 0; c < 3; c++) Cc[i + c] = 0.05 + 0.06 * (1 - k); // (dark, the crystal's light on it near the bottom)
+          } else ((N[i] = 0), (N[i + 1] = ny), (N[i + 2] = nz));
+        }
+      }
+      // the cut's bands: dark rind outside, pale agate in fine bands, the lip of the hollow (a lathe round the face's axis)
+      {
+        const prof = [
+            [5.95, -1.3],
+            [6.1, 0.06],
+            [5.9, 0.1],
+            [5.6, 0.12],
+            [5.3, 0.1],
+            [5.02, 0.05],
+            [4.9, -0.45],
+          ].map(([x, y]) => new Vector2(x, y)),
+          lg = new LatheGeometry(prof, 18),
+          lp = lg.attributes.position,
+          cols = [];
+        for (let i = 0; i < lp.count; i++) {
+          const rr = Math.hypot(lp.getX(i), lp.getZ(i)),
+            c =
+              rr > 6.0
+                ? [0.06, 0.05, 0.055]
+                : rr > 5.75
+                  ? [0.24, 0.23, 0.25]
+                  : rr > 5.45
+                    ? [0.11, 0.1, 0.12]
+                    : rr > 5.15
+                      ? [0.32, 0.31, 0.33]
+                      : [0.12, 0.11, 0.13];
+          cols.push(...c);
+        }
+        lg.setAttribute('color', new BufferAttribute(new Float32Array(cols), 3));
+        s.add(lg, WHT, C[0], C[1], C[2], TILT, 0, 0);
+      }
+      // the crystal: spars from the bowl's wall towards the opening, the tallest from the bottom; none reaches past the cut
+      for (let i = 0; i < 18; i++) {
         const a = r() * 6.283,
-          d = Math.sqrt(r()) * 4.2,
-          h = 1.8 + r() * 5 * (1 - d / 6),
-          w = h * 0.1 + 0.22,
-          x = Math.cos(a) * d,
+          d = i < 12 ? Math.sqrt(r()) * 3.9 : 4.0 + r() * 0.7,
+          u = Math.cos(a) * d,
           v = Math.sin(a) * d,
-          k = 0.9 + r() * 0.7;
-        // (each a spar as `crystal` makes them, faceted, each face its own shade, brightening to its point: they were smooth
-        //  five-sided spikes in one white, "flat white spikes in a lumpy rock" from the road (the owner's GPU review, DEEPS-G9).
-        //  Its foot where the old spike's was, along the same line)
+          w = bowlW(d) - 0.15,
+          // (out of the wall: towards the axis and the open air)
+          du = (-u / RH) * 0.75 + (r() - 0.5) * 0.3,
+          dv = (-v / RH) * 0.75 + (r() - 0.5) * 0.3,
+          dl = Math.hypot(du, dv, 1),
+          dw = 1 / dl,
+          h = Math.min(1.4 + r() * 3.4 * (1 - d / 6), (0.35 - w) / dw),
+          wd = h * 0.11 + 0.2,
+          k = 0.8 + r() * 0.4,
+          foot = at(u, v, w),
+          dir = [du / dl, (dv / dl) * E2[1] + dw * ny, (dv / dl) * E2[2] + dw * nz];
         g.add(
-          sparGeo(h, w, 0, h, (t, f) => {
-            const q = k * (0.3 + 1.0 * t * t) * FACE[f];
-            return [q, q, q];
-          }),
+          aim(
+            sparGeo(h, wd, 0, h, (t, f) => {
+              const q = k * (0.14 + 0.95 * t * t * t) * FACE[f];
+              return [q, q, q];
+            }),
+            dir[0],
+            dir[1],
+            dir[2],
+          ),
           WHT,
-          x,
-          4.2 + v * nz + ny * h * 0.45 - h * 0.5 - (ny * h) / 2,
-          1.1 - v * ny + nz * h * 0.45 - (nz * h) / 2,
-          TILT,
-          0,
-          0,
+          foot[0],
+          foot[1],
+          foot[2],
         );
       }
     },
-    { glowAnim: 'throb', reach: 1400, lights: true },
+    { glowAnim: 'throb', reach: 1400, lights: true, tintGlow: true }, // (r17: `tintGlow`: its crystal takes the colour it is put with, as was always meant)
   );
   def(
     'monolith',
@@ -3263,26 +3359,28 @@ function deepsProps() {
         };
       ring(8.6, 13, 1.25);
       // the crack up its front, crystal in it: a dark seam and spars breaking out of it along its length
-      for (let i = 0; i < 6; i++) {
-        const y = 2.4 + i * 0.95,
-          t = y / 12,
-          x = Math.sin(i * 1.9) * 0.35,
-          rz = 0.76 * (1 - 0.2 * t);
-        s.add(new BoxGeometry(0.16, 1.05, 0.16), 0x120e16, x, y, rz * 0.97, 0, 0, Math.sin(i * 2.3) * 0.35);
-        crystal(g, x, y, rz * 0.9, 0.45 + (i % 3) * 0.2, W3, Math.sin(i * 1.3) * 0.5, 0.4, 1);
-      }
+      // (r16, the review of round 15: "the shards on the front face are stuck flat on a vertical face with nothing under them".
+      //  The spars that stood out of the crack are gone: the crystal is IN the crack, a lit vein down the middle of the dark
+      //  seam, two centimetres proud of it. Seam and vein run unbroken from one point of the crack to the next (they were six
+      //  separate strokes, each turned its own way). Shards stand only in the bowls on the ledge.)
+      // (r17, the review of round 16, DE4: that vein "reads as a painted crack, not a crystal vein: no width, no depth, no
+      //  facets". Now a GROOVE: the glass split open, its lips standing out of the face, dark walls down to a floor of dim
+      //  crystal, small lit facets standing in it, widest at the foot; laid on the stone's own faces: props/monoseam.js)
+      const bodyTris = flat.attributes.position.array, // (already where it stands: the kit's `add` moved it in place)
+        FRONT = Array.from({ length: 8 }, (_, i) => [Math.sin(i * 1.9) * 0.35, 1.45 + i * 0.82]),
+        BACK = Array.from({ length: 6 }, (_, i) => [-0.3 + Math.sin(i * 2.2) * 0.3, 1.3 + i * 1.05]),
+        crack = (pts, sign, wFoot, wTop, seed) => {
+          const v = monoSeam(bodyTris, pts, sign, wFoot, wTop, seed);
+          s.add(v.solid, WHT, 0, 0, 0);
+          g.add(v.glow, WHT, 0, 0, 0);
+        };
+      crack(FRONT, 1, 0.34, 0.11, 11);
       // (round 14, DEEPS JOB 2 "the monolith: plain and very dark". Black glass is black; what it lacked was the light of its own
       //  crystal on it, and anything on its back. Now a second, shorter vein of crystal up its back, and THE CRYSTALS' LIGHT ON
       //  THE GLASS: every vertex of the stone near a spar and facing it is lifted toward white, so that the tint the stone is put
       //  with (its crystal's colour) is the colour of that light on it: a glow round the band and up both veins, fading into
       //  the black. The stone is cut eight courses up, not four, so the light has places to fall.)
-      for (let i = 0; i < 4; i++) {
-        const y = 3.4 + i * 1.0,
-          rz = 0.76 * (1 - 0.2 * (y / 12)),
-          x = -0.3 + Math.sin(i * 2.2) * 0.3;
-        s.add(new BoxGeometry(0.14, 1.05, 0.14), 0x120e16, x, y, -rz * 0.97, 0, 0, Math.sin(i * 1.7) * 0.3);
-        crystal(g, x, y, -rz * 0.9, 0.4 + (i % 2) * 0.2, W3, Math.sin(i * 1.1) * 0.4, 0.4, -1);
-      }
+      crack(BACK, -1, 0.26, 0.09, 12);
       // (round 15, DEEPS JOB 5 "still plain and very dark: what is it, in the story of the place?". These stones stand on the mesa
       //  round the great geodes, eight to a ring: the people of the canyon set them up, a henge about each geode, and every stone
       //  is a shrine to the crystal its band is grown with. So it is made to read as a thing people come to: a ledge of dressed
@@ -3322,8 +3420,9 @@ function deepsProps() {
         // (and the light of the three shards on the ledge, on the stone's foot and the ledge, and a hand-worn sheen up the crack)
         for (const x of [-0.78, 0, 0.78]) L.push([x, 1.7, 1.4, 1.6, 0.55]);
         L.push([0.1, 2.5, 1.0, 1.1, 0.35]);
-        for (let i = 0; i < 6; i++) L.push([Math.sin(i * 1.9) * 0.35, 2.4 + i * 0.95, 1.1, 1.3, 0.5]);
-        for (let i = 0; i < 4; i++) L.push([-0.3 + Math.sin(i * 2.2) * 0.3, 3.4 + i, -1.1, 1.2, 0.45]);
+        // (the vein's light on the glass beside it: stronger and wider at its foot, where the groove is widest)
+        for (const [x, y] of FRONT) L.push([x, y, 1.05, 1.5 - (y - 1.45) * 0.07, 0.62 - (y - 1.45) * 0.04]);
+        for (const [x, y] of BACK) L.push([x, y, -1.05, 1.3 - (y - 1.3) * 0.06, 0.5 - (y - 1.3) * 0.03]);
         const P3 = s.p,
           N3 = s.n,
           C3 = s.c;
@@ -4917,6 +5016,12 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
         s.surf('wood');
         s.add(new CylinderGeometry(0.06, 0.06, 4.8, 6, 1, true), DWOOD, 0, 4.86, 2.92, 0, 0, Math.PI / 2);
         s.box(4.8, 0.14, 0.12, 0, 5.66, 0.06, DWOOD);
+        // (r16: the two ropes that hold the pole up, and their eyes in the wall: without them the cloth stood out on nothing)
+        for (const k of [-1, 1]) {
+          s.surf('iron').box(0.08, 0.14, 0.12, k * 2.25, 6.9, 0.06, IRON);
+          s.surf('cloth');
+          tube(s, 0x3e3028, [k * 2.25, 6.86, 0.12], [k * 2.36, 4.86, 2.92], 0.035, 3);
+        }
         s.surf(null);
         cullUnseen(s);
       },

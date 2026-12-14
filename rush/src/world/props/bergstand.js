@@ -57,7 +57,11 @@ const CI = rgb3(ICE),
   CP = rgb3(DEEP),
   CS = rgb3(SNOW);
 // how much of the outline at angle a is the sawn face (toward the road, +z): 1 there, 0 round the back
-const cut = (a) => smoothstep((Math.sin(a) - 0.12) / 0.5);
+// (round 16; the review: "a stepped ice PYRAMID, terraces even all round: reads as man-made from the drone". It was 0 only
+//  where sin(a) < 0.12: the terraces ran round both front corners and half way down each side, and with the berg battered out
+//  evenly on every side below them the whole read as a pyramid. Now the saw has worked ONE face, the one toward the road, from
+//  corner to corner of it and no further; the sides and back are the berg's own broken cliff)
+const cut = (a) => smoothstep((Math.sin(a) - 0.55) / 0.3);
 const ringPts = (y, d, N, seed = 0) => {
   const pts = [];
   for (let j = 0; j < N; j++) {
@@ -67,10 +71,16 @@ const ringPts = (y, d, N, seed = 0) => {
       nat = 1 - cut(a),
       big = fbm3(c * 1.4 + seed, 0.7, sn * 1.4, 2) - 0.5,
       small = fbm3(c * 3.1 + seed, y * 0.21, sn * 3.1, 2) - 0.5,
-      r = 1 + nat * (big * 0.16 + small * 0.12),
-      // (round the back no steps: the berg's own broken cliff, battered out as it goes down, the same width at the floe)
-      dd = d * (1 - nat) + Math.max(0, -y * 0.42 + big * 3) * nat;
-    pts.push([Math.sign(c) * Math.abs(c) ** SQ * (AX + dd) * r, CZ + Math.sign(sn) * Math.abs(sn) ** SQ * (AZ + dd) * r]);
+      // (round 16: the natural cliff is no longer an even batter: each part of it leans out at its own rate, swells in buttresses
+      //  and draws in under overhangs as it goes down, and its outline below the top is rounder than the sawn square)
+      deep = smoothstep((-y - 3) / 10),
+      lean = 0.42 * (0.55 + 1.2 * (fbm3(c * 2.2 + 5, 1.3, sn * 2.2, 2) - 0.2)),
+      swell = deep * 4.5 * Math.sin(y * 0.13 + c * 2.6 + sn * 1.9) * (0.6 + big * 1.6),
+      r = 1 + nat * (big * 0.16 + small * 0.12) * (1 + deep * 0.8),
+      // (round the back no steps: the berg's own broken cliff)
+      dd = d * (1 - nat) + Math.max(0, -y * lean + big * 5 + swell) * nat,
+      e = SQ + (0.85 - SQ) * nat * deep;
+    pts.push([Math.sign(c) * Math.abs(c) ** e * (AX + dd) * r, CZ + Math.sign(sn) * Math.abs(sn) ** e * (AZ + dd) * r]);
   }
   return pts;
 };
@@ -134,6 +144,22 @@ export function bergIce(s, far) {
     R.push({ y, pts: ringPts(y, d, N) });
   // (bottom first: ringsGeo takes its first ring for the foot, and turns that cap to face down; given top first both caps faced in)
   s.add(warp(ringsGeo(R.reverse(), iceCol)), [1, 1, 1]);
+  // THE QUARRY'S YIELD (round 16): blocks sawn out of the face, stacked on the lowest ledge left of the stair to be hauled
+  // down, two courses and two on the sledge (icestand), one fallen askew; each a saw band high (1.3 m), squared, the same ice
+  {
+    const lz = CZ + AZ + D[2] + 0.3 + 1.2, // (the ledge's inner part, clear of the wall above it)
+      ly = T[3] + 0.2; // (the ledge falls outward: their backs a little sunk in its snow, their fronts on it)
+    for (const [x, y, z, w, h, d, ry, col] of [
+      [-16.4, 0, 0.4, 2.2, 1.3, 1.6, 0.04, DICE],
+      [-14.1, 0, 0.5, 2.2, 1.3, 1.6, -0.03, ICE],
+      [-11.8, 0, 0.3, 2.2, 1.3, 1.6, 0.02, DICE],
+      [-15.2, 1.3, 0.45, 2.2, 1.3, 1.6, 0.06, ICE],
+      [-12.9, 1.3, 0.35, 2.2, 1.3, 1.6, -0.05, DICE],
+      [-8.2, 0.64, 1.0, 1.9, 1.2, 1.4, 0.1, ICE], // (on the sledge's bed)
+      [-9.4, -0.12, 2.3, 2.0, 1.3, 1.5, 0.55, DICE], // (fallen askew at the ledge's lip)
+    ])
+      s.add(new BoxGeometry(w, h, d), col, x, ly + y + h / 2, lz + z, 0, ry, 0);
+  }
   // the crest behind the stand, where the berg was not cut: higher than the roof's foot, ragged, its foot sunk in the top
   const M = far ? 9 : 14,
     crest = (y, k, ph) => {
@@ -275,6 +301,24 @@ export function bergStand(s, g, far) {
   }
   // THE STAIR UP THE SAWN FACE: from the floe up each wall to its ledge, turning on the ledges, along the face at the right
   stair(s, far);
+  // THE CAMP'S SLEDGE (round 16), on the lowest ledge beside the stacked blocks, a block on it: two runners turned up at the
+  // front, cross bearers, a slatted bed, a towing bar
+  {
+    const lz = CZ + AZ + D[2] + 0.3 + 2.2,
+      ly = T[3] + 0.2,
+      X = -8.2;
+    for (const k of [-1, 1]) {
+      s.box(0.1, 0.16, 3.0, X + k * 0.6, ly, lz, DARKT);
+      strut(s, [X + k * 0.6, ly + 0.08, lz + 1.45], [X + k * 0.6, ly + 0.5, lz + 1.85], 0.1, 0.12, DARKT); // (its turned-up toe)
+      if (!far) for (const dz of [-1.0, 0, 1.0]) s.box(0.1, 0.42, 0.1, X + k * 0.6, ly + 0.14, lz + dz, TIMBER);
+    }
+    s.box(1.5, 0.08, 2.9, X, ly + 0.56, lz, BOARD);
+    if (!far) {
+      for (const dz of [-1.0, 0, 1.0]) s.box(1.5, 0.1, 0.12, X, ly + 0.46, lz + dz, TIMBER);
+      strut(s, [X - 0.6, ly + 0.5, lz + 1.85], [X, ly + 0.45, lz + 2.9], 0.06, 0.06, TAR);
+      strut(s, [X + 0.6, ly + 0.5, lz + 1.85], [X, ly + 0.45, lz + 2.9], 0.06, 0.06, TAR);
+    }
+  }
   s.surf(null);
 }
 

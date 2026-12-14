@@ -178,15 +178,35 @@ export function installProf(W) {
         put(b.twin, 'twin');
         if (b.solid) for (const ch of b.solid.children) if (!kind.has(ch)) put(ch, 'trim');
       }
-    if (S && S._baked) for (const m of S._baked) kind.set(m, ['baked', m.name]);
+    if (S && S.sc && S.sc._baked) for (const m of S.sc._baked) kind.set(m, ['glowbake', 'glowbake']);
+    // (r16: the road's own meshes by what they are: a chunk's near or distance version (or a merged run of distance versions),
+    //  and everything else the road builder makes)
+    const TM = g.world && g.world.trackMesh;
+    if (TM) {
+      for (const c of TM.chunks) {
+        for (const m of c.hi) kind.set(m, ['road-near', 'road-near:' + m.material.type]);
+        for (const m of c.lo) kind.set(m, ['road-far', 'road-far:' + m.material.type]);
+      }
+      for (const T of [TM, ...(TM.subs || [])]) for (const m of T._runs || []) kind.set(m, ['road-run', 'road-run:' + m.material.type]);
+      for (const T of [TM, ...(TM.subs || [])])
+        for (const r of T.nearRuns || []) for (const m of r.slots) kind.set(m, ['road-nearrun', 'road-nearrun:' + m.material.type]);
+      TM.group.traverse((o) => {
+        if ((o.isMesh || o.isPoints || o.isLine) && !kind.has(o)) kind.set(o, ['road-other', 'road-other:' + (o.name || o.material.type)]);
+      });
+    }
     const sceneRoot = S && S.group;
     const land = new Set(),
       movG = new Set();
     if (S && S.islands) for (const i of S.islands) if (i.mesh) land.add(i.mesh);
     if (S && S.movers) for (const m of S.movers) if (m.grp) movG.add(m.grp);
+    const cars = new Set();
+    for (const m of [g.playerModel, ...(g.rivalModels || [])]) if (m) cars.add(m.group);
+    for (const b of globalThis.__fleet || []) kind.set(b, ['car', 'fleet:' + b.name]);
     const what = (ob) => {
       const k = kind.get(ob);
       if (k) return k;
+      for (let q = ob; q; q = q.parent)
+        if (cars.has(q)) return ['car', (ob.material && (Array.isArray(ob.material) ? 'multi' : ob.material.type)) + ':' + (ob.name || ob.type)];
       let p = ob,
         inScn = false,
         path = ob.name || '';
@@ -199,7 +219,10 @@ export function installProf(W) {
       if (/^movers:/.test(ob.name || '')) return ['mover', ob.name];
       // (the crowd: instanced figures of an unlit material straight under the scenery)
       const isCrowd =
-        inScn && ob.isInstancedMesh && ob.parent === sceneRoot && (ob.material === S.crowdMat || (ob.material && ob.material.type === 'MeshBasicMaterial'));
+        inScn &&
+        (ob.isInstancedMesh || ob.isBatchedMesh) &&
+        ob.parent === sceneRoot &&
+        (ob.material === S.crowdMat || (ob.material && ob.material.type === 'MeshBasicMaterial'));
       let mv = false;
       for (let q = ob.parent; q && !mv; q = q.parent) mv = movG.has(q);
       const kd = isCrowd ? 'crowd' : mv ? 'mover' : inScn ? 'scenery-other' : Array.isArray(ob.material) ? 'multimat' : 'world-other';
@@ -212,12 +235,13 @@ export function installProf(W) {
     r.renderBufferDirect = function (cam, scene, geo, mat, ob, grp) {
       if (h.on) {
         const L = h.cur ? (h.cur.label === 'render0' ? 'pic0' : h.cur.label) : '?';
-        const A = acc[L] || (acc[L] = { kinds: {}, tk: {}, objs: new Map(), mat: 0, prog: 0, draws: 0 });
+        const A = acc[L] || (acc[L] = { kinds: {}, tk: {}, objs: new Map(), ot: new Map(), mat: 0, prog: 0, draws: 0 });
         const [kd, nm] = what(ob);
         A.kinds[kd] = (A.kinds[kd] || 0) + 1;
         const nt = ((geo.index ? geo.index.count : geo.attributes.position ? geo.attributes.position.count : 0) / 3) * (ob.isInstancedMesh ? ob.count : 1);
         A.tk[kd] = (A.tk[kd] || 0) + nt;
         A.objs.set(kd + ' ' + nm, (A.objs.get(kd + ' ' + nm) || 0) + 1);
+        A.ot.set(kd + ' ' + nm, (A.ot.get(kd + ' ' + nm) || 0) + nt);
         A.draws++;
         if (mat !== lastMat) A.mat++;
         lastMat = mat;
@@ -248,6 +272,19 @@ export function installProf(W) {
           .slice(0, o.top ?? 20)
           .map(([a, c]) => [a, +(c / n).toFixed(1)]),
       };
+      // (THE CHEAPEST DRAWS (r16): every object kind sorted by its triangles a draw, fewest first, until `o.cheap` draws are
+      //  counted: [what, draws, triangles a draw])
+      if (o.cheap) {
+        const all = [...A.objs].map(([a, c]) => [a, +(c / n).toFixed(1), Math.round(A.ot.get(a) / c)]).sort((p, q) => p[2] - q[2]);
+        const ch = [];
+        let sum = 0;
+        for (const e of all) {
+          if (sum >= o.cheap) break;
+          ch.push(e);
+          sum += e[1];
+        }
+        out[L].cheap = ch;
+      }
     }
     return out;
   };

@@ -143,7 +143,8 @@ export const farFrom =
       const b = geo.boundingBox,
         d = [(b.max.x - b.min.x) * Math.abs(sx), (b.max.y - b.min.y) * Math.abs(sy), (b.max.z - b.min.z) * Math.abs(sz)].sort((a, c) => c - a);
       if (geo.type === 'TorusGeometry') d[1] = Math.min(d[1], 2 * geo.parameters.tube * Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)));
-      if (d[0] < min * px || d[1] < thin * px * 0.5 || (d[1] < thin * px && d[0] < long * R)) {
+      // (r16: a part the builder holds, `s.held(fn)`, is what something hangs from or stands on: kept however thin, as in the kit's own far)
+      if (!this.hold && (d[0] < min * px || d[1] < thin * px * 0.5 || (d[1] < thin * px && d[0] < long * R))) {
         geo.dispose();
         return this;
       }

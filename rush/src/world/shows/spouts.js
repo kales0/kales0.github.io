@@ -3,8 +3,8 @@
 // ── Halcyon, the Jade River: the Spouts ─────────────────────────────────────────────────────────────────────────────
 // The Rapids run over vents in the river bed. As a car comes up the rapids they go, one after another just ahead of it:
 // a column of water forty metres high either side of the road, standing for two seconds and coming down as rain.
-// The column is a mesh of moving water (render/Water.js) that grows out of the river; its crown, the boil at its foot and
-// the rain are particles. `always` is the spray a car throws wherever it is driving in the river.
+// The column is SPRAY, a soft volume that grows out of the river (props/spray.js, r17: it was two skins of moving water on tubes,
+// "plaster pillars"); its crown's burst, the boil at its foot and the rain are particles. `always` is the spray a car throws wherever it is driving in the river.
 import { spent, slots } from '../../core/Slice.js';
 import {
   BufferAttribute,
@@ -40,6 +40,7 @@ import {
   Vector3,
 } from 'three';
 import { Geo } from '../Geo.js';
+import { SprayColumns } from '../props/spray.js';
 import { leviathan } from '../Beasts.js';
 import { waterMaterial, fallMaterial, waterEnv } from '../../render/Water.js';
 import { TrackFrame, featureOf } from '../../track/Track.js';
@@ -106,60 +107,18 @@ export const show = {
     const t = S.track,
       f = featureOf(t, 'The Rapids');
     if (!f) return null;
-    // A spout is a column of white water thrown up out of the river: two skins of it, one inside the other, each a tube of
-    // unit height and unit radius at the foot that narrows and frays towards the top (scaled to the spout: its pattern is
-    // in metres for one forty metres tall). The falling-water material runs up it, breaks it into strands with gaps, moves
-    // the skin about and fades it where it is seen edge on, so there is no outline of a cone to see.
-    const tube = (r0, r1, seed) => {
-      const NR = 16,
-        NS = 14,
-        pos = [],
-        nor = [],
-        uv = [],
-        fq = [],
-        idx = [];
-      for (let i = 0; i <= NR; i++) {
-        const v = i / NR,
-          r = (r0 + (r1 - r0) * Math.pow(v, 0.7)) * (1 + 0.12 * Math.sin(v * 9 + seed * 3));
-        for (let k = 0; k <= NS; k++) {
-          const a = (k / NS) * 6.2832,
-            c = Math.cos(a),
-            sn = Math.sin(a);
-          pos.push(c * r, v, sn * r);
-          nor.push(c, 0, sn);
-          uv.push(a * 2.6, v * 40);
-          fq.push(i === NR ? 0 : i === 0 ? 0.5 : 1, seed);
-          if (i && k) {
-            const o = i * (NS + 1) + k;
-            idx.push(o - NS - 2, o - NS - 1, o - 1, o - NS - 1, o, o - 1);
-          }
-        }
-      }
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-      g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-      g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-      g.setAttribute('fq', new BufferAttribute(new Float32Array(fq), 2));
-      g.setIndex(idx);
-      return g;
-    };
     // (round 12, RAP-7 "smooth white cylinders": the outer skin now opens out as it rises, as a jet of water does when it
     //  loses its push and spreads, and the core inside it narrows to nothing well below the top; neither is ever drawn
     //  edge-on, and a sheath of spray and mist rides up the outside of it, below)
-    const geoA = tube(0.95, 1.55, 0),
-      geoB = tube(0.62, 0.12, 1);
+    // (r17 W4: the two skins are gone: "two tall white opaque columns ... plaster pillars, not water". The water of a spout is
+    //  SPRAY now, a soft volume (props/spray.js), every spout in one draw. The falling-water material is kept only for its light:
+    //  the scenery sets its `uTint` with the river's, and the spray takes that same uniform.)
     const mat = fallMaterial(
       { a: [0.08, 0.5, 0.5], b: [0.4, 0.9, 0.85], foam: [1.1, 1.2, 1.2], speed: 1.7, tear: 15, wobble: 0.3, soft: true },
       (S._spoutTime = { value: 0 }),
     );
     waterEnv(mat, S._skyTex ? S._skyTex() : null, S.sunDir);
     if (S._waters) S._waters.push(mat);
-    // (the outer skin is torn and half seen through; inside it is a core that is not: solid white water, the body of the thing)
-    const core = fallMaterial(
-      { a: [0.3, 0.7, 0.7], b: [0.7, 0.95, 0.93], foam: [1.1, 1.15, 1.15], speed: 2.3, tear: 9, wobble: 0.35, soft: true },
-      S._spoutTime,
-    );
-    waterEnv(core, S._skyTex ? S._skyTex() : null, S.sunDir);
     const grp = new Group(),
       list = [];
     // what is really under a point, as drawn: the highest thing a ray from `from` straight down meets (terrain, bank, water; not trees or props)
@@ -359,31 +318,26 @@ export const show = {
         vent.updateMatrix();
         grp.add(vent);
       }
-      const m = new Group();
-      for (const ge of [geoA, geoB]) {
-        if (spent(SL[7])) yield;
-        const q = new Mesh(ge, ge === geoB ? core : mat);
-        q.frustumCulled = false;
-        q.renderOrder = 5;
-        m.add(q);
-      }
-      m.position.copy(p);
-      m.scale.set(0.01, 0.01, 0.01);
-      m.visible = false;
-      grp.add(m);
-      list.push({ u, p, m, T: -1, H: 30 + (k % 3) * 7, R: 2.3 + (k % 2) * 0.5, side, r: new Vector3(fr.r.x, 0, fr.r.z).normalize() });
+      const m = { visible: false }; // (the spout's column: drawn by the spray, `tick`)
+      list.push({ u, p, m, seed: k * 1.618, T: -1, H: 30 + (k % 3) * 7, R: 2.3 + (k % 2) * 0.5, side, r: new Vector3(fr.r.x, 0, fr.r.z).normalize() });
     }
+    const spray = new SprayColumns(list.length || 1, mat.uniforms.uTint, S.sunDir);
+    grp.add(spray.mesh);
     S.group.add(grp);
-    return list.length ? { u: (f.u0 + f.u1) / 2, list, grp } : null;
+    return list.length ? { u: (f.u0 + f.u1) / 2, list, grp, spray } : null;
   },
   sleep(sh) {
     for (const q of sh.list) {
       q.T = -1;
       q.m.visible = false;
     }
+    sh.spray.begin(0);
+    sh.spray.end();
   },
   tick(S, sh, fx, dt, P) {
     S._spoutTime.value += dt;
+    sh.spray.begin(S._spoutTime.value);
+    if (S.sunDir) sh.spray.sun.copy(S.sunDir);
     for (const q of sh.list) {
       if (q.T < 0) {
         const e = P.eta(q.u);
@@ -402,7 +356,7 @@ export const show = {
         continue;
       } // (once a lap: it is re-armed when the set piece goes back to sleep)
       q.m.visible = true;
-      q.m.scale.set(q.R * (0.7 + 0.3 * up), Math.max(0.01, h), q.R * (0.7 + 0.3 * up));
+      sh.spray.add(q.p, q.R * (0.7 + 0.3 * up), Math.max(0.5, h), q.seed, (1 - dn) * Math.min(1, T / 0.15));
       const x = q.p.x,
         y = q.p.y,
         z = q.p.z,
@@ -521,6 +475,7 @@ export const show = {
         );
       }
     }
+    sh.spray.end();
   },
   // a car in the river throws water: a bow wave either side, and a tail of spray
   always(S, sh, fx, dt, P, u) {

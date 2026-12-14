@@ -14,15 +14,18 @@ import {
   DynamicDrawUsage,
   Group,
   IcosahedronGeometry,
+  InstancedBufferAttribute,
   InstancedMesh,
   LatheGeometry,
   LOD,
   Matrix4,
   Mesh,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   Object3D,
   OctahedronGeometry,
   PlaneGeometry,
+  RGBADepthPacking,
   Sphere,
   SphereGeometry,
   TorusGeometry,
@@ -32,7 +35,7 @@ import {
 import { frostTexture } from '../../render/TrackMesh.js';
 import { iceLook } from '../../render/Ice.js';
 import { SceneryBase, propKit } from '../SceneryBase.js';
-import { Geo, flameGeo, hipGeo, rgb } from '../Geo.js';
+import { Geo, hipGeo, rgb } from '../Geo.js';
 import { shore } from '../Terrain.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 import { sectionPoint } from '../../track/Section.js';
@@ -1510,22 +1513,51 @@ function frostProps() {
           N = 20,
           q = 1 / span,
           pos = [],
-          idx = [];
+          idx = [],
+          R = 0.06;
+        // THE CORD (round 16; the review of round 15: "from the driver's seat the cords disappear beyond about 40 m, so the
+        // lanterns read as beads floating across the road"). It was a pale lit thread 4 cm thick, the colour of the sky behind it.
+        // Now a dark tarred rope 12 cm thick, four-sided, solid (it reads as a line against the sky at 150 m), and a pennant in
+        // the festival's colours hanging from it half way between each two lanterns, so the line is carried by colour too.
         for (let i = 0; i <= N; i++) {
           const t = i / N - 0.5,
             y = wy(t);
-          pos.push(t, y + 0.02, 0, t, y - 0.02, 0, t, y, 0.02, t, y, -0.02);
+          pos.push(t, y + R, 0, t, y, R, t, y - R, 0, t, y, -R);
           if (i) {
             const a = (i - 1) * 4,
               b = i * 4;
-            idx.push(a, a + 1, b, b, a + 1, b + 1, a + 2, a + 3, b + 2, b + 2, a + 3, b + 3);
+            for (let j = 0; j < 4; j++) {
+              const j1 = (j + 1) % 4,
+                // (wound so each face looks out from the cord: its corners go round counter-clockwise seen from outside)
+                A = a + j,
+                B = a + j1,
+                C = b + j,
+                D = b + j1;
+              idx.push(A, B, C, B, D, C);
+            }
           }
         }
         const wg = new BufferGeometry();
         wg.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
         wg.setIndex(idx);
         wg.computeVertexNormals();
-        g.add(wg, [0.5, 0.62, 0.72]);
+        s.surf('cloth');
+        s.add(wg, P.cable);
+        // the pennants: a triangle of cloth 0.6 wide and 0.75 deep, both faces, hung from the cord's underside
+        const FLAG = [P.red, P.mustard, P.white, P.navy];
+        for (let i = 0; i < nb - 1; i++) {
+          const t = (i + 1) / nb - 0.5,
+            y = wy(t) - R * 0.6,
+            w = 0.3 * q,
+            fg = new BufferGeometry();
+          fg.setAttribute(
+            'position',
+            new BufferAttribute(new Float32Array([t - w, y, 0, t, y - 0.75, 0, t + w, y, 0, t - w, y, 0, t + w, y, 0, t, y - 0.75, 0]), 3),
+          );
+          fg.computeVertexNormals();
+          s.add(fg, FLAG[i % 4]);
+        }
+        s.surf(null);
         for (let i = 0; i < nb; i++) {
           const t = (i + 0.5) / nb - 0.5,
             r = 0.3 * (i % 3 === 1 ? 1.25 : 1);
@@ -3010,9 +3042,14 @@ function frostProps() {
     s.surf('metal');
     s.box(25.6, 2.2, 0.14, 0, -2.3, 0, P.navy); // (the web)
     for (const y of [-2.36, -0.22]) s.box(26.0, 0.26, 1.0, 0, y, 0, P.steel); // (bottom and top flanges)
-    if (!far) {
-      for (let x = -12.6; x <= 12.61; x += 2.1) s.box(0.12, 1.88, 0.86, x, -2.1, 0, P.steel); // (the stiffeners, through the web)
+    // (round 16, the review: "the far version changes from an open lattice girder to a solid I-beam": the stiffeners' rhythm along
+    //  the web is what reads from afar. The far one keeps every other stiffener, a little wider so the step is the same from there,
+    //  and the end plates; held, as they are under its smallest size. Only the bearings go)
+    s.held(() => {
+      for (let x = -12.6; x <= 12.61; x += far ? 4.2 : 2.1) s.box(far ? 0.18 : 0.12, 1.88, 0.86, x, -2.1, 0, P.steel); // (the stiffeners, through the web)
       for (const x of [-12.9, 12.9]) s.box(0.2, 2.6, 1.3, x, -2.5, 0, P.navy); // (the end plates)
+    });
+    if (!far) {
       for (const x of [-9, -3, 3, 9]) {
         s.box(1.1, 0.16, 1.1, x, 0.04, 0, P.dstone); // (the bearing's plinth)
         s.box(0.8, 0.12, 0.8, x, 0.2, 0, P.black); // (its pad)
@@ -4280,6 +4317,47 @@ export class FrostbiteScenery extends SceneryBase {
           this.r15.spires++;
         }
     }
+    this._greatArch();
+  }
+
+  // THE GREAT ARCH OVER THE SLOT (round 16; the review: over s 4925-4975 "the view ahead is still open sky": what a driver sees
+  // there must stand beyond, and high). One strong thing: an arch of the sea's own ice, 4.4 times the road's arches, standing
+  // on the frozen sea with its feet 115 m either side, and the circuit and the Slot (side by side again after the chicane, 20 m
+  // apart, 52 m over the ice) both pass under it 370 m past the Slot's mouth. Its crown is about 90 m over the deck (at 3.4 times it sat low over the chicane's crest from there): from the
+  // straight before the chicane (the review's s 4925-4975, 250-300 m short of it) it stands dead ahead, high in that sky, and
+  // the car goes under it coming out of the chicane. (A first try put it 90 m past the mouth: the car was under it by s 4950.) The road's own arch, placed once more (the same instanced draw as every other arch, its
+  // drifts in their batch): no new draw. (Its icicles were checked against the decks: the lowest over either road hangs 25 m
+  // clear of it; the long ones on the shoulders hang beside the decks, outside both.)
+  _greatArch() {
+    const M = this.track.marks || {},
+      slot = (this.track.routes || []).find((r) => r.name === 'The Slot');
+    if (!M.slotA || !slot) return;
+    const f = this.frame(M.slotA + 370 / this.track.ds);
+    let best = 1e12,
+      qx = f.p.x,
+      qz = f.p.z;
+    for (let i = 0; i < slot.count; i++) {
+      const dx = slot.pos[i * 3] - f.p.x,
+        dz = slot.pos[i * 3 + 2] - f.p.z,
+        d = dx * dx + dz * dz;
+      if (d < best) {
+        best = d;
+        qx = slot.pos[i * 3];
+        qz = slot.pos[i * 3 + 2];
+      }
+    }
+    if (best > 40 * 40) return; // (the Slot is not beside the road here: then the arch would not span both)
+    const k = 4.4,
+      cx = (f.p.x + qx) / 2,
+      cz = (f.p.z + qz) / 2,
+      X = new Vector3(f.r.x, 0, f.r.z).normalize(),
+      Z = new Vector3(f.t.x, 0, f.t.z).normalize(),
+      ground = (d) => Math.max(0, this.groundAt(cx + X.x * d, cz + X.z * d, -9));
+    // (it stands on the lower of its two feet; on a bank under the other the foot's drift is buried a little deeper)
+    const g = Math.min(ground(-26.5 * k), ground(26.5 * k));
+    this.sc.group('dress');
+    this._iceArch(cx, g + 2.2 * k, cz, X, new Vector3(0, 1, 0), Z, k, 'arch', true);
+    this.r16arch = [Math.round(cx), Math.round(g + 2.2 * k), Math.round(cz)];
   }
 
   // THE EMPTY STRETCHES SEEN FROM THE SEAT (round 14; reviews: s 1140-1380, 4920-4980, 5880-6120 "nothing near the road for
@@ -4978,8 +5056,9 @@ export class FrostbiteScenery extends SceneryBase {
    * glows with the sky behind it. Its surface is fluted the way melt carves it, it is heavier at the feet than the crown, and
    * icicles hang from it. All the arches are one draw.
    */
-  _iceArch(x, y, z, X, Y, Z, k, set = 'arch') {
-    this.sc.addBasis('icearch', x, y, z, X, Y, Z, k, k, k);
+  _iceArch(x, y, z, X, Y, Z, k, set = 'arch', great = false) {
+    // (the great arch's own drifts and fallen blocks are part of its ice (below): the road's drift prop is not put under it)
+    if (!great) this.sc.addBasis('icearch', x, y, z, X, Y, Z, k, k, k);
     // (where the road is up on its trestles the feet of the arch are too, forty metres over the lake in one place: a column
     //  of ice under each, from the ice, or the ground, up into the snow the foot stands in)
     for (const sd of [-1, 1]) {
@@ -5001,6 +5080,47 @@ export class FrostbiteScenery extends SceneryBase {
         idx = [],
         a0 = -0.16,
         a1 = Math.PI + 0.16;
+      // THE GREAT ARCH'S OWN SHAPE (round 17, the review FR3: "one even, round, glossy tube"; its west foot on "a flat angular
+      // wedge of a drift"). The same vertices and triangles as the road's arch, with a second position and normal for each
+      // (`aPos2`, `aNor2`): the instance flagged great (`iGreat`) draws those, every other draws the first, so the one draw
+      // and its triangles stay as they were. Weathered glacier ice: the section swells and pinches along the span (heavy
+      // feet, a crown half their thickness, a waist on one shoulder), is cut by big flat fracture planes that change at a few
+      // stations along it (a shear step where they change), leans a little out of its plane; in the shader it is layered
+      // (bands of clear and bubbly ice with thin dirt lines), streaked down the legs by melt, and its facets show. The drifts
+      // banked round both feet and the blocks fallen at them are extra parts only the great instance draws (`aKind` 1, 2).
+      const gr = makeRng(57),
+        STN = [a0 - 0.01, 0.42, 0.86, 1.3, 1.72, 2.18, 2.62, a1 + 0.01],
+        planes = STN.slice(1).map(() => [0, 1, 2].map(() => [gr() * 6.2832, gr.range(0.7, 0.9)])),
+        blockOf = (a) => {
+          let b = 0;
+          while (b < STN.length - 2 && a > STN[b + 1]) b++;
+          return b;
+        },
+        greatAt = (a, f) => {
+          const ac = Math.max(0, Math.min(Math.PI, a)),
+            foot = Math.abs(Math.cos(ac)) ** 2.2,
+            sw =
+              1 +
+              0.11 * Math.sin(a * 3.1 + 0.7) +
+              0.07 * Math.sin(a * 7.9 + 2.1) +
+              0.05 * Math.sin(a * 13.3 + 4.0) -
+              0.22 * Math.exp(-(((a - 2.25) / 0.22) ** 2)),
+            r0 = 4.2 * (1 + 0.7 * foot - 0.42 * Math.sin(ac) ** 4) * sw,
+            c = Math.cos(f),
+            sn = Math.sin(f);
+          let rr = r0 * (1 + 0.04 * Math.cos(f * 3 + a * 2.3));
+          for (const [phi, d] of planes[blockOf(a)]) {
+            const dt = c * Math.cos(phi) + sn * Math.sin(phi);
+            if (dt > 0.05) rr = Math.min(rr, (d * r0) / dt);
+          }
+          const Rc = R + 0.7 * Math.sin(a * 4.1 + 0.3) * Math.sin(ac),
+            zc = 1.1 * Math.sin(a * 2.3 + 1.0) * Math.sin(ac),
+            rad = Rc + rr * c * (c < 0 ? 1.12 : 1);
+          return [Math.cos(a) * rad, Math.sin(a) * rad, zc + rr * sn * 1.15];
+        },
+        pos2 = [],
+        nor2 = [],
+        kind = [];
       for (let i = 0; i <= NA; i++) {
         const a = a0 + ((a1 - a0) * i) / NA,
           ac = Math.max(0, Math.min(Math.PI, a)),
@@ -5013,6 +5133,7 @@ export class FrostbiteScenery extends SceneryBase {
             rr = r0 * (1 + 0.07 * Math.cos(f * 5 + a * 1.6) + 0.04 * Math.cos(f * 9 - a * 3.1)),
             rad = R + rr * c * (c < 0 ? 1.12 : 1);
           pos.push(Math.cos(a) * rad, Math.sin(a) * rad, rr * sn * 1.15);
+          pos2.push(...greatAt(a, f));
           uv.push((a * R) / 13, (j / NS) * 2);
         }
       }
@@ -5024,13 +5145,15 @@ export class FrostbiteScenery extends SceneryBase {
             D = C + 1;
           idx.push(A, C, B, B, C, D);
         }
-      const tube = new BufferGeometry();
-      tube.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-      tube.setIndex(idx);
-      tube.computeVertexNormals();
-      // (the ring's seam: the two copies of each vertex along it share one normal, or a line shows down the ice)
-      {
-        const n = tube.attributes.normal;
+      // (the normals of a tube: three's own, with the ring's seam closed: the two copies of each vertex along it share one
+      //  normal, or a line shows down the ice)
+      const tubeNormals = (P) => {
+        const tube = new BufferGeometry();
+        tube.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+        tube.setIndex(idx);
+        tube.computeVertexNormals();
+        const n = tube.attributes.normal,
+          out = [];
         for (let i = 0; i <= NA; i++) {
           const A = i * (NS + 1),
             B = A + NS,
@@ -5038,75 +5161,253 @@ export class FrostbiteScenery extends SceneryBase {
           n.setXYZ(A, v.x, v.y, v.z);
           n.setXYZ(B, v.x, v.y, v.z);
         }
-      }
-      for (let q = 0; q < tube.attributes.normal.count; q++)
-        nor.push(tube.attributes.normal.getX(q), tube.attributes.normal.getY(q), tube.attributes.normal.getZ(q));
+        for (let q = 0; q < n.count; q++) out.push(n.getX(q), n.getY(q), n.getZ(q));
+        tube.dispose();
+        return out;
+      };
+      nor.push(...tubeNormals(pos));
+      nor2.push(...tubeNormals(pos2));
+      for (let q = 0; q < pos.length / 3; q++) kind.push(0);
       // icicles under the crown and down the shoulders, no two the same length
       const r = makeRng(41);
-      // (root in the ice, wide end up, point down)
+      // (root in the ice, wide end up, point down; on the great arch the same icicle rooted in its own underside, and none
+      //  of its tips lower than 16 of its units over its middle (70 m) above the two decks, 9.5 units up between x -8 and 14:
+      //  25 m clear of both)
       for (let q = 0; q < 19; q++) {
         const a = 0.45 + ((q + r.range(-0.35, 0.35)) / 19) * 2.24,
           len = r.range(2.4, 9) * (0.55 + 0.45 * Math.sin(a)),
           w = len * r.range(0.085, 0.13) + 0.12,
+          zo = r.range(-2.2, 2.2),
           cg = new ConeGeometry(w, len, 7, 2);
         cg.rotateX(Math.PI);
-        cg.translate(Math.cos(a) * 22.4, Math.sin(a) * 22.4 - len / 2 + 0.9, r.range(-2.2, 2.2));
+        const p2 = greatAt(a, Math.PI + zo * 0.12);
+        let len2 = len * 1.15;
+        if (p2[0] > -8 && p2[0] < 14) len2 = Math.min(len2, p2[1] + 0.9 - 16);
+        len2 = Math.max(0.6, len2);
         const base = pos.length / 3,
           cp = cg.attributes.position,
           cn = cg.attributes.normal,
           cu = cg.attributes.uv;
         for (let v = 0; v < cp.count; v++) {
-          pos.push(cp.getX(v), cp.getY(v), cp.getZ(v));
+          const X0 = cp.getX(v),
+            Y0 = cp.getY(v),
+            Z0 = cp.getZ(v);
+          pos.push(X0 + Math.cos(a) * 22.4, Y0 + Math.sin(a) * 22.4 - len / 2 + 0.9, Z0 + zo);
+          // (Y0 runs from +len/2 at the root to -len/2 at the tip: scaled to the great one's length, its root 0.9 up in the ice)
+          pos2.push(X0 * 1.3, p2[1] + 0.9 - len2 / 2 + (Y0 * len2) / len, Z0 * 1.3 + p2[2]);
+          pos2[pos2.length - 3] += p2[0];
           nor.push(cn.getX(v), cn.getY(v), cn.getZ(v));
+          nor2.push(cn.getX(v), cn.getY(v), cn.getZ(v));
           uv.push(q * 0.37 + cu.getX(v) * 0.3, cu.getY(v) * 0.6);
+          kind.push(0);
         }
         for (let v = 0; v < cg.index.count; v++) idx.push(base + cg.index.getX(v));
         cg.dispose();
       }
-      tube.dispose();
+      // the great arch's extra parts (`aKind` 1 ice, 2 snow): drawn by it alone (every other instance folds them to a point)
+      const extra = (g, kd, uvs = 1) => {
+        const base = pos.length / 3,
+          p = g.attributes.position,
+          n = g.attributes.normal;
+        for (let v = 0; v < p.count; v++) {
+          pos.push(p.getX(v), p.getY(v), p.getZ(v));
+          pos2.push(p.getX(v), p.getY(v), p.getZ(v));
+          nor.push(n.getX(v), n.getY(v), n.getZ(v));
+          nor2.push(n.getX(v), n.getY(v), n.getZ(v));
+          uv.push(p.getX(v) * 0.08 * uvs, p.getZ(v) * 0.08 * uvs + p.getY(v) * 0.05);
+          kind.push(kd);
+        }
+        if (g.index) for (let v = 0; v < g.index.count; v++) idx.push(base + g.index.getX(v));
+        else for (let v = 0; v < p.count; v++) idx.push(base + v);
+        g.dispose();
+      };
+      const GY = -2.2; // (the ice the feet stand on, in the arch's own units)
+      for (const sd of [-1, 1]) {
+        const fx = sd * 26.6;
+        // THE DRIFT round the foot: a sheet of snow banked high against the leg and tapering out over the ice, long on the
+        // windward side (+z) with low wind ridges along it, short and steep on the lee, scoured into a moat on the leg's
+        // inside; its edge a hand under the ice all round (14 x 12 cells, 336 triangles: each copy of the arches' draw carries
+        // the great one's extras, folded away, so they are kept few).
+        {
+          const NX = 14,
+            NZ = 12,
+            x0 = -12,
+            x1 = 14,
+            z0 = -11,
+            z1 = 17,
+            P = [],
+            I = [];
+          for (let j = 0; j <= NZ; j++)
+            for (let i = 0; i <= NX; i++) {
+              const lx = x0 + ((x1 - x0) * i) / NX,
+                lz = z0 + ((z1 - z0) * j) / NZ,
+                // (lx out from the arch's middle, lz along the road: the leg's foot an oval 7.4 by 8.6)
+                e = Math.hypot(lx / 7.4, lz / 8.6),
+                out = Math.max(0, e - 1) * 7.6,
+                L = lz > 0 ? 4.5 + 0.35 * lz : 2.4 + 0.15 * Math.abs(lx),
+                n = fbm3(lx * 0.17 + sd * 7, 3.3, lz * 0.17, 3) - 0.5;
+              // (a rounded bank, not a cone: high against the leg, rolling off, its outline wandering where it meets the ice)
+              let h = (2.1 * (1 + 0.6 * n)) / (1 + (out / L) ** 1.7) - 0.3 + 0.5 * n;
+              h += 0.18 * (1 - Math.abs(Math.sin(lx * 1.1 + lz * 0.12 + n * 2))) ** 4 * Math.min(1, Math.max(0, lz / 4)) * Math.exp(-out / 9);
+              if (lx * sd < 0) h *= 1 - 0.55 * Math.exp(-out / 1.6); // (the moat on the inside, scoured by the wind under the arch)
+              // (and down to the ice well inside the sheet's own edge, so no outline of the grid shows: a hand under it at the edge)
+              const edge = Math.min(i, NX - i, j, NZ - j);
+              h *= smoothstep((edge - 0.5) / 3);
+              if (edge === 0) h = -1.2;
+              else if (edge === 1) h = Math.min(h, -0.3);
+              // (half a unit down: the sea ice lies up to two metres under the arch's own footing, and a skirt of the sheet stood
+              //  on it with straight edges)
+              P.push(fx + lx * sd, GY + h - 0.55, lz);
+            }
+          for (let j = 0; j < NZ; j++)
+            for (let i = 0; i < NX; i++) {
+              const A = j * (NX + 1) + i,
+                B = A + 1,
+                C = A + NX + 1,
+                D = C + 1;
+              if (sd > 0) I.push(A, C, B, B, C, D);
+              else I.push(A, B, C, B, D, C);
+            }
+          const g = new BufferGeometry();
+          g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+          g.setIndex(I);
+          g.computeVertexNormals();
+          extra(g, 2, 2.5);
+        }
+        // BLOCKS FALLEN from the arch: four broken lumps of its ice, flat-faced, lying half sunk in the drift and the ice
+        for (let b = 0; b < 4; b++) {
+          const g0 = new IcosahedronGeometry(1, 0),
+            p = g0.attributes.position,
+            sz = gr.range(0.7, 1.9) * (b < 2 ? 1.3 : 1),
+            ang = gr.range(-1.2, 1.2) + (b % 2 ? Math.PI : 0) + (b > 3 ? Math.PI / 2 : 0),
+            dd = gr.range(9.5, 15),
+            bx = fx + Math.cos(ang) * dd * 0.9,
+            bz = Math.sin(ang) * dd,
+            sx = gr.range(0.8, 1.5),
+            sy = gr.range(0.45, 0.9),
+            sz2 = gr.range(0.7, 1.3),
+            rot = gr() * 6.28;
+          for (let v = 0; v < p.count; v++) {
+            const j = 0.75 + 0.5 * fbm3(p.getX(v) * 2 + b, p.getY(v) * 2, p.getZ(v) * 2 + sd, 2);
+            let X0 = p.getX(v) * sx * j,
+              Z0 = p.getZ(v) * sz2 * j;
+            const Y0 = p.getY(v) * sy * j;
+            [X0, Z0] = [X0 * Math.cos(rot) - Z0 * Math.sin(rot), X0 * Math.sin(rot) + Z0 * Math.cos(rot)];
+            p.setXYZ(v, bx + X0 * sz, GY - 0.1 + Y0 * sz, bz + Z0 * sz);
+          }
+          const g = g0.toNonIndexed();
+          g0.dispose();
+          g.computeVertexNormals();
+          extra(g, 1);
+        }
+      }
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
       g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
       g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+      g.setAttribute('aPos2', new BufferAttribute(new Float32Array(pos2), 3));
+      g.setAttribute('aNor2', new BufferAttribute(new Float32Array(nor2), 3));
+      g.setAttribute('aKind', new BufferAttribute(new Float32Array(kind), 1));
       g.setIndex(idx);
+      // (its bounds hold both shapes: the great one leans and its drifts lie further out)
+      g.computeBoundingSphere();
+      {
+        const s2 = new Sphere().setFromPoints(Array.from({ length: pos2.length / 3 }, (_, q) => new Vector3(pos2[q * 3], pos2[q * 3 + 1], pos2[q * 3 + 2])));
+        g.boundingSphere.union(s2);
+      }
+      // (in the vertex shader, both materials: the instance's own shape, the great one's extras folded away elsewhere)
+      const VSEL = `#include <begin_vertex>
+          vIceUv = uv; vGreat = iGreat; vSnow = step(1.5, aKind); vArch = aPos2;
+          if (iGreat > 0.5) transformed = aPos2; else if (aKind > 0.5) transformed = vec3(0.0);`,
+        VHEAD =
+          '#include <common>\nvarying vec2 vIceUv; varying float vGreat; varying float vSnow; varying vec3 vArch;\nattribute vec3 aPos2; attribute vec3 aNor2; attribute float aKind; attribute float iGreat;';
       const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0, envMapIntensity: 1.7, transparent: true, side: DoubleSide });
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.uFrost = { value: frostTexture() };
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec2 vIceUv;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIceUv = uv;');
+          .replace('#include <common>', VHEAD)
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (iGreat > 0.5) objectNormal = aNor2;')
+          .replace('#include <begin_vertex>', VSEL);
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec2 vIceUv; uniform sampler2D uFrost;')
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec2 vIceUv; uniform sampler2D uFrost; varying float vGreat; varying float vSnow; varying vec3 vArch;',
+          )
           .replace(
             '#include <map_fragment>',
             `#include <map_fragment>
           { vec4 f1 = texture2D(uFrost, vIceUv * 0.5), f2 = texture2D(uFrost, vIceUv * 1.9 + 0.37);
             float frost = clamp(f1.r * 0.85 + f2.r * 0.35 + f2.g * 0.25, 0.0, 1.0);
+            vec3 dirt = vec3(0.0); float dk = 0.0;
+            if (vGreat > 0.5) {
+              // (layers of the glacier: bands of clear and of bubbly ice, wavy, a thin dirt line at each; melt runnels down the legs)
+              float ly = vArch.y * 0.62 + 0.35 * sin(vArch.z * 0.45 + vArch.x * 0.13) + f1.g * 0.5;
+              float band = fract(ly), lay = floor(ly);
+              float bub = 0.5 + 0.5 * sin(lay * 2.7 + 1.3);
+              frost = clamp(frost * mix(0.55, 1.15, bub) + (bub - 0.5) * 0.25, 0.0, 1.0);
+              dk = (1.0 - smoothstep(0.0, 0.035 + 0.03 * f2.r, abs(band - 0.5))) * (0.35 + 0.4 * fract(lay * 0.37));
+              float legs = 1.0 - smoothstep(9.0, 22.0, vArch.y);
+              float run = pow(abs(sin(vIceUv.y * 22.0 + f1.b * 2.5 + vIceUv.x * 0.15)), 18.0) * legs;
+              frost *= 1.0 - 0.65 * run;
+              dirt = vec3(0.34, 0.37, 0.40);
+            }
             diffuseColor.rgb = mix(vec3(0.06, 0.33, 0.56), vec3(0.80, 0.94, 1.0), frost);
+            diffuseColor.rgb = mix(diffuseColor.rgb, dirt, dk);
             diffuseColor.a = gl_FrontFacing ? mix(0.5, 0.96, frost) : mix(0.3, 0.8, frost);
-            totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.06 : 0.42); }`,
+            diffuseColor.a = max(diffuseColor.a, dk * 0.9);
+            totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.06 : 0.42) * (1.0 - dk);
+            if (vSnow > 0.5) {
+              diffuseColor.rgb = vec3(0.90, 0.94, 1.0) * (0.86 + 0.14 * f2.r);
+              diffuseColor.a = 1.0;
+              totalEmissiveRadiance = vec3(0.0);
+            } }`,
           )
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vGreat > 0.5) roughnessFactor = mix(0.32, 0.9, vSnow);')
           .replace(
             '#include <normal_fragment_maps>',
             `#include <normal_fragment_maps>
-          { float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); diffuseColor.a = clamp(diffuseColor.a + fr * 0.45, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.97, 1.0), fr * 0.5); }`,
+          if (vGreat > 0.5 && vSnow < 0.5) { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, fn, 0.55)); }
+          if (vSnow < 0.5) { float fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); diffuseColor.a = clamp(diffuseColor.a + fr * 0.45, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.97, 1.0), fr * 0.5); }`,
           );
       };
-      this._archGM = [g, mat];
+      mat.customProgramCacheKey = () => 'icearch2';
+      // (into the shadow maps the same way: each instance its own shape)
+      const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+      depth.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', VHEAD).replace('#include <begin_vertex>', VSEL);
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#include <common>',
+          '#include <common>\nvarying vec2 vIceUv; varying float vGreat; varying float vSnow; varying vec3 vArch;',
+        );
+      };
+      depth.customProgramCacheKey = () => 'icearch2depth';
+      this._archGM = [g, mat, depth];
       this._arches = {};
     }
     // (one instanced mesh for each SET of arches: the road's, as they always were, and the chute's seven, without shadows. Put in
     //  with the rest they doubled what the start line drew of arches, shadows and all: fifty thousand triangles.)
     let m = this._arches[set];
     if (!m) {
-      m = this._arches[set] = new InstancedMesh(this._archGM[0], this._archGM[1], 16);
+      // (each set its own geometry over the same buffers: only which instance is the great one is its own)
+      const g0 = this._archGM[0],
+        g = new BufferGeometry();
+      for (const n in g0.attributes) g.setAttribute(n, g0.attributes[n]);
+      g.setIndex(g0.index);
+      g.boundingSphere = g0.boundingSphere.clone();
+      g.setAttribute('iGreat', new InstancedBufferAttribute(new Float32Array(16), 1));
+      m = this._arches[set] = new InstancedMesh(g, this._archGM[1], 16);
       m.count = 0;
       m.castShadow = set !== 'chute';
+      m.customDepthMaterial = this._archGM[2];
       m.renderOrder = 3;
       m.matrixAutoUpdate = false;
       this.group.add(m);
     }
     if (m.count >= 16) return;
+    if (great) {
+      m.geometry.attributes.iGreat.setX(m.count, 1);
+      m.geometry.attributes.iGreat.needsUpdate = true;
+    }
     m.setMatrixAt(
       m.count++,
       new Matrix4().makeBasis(X.clone().multiplyScalar(k), Y.clone().multiplyScalar(k), Z.clone().multiplyScalar(k)).setPosition(x, y, z),

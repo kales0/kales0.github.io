@@ -593,6 +593,64 @@ export function applySurface(sh, land = null) {
 }
 
 /**
+ * DECALS ON A LIT MATERIAL THAT HAS NO GRAIN (round 16: render/Ice.js; Frostbite's ice palace had to model its windows as
+ * geometry for want of it). The decal parts of `applySurface` alone: the attribute and the pull toward the eye, the sheet, the
+ * cut-out, the cell's tone, roughness, metal and relief. Call it from the material's hook AFTER the material's own changes to
+ * `color_fragment`, so the decal is sampled first and those changes can be left out under it (`gDecal > 0.5`: a decal). A
+ * material that has been through here must say so in its program key.
+ */
+export function applyDecals(sh) {
+  sh.uniforms.uDecal = DECAL_U.uDecal;
+  sh.uniforms.uDecalMS = DECAL_U.uDecalMS;
+  sh.uniforms.uDecalPull = DECAL_U.uDecalPull;
+  sh.uniforms.uDecalOff = DECAL_U.uDecalOff;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>\n${DECAL_VS_HEAD}`)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n      vDecal = aDecal;')
+    .replace('#include <project_vertex>', '#include <project_vertex>' + DECAL_PULL);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>${DECAL_FS_HEAD}\n      vec2 gDecD;`)
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      {${DECAL_SAMPLE}
+        gDecD = vec2(0.0);
+        if (gDecal > 0.5) {
+          ${
+            RELIEF
+              ? `float dh = gDec.b, dhx = textureGrad(uDecal, vec3(dUV + dUx, vDecal.z), dUx, dUy).b, dhy = textureGrad(uDecal, vec3(dUV + dUy, vDecal.z), dUx, dUy).b;
+          gDecD = clamp(vec2(dhx - dh, dhy - dh) * D_DEPTH[int(vDecal.z + 0.5)] / max(vec2(length(dUx), length(dUy)), vec2(1e-6)), -1.6, 1.6) * (1.0 - smoothstep(90.0, 260.0, -vViewPosition.z));`
+              : ''
+          }
+          diffuseColor.rgb *= gDec.r * 2.0;
+        }
+      }`,
+    )
+    .replace(
+      '#include <roughnessmap_fragment>',
+      `#include <roughnessmap_fragment>
+      if (gDecal > 0.5) roughnessFactor = max(clamp(gDec.g, 0.08, 1.0), 0.72 * smoothstep(120.0, 700.0, length(vViewPosition)));`,
+    )
+    .replace(
+      '#include <metalnessmap_fragment>',
+      `#include <metalnessmap_fragment>
+      if (gDecal > 0.5) metalnessFactor = clamp(metalnessFactor + D_METAL[int(vDecal.z + 0.5)] * smoothstep(0.62, 0.3, gDec.g), 0.0, 1.0);`,
+    )
+    .replace(
+      '#include <normal_fragment_maps>',
+      !RELIEF
+        ? '#include <normal_fragment_maps>'
+        : `#include <normal_fragment_maps>
+      if (gDecal > 0.5) {
+        vec3 sx = normalize(dFdx(-vViewPosition)), sy = normalize(dFdy(-vViewPosition));
+        vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+        float det = dot(sx, r1) * faceDirection;
+        normal = normalize(abs(det) * normal - sign(det) * (gDecD.x * r1 + gDecD.y * r2));
+      }`,
+    );
+}
+
+/**
  * LIT WINDOWS ARE NOT ALL ALIKE. In the unlit material that draws everything that gives light: a pane the prop's builder
  * marked as a window (world/Geo.js, `windowOf`) is given, by its own number and by where its building stands, a light of
  * its own: most are lit, some bright and some low, one in seven is dark, and a few are the cold light of a screen.

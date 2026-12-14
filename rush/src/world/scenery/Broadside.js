@@ -2004,6 +2004,7 @@ export class BroadsideScenery extends SceneryBase {
     //  read as cut card. It has its normals worked out at every corner (Terrain.js `normalsSteps`): it is shaded smooth now,
     //  the relief carried by the light across each face and by the grain of the rock, at no cost in triangles.)
     this.terrainMat.flatShading = false;
+    if (this.terrainMat.defines) delete this.terrainMat.defines.LAND_FACET_MIX; // (this land is smooth all over, by r12's choice: SceneryBase `landShade`)
     this.terrainMat.needsUpdate = true;
 
     const t = this.track,

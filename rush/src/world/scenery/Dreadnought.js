@@ -145,7 +145,47 @@ export class DreadnoughtScenery extends BroadsideScenery {
     }
   }
   steps() {
-    return [...super.steps(), this._auger, this._spoilLine, this._ejecta, this._regolith, this._face];
+    return [...super.steps(), this._auger, this._spoilLine, this._ejecta, this._regolith, this._face, this._clearShips];
+  }
+  // NO ROCK IN A SHIP (round 17, the review DN3: at s 4600 a rock of the belt sat in the lower right engine bell of the frigate
+  // dead ahead, hiding its throat and its plume's root). The belt's rocks are strewn before the fleet is placed; here each rock
+  // that stands in a frigate (her hull and drive section, 40 of her units round her axis from her stern's bells to her mast)
+  // or in her plumes (25 round each, 120 aft of the bells) is moved straight out from her axis until it is clear. Moved, not
+  // taken out: the same rocks, the same draws.
+  *_clearShips() {
+    if (spent()) yield;
+    const B = [...this.sc.batches.values()],
+      ships = [];
+    for (const b of B)
+      if (b.prop === 'frigate')
+        for (let i = 0; i < b.mats.length; i += 16) {
+          const M = b.mats,
+            k = Math.hypot(M[i + 8], M[i + 9], M[i + 10]);
+          ships.push({ p: [M[i + 12], M[i + 13], M[i + 14]], z: [M[i + 8] / k, M[i + 9] / k, M[i + 10] / k], k });
+        }
+    let moved = 0;
+    for (const b of B) {
+      if (b.prop !== 'spacerock') continue;
+      if (spent()) yield;
+      const M = b.mats;
+      for (let i = 0; i < M.length; i += 16) {
+        const r = 9 * Math.hypot(M[i], M[i + 1], M[i + 2]);
+        for (const sh of ships) {
+          const d = [M[i + 12] - sh.p[0], M[i + 13] - sh.p[1], M[i + 14] - sh.p[2]],
+            t = (d[0] * sh.z[0] + d[1] * sh.z[1] + d[2] * sh.z[2]) / sh.k,
+            o = [d[0] - sh.z[0] * t * sh.k, d[1] - sh.z[1] * t * sh.k, d[2] - sh.z[2] * t * sh.k],
+            ol = Math.hypot(...o) || 1,
+            R = (t > -232 && t < 235 ? 40 : t > -340 && t <= -232 ? 34 : 0) * sh.k + r;
+          if (!R || ol >= R) continue;
+          const f = (R + 5) / ol;
+          M[i + 12] = sh.p[0] + sh.z[0] * t * sh.k + o[0] * f;
+          M[i + 13] = sh.p[1] + sh.z[1] * t * sh.k + o[1] * f;
+          M[i + 14] = sh.p[2] + sh.z[2] * t * sh.k + o[2] * f;
+          moved++;
+        }
+      }
+    }
+    this.r17clear = moved;
   }
   *_carrier() {
     yield* super._carrier();

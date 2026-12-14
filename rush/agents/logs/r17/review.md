@@ -1,0 +1,12 @@
+TAB: 535457248
+- read brief, gpu-fix, HANDOFF 4bi/4bj, r16-review. Only Solstice has a choosable tod (Starfall 'orbit', Dreadnought 'armada' are themed, fixed). Next: Cinder.
+- Cinder done (seat 3 sheets, crater/rib sheet, brazier/gate/idol cams, props far/front/behind/below): CI1-CI10 + W-list written. Found soft fire not occluded by rims (shader has no scene depth). Next: Cinder q=low quick, then Solstice.
+- Solstice done: seat 5 sheets night, noon cams pier/trees/lanterns, far sheet. SO1-SO8 written (W-list for Solstice still to add after noon seat lap). Camera cuts tested on Cinder via a counter on post.cut: 0 false in 40 s driving, 1 on respawn, 1 on view switch.
+- Solstice noon lap + W-list. Next Frostbite.
+- Frostbite done FR1-FR8 + W. Next Wake.
+- Wake done WA1-7 + W. Next Dreadnought (+ rivals in motion 2nd circuit).
+- Dreadnought done DN1-6 + W (rivals in motion seen here and at Wake/Solstice). Next Starfall (seat every 800m, low).
+- Starfall done SF1-5 + W. Next Rapids, Deeps (High seat + Low seat/drone + abFeature).
+- Rapids done RA1-4 + W. Next Deeps (last), then report.
+- Deeps done DE1-6 + W. All 8 sections written. Next: summary at top of file, rest+close tab, report.
+- Summary + ALL1/ALL2 written; tab rested and closed (535457248). Done; report sent.

@@ -35,8 +35,12 @@ const BED = 6.5,
 const hj2 = (v) => Math.abs((Math.sin(v * 12.9898 + 4.1) * 43758.5453) % 1);
 const lin = (c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255].map((v) => v ** 2.2);
 const ROCK = [lin(0x8c978c), lin(0x6f7d74), lin(0x9eaa9f), lin(0x7b887d)],
+  // (r17 W5, the review: "stacked horizontal slabs, regular, one grey". A second rock: a warm buff limestone, whole blocks of it
+  //  among the grey-green, and a rust where iron has run out of it)
+  ROCK2 = [lin(0xa49a80), lin(0x8c8268), lin(0xb2a68a), lin(0x968a70)],
   MOSS = lin(0x4f7a34),
-  DAMP = lin(0x3e4a44);
+  DAMP = lin(0x3e4a44),
+  STAIN = lin(0x262e28);
 
 /**
  * Lay the skin over the walls each side of the road from lap position u0 to u1 (samples).
@@ -165,7 +169,13 @@ export function* cliffSkin(S, u0, u1, o = {}) {
           prevAlong = k ? along - q.f.p.distanceTo(run[k - 1].f.p) : along,
           joint = k > 0 && Math.floor((prevAlong + 18 * fbm3(prevAlong * 0.01, seed, 0.5, 2)) / 11) !== blk ? 1 : 0,
           // water stains: dark streaks down the face from the lips, here and there along it, greener lower in each bed
-          stain = Math.max(0, fbm3(along * 0.09, seed * 2.3, 7.1, 2) - 0.56) * 4.5;
+          stain = Math.max(0, fbm3(along * 0.09, seed * 2.3, 7.1, 2) - 0.56) * 4.5,
+          // (r17 W5: THE COURSES BROKEN. Each block is dropped or lifted by itself (a fault at every joint, up to 1.6 m either way), so
+          //  a lip does not run on level from one block to the next; a block in three is the warm buff stone; and narrow dark
+          //  streaks run down from under each lip where water seeps (`streak`, a few metres wide, many more than the old stains))
+          shift = (hj2(blk * 2.31 + seed) - 0.5) * 3.2 * (q.wall ? 1 : 0),
+          buff = hj2(blk * 5.77 + seed * 1.3) < 0.34,
+          streak = Math.max(0, fbm3(along * 0.33, seed * 3.1, 2.7, 2) - 0.5) * 3.2;
         for (const r of rows) {
           if (r.cap) {
             let sg = q.wall ? q.segs[q.segs.length - 1] : null;
@@ -206,7 +216,7 @@ export function* cliffSkin(S, u0, u1, o = {}) {
             continue;
           }
           // this row's height here: its bed's own foot and top, each wandering up and down a little along the wall, and dipping
-          const wob = (b) => bedY(b) + 1.6 * (fbm3(along * 0.021, b * 0.71, seed, 2) - 0.5) - DIP * along;
+          const wob = (b) => bedY(b) + 1.6 * (fbm3(along * 0.021, b * 0.71, seed, 2) - 0.5) - DIP * along + shift;
           r.y = wob(r.b) + r.t * (wob(r.b + 1) - wob(r.b));
           // the face at this height: where the land comes up to it, going out from the road (on the riser this height is on)
           const P = q.prof,
@@ -236,13 +246,13 @@ export function* cliffSkin(S, u0, u1, o = {}) {
             //  BEHIND the land, and only the lips showed: RAP-1 was still a flat face with thin lines on it)
             // (and a lip that has broken away along some blocks: the bed's wall runs on up into the ledge with no overhang)
             lipGone = r.t === 0.8 && Math.abs(Math.sin((blk * 5.1 + r.b * 2.7) * 12.9898) * 43758.5453) % 1 < 0.3 ? 1.2 : 0,
-            stand = k2 > 0 ? (OFF + r.out - lipGone + 1.8 * (Math.abs(jb) - 0.5) + swell - joint * 1.1) * k2 - (1 - k2) * 1.2 : -1.4;
+            stand = k2 > 0 ? (OFF + r.out - lipGone + 1.8 * (Math.abs(jb) - 0.5) + swell - joint * 2.4) * k2 - (1 - k2) * 1.2 : -1.4;
           const dd = Math.max(0, d - stand),
             yy = inWall ? r.y : y - 0.6;
           pos.push(q.f.p.x + q.a.x * (q.d0 + dd), yy, q.f.p.z + q.a.z * (q.d0 + dd));
           // its colour: each bed its own shade of the country's grey-green rock, damp in the undercut, moss on the ledge
           const n = fbm3(along * 0.05, r.y * 0.11, seed, 2),
-            base = ROCK[((((r.b % 4) + 4) % 4) + (n > 0.62 ? 1 : 0)) % 4],
+            base = (buff ? ROCK2 : ROCK)[((((r.b % 4) + 4) % 4) + (n > 0.62 ? 1 : 0)) % 4],
             m = r.t === 0.9 ? 0.75 : r.t === 0.8 ? 0.25 * n : 0,
             dmp = r.t === 0 ? 0.55 : 0,
             sh = (0.85 + 0.3 * n) * (0.82 + 0.36 * Math.abs(hb(r.b))), // (each bed lighter or darker as a whole: in shade, where the relief shows little, the beds still read)
@@ -250,14 +260,17 @@ export function* cliffSkin(S, u0, u1, o = {}) {
             //  within twenty-five metres over the road, most on the undercuts and walls that face down to it; and the stains)
             bounce = Math.max(0, Math.min(1, 1 - (yy - q.f.p.y) / 25)) * (r.t === 0 || r.t === 0.62 ? 1.3 : 1),
             st2 = Math.min(0.42, stain * (r.t === 0.9 ? 0.2 : 1)) * (0.6 + 0.4 * r.t),
+            // (the seep streak: darkest just under the lip of the bed below, fading down the wall; none on the ledges; the joint dark)
+            sk = r.t === 0.9 || r.t === 0.8 ? 0 : Math.min(0.7, streak * (r.t === 0.62 ? 1 : r.t === 0.16 ? 0.7 : 0.45)) + joint * 0.35,
             L = (1.1 + 0.3 * bounce) * (1 - st2);
           col.push(
-            (base[0] * (1 - m - dmp) + MOSS[0] * m + DAMP[0] * dmp) * sh * L * (1 - 0.06 * bounce),
-            (base[1] * (1 - m - dmp) + MOSS[1] * m + DAMP[1] * dmp) * sh * L * (1 + 0.1 * st2),
-            (base[2] * (1 - m - dmp) + MOSS[2] * m + DAMP[2] * dmp) * sh * L * (1 + 0.05 * bounce - 0.2 * st2),
+            (base[0] * (1 - m - dmp) + MOSS[0] * m + DAMP[0] * dmp) * sh * L * (1 - 0.06 * bounce) * (1 - sk) + STAIN[0] * sk,
+            (base[1] * (1 - m - dmp) + MOSS[1] * m + DAMP[1] * dmp) * sh * L * (1 + 0.1 * st2) * (1 - sk) + STAIN[1] * sk,
+            (base[2] * (1 - m - dmp) + MOSS[2] * m + DAMP[2] * dmp) * sh * L * (1 + 0.05 * bounce - 0.2 * st2) * (1 - sk) + STAIN[2] * sk,
           );
           // plants on the ledges: a fern on the shelf here and there, near the road where they can be seen
-          if (o.plants !== false && inWall && r.t === 0.9 && k2 > 0.6 && dd < 60 && S.sc && hj2(along * 0.37 + r.b * 1.3) < 0.045)
+          // (r17: twice as many, and on the lips too, where a bed has broken back: "ledges with plants")
+          if (o.plants !== false && inWall && (r.t === 0.9 || (r.t === 0.8 && lipGone)) && k2 > 0.6 && dd < 60 && S.sc && hj2(along * 0.37 + r.b * 1.3) < 0.1)
             S.sc.add(
               'fern',
               q.f.p.x + q.a.x * (q.d0 + dd - 1.0),
@@ -268,6 +281,19 @@ export function* cliffSkin(S, u0, u1, o = {}) {
             );
         }
       });
+      // (r17 W5: FALLEN BLOCKS. Here and there along the foot of the wall a block that has come down off it lies at the water's edge,
+      //  half sunk: the circuit's mossed boulders (`mossrock`, an existing batch), big, turned any way)
+      if (o.fallen !== false && S.sc && !L)
+        run.forEach((q, k) => {
+          if (!q.wall || hj2(k * 3.7 + seed * 11.1) > 0.07) return;
+          const sg = q.segs[0],
+            dd = Math.max(2.5, sg.i0 - 1.5 - 2 * hj2(k * 1.9));
+          const x = q.f.p.x + q.a.x * (q.d0 + dd),
+            z = q.f.p.z + q.a.z * (q.d0 + dd),
+            y = ground(x, z);
+          if (y > q.f.p.y + 6) return;
+          S.sc.add('mossrock', x, y - 0.6, z, hj2(k * 7.3) * 6.283, 2.2 + 2.2 * hj2(k * 2.9 + seed));
+        });
       // faces: rows go up, stations go along; wound so that the side towards the road is the front. The run's normals are worked
       // out over the whole run first, so the pieces it is cut into below shade as one face across their joins.
       const K = rows.length,

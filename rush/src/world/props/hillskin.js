@@ -28,7 +28,12 @@ const CELL = 3, // (metres a cell)
 const lin = (c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255].map((v) => v ** 2.2);
 const MOSS = lin(0x2c5a26),
   DRY = lin(0x93a252),
-  EARTH = lin(0x6e5a3c);
+  EARTH = lin(0x6e5a3c),
+  // (r17 W1, the review: "big flat-shaded green facets, one green". A second and third green over tens of metres (a blue-green
+  //  sward and a yellow-green one), and the bank's wet soil along the river's edge)
+  SWARD = lin(0x2f6a3a),
+  YELLOW = lin(0x7f9a3e),
+  SOIL = lin(0x4a3e2c);
 
 /**
  * Lay the skin over the land beside the road from lap position u0 to u1 (samples), both sides.
@@ -208,9 +213,11 @@ export function* hillSkin(S, u0, u1, o = {}) {
           ox = (h2 - 0.5) * 1.6,
           oz = (h - 0.5) * 1.6,
           y = pos[k * 3 + 1] + gx * ox + gz * oz;
-        const dense = 0.4 + 0.3 * (1 - DE[k] / (clear + 30));
+        const dense = 0.4 + 0.3 * (1 - DE[k] / (clear + 30)),
+          bank = DE[k] < clear + 6; // (r17: stones along the bank, many more than on the open turf)
         if (h < dense) S.sc.add('tuft', x + ox, y - 0.08, z + oz, h2 * 6.283, 0.9 + 1.0 * h2);
-        else if (h > 0.985 && Math.abs(gx) + Math.abs(gz) < 0.6) S.sc.add('mossrock', x + ox, y - 0.5, z + oz, h * 6.283, 0.12 + 0.12 * h2);
+        else if (h > (bank ? 0.93 : 0.985) && Math.abs(gx) + Math.abs(gz) < 0.6)
+          S.sc.add('mossrock', x + ox, y - 0.5, z + oz, h * 6.283, (0.12 + 0.12 * h2) * (bank ? 1.6 : 1));
       }
     }
   // ── colours: the land's own, and on the slopes away from the edges patches of moss, dry grass and earth ──
@@ -234,12 +241,20 @@ export function* hillSkin(S, u0, u1, o = {}) {
           mo = smoothstep((pa - 0.55) / 0.14) * 0.55 * w, // (dark moss in the hollows)
           dr = smoothstep((pb - 0.58) / 0.12) * 0.45 * w, // (dry, paler grass on the open parts)
           ea = smoothstep((slope - 0.5) / 0.3) * smoothstep((fbm3(x * 0.07, 5.5, z * 0.07, 2) - 0.45) / 0.15) * 0.45 * w, // (bare earth where it is steep)
-          sh = 1 + (fbm3(x * 0.27, 9.1, z * 0.27, 2) - 0.5) * 0.36 * w; // (a mottle a few metres across)
+          sh = 1 + (fbm3(x * 0.27, 9.1, z * 0.27, 2) - 0.5) * 0.5 * w, // (a mottle a few metres across)
+          fq = fbm3(x * 0.011 + seed, 3.3, z * 0.011, 3), // (r17: the sward's own greens, field by field)
+          gs = smoothstep((0.47 - fq) / 0.1) * 0.7 * w,
+          gy = smoothstep((fq - 0.55) / 0.1) * 0.6 * w,
+          // (r17: wet soil and grit along the bank, the first few metres from the water, broken where the turf runs down to it)
+          bk = (1 - smoothstep((DE[k] - clear - 3) / 9)) * smoothstep((fbm3(x * 0.09, 4.4, z * 0.09 + seed, 2) - 0.3) / 0.25) * 0.75 * w;
         for (let a = 0; a < 3; a++) {
           let v = c[a];
+          v += (SWARD[a] - v) * gs;
+          v += (YELLOW[a] - v) * gy;
           v += (MOSS[a] - v) * mo;
           v += (DRY[a] - v) * dr;
           v += (EARTH[a] - v) * ea;
+          v += (SOIL[a] - v) * bk;
           c[a] = v * sh;
         }
       }

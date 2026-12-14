@@ -263,6 +263,20 @@ export class Game {
     gfx.scene.add(this.playerModel.group);
     this.shadowProxy = makeShadowProxy(this.playerModel.design);
     this.playerModel.group.add(this.shadowProxy);
+    // (r17: the proxy only casts the car's shadow; in the picture it drew nothing (no colour, no depth) and was still a draw.
+    //  Its material is shown only while the shadow maps are drawn)
+    const proxyMat = this.shadowProxy.material,
+      sm = gfx.renderer.shadowMap,
+      smRender = sm.render.bind(sm);
+    proxyMat.visible = false;
+    sm.render = (...a) => {
+      proxyMat.visible = true;
+      try {
+        return smRender(...a);
+      } finally {
+        proxyMat.visible = false;
+      }
+    };
     this.rivalModels = [];
     this.rivalPaint = [];
     for (let i = 0; i < 7; i++) {

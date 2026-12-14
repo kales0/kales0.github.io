@@ -207,7 +207,7 @@ wind has one direction.
 Added in the Crossroads play-test rounds (all from the owner, in their words where it matters):
 
 - **Boost identity.** Nothing on the road may look like a boost strip unless it is one. No moving white arrows for guidance, no arrows on side roads. Guidance is small lights set in the road (`_buildStuds`), in the world's centre-line colour.
-- **No road-car paint.** No double centre line; lane dashes are sparse and faint. "This is a race track."
+- **No road-car paint.** No double centre line and NO PAINTED LANE DASHES AT ALL (13 December, section 4bk: "more painted dashed lines are weird for a race track to have"); the centre is lights. "This is a race track."
 - **Open areas** are wide, long, curved, have something going on in them, and show the ideal line with studs. Things that move in them are big, slow and belong to the world (dragons, mammoths, lava crabs, haulers). Nothing goofy, nothing borrowed from Earth sports, no pinball.
 - **Splits and merges** look like one road: no median, no white line, the gap comes to a point, and a straight leads into every split so it can be read from a distance.
 - **Slaloms sweep.** Wide curves for the speed, never cramped. **Corkscrews are rationed**: the first Crossroads circuit may have them, the others not.
@@ -2618,6 +2618,252 @@ NOT DONE / BELOW THE BAR / UNVERIFIED (start here next time):
 - SHARED: the pale first frame after a camera jump; `csm.setupMaterial` overwrites a material's own onBeforeCompile; the ice
   material has no decal support; fighting hairline faces on gantry foot / pier head.
 - THE OWNER HAS NOT SEEN: everything rebuilt in rounds 14 and 15 (lists in 4bh and above).
+
+## 4bj. ROUND 16 (14 December): a review of round 15 and its cures, soft fire everywhere, fewer draws again, engine leftovers. Built on 4bi. Published `1797215209-03a4` (over `1797203824-5c4a`).
+
+Seven helpers (briefs `agents/r16-*.txt`, their reports in `agents/r16-reports.md`, logs `agents/logs/r16/`, the reviewer's
+file `issues/r16-review.md`). The owner had said only "keep working". Everything below was looked at on his card unless it
+says otherwise.
+
+**The kit (world/Geo.js).** The automatic far version used to drop every part under a size, so it dropped the THIN part
+that holds something up (a crane's rope, a lantern's hanger, a lamp's post) and left the thing floating. Now a part that is
+long and thin is kept (`d[1] < lod.thin` only drops it when its longest side is under `lod.min * 5`), and a builder can
+force a part into the far version with `s.held(() => { ... })`. `farFrom` (Solstice, Narrows/Deeps) honours `held` too.
+Under the rule a few props have no cheaper far version left (Deeps `hoist`, `monolith`): the near one is drawn at every
+distance, no extra draws.
+
+**Review cures (all from `issues/r16-review.md`).** Far versions that keep what holds them: Solstice crane and
+balloonbunch; Cinder crane ropes, geode; Deeps balcony rail, shade ropes, pipevalve lamp bracket; Starfall astronaut and
+spacer (neck ring, hands, cutter, locator whip); Rapids fishnet (a coarse net) and weirstake (cord, cage ribs: the near
+ribs also reach the foot now); Dreadnought surveymast guys; Frostbite trestlehead (every other stiffener), Wake ribarch /
+campgate hangers (the bar is 0.007 wide, it was under a pixel at 350 m), floestand lamp posts. Frostbite's lantern strings:
+a 12 cm dark rope with a pennant between each two lanterns (the cord vanished beyond 40 m). Deeps monolith: the shards that
+stuck flat out of the cracks are gone, a dark seam with a lit crystal vein in it instead, shards only in the three bowls.
+
+**Models.** Solstice: a 110 m pier under the landing at s 3538 (`_landingPiers`), the plateau's south-end bowl skinned,
+tree crowns as seven open clusters with crossed leaf cards (tree ~534 → 754 triangles, cypress 364 → 428), start line
+892 → 830 calls. Frostbite: the mammoth's skirt is the hide's own hem running on in hanks with thickness (one coat, not a
+cape over a skirt); the road's own ice arch at scale 4.4 over BOTH roads 370 m past the Slot's jump (`_greatArch`, the same
+instanced draw); bonepile with a real vertebra (`heapVert`) and tapering ribs (2,566 → 2,174). Wake: bergslab is a SAWN
+berg (terraces on the road face only, broken cliff elsewhere, sawn blocks, a sledge). Cinder: crater mist bank, relief on
+the cave's inner walls, vertebrae, the skull's back and underside.
+
+**Soft fire everywhere (props/softflame.js).** Every flame that was `flameGeo` polygons is the soft fire of round 15's
+firebird: `flameSpots('prop', [{p, h, r, kind, lean, dir, bright}])` beside the prop's builder, `this._fires =
+softFlames(this)` in the scenery: ONE instanced draw a circuit. `__softFlames = false` before loading = the old way. Used on
+Cinder, Solstice (sky lanterns), Starfall, Wake (whalers), Frostbite.
+
+**The engine.**
+- A CAMERA CUT is detected (`Graphics._cutCheck`: the camera more than 3 m off its predicted course or turned more than 30
+  degrees in a frame; `gfx.cutsOn = false` = the old way) and the post chain drops last frame's blur and the far resolve's
+  history (`post.cut()`), exposure snaps: the first frame after a respawn or a camera change is no longer smeared.
+- A MATERIAL'S OWN HOOK AND THE SHADOW SYSTEM'S, BOTH (`Graphics._shadowHook`, exported `addHook(mat, fn)`). `iceLook`
+  used to REPLACE the shadow hook, so ICE TOOK NO SHADOWS on Frostbite and Wake. It does now. `#iceshadow=0` in the address
+  is the old way. Cost on his card at Frostbite's start: none measured (about 4.1 ms a frame with and without, two loads each, while the car batches were still on).
+- Ice takes decals (`applyDecals` in SurfaceTex, used by Ice.js; not the planar ground ice).
+- Gantry feet and pier heads: 6 and 4 z-fights → 0.
+
+**Fewer draws (render/TrackMesh.js, world/Scatter.js, SceneryBase.js).** Switches in `__review.feature(name, on)`:
+- `crowdBatch`: each crowd shape is ONE BatchedMesh for all nine kinds (27 → 3 draws).
+- `roadRuns`: runs of up to nine neighbouring FAR road chunks stay merged, one mesh a material.
+- `glowBake`: glows that always draw every copy are baked per 1 km square; a window's pattern comes from a per-vertex seed
+  `aWxz`. THE BAKE PATCHES THE WINDOW SHADER'S TEXT: it looks for `float wp = 0.0;` in SurfaceTex `applyWindows`; change
+  that line and it warns and the windows lose their seed. `#glowbake=0` = off.
+- `fleet` (render/CarModel.js): every car in six BatchedMeshes. **OFF BY DEFAULT.** On his card it took 40-50 draws off a
+  grid and still cost 0.1-0.3 ms a frame MORE, script no lower (Solstice start 3.93 against 3.77 ms, s 3000 3.78 / 3.67,
+  Deeps start 4.42 / 4.08, Frostbite start 3.89 / 3.77; medians of five, same page, alternated). WHY IS NOT KNOWN (drawing
+  the batches first changed nothing). The code and the switch stay; the pictures with it on and off differ by less than two
+  frames of the same picture do.
+
+**CHECKS RUN on the merged build.**
+- Cloud: `check.mjs quick` all clear on 8 circuits; `lap-test.mjs <id> boost` PASS on all 8, geometries / textures / heap
+  level. (Rapids read 2.62 then 0.72 ms of script a frame in two runs against ~0.2-0.3 elsewhere: on his card the update
+  pass is the same as the published game's, 0.31 against 0.33 ms; taken as the cloud machine.)
+- His card: `up()` errs empty on all 8 at High and Medium, and at Low on Solstice, Frostbite, Cinder, Wake. One seat sheet
+  and one drone sheet a circuit (Frostbite's seat sheet against the published game's: the car identical). `abFeature` at
+  Frostbite's start for fleet, crowdBatch, roadRuns, glowBake: on/off differs less than on/on.
+- Frame time on his card, High, tab alone, median of five `prof(60)`, start / a heavy place, round 16 against round 15
+  (ms): Solstice 3.96 / 3.60 against 4.39 / 3.70; Frostbite 3.90 / 4.40 against 3.91 / 4.35; Cinder 4.09 / 3.11 against
+  3.97 / 3.09; Starfall 3.44 / 2.72 against 3.51 / 2.72; Rapids 3.77 / 4.10 against 3.76 / 4.08; Wake 3.06 / 3.26 against
+  3.16 / 3.25; Deeps 4.13 / 4.42 against 4.29 / 4.54; Dreadnought 2.90 / 2.55 against 2.95 / 2.56. SO: level, a little
+  better on Solstice and Deeps. Draws in the picture and shadow passes are 10-30 % down and script 0-0.7 ms down, but his
+  card's frame at these places is bound by the card, so the frame barely moves; a slower processor would gain more. Loads
+  differ by ±0.1 ms.
+
+**NOT DONE / NOT SEEN.**
+- Rivals close up in motion with the car batches on (they are off). Starfall and Dreadnought at night. Low on Starfall,
+  Rapids, Deeps, Dreadnought.
+- Cinder's start reads 0.12 ms over round 15 on the card (script lower): the soft flames by the gate, or the noise. Not
+  separated.
+- Wake's chute banner lettering (`stencil4`): upright by the code, too small from the seat to read.
+- Tried and put back: the ice palace's lancet windows as decals (they lose the glowing lights and the frames' depth).
+- The mammoth's leg hair is still the old pleated locks. Dreadnought's faceshovel: its bucket is joined to nothing, but no
+  driver can see it (s 3896, 145 m off, behind rock or a tube from every road position tried), left.
+- Deeps at Low, s 6200: the pale ground is the street in full sun with shadows off, not a material fault. Not changed.
+- Cinder: crane / banner / obelisk decals; the cave seen through a mouth from afar; flames at nightfall. Solstice: a diagonal
+  crease is left on the plateau's south end. Extras' coarse `roadAbove` check may hide piers on other circuits.
+  `Geo._settle` thickens lattice members. Game.js: the player's `shadowProxy` is an empty draw in the seat view. A shared
+  `softFlames` hook in SceneryBase instead of one line a scenery. The road's near chunks, pads, rail lights and headlamp
+  beams are the draws left.
+- FOR THE OWNER TO JUDGE (new looks nobody asked for by name): ice taking shadows on Frostbite and Wake; soft flames in
+  place of polygon flames; Solstice's tree crowns; the mammoth's coat; the great ice arch after the Slot; Wake's sawn berg;
+  Deeps' monolith seam; Frostbite's lantern ropes with pennants.
+
+## 4bk. ROUND 17 (13 December, late; 14 December UTC): what a "card-bound" frame really is, fewer draws and state changes, fire that obeys depth, a review of round 16 and each circuit's weakest things. Built on 4bj. Published `1797222637-7b95` (over `1797215209-03a4`).
+
+Eight helpers and one successor (briefs `agents/r17-*.txt`, reports `agents/r17-reports.md`, logs `agents/logs/r17/`, the
+reviewer's file `issues/r17-review.md`: READ ITS W-LISTS, they are the next round's work). The owner had said "keep
+working"; during the merge he asked about the road's painted dashes (below).
+
+**THE OWNER, 13 December: "did you add more dashed lines to the roads recently? I thought we had a center dash only … the
+center dots are lights, but more painted dashed lines are weird for a race track to have."** They were not new (two rows of
+faint lane dashes, one every 18 m, in the road texture since the Crossroads rounds; RoadPaint.js was unchanged since the
+oldest archive at hand). REMOVED (RoadPaint.js): the road has the centre LIGHTS, the kerbs and the edge lines, no painted
+dashes. This replaces the older note "lane dashes are sparse and faint".
+
+**CORRECTIONS TO 4bj.** (1) "Card-bound" was the wrong reading. The helper "card" drew the picture at 1/4 and 1/16 of the
+pixels and with every mesh at 30 % of its triangles: THE SAME card time. The time the timer queries call "card" is mostly
+Chrome's GPU process working through the stream of DRAWS AND STATE CHANGES (shader and material switches). Real pixel costs
+are few: the post chain (half of its 0.5 ms), the sky dome, the frozen-sea / lava-sea ground. So: fewer draws AND fewer
+switches is what makes a frame shorter on his card; triangles and pixels barely matter. (2) 4bj said Frostbite's fires were
+soft fire: they were not; Frostbite and Deeps used the shows' particle fire until this round. (3) The per-draw timer
+(`__gpuBy`) puts a lump of 0.1-0.3 ms on WHICHEVER TRANSPARENT DRAW COMES FIRST: the "0.21 ms" of Deeps' crack fire was that,
+not the mesh (0.001 ms).
+
+**The engine (render/Graphics.js, Ground.js, Sky.js; new render/CardProf.js = console tools `__gpuBy(n)`, `__abPerf(key)`,
+`__cardTable(s)`).** Each cure pixel-equal by on/off comparison; `__perf.noX = true` is the old way:
+- the world's opaque list sorted by shader, then material, then nearest first (`noProgSort`; shader switches 124 → 101 a
+  frame at Solstice's start);
+- the ground drawn after the solid world (`noGroundLate`; Frostbite's frozen sea 0.24-0.39 → under 0.05 ms, Cinder's lava
+  sea the same);
+- the aurora's noise from a 4096x1 table (`noAuroraLUT`; Frostbite's sky 0.41 → 0.27 ms);
+- the last shadow cascade redrawn every other frame while the view holds still (`noShadowSkip`: under 0.6 degrees and 3 m
+  since it was drawn, never after a cut). NOT watched driving through a bend in real time;
+- the cockpit drawn first in its own nearer depth slice (`noNoseFirst`; shows as the `pre` pass in `prof`). No gain on his
+  card (alternated four times at Dreadnought's start: 4.05 against 4.09 ms), kept for cards bound by pixels.
+- The post chain was measured and left: nothing to take without a visible change.
+
+**Draws (render/CarModel.js, TrackMesh.js, src/Game.js, game/Remote.js, Prof.js).**
+- WHY ROUND 16'S CAR BATCHES COST: a three r170 bug (WebGLRenderer reads `object.colorTexture`, a BatchedMesh has
+  `_colorsTexture`: batches without colours re-sent every uniform each draw); BatchedMesh uploads its draw list in every
+  pass; shared materials switching twice; and ANGLE on Direct3D 11 has no multi-draw, so a multi-draw is issued a car at a
+  time anyway. NOW the seven rivals are SIX InstancedMeshes, one a material; each holds all four designs and the vertex
+  shader drops the other designs' triangles whole. `feature('fleet')`, ON. Car draws 84-94 → 28 a frame. `tris` reads 5-17 %
+  high (the dropped designs are counted, never rasterised). The crowd's BatchedMeshes were measured better on and stay.
+- Three near road chunks merged while all three are near (`roadNear`; ~16 MB more memory a circuit); static gates, frames,
+  noses and their lights merged per material per 4 km square (`roadFix`).
+- The player's `shadowProxy` is drawn only into the shadow maps (`shadowMap.render` wrapped in Game.js).
+- THE DASH: `dashSkip` ON (redrawn and uploaded only when what it shows changes; identical; saves only when the figures
+  hold still). `dashSoft` OFF, THE OWNER'S TO JUDGE: the dash drawn in main memory saves ~0.45 ms of picture time at
+  Cinder's start but the figures' anti-aliased edges differ by up to 2 of 255 (the cockpit is his).
+- NOT DONE: baking near/far prop glows (Deeps' 131 glow draws). Scatter `coarser` cuts a batch into squares by the NEAR
+  triangle count (~24k a square): a heavier near model ADDS DRAWS though most copies are drawn far.
+
+**Fire (world/props/softflame.js, world/Shows.js).**
+- Each pixel of soft fire takes the depth of the fire it shows, not its box's: a lip, a log, a post in front hides it
+  (the review's worst finding: fire drawn through a brazier's lip and a bonfire's logs). The flame fades in from its root;
+  the tips' noise is fixed per pixel. The flame draw can no longer be rejected early by the depth test; its cost was not
+  separated on a quiet card.
+- THE SHOWS' FIRE IS SOFT FIRE (Frostbite's bonfires, Deeps' gate torches, the fire hoops, Cinder's ziggurat / smelter
+  tops, `x_vent`): on Cinder inside the one flame draw, elsewhere one draw while a flame is in view; sparks stay particles;
+  `__showFire = false` before loading = the old puffs.
+- FLAME SPOTS ARE SCOPED: `flameSpots` was keyed by prop NAME for the whole game (Cinder's 'gantry' and 'brazier' against
+  other circuits' props of those names). A call made while a circuit loads is held for that circuit's own next
+  `softFlames(scenery)`; a call at a file's top level (whalers.js) stays global by name; `{ global: true }` = the old way.
+  Checked: Cinder, then Wake loaded in the same page: Wake has its 16 flames, none on its gantry.
+- The flames themselves cost 0.095 → 0.038 ms at Cinder's start (values computed once a ray).
+
+**Models (each paired against the published game on his card; "better" unless said).**
+- CINDER: the cave seen through a mouth (each end a craggy funnel with a ragged arch: a rock face with a lit cave inside);
+  obelisks' inscriptions as decals in the invented script; crane windows / louvre / hazard bands as decals; the smelter's
+  ladle no longer a black lid; geode crystals with a darker column down each face (same shapes: not a full cure).
+- STARFALL: the cube over each figure's helmet is a bead on a whip from the pack; rounder suits with joint rings and hoses;
+  two asteroid shapes with broken faces, darker, a shade a copy; tank depots 66 scattered → 14 in rows on a fuel main; solar
+  frames with depth. The lattice got gussets and a walkway and STILL reads as a wire grid at 200 m.
+- RAPIDS: kapok as a branched tree with open clusters; palm with ringed trunk and fronds as `frond` / `frondDry` CELLS (new,
+  cells 35, 36: near palm 656 triangles; geometry leaflets were tried first at 896 and replaced: the owner's word on decals);
+  spouts as a soft ray-marched spray (props/spray.js); gorge walls faulted at each joint with a second rock tone. The land
+  beside the river only partly (the terrain's flat 13 m facets and base green are Ground.js / Terrain.js: NOT cured).
+- DEEPS: monolith seam as a groove with lips, dark walls and lit crystal points (props/monoseam.js); crystal clumps as smoky
+  mineral; the arch at s 1400 as broken bedded rock; the "cow hide" boulders as sawn geodes (they lacked `tintGlow`).
+- FROSTBITE: the great ice arch weathered (a second position / normal a vertex, a per-instance flag, same instanced draw);
+  mammoth legs in the coat's hanks and a dark under-layer; chute banner lettering 0.8 m tall; bonfire logs hide the fire.
+- WAKE: the lines on the canyon wall at s 7744 were the ground ice's texture smeared down the wall (steep facets take it
+  from the side now); bonepile rounder (near 2174 → 3218, far 698).
+- SOLSTICE: far tree crowns keep the near crown's clusters (232 → 224); 5 more piers.
+- DREADNOUGHT: belt rocks moved out of the frigates' hulls and plumes (`_clearShips`); faceshovel joined.
+- PIERS (world/Extras.js `through()`): the coarse check refused piers where no road passes: Solstice +5, Cinder +6.
+  `Solstice._landingPiers` is a no-op now. Deeps' 23 places are HELD BACK (+2.6 % triangles at its start): the owner's call.
+
+**CHECKS RUN on the merged build.** Cloud: `check quick` all clear x8 (before and after the paint change), `lap-test boost`
+PASS x8, geometries / textures / heap level. His card: `up()` errs empty x8 at High and Medium, and at Low on Rapids,
+Frostbite, Cinder; one seat and one drone sheet a circuit; the brazier's lip and the bonfire's logs hiding the fire; the
+road without dashes on Deeps. Frame time, High, median of five `prof(60)`, start / heavy place, round 17 against round 16
+(HIS PC WAS BUSY WITH SOMETHING ELSE through most of this: the same build read 4.6 to 7.3 ms on Deeps within ten minutes;
+pairs taken back to back): Solstice 4.86 / 4.01 against 5.03 / 4.39; Frostbite 3.91 / 4.48 against 4.53 / 5.08 (and 3.60
+against 4.32 at the arch); Deeps 5.70 / 5.74 then 4.65 / 4.71 against 7.33 / 6.48 then 5.34 / 5.56; Starfall 3.35 / 2.62
+against 3.54 / 2.93; Wake 3.15 / 3.30 against 3.44 / 3.47; Cinder 4.86 / 3.34 against 4.74 / 3.77; Rapids and Dreadnought
+level within the noise. Script time lower on every circuit (Solstice 2.92 against 3.27 ms, Wake 1.96 / 2.41, Starfall
+1.93 / 2.25). A QUIET RE-MEASURE IS OWED.
+
+**NOT DONE / NOT SEEN.**
+- A quiet timing of the whole round; the cost of fire's per-pixel depth; the spouts' cost while one stands.
+- One fresh load of the fire helper's showed the flames missing at the first still (taken as the shader compiling): WATCH.
+- `Geo._settle` thickens thin parts flush with a neighbour (94 of 1,939 thin parts on Dreadnought grow over 25 %, up to
+  2.6x): a trial mode that moves the thin part whole grows none; switch `#settle=0|1|2` (default 1 = today). Making 2 the
+  default touches every model: needs a props sheet a circuit before and after.
+- Solstice's plateau crease is a gully the land grid gouges under the descending road (east rim of the bowl): a land
+  matter, not seen from the seat.
+- CINDER still below the bar: the show skull (a dome), the brazier stand, the rib vertebrae, the slabstand's underside,
+  the geode's shapes. FROSTBITE: the bonfire itself (three plank logs in a ring of blue gem stones reads as a toy).
+  STARFALL: the lattice at 200 m, the figures' boxy packs. RAPIDS: the land. DREADNOUGHT: the Auger end-on reads as a
+  ribbed hose (props/auger.js).
+- THE W-LISTS of Solstice, Frostbite, Wake and Dreadnought in `issues/r17-review.md` are untouched.
+- THE OWNER'S TO DECIDE: `dashSoft`; Deeps' 23 piers; the cliff-town houses on Deeps (asked, unanswered).
+
+## 4bl. AFTER ROUND 17 (14 December): the owner's answers, smooth hills, Deeps' piers, the dash. Published `1797225451-4646` (over `1797222637-7b95`).
+
+Done by the coordinator alone, with few tests, because THE OWNER SAID (at 85 % of his token allowance): "if you can work
+quicker with minimal tests and keep token usage lower we can continue for now". KEEP TO THAT: no fan-out of helpers, few
+stills, until he says otherwise.
+
+**HIS ANSWERS to the open questions (asked as click-through questions; his own words in quotes):**
+- Deeps' cliff-town houses: "Rebuild to the bar" (door reveals, plinths, cornices, roof detail, weathering; same positions,
+  sizes and street width). NOT STARTED.
+- The dash drawn in main memory: "the cockpit is mine what does that even mean, you made this entire game.. just make a
+  decision here". DECIDED: on (`dashSoft` on unless `feature('dashSoft', false)`). LESSON: do not bring him technical
+  trade-offs he cannot see; decide them.
+- Deeps' 23 piers: "Add all 23". DONE (Extras.js: `through()` is asked of a world's own piers too; Rapids gains its one).
+- The land's flat facets: "Every circuit"; and, typed by itself: "I see on some maps hills and area read as weirdly
+  geometric with very visible triangles either from how we modeled the ground or how we are handling our shading, or other
+  factors.. it could be ok if we were intentionally trying to make a sharp rock face but it is weird when it is a rolling
+  hill, how can we improve that? this needs thought behind changes and intentionally upgrades". FIRST STEP DONE, below.
+- Wake's sawn berg: "I would need to see visually what you are talking about to commend on this". A still was sent
+  (`stills/Wake sawn berg (right side).jpg`). ANSWERED: "ah how it is now is fine, the berg": the sawn berg STAYS.
+- Frostbite's great ice arch: "it is fine as long as they are not floating arches, I do not like arches floating in mid
+  air, and we overuse circles to jump through". The great arch stands on the sea ice (feet in drifts). NOT ACTED ON, HIS
+  TO DIRECT: which arches float (the road's own ice arches, rib arches, hoops) and whether to cut the rings to jump through.
+  ADD NO MORE FLOATING ARCHES AND NO MORE RINGS TO JUMP THROUGH.
+- What goes first next: "Below-bar leftovers" (Cinder's show skull and brazier stand, Frostbite's bonfire, Starfall's
+  lattice at distance, Deeps' houses), before the W-LISTS of the four untouched circuits.
+
+**SMOOTH HILLS (world/SceneryBase.js `landShade`).** The cause of the "very visible triangles": the shared land material
+was `flatShading: true`, so every 11-13 m triangle of the land grid was one flat tone, on a rolling hill as on a cliff. The
+land has had normals at every corner all along (Terrain.js `normalsSteps`). Now a face is lit from those where it is gentle
+(under about 31 degrees: no triangle shows), keeps its own flat normal where it is steep (over about 45 degrees: a cliff, a
+crag, a canyon wall stay faceted, on purpose), and blends between. No triangle added or moved, no draw added. Far ranges
+(`_rangeMat`) the same. Dreadnought and Wake had each made their land smooth their own way in earlier rounds and keep
+theirs (they delete the define `LAND_FACET_MIX`). `#landfacets=1` in the address = the old way.
+SEEN: Rapids from the drone at s 1130 with and without (`stills/Rapids land - before / after`): the hill by the bend loses
+its triangles; Deeps' canyon walls keep their facets (one drone sheet). `up()` errs empty on Rapids, Wake, Deeps, Frostbite,
+Cinder at High and Solstice at Medium; cloud `check quick` all clear x8. NOT SEEN on Solstice, Frostbite, Cinder, Starfall
+from the seat; no timing taken; no lap test.
+WHAT IS LEFT OF "GEOMETRIC" LAND, in the order to take it (the owner wants this done with thought, a step at a time):
+(1) OUTLINES: a hill's edge against the sky is still straight 11-13 m segments: a finer grid where a ridge is seen from the
+road (triangles cost little on his card; no draws); (2) COLOUR: the land's colour is one value a corner, so bands of height
+and slope still follow the grid: take it per pixel from height and slope in the shader; (3) SURFACE: one flat green on
+Rapids, one white on Frostbite: a grass / soil / snow grain by texture near the road (`_landGrain` exists); (4) the
+thresholds (31 / 45 degrees) are one guess for every circuit: a circuit may want its own.
 
 ## THE PROJECT FOLDER MOVED (13 December, after round 13)
 The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (served by his XAMPP as

@@ -162,3 +162,6 @@ After (4 triangles a window, with frame, mullion, transom and putty; the box's f
     s.decal('hatch', 1.0, 2.1, 6, 24.43, 5.2, { col: P.navy });       // centre y = foot + h/2
 
 (Note `s.box` stands on its y, a decal is CENTRED: add h/2.)
+
+## Added in round 17: `frond`, `frondDry` (cells 35, 36)
+A coconut-palm frond as a cut-out, lit card, 4:1, root at u = 0, ONE face (lay a second decal with `n` reversed for the underside): `s.decal('frond', 5, 1.25, x, y, z, { n: [0, 1, 0], up: [0, 0, 1], col: <leaf green> })`; `frondDry` the same with a brown `col`. Far off they fade to a tint of their cover (0.31 / 0.22) as `leafcard` does. Used by Rapids' palm (scenery/Monsoon.js, three lengths along each rib's arch via props/canopy.js `cardStrip`).

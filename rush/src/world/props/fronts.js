@@ -694,13 +694,18 @@ export function balcony(s, g) {
   for (const y of [0.0, 0.9, 2.38]) s.box(1.3, 0.07, 0.06, 0, y, 0.09, DWOODC);
   // the railing: posts, a top rail and a bottom rail, balusters, the returns back to the wall
   s.surf('iron');
+  // (r16: the far version kept none of it and the rug hung in the air: the posts, the top rail and its returns are HELD)
+  s.held(() => {
+    for (const x of [-1.02, 1.02]) {
+      s.box(0.05, 0.98, 0.05, x, 0.0, 0.82, IRONC);
+      s.box(0.04, 0.04, 0.82, x, 0.94, 0.41, IRONC);
+    }
+    s.box(2.1, 0.05, 0.06, 0, 0.94, 0.82, IRONC);
+  });
   for (const x of [-1.02, 1.02]) {
-    s.box(0.05, 0.98, 0.05, x, 0.0, 0.82, IRONC);
-    s.box(0.04, 0.04, 0.82, x, 0.94, 0.41, IRONC);
     s.box(0.03, 0.03, 0.82, x, 0.1, 0.41, IRONC);
     for (const z of [0.25, 0.5]) s.box(0.02, 0.84, 0.02, x, 0.1, z, IRONC);
   }
-  s.box(2.1, 0.05, 0.06, 0, 0.94, 0.82, IRONC);
   s.box(2.06, 0.03, 0.03, 0, 0.1, 0.82, IRONC);
   for (let i = 0; i < 13; i++) s.add(new CylinderGeometry(0.012, 0.012, 0.84, 4), IRONC, -0.9 + i * 0.15, 0.52, 0.82);
   s.surf('cloth');

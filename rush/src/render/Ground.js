@@ -2,7 +2,7 @@
 // Boreas, a sea of fire for Pyre. Same idea as Ocean.js — one huge disc that follows the
 // camera and dissolves into the baked sky at the horizon — different surface physics.
 import { AdditiveBlending, CircleGeometry, Mesh, NormalBlending, ShaderMaterial, Vector3 } from 'three';
-import { AURORA_GLSL } from './Sky.js';
+import { AURORA_GLSL, auroraUniforms } from './Sky.js';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
@@ -246,7 +246,14 @@ export function makeGroundMaterial(kind, skyCube, sunDir, preset) {
   return new ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAGS[kind],
-    uniforms: { uSky: { value: skyCube }, uSun: { value: sunDir }, uSunCol: { value: sunCol }, uTime: { value: 0 }, uAurora: { value: preset.aurora || 0 } },
+    uniforms: {
+      uSky: { value: skyCube },
+      uSun: { value: sunDir },
+      uSunCol: { value: sunCol },
+      uTime: { value: 0 },
+      uAurora: { value: preset.aurora || 0 },
+      ...(kind === 'ice' ? auroraUniforms() : {}),
+    },
   });
 }
 
@@ -258,10 +265,18 @@ export class Ground {
     geo.rotateX(-Math.PI / 2);
     this.mesh = new Mesh(geo, this.material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -900;
+    // AFTER THE SOLID WORLD (round 17, helper "card"; it was -900, the first thing drawn). The frozen sea's shader is the
+    // heaviest the land has (two Voronoi webs, four noise sums, the aurora in its mirror: 0.24 ms of the card at Frostbite's
+    // start); drawn first, every pixel of it was worked out and then drawn over by the road, the land and the props standing
+    // on it. Drawn after them (900, as the sea is, before the sky at 1000) the depth test throws away what is hidden before
+    // it is shaded. Nothing opaque is drawn without writing depth on these worlds, so the picture is the same.
+    // `__perf.noGroundLate`: first again.
+    this.mesh.renderOrder = 900;
   }
   update(camera, time) {
+    this.mesh.renderOrder = globalThis.__perf?.noGroundLate ? -900 : 900;
     this.material.uniforms.uTime.value = time;
+    if (this.material.uniforms.uAuFast) this.material.uniforms.uAuFast.value = globalThis.__perf?.noAuroraLUT ? 0 : 1;
     this.mesh.position.set(camera.position.x, 0, camera.position.z);
   }
   dispose() {

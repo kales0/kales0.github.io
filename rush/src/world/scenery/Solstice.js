@@ -39,6 +39,7 @@ import { applySurface, surfaceKey } from '../../render/SurfaceTex.js';
 import { plumes } from '../../render/Plume.js';
 import { interceptorPlumes } from '../Interceptor.js';
 import { mesaEdge } from '../props/mesaedge.js';
+import { softFlames } from '../props/softflame.js';
 
 const SL = slots(57); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -521,9 +522,11 @@ export class SolsticeScenery extends SceneryBase {
       this._carnival,
       this._horizon,
       this._trackside,
+      this._landingPiers,
     ];
   }
   afterScatter(reg) {
+    this._fires = softFlames(this); // (r16: the sky lanterns' flames, soft fire, one draw: props/softflame.js)
     // searchlight beams are translucent: give that batch the additive material
     // Searchlights. Each beam leans its own way and sweeps slowly about that lean (worked out in the vertex shader from where
     // the lamp stands, so it costs nothing per lamp), is bright through its middle and nothing at its edge, and dies away up
@@ -916,6 +919,22 @@ export class SolsticeScenery extends SceneryBase {
       const cx = i === 2 ? 0 : Math.sign(d.x) * 45;
       arc.push(line(V(cx + d.x * 300 - tg.x * half, -318 + d.z * 300 - tg.z * half), tg, d.clone().multiplyScalar(-1), 2 * half));
     }
+    // THE HOLLOW UNDER THE ROAD'S DESCENT (r16; HANDOFF 4bi NOT DONE: "the hollow each side of the road's descent is still flat dark
+    // red land"). The road flies down the end's middle 100-120 m over a bowl in the face some 220 m across, and that bowl's face
+    // leans at about 44 degrees: just under the 45 that cliffSkin counts as a wall (3 m up in 3 m), so every station looking at it
+    // found no wall, and the middle line's stations near the road were skipped besides. One more line across the bowl from the
+    // bay, looking north up it, counting 33 degrees and more as a wall, right under the road too (the deck is 100 m over it), and
+    // stopping its beds 40 m under the deck where the face climbs up to meet the road.
+    arc.push({
+      p0: V(-118, -560),
+      along: V(1, 0),
+      out: V(0, 1),
+      len: 236, // (r16b: the diagonal line left of the road seen from the bay is the land's own spur at the bowl's rim, the beds
+      //  running over it; laying this line 64 m wider changed nothing there and cost a piece)
+      steep: 2,
+      band: [5, 228],
+      reach: 250,
+    });
     this._southSkin = yield* mesaEdge(this, arc, {
       seed: 63,
       band: [18, 272],
@@ -2944,6 +2963,75 @@ export class SolsticeScenery extends SceneryBase {
   }
 
   // ── things that follow the road everywhere ───────────────────────────
+  /**
+   * THE LANDING AT s 3538 STOOD ON NOTHING (round 15: "a lower road crosses right under its nose, so the pier could not stand
+   * there"). There is no lower road: Extras' `routesStep` asks the coarse road grid (Occupancy, 16 m cells and their neighbours)
+   * whether any road lies more than 9 m under the deck within about 40 m, and the road it found is this landing's OWN descent,
+   * 33-48 m on and 9-13 m lower. So the landing gets the pier every other landing has, made the same way and of the same props
+   * (x_pierlad / x_pier lifts, x_pierfoot, x_pierhead): under the girders' second panel point, two rows in from the nose, the
+   * head's bearings under the strut there. Only where the shared step refused it for that reason alone (no other road within
+   * the deck's half-width + 4 m below, high over open ground, the right way up).
+   */
+  *_landingPiers() {
+    if (spent()) yield;
+    // (round 17: the shared step now asks the exact question itself (Extras `through`: does a road pass where the pier stands?)
+    //  and stands this pier, the same props by the same arithmetic; this step would stand a second one in it)
+    if (!this._ownLandingPier) return;
+    const sc = this.sc.group('routes'),
+      t = this.track,
+      n = t.count,
+      surf = (i) => (t.open && (i < 0 || i >= n) ? false : !!(t.flags[t._ix(i)] & 1)),
+      kc = (i) => t.kc[t._ix(i)] > 1e-4;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      if (spent(SL[30])) yield;
+      if (!surf(i) || surf(i - 1) || (t.open && i === 0) || kc(i)) continue;
+      let len = 15;
+      for (let r = 1; r <= 15; r++)
+        if (!surf(i + r) || kc(i + r)) {
+          len = r - 1;
+          break;
+        }
+      if (len < 4) continue;
+      // (the girder's depth at its second panel point, as render/TrackMesh.js `_buildNoses` draws it)
+      const rp = Math.min(4, len - 1),
+        span = Math.min(len, 14),
+        rr = 2,
+        dep = rr <= rp ? 0.46 + (1.9 - 0.46) * Math.pow(rr / rp, 0.7) : 0.95,
+        depth = 0.25 + 2.75 * Math.pow(Math.max(0, 1 - rr / span), 0.85),
+        f = this.frame(i + rr);
+      if (f.n.y < 0.75) continue;
+      const w = Math.max(0.6, f.hw / 11),
+        top = f.p.y - f.n.y * (dep + depth + 0.11) - Math.abs(f.r.y) * 7.4 * w,
+        g = this.groundAt(f.p.x, f.p.z, this.ctx.theme.floor ?? 0),
+        gap = top - g;
+      if (gap < 9 || gap > 400) continue;
+      // (the shared step stands one wherever the grid sees no road beneath: then it is already there)
+      if (!(this.occ.roadAbove(f.p.x, f.p.z, 8) < f.p.y - 9)) continue;
+      // (a real road under it, of the circuit or a route, within its half-width + 4 m of the pier: then a portal is wanted, not this)
+      let under = false;
+      for (const T of [t, ...(t.routes || [])]) {
+        for (let j = 0; j < T.count && !under; j++) {
+          if (T === t && Math.abs(j - i) < 40) continue;
+          const y = T.pos[j * 3 + 1];
+          if (y > f.p.y - 9) continue;
+          if (Math.hypot(T.pos[j * 3] - f.p.x, T.pos[j * 3 + 2] - f.p.z) < T.halfWidth[j] + 4 + 2 * w) under = true;
+        }
+      }
+      if (under) continue;
+      const ry = Math.atan2(f.t.x, f.t.z),
+        ws = Math.min(1.45 * w, Math.max(w, gap / 45)),
+        H = gap - 2.0 * w,
+        N = Math.max(1, Math.round(H / 12)),
+        h = H / N,
+        T = 0.2 * Math.min(1, H / 50),
+        lad = k++ % 2 === 0 ? 'x_pierlad' : 'x_pier';
+      for (let q = 0; q < N; q++) sc.add(lad, f.p.x, g + q * h, f.p.z, ry, ws * (1 - (T * q) / N), null, h);
+      sc.add('x_pierfoot', f.p.x, g, f.p.z, ry, ws);
+      sc.add('x_pierhead', f.p.x, top, f.p.z, ry, w);
+      this._landingPierAt = [+f.p.x.toFixed(1), +top.toFixed(1), +f.p.z.toFixed(1), +g.toFixed(1)];
+    }
+  }
   *_trackside() {
     if (spent()) yield;
     const sc = this.sc.group('trackside'),
@@ -3561,6 +3649,7 @@ export class SolsticeScenery extends SceneryBase {
     if (this.whirlMat) this.whirlMat.uniforms.uSky.value = tex;
   }
   tick(dt, time, camera, focus) {
+    if (this._fires) this._fires.update(camera, time);
     // (r15: the plateau's south-end skin is out of sight behind the plateau's own edge from anywhere on its top, the start line
     //  among them, where it was a dozen draws for nothing: not drawn while the camera is up there)
     if (this._southSkin) {

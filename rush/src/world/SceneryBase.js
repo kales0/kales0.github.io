@@ -10,7 +10,9 @@ import { showSetup, showTick } from './Shows.js';
 import { crabsTick } from './Crabs.js';
 import { creaturesTick } from './Creatures.js';
 import { crowdKinds, skater, FIG_DECL, FIG_WEAR, FIG_CHEER, FIG_COLOUR } from './Crowd.js';
+import { addHook } from '../render/Graphics.js';
 import {
+  BatchedMesh,
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
@@ -73,6 +75,32 @@ function geoView(g) {
   v.boundingSphere = g.boundingSphere;
   v.userData = g.userData;
   return v;
+}
+
+// ROLLING LAND SHADED SMOOTH, STEEP ROCK KEPT IN FACETS (the owner, 14 December: "hills and area read as weirdly geometric with
+// very visible triangles … it could be ok if we were intentionally trying to make a sharp rock face but it is weird when it is a
+// rolling hill"). The land was drawn flat-shaded everywhere: every 11-13 m triangle of the grid one flat tone. It has its normals
+// worked out at every corner (Terrain.js `normalsSteps`), so a gentle slope is lit from those (no triangle shows) and a face
+// steeper than about 45 degrees keeps its own flat normal (a cliff, a crag: facets are what rock is); between 31 and 45 degrees
+// a blend. No triangle is added or moved. Dreadnought and Wake had each done their own version (Broadside.js, Leviathan.js):
+// they take the define away and keep theirs. `#landfacets=1` in the address = the old way everywhere.
+const LAND_FACETS = typeof location !== 'undefined' && /[#&]landfacets=1\b/.test(location.hash || '');
+export function landShade(m) {
+  if (LAND_FACETS) return m;
+  m.flatShading = false;
+  m.defines = { ...(m.defines || {}), LAND_FACET_MIX: 1 }; // (a define is part of the program's key: no clash with the plain land)
+  addHook(m, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      `#include <normal_fragment_begin>
+#ifdef LAND_FACET_MIX
+{ vec3 lfN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+  float lfUp = dot(lfN, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  normal = normalize(mix(lfN, normal, smoothstep(0.70, 0.86, lfUp))); }
+#endif`,
+    );
+  });
+  return m;
 }
 
 export class SceneryBase {
@@ -323,7 +351,7 @@ export class SceneryBase {
     if (spent()) yield;
     yield 0.2;
     this.at = 'begin';
-    this.terrainMat = reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }));
+    this.terrainMat = landShade(reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })));
     if (spent()) yield;
     // (`alphaToCoverage`: a decal's cut-out edge is smoothed over the samples of a multisampled picture: render/SurfaceTex.js.
     //  Everything else is drawn with an alpha of one, as before: full coverage.)
@@ -502,6 +530,16 @@ export class SceneryBase {
       if (this.props[k].drop) this.props[k].drop();
     } // (prop shapes a worker sent that nothing asked for)
     this._mergeLand();
+    // (the lights of many props baked into one draw a square: world/Scatter.js `bakeGlow`; Cinder's cave batches are its own)
+    if (!(typeof location !== 'undefined' && /[#&]glowbake=0\b/.test(location.hash || '')))
+      this._tolerant(
+        'glowBake',
+        () =>
+          (this.stats.glowBake = this.sc.bakeGlow(
+            this.group,
+            (b) => (this.sc.coarseSkip && this.sc.coarseSkip.has(b.prop)) || (this._caveB && this._caveB.includes(b)),
+          )),
+      );
     this._ownGeometry();
     this._instanceMovers();
     yield 1;
@@ -845,6 +883,7 @@ export class SceneryBase {
   _rangeMat() {
     if (this._rangeM) return this._rangeM;
     const m = (this._rangeM = this.gfx.register(this.terrainMat.clone()));
+    if (this.terrainMat.defines && this.terrainMat.defines.LAND_FACET_MIX) landShade(m); // (a clone keeps neither the define nor the hook)
     // (fog by three's own law, 1 - exp(-(density * depth)^2), is total by 2 km in thick air. Here it is held under a limit
     //  that rises with distance, 0.1 at 1.5 km to 0.42 at 9 km and beyond (`_rangeHaze`):
     //  in thin air, where the fog never reaches that limit, nothing changes)
@@ -1268,11 +1307,17 @@ export class SceneryBase {
     if (spent()) yield;
     const mat = new MeshBasicMaterial({ vertexColors: true });
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = this.crowdTime = { value: 0 };
+      sh.uniforms.uTime = this.crowdTime = this.crowdTime || { value: 0 }; // (one clock for every program of it: instanced and batched)
       sh.uniforms.uSun = { value: this.sunDir };
       sh.uniforms.uSkin = { value: new Vector3(...this.skin) };
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime; ' + FIG_DECL)
+        .replace(
+          '#include <common>',
+          // (drawn in a batch, r16: each one's own matrix is the batch's, under the name the figure's code knows it by)
+          '#include <common>\nuniform float uTime; ' +
+            FIG_DECL +
+            '\n#ifdef USE_BATCHING\n#define instanceMatrix getBatchingMatrix( getIndirectIndex( gl_DrawID ) )\n#endif\n',
+        )
         .replace('#include <begin_vertex>', '#include <begin_vertex>' + FIG_WEAR + FIG_CHEER)
         .replace('#include <color_vertex>', FIG_COLOUR);
     };
@@ -1377,12 +1422,92 @@ export class SceneryBase {
       return m;
     };
     this._crowdG = [null, kinds.map((K, q) => glob(K.far, q)), kinds.map((K, q) => glob(K.tiny, q))];
+    // EVERY KIND IN ONE DRAW A SHAPE (r16, helper "draws"). Nine kinds were nine draws a shape (and the full figures nine a
+    // square), 27 at every start line. Now each shape is ONE BatchedMesh holding all nine kinds'
+    // geometry, with every seat of the circuit in it once, its matrix and colour written at build and never again; dealing a
+    // seat to a shape or out of it is only its visibility in that batch (`_crowdVis`). The figures' shader reads the batch's
+    // matrix where it read the instance's (the `#define` above): the same figure, lit and coloured the same. The full figures'
+    // batch leaves out each figure out of view by itself (the squares did it a square at a time).
+    // `__review.feature('crowdBatch', false)`: the nine-a-shape batches again, to compare.
+    try {
+      this._crowdB = [
+        this._crowdBatchOf(kinds, (K) => K.near, mat, 0),
+        this._crowdBatchOf(kinds, (K) => K.far, mat, 1),
+        this._crowdBatchOf(kinds, (K) => K.tiny, mat, 2),
+      ];
+      this._crowdBatch = !globalThis.__perf?.noCrowdBatch;
+      this._crowdLayers(this._crowdBatch);
+    } catch (e) {
+      console.warn('[scenery] crowd batches not made: ' + e.message);
+      this._crowdB = null;
+      this._crowdBatch = false;
+    }
     this._crowdFr = new Frustum();
     this._crowdPV = new Matrix4();
     if (spent()) yield;
     this.crowdMat = mat;
     this.crowdMesh = this.crowdCells[0].ims[0].im; // (one of them, for what only wants a shape: tools/tri-budget.mjs)
     this._crowdShare = 1;
+  }
+  /** One shape of every kind for every seat of the circuit, in one batch (see `_buildCrowd`); each seat's id kept in `m.bid`. */
+  _crowdBatchOf(kinds, shape, mat, t) {
+    let seats = 0,
+      nv = 0,
+      ni = 0;
+    for (const cell of this.crowdCells) for (const m of cell.ims) seats += m.n;
+    for (const K of kinds) {
+      const g = shape(K);
+      nv += g.attributes.position.count;
+      ni += g.index ? g.index.count : 0;
+    }
+    const bm = new BatchedMesh(seats, nv, ni, mat),
+      ids = kinds.map((K) => bm.addGeometry(shape(K))),
+      M = new Matrix4(),
+      c = new Color();
+    bm.perObjectFrustumCulled = t === 0; // (the plain shapes and specks as the batches they replace: a square out of view has its seats taken out when dealt)
+    bm.sortObjects = false;
+    bm.frustumCulled = false;
+    bm.matrixAutoUpdate = false;
+    bm.name = 'crowd';
+    for (const cell of this.crowdCells)
+      for (const m of cell.ims) {
+        let first = -1;
+        for (let j = 0; j < m.n; j++) {
+          const id = bm.addInstance(ids[m.q]);
+          if (first < 0) first = id;
+          bm.setMatrixAt(id, M.fromArray(m.srcM, j * 16));
+          bm.setColorAt(id, c.setRGB(m.srcC[j * 3], m.srcC[j * 3 + 1], m.srcC[j * 3 + 2]));
+          bm.setVisibleAt(id, false);
+        }
+        (m.bid = m.bid || [])[t] = first;
+      }
+    this.group.add(bm);
+    return bm;
+  }
+  /** The squares' own batches drawn by nobody while the shape batches draw, or the other way round. */
+  _crowdLayers(on) {
+    for (const t of [0, 1, 2]) this._crowdB[t].visible = on;
+    for (const t of [1, 2]) for (const m of this._crowdG[t]) m.layers.set(on ? 31 : 0);
+    for (const cell of this.crowdCells) for (const m of cell.ims) m.tiers[0].layers.set(on ? 31 : 0);
+  }
+  /** Seat j of batch m shown in (or taken out of) the shape batch t (0 full figure, 1 plain, 2 speck). */
+  _crowdVis(t, m, j, on) {
+    this._crowdB[t].setVisibleAt(m.bid[t] + j, on);
+  }
+  /** The review tools' switch: the plain shapes and specks in two batches, or nine batches a shape as before; dealt again now. */
+  _crowdBatchOn(on) {
+    if (!this._crowdB) return;
+    this._crowdBatch = on;
+    this._crowdLayers(on);
+    for (const t of [0, 1, 2]) for (const cell of this.crowdCells) for (const m of cell.ims) for (let j = 0; j < m.n; j++) this._crowdVis(t, m, j, false);
+    if (this._crowdLists) for (const t of [1, 2]) for (const L of this._crowdLists[t]) ((L.c = 0), (L.im.count = 0), (L.im.visible = false));
+    for (const k of this.crowdCells) {
+      k.at.set(Infinity, 0, 0);
+      for (const m of k.ims) m.tier.fill(9);
+    }
+    this._crowdReset = true;
+    this._crowdAt = null; // (dealt now, though the camera has not moved its step)
+    if (this.gfx && this.gfx.camera) this._crowdCull(this.gfx.camera);
   }
   /**
    * Each frame: which shape each spectator is drawn with, by how tall he is on the screen. Over about 20 pixels the full
@@ -1447,6 +1572,7 @@ export class SceneryBase {
       const d = cell.d;
       if (d >= 1200) {
         if (cell.on) for (const m of cell.ims) for (const t of m.tiers) t.visible = false;
+        if (cell.on && this._crowdBatch) for (const m of cell.ims) for (let j = 0; j < m.n; j++) if (m.tier[j] === 0) this._crowdVis(0, m, j, false);
         cell.on = false;
         cell.at.set(Infinity, 0, 0);
         continue;
@@ -1454,13 +1580,25 @@ export class SceneryBase {
       const moved = cell.at.distanceTo(cam);
       if (cell.on && Math.abs(cell.k - k) < 0.03 * k && moved < Math.max(STEP, 0.04 * Math.max(0, d))) continue;
       if (!cell.on) for (const m of cell.ims) m.tiers[0].visible = m.L0.c > 0;
+      if (!cell.on && this._crowdBatch) for (const m of cell.ims) for (let j = 0; j < m.n; j++) if (m.tier[j] === 0) this._crowdVis(0, m, j, true);
       cell.on = true;
       cell.at.copy(cam);
       cell.k = k;
       for (const m of cell.ims) this._crowdDeal(m, cam, R1, R2, cell.vis && !all);
     }
     // the plain shapes and the specks: when a square came into or out of view, every seat of a square in view that is one now
-    if (all) {
+    if (all && this._crowdBatch) {
+      for (const cell of this.crowdCells)
+        for (const m of cell.ims) {
+          const tier = m.tier;
+          for (let j = 0; j < m.n; j++) {
+            const t = tier[j];
+            this._crowdVis(0, m, j, t === 0 && cell.on);
+            this._crowdVis(1, m, j, t === 1 && cell.vis);
+            this._crowdVis(2, m, j, t === 2 && cell.vis);
+          }
+        }
+    } else if (all) {
       for (const t of [1, 2])
         for (const L of this._crowdLists[t]) {
           L.c = 0;
@@ -1578,6 +1716,14 @@ export class SceneryBase {
       const was = tier[j];
       if (t === was) continue;
       // (out of the list it was in: its square's full figures, or its kind's far list if its square is in view)
+      if (this._crowdBatch) {
+        // (in the batches: only who is shown in which)
+        if (was <= 2) this._crowdVis(was, m, j, false);
+        if (t === 0) this._crowdVis(0, m, j, true);
+        else if (t === 1 || t === 2) this._crowdVis(t, m, j, inG);
+        tier[j] = t;
+        continue;
+      }
       if (m.slot[j] >= 0) {
         if (was === 0) this._crowdRem(m.L0, m, j);
         else if ((was === 1 || was === 2) && inG) this._crowdRem(G[was][m.q], m, j);

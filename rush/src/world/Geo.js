@@ -20,6 +20,9 @@ import {
 import { fbm3 } from '../core/math.js';
 import { SURF, surfOf, DECAL } from './Surface.js';
 
+// (`#settle=0` in the address: no settling at all; `#settle=2`: a thin part steps out WHOLE instead of its face alone (round 17,
+//  item 6: the A/B of what `_settle` does to lattices). Default 1: as before.)
+const SETTLE = typeof location !== 'undefined' ? +((/[#&]settle=(\d)\b/.exec(location.hash || '') || [])[1] ?? 1) : 1;
 const m4 = new Matrix4(),
   q = new Quaternion(),
   e = new Euler(),
@@ -127,6 +130,17 @@ export class Geo {
     this.cur = name === null || name === undefined ? null : (SURF[name] ?? 0);
     return this;
   }
+  /** Parts added inside `fn` are kept in the automatic far version whatever their size (what something hangs from or stands on). */
+  held(fn) {
+    const was = this.hold;
+    this.hold = true;
+    try {
+      fn();
+    } finally {
+      this.hold = was;
+    }
+    return this;
+  }
   /** Merge a geometry transformed by position / rotation / scale, painted one colour (or a top/bottom gradient). */
   add(g, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, col2 = null) {
     if (this.glow && (this.lod || this.coarse)) g = coarser(g);
@@ -138,7 +152,10 @@ export class Geo {
       g.computeBoundingBox();
       const bb = g.boundingBox,
         d = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z].sort((p, q2) => q2 - p);
-      if (d[0] < this.lod.min || d[1] < this.lod.thin) {
+      // (r16: A LONG THIN PART IS WHAT HOLDS SOMETHING: a crane's cable, a hoist's rope, a balloon's string, a rail, a lamp's post.
+      //  Left out, the load, the cloth or the lamp hangs in the air in the far version: the review of round 15 found a dozen such.
+      //  So a part at least five times the smallest size kept is kept however thin; and a builder can say so itself: `s.held(fn)`.)
+      if (!this.hold && (d[0] < this.lod.min || (d[1] < this.lod.thin && d[0] < this.lod.min * 5))) {
         g.dispose();
         return this;
       }
@@ -590,7 +607,8 @@ export class Geo {
         steps.set(m, s);
         return s;
       };
-    const carried = new Set();
+    const carried = new Set(),
+      whole = new Set();
     for (const m of moves) {
       const [pi, nx, ny, nz, d] = m,
         bx = parts[pi][2],
@@ -598,6 +616,27 @@ export class Geo {
         mt = metric(nx, ny, nz),
         out = Math.min(0.03, Math.max(0.014, size * 0.004)) * stepOf(m) * mt,
         tol = Math.min(0.0035, 0.004 * mt);
+      if (Geo.settleMode === 2) {
+        // (a thin part (a brace, a rail, a bar) stepped out by its face alone grows by the step on each fighting side, pass after
+        //  pass: a 2 cm brace became 10. Thin along the normal: the whole part steps instead, once a pass, and keeps its size)
+        let lo = Infinity,
+          hi = -Infinity;
+        for (let v = parts[pi][0]; v < parts[pi][1]; v++) {
+          const e = nx * P[v * 3] + ny * P[v * 3 + 1] + nz * P[v * 3 + 2];
+          if (e < lo) lo = e;
+          if (e > hi) hi = e;
+        }
+        if (hi - lo < 0.15 * mt) {
+          if (whole.has(pi)) continue;
+          whole.add(pi);
+          for (let v = parts[pi][0]; v < parts[pi][1]; v++) {
+            P[v * 3] += nx * out;
+            P[v * 3 + 1] += ny * out;
+            P[v * 3 + 2] += nz * out;
+          }
+          continue;
+        }
+      }
       for (let v = parts[pi][0]; v < parts[pi][1]; v++) {
         const q = v * 3;
         if (Math.abs(nx * P[q] + ny * P[q + 1] + nz * P[q + 2] - d) < tol) {
@@ -695,7 +734,7 @@ export class Geo {
     if (!this._settled) {
       this._settled = true;
       // (a part that steps out can land in the plane of a third: again, until nothing moves, three times at most)
-      for (let pass = 0; pass < 3 && this._settle(); pass++);
+      for (let pass = 0; pass < 3 && Geo.settleMode && this._settle(); pass++);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
@@ -885,3 +924,7 @@ export function flameGeo(h = 3, r = 0.6, lean = 0.18, twist = 0.9, seg = 6, ligh
   g.computeVertexNormals();
   return g;
 }
+
+// (the A/B switch above, readable and settable for the review: `__Geo.settleMode`)
+Geo.settleMode = SETTLE;
+if (typeof window !== 'undefined') window.__Geo = Geo;

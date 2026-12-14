@@ -743,7 +743,92 @@ const MAKE = {
   // Even tone (only a little darker at the root), so it does not read as shaded or lit. Cut out. 1.0 m wide x 0.9 m tall.
   tuftgreen: (u, v) => tuft(u, v, 0),
   tuftstraw: (u, v) => tuft(u, v, 1),
+  // ── round 17 ("card", asked by "rapids") ──
+  // FROND + FRONDDRY: one coconut-palm frond seen flat from above, made for a quad FOUR TIMES AS LONG AS IT IS WIDE (4-6 m x
+  // 1-1.5 m; rep [1, 1]). The rachis runs along u from the root (u 0, v 0.5) to the tip (u 1), a pale midrib 2-3 % of the card
+  // high, tapering; about 45 pairs of narrow pointed leaflets spring from it at 55 degrees toward the tip, bowing a little
+  // toward it, longest (0.45 of the card's height each side) at u 0.3-0.5 and shortening to the tip; open gaps between them
+  // (cut out: the edge is feathered); each leaflet its own shade with a faint pale midline and a darker rim; a few split down
+  // the middle or broken off short. `frondDry`: the same shape for a dead frond, a few leaflets missing, more split and broken,
+  // its shades more uneven. Cut out. Single-sided: lay one face up (and one face down under it to be seen from below).
+  // `col` the leaf green (or the dead brown). E.g. a 5 m frond: s.decal('frond', 5, 1.25, x, y, z, { n: [0, 1, 0], up: [0, 0, 1], col })
+  // (u runs along the quad's width, so the root is at the quad's -x end with n up and `up` +z; turn it with `rot`).
+  frond: (u, v) => frond(u, v, 0),
+  frondDry: (u, v) => frond(u, v, 1),
 };
+// ── round 17 helpers ──
+/** the frond (dry 0 / 1): [tone, rough, height, coverage]. Worked in real proportions: X along it 0..4, Y across it -0.5..0.5 */
+function frond(u, v, dry) {
+  const X = u * 4,
+    Y = v - 0.5,
+    aY = Math.abs(Y),
+    side = Y < 0 ? 0 : 1,
+    x = u,
+    rw = 0.013 * (1 - 0.7 * x) + 0.002, // (the rachis' half height, tapering to the tip)
+    C = Math.cos(0.96),
+    S = Math.sin(0.96), // (55 degrees)
+    N = 45,
+    X0 = 0.16,
+    DX = (3.86 - X0) / (N - 1),
+    W = 4 * E; // (an edge as soft as one texel ALONG the card, where a texel is four times as long: no stair-steps on the slanted leaflets)
+  // the rachis
+  const rd = aY - rw;
+  // the leaflet a point may lie on: run it back along 55 degrees to the rachis and look at the three nearest roots
+  const back = X - (aY * C) / S,
+    k0 = Math.round((back - X0) / DX);
+  let best = 9,
+    bt = 0,
+    bp = 0,
+    bi = -1;
+  for (let k = k0 - 2; k <= k0 + 2; k++) {
+    if (k < 0 || k >= N) continue;
+    const h1 = hash(k, side, 301 + dry * 7),
+      h2 = hash(k, side, 302 + dry * 7),
+      h3 = hash(k, side, 303 + dry * 7);
+    if (dry && h3 < 0.14) continue; // (a dead frond has lost a few)
+    const bx = X0 + k * DX + (h1 - 0.5) * DX * 0.35,
+      fx = bx / 4,
+      prof = fx < 0.3 ? 0.3 + 0.7 * ss(0.0, 0.3, fx) : fx < 0.5 ? 1 : 1 - 0.82 * Math.pow((fx - 0.5) / 0.5, 1.15),
+      broken = h2 < (dry ? 0.14 : 0.05),
+      L = ((0.55 * prof * (0.9 + 0.2 * h1)) / 1.0) * (broken ? 0.55 + 0.2 * h3 : 1),
+      px = X - bx,
+      py = aY - rw * 0.5,
+      t = px * C + py * S, // along the leaflet
+      q = t / (0.55 * prof + 1e-4);
+    if (t < -0.01 || t > L + 0.02) continue;
+    // it bows toward the tip: the farther out, the more it leans along the rachis
+    const bow = (dry ? 0.1 : 0.06) * 0.55 * prof * q * q,
+      p = -px * S + py * C + bow, // across the leaflet
+      hw = (0.028 * Math.pow(cl(1 - t / (L + 1e-4)), broken ? 0.15 : 0.7) * ss(-0.01, 0.06, t) + 0.0015) * (dry ? 0.85 : 1),
+      tipD = broken ? t - L : -1, // (a broken one ends blunt)
+      d = Math.max(Math.abs(p) - hw, tipD, -t - 0.004);
+    // split down the middle from part way out
+    const split = h3 > (dry ? 0.72 : 0.88) && t > L * (0.35 + 0.3 * h1) ? 0.0025 - Math.abs(p) : -1,
+      dd = Math.max(d, split);
+    if (dd < best) {
+      best = dd;
+      bt = t / (L + 1e-4);
+      bp = p / (hw + 1e-4);
+      bi = k * 2 + side;
+    }
+  }
+  if (rd < best && rd < W) {
+    // the midrib: pale, rounded, a little shine
+    const r = cl(aY / (rw + 1e-4));
+    return [0.72 - r * 0.1 + (vn(u, v, 64, 4, 311) - 0.5) * 0.04, 0.5, 0.5 + (1 - r * r) * 0.45, Math.max(inn(rd, W), best < 9 ? inn(best, W) : 0)];
+  }
+  if (best > W) return [0.5, 0.6, 0.5, 0];
+  const own = hash(bi, 0, 321 + dry * 5) - 0.5,
+    rim = ss(0.55, 1.0, Math.abs(bp)),
+    mid = 1 - ss(0.0, 0.18, Math.abs(bp)),
+    wilt = dry ? (vn(u, v, 24, 6, 331) - 0.5) * 0.18 + bt * 0.06 : 0;
+  return [
+    0.5 + own * (dry ? 0.2 : 0.13) + mid * 0.06 - rim * 0.1 - bt * 0.04 + wilt + (vn(u, v, 48, 12, 341) - 0.5) * 0.04,
+    dry ? 0.75 : 0.55,
+    0.5 + (1 - Math.abs(bp)) * 0.25 + mid * 0.05,
+    Math.max(inn(best, W), inn(rd, W)),
+  ];
+}
 // ── round 15 helpers ──
 /** the tuft's blades: [tone, rough, height, coverage] of the green ones (which 0) or the straw ones (1) */
 function tuft(u, v, which) {
@@ -929,6 +1014,8 @@ const DEPTH = {
     batten: 0.03,
     tuftgreen: 0,
     tuftstraw: 0,
+    frond: 0.006,
+    frondDry: 0.006,
   },
   METAL = {
     louvre: 0.3,

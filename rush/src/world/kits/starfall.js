@@ -18,7 +18,8 @@ import { tubeGeo } from '../ShowTools.js';
 import { crabsSetup } from '../Crabs.js';
 import { CREATURE, creaturesSetup } from '../Creatures.js';
 import { propKit } from '../SceneryBase.js';
-import { Geo, flameGeo } from '../Geo.js';
+import { Geo } from '../Geo.js';
+import { flameSpots } from '../props/softflame.js';
 import { Sparks } from '../../render/Particles.js';
 import { TrackFrame } from '../../track/Track.js';
 import { TF, UP, lean } from '../KitTools.js';
@@ -520,11 +521,15 @@ export function props(def) {
       s.add(new Geo().ball(1, 0, 0, 0, 0xe8ecf4, 1, 0.34, 1, 9, 0x8a94b8).build(), [1, 1, 1], 0, 1.1, 0);
       s.box(1, 0.5, 0.7, 0, 0.3, 0, 0x6a5aa8);
       g.torus(0.98, 0.05, 0, 1.1, 0, [0.4, 2.8, 2.6], Math.PI / 2, 0, 6.283, 18);
-      for (const k of [-1, 1]) g.add(flameGeo(0.8, 0.2, 0.1, 0.8, 5, true), [2.4, 0.8, 3.4], k * 0.6, 0.32, 0, Math.PI, 0, 0); // (its lift jets, burning down: flames, not cones)
+      // (its lift jets, burning down: soft fire, `flameSpots('x_drone')` below)
       g.ball(0.16, 0, 1.56, 0, [3.2, 0.6, 0.5], 1, 1, 1, 5);
     },
     { anim: 'bob' }, // (no `glowAnim`: see x_hauler)
   );
+  flameSpots(
+    'x_drone',
+    [-1, 1].map((k) => ({ p: [k * 0.6, 0.32, 0], h: 0.85, r: 0.2, kind: 'violet', dir: 'down' })),
+  ); // (its lift jets, burning down: a drone bobs, and its flames with it)
   def('x_spout', (s, g) => {
     // A PLASMA SPOUT beside the gap: a column one unit high that Extras.js stretches in Y to stand from 60 m under the road to 16
     // m over it (76 m in orbit, where there is no floor) and five or seven times in X and Z. At its foot the emitter that throws

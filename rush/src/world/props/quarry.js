@@ -141,7 +141,7 @@ export function faceShovel(s, g, far) {
   s.surf('metal');
   // the tracks: frames with idler and sprocket at the ends, rollers, the pads (near)
   for (const x of [-2.7, 2.7]) {
-    s.box(1.5, 1.3, 7.2, x, 0.25, 0, DARK);
+    s.box(1.5, 1.44, 7.2, x, 0.12, 0, DARK); // (round 17: down to the lower pads' backs, 0.12; it stood 13 cm over them)
     for (const z of [-3.6, 3.6]) s.cyl(0.78, 0.78, 1.5, x, 0.85, z, BLACK, far ? 8 : 14, 0, Math.PI / 2);
     if (!far) {
       for (let i = 0; i < 22; i++) s.box(1.6, 0.12, 0.26, x, 1.56, -3.3 + i * 0.31, BLACK);
@@ -183,6 +183,20 @@ export function faceShovel(s, g, far) {
   }
   s.cyl(0.4, 0.4, 2.0, B1[0], B1[1], B1[2], DARK, 10, 0, Math.PI / 2);
   s.cyl(0.32, 0.32, 1.8, B0[0], B0[1], B0[2], DARK, 10, 0, Math.PI / 2);
+  // THE BUCKET'S HINGE AND ITS RAMS (round 17; round 16 found "its stick stops above the bucket, the bucket is joined to
+  // nothing"). The stick ends in a pin through two lugs that rise from the bucket's back; a ram each side from a clevis on the
+  // stick's flank down to a lug low on the bucket's back tips it. Near and far alike: these hold the bucket on.
+  s.cyl(0.26, 0.26, 2.5, S1[0], S1[1], S1[2], DARK, far ? 8 : 10, 0, Math.PI / 2); // (the pin, through stick and lugs)
+  const RT = [7.9, 9.9], // (the rams' top: on the stick, a little under half way down it)
+    RB = [2.75, 11.62]; // (and their foot, on a lug on the bucket's back)
+  for (const x of [-1.15, 1.15]) {
+    bar(s, DYEL, [x, 3.15, 11.9], [x, S1[1], S1[2]], 0.18, 0.7); // (a lug: from the bucket's back up round the pin)
+    s.box(0.34, 0.5, 0.5, x * 0.9, RT[0] - 0.25, RT[1], DARK); // (the clevis on the stick)
+    s.box(0.3, 0.45, 0.32, x, RB[0] - 0.3, 11.62, DARK); // (the lug low on the bucket's back)
+    const mid = [x, RT[0] + (RB[0] - RT[0]) * 0.58, RT[1] + (RB[1] - RT[1]) * 0.58];
+    tube(s, STEEL, [x, RT[0], RT[1]], mid, 0.17, far ? 6 : 8); // (its barrel)
+    tube(s, 0xc8ccd0, mid, [x, RB[0], RB[1]], 0.09, far ? 5 : 6); // (its rod, bright)
+  }
   // the bucket at the stick's end, resting on the floor: back, floor, sides, the lip and its teeth
   s.surf('metal');
   s.box(3.2, 2.4, 0.3, 0, 1.0, 11.9, DYEL);
@@ -324,13 +338,13 @@ export function surveyMast(s, g, far) {
   for (let y = 2; y <= H; y += 2) for (let i = 0; i < 3; i++) bar(s, STEEL, leg(i, y), leg((i + 1) % 3, y), 0.04);
   if (!far) for (let y = 0.2; y < H - 0.5; y += 1) for (let i = 0; i < 3; i++) bar(s, STEEL, leg(i, y), leg((i + 1) % 3, y + 1), 0.025);
   // the guys: three to anchors on the rock, from two thirds of the way up
-  if (!far)
-    for (let i = 0; i < 3; i++) {
-      const a = (i * 2 * Math.PI) / 3 + 0.5,
-        p = [Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5];
-      tube(s, BLACK, [Math.cos(a) * R, H * 0.68, Math.sin(a) * R], p, 0.02, 3);
-      s.box(0.3, 0.3, 0.3, p[0], -0.1, p[2], DARK);
-    }
+  // (r16: kept far off, a little thicker: they are what holds the mast up)
+  for (let i = 0; i < 3; i++) {
+    const a = (i * 2 * Math.PI) / 3 + 0.5,
+      p = [Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5];
+    tube(s, BLACK, [Math.cos(a) * R, H * 0.68, Math.sin(a) * R], p, far ? 0.035 : 0.02, 3);
+    s.box(0.3, 0.3, 0.3, p[0], -0.1, p[2], DARK);
+  }
   // the solar panel at three metres, the prism on its arm, the lamp head on top with its red band
   s.box(1.3, 0.05, 0.9, 0, 3.2, -0.75, GLASS, 0, 0.6, 0);
   s.box(0.1, 0.1, 0.6, 0, 3.0, -0.35, DARK);

@@ -25,7 +25,8 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { Geo, archGeo, hipGeo, flameGeo, rgb } from './Geo.js';
+import { Geo, archGeo, hipGeo, rgb } from './Geo.js';
+import { flameSpots } from './props/softflame.js';
 import { fbm3, makeRng } from '../core/math.js';
 import { registerPalette, DECAL } from './Surface.js';
 import { launcher } from './Launcher.js';
@@ -530,7 +531,8 @@ export function buildProps() {
   // drawn again by hand, so nothing can drift from the near one: every deck, storey, pile and turret stays where it is, in its
   // colour. Its light is the near version's own at every distance (world/Scatter.js). A builder may ask `s.far` to choose.
   // (r15: a part whose geometry carries `userData.keepFar` is kept whatever its size: paint laid on a deck, which is flat and cheap
-  //  and is what tells a carrier's deck from a slab of grey from afar.)
+  //  and is what tells a carrier's deck from a slab of grey from afar. r16: so is a part added inside `s.held(() => …)`, what
+  //  something hangs from: a crane's lines, a balloon's string; left out, the load hung in the air in the far version.)
   const farFrom =
     (fn, { min = 3, thin = 0.8, long = 0.15 } = {}) =>
     (s) => {
@@ -562,7 +564,7 @@ export function buildProps() {
         const b = geo.boundingBox,
           d = [(b.max.x - b.min.x) * Math.abs(sx), (b.max.y - b.min.y) * Math.abs(sy), (b.max.z - b.min.z) * Math.abs(sz)].sort((a, c) => c - a);
         if (geo.type === 'TorusGeometry') d[1] = Math.min(d[1], 2 * geo.parameters.tube * Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)));
-        if (!geo.userData.keepFar && (d[0] < min * px || d[1] < thin * px * 0.5 || (d[1] < thin * px && d[0] < long * R))) {
+        if (!this.hold && !geo.userData.keepFar && (d[0] < min * px || d[1] < thin * px * 0.5 || (d[1] < thin * px && d[0] < long * R))) {
           geo.dispose();
           return this;
         }
@@ -818,14 +820,30 @@ export function buildProps() {
   // leaning out by `tilt`), so it is seen face-on exactly where it breaks the outline; a decal each way (decals are one-sided),
   // 4 triangles a card, both lit as the crown is lit (normals out from its middle and up, not flat across the card: one side of a
   // card was black against the sun). They sway with the tree (the sway is by height).
-  const leafCards = (s, col, cx, cz, cards) => {
+  // (r16, "edge-on leaf cards show as a thin streak now and then": a card holds the line from the crown's middle out, so it is
+  //  face-on at the outline but EDGE-ON wherever the eye looks along that line: the cards on the crown's near side, seen from
+  //  straight out, were each a hairline of cut-out texels across the crown, flickering as the tree swayed. `cross`: each card
+  //  crossed by a second at right angles (facing out along the line), so at any angle one of the two is at least 45 degrees off
+  //  edge-on and the thin one is lost behind it. 4 more triangles a card.)
+  const leafCards = (s, col, cx, cz, cards, cross = false) => {
     for (const [a, r, y, w, h, tilt = 0, ra = 1, rb = 1] of cards) {
       const dx = Math.cos(a),
         dz = Math.sin(a),
         up = [dx * Math.sin(tilt), Math.cos(tilt), dz * Math.sin(tilt)],
         L = Math.hypot(dx * 0.75, 0.66, dz * 0.75);
-      for (const k of [-1, 1]) {
-        s.decal('leafcard', w, h, cx + dx * r, y, cz + dz * r, { n: [-dz * k, 0, dx * k], up, col, rep: [ra, rb], lift: 0 });
+      const faces = cross
+        ? [
+            [-dz, 0, dx],
+            [dz, 0, -dx],
+            [dx * Math.cos(tilt), -Math.sin(tilt), dz * Math.cos(tilt)],
+            [-dx * Math.cos(tilt), Math.sin(tilt), -dz * Math.cos(tilt)],
+          ]
+        : [
+            [-dz, 0, dx],
+            [dz, 0, -dx],
+          ];
+      for (const n of faces) {
+        s.decal('leafcard', w, h, cx + dx * r, y, cz + dz * r, { n, up, col, rep: [ra, rb], lift: 0 });
         const N = s.n;
         for (let v = N.length - 12; v < N.length; v += 3) {
           N[v] = (dx * 0.75) / L;
@@ -898,10 +916,12 @@ export function buildProps() {
           w = Math.max(0.6, 1.45 - i * 0.055);
         C.push([i * 2.4 + 0.9, rAt(y) + 0.22, y, w, w, 0.12]);
       }
-      leafCards(s, P.leaf, 0, 0, C);
+      leafCards(s, P.leaf, 0, 0, C, true);
     }
   };
-  def('cypress', (s) => cypress(s, false), { far: (s) => cypress(s, true) });
+  // (r16: the crossed cards made the near tree and cypress heavier, and the squares a batch is cut into are made coarser by the
+  //  near shape's triangles, so both were cut finer: 7 + 5 more far draws at the start line. They start from squares of 640 m.)
+  def('cypress', (s) => cypress(s, false), { far: (s) => cypress(s, true), cell: 640 });
   const tree = (s, far) => {
     // A BROAD-LEAVED TREE. (It was five rough balls on a stick.) A trunk that flares into roots and leans; four limbs that
     // fork from it and climb into the crown, a twig off each; and the crown, of many masses of leaf grown into each other,
@@ -943,24 +963,77 @@ export function buildProps() {
       const m = [0.16 + Math.cos(a) * R * 0.45, 3.5, 0.06 + Math.sin(a) * R * 0.45];
       tube(s, W, [m, [m[0] + Math.cos(a + 1.2) * 0.8, 4.6, m[2] + Math.sin(a + 1.2) * 0.8]], (t) => 0.07 - t * 0.04, 3, null, 0);
     }
-    (far ? crownFar : crown)(s, P.white, P.cream, 0.15, 5.25, 0.05, 2.35, 1.7, 2.35, 13, 1.0, 11);
-    // (r15: the crown's edge broken by leaf cards. Near: twelve round the waist at two heights, seven leaning out round the
-    //  shoulder, three crossed on the crown; 88 triangles. Far: two strips crossed through the crown, their ends standing out of it,
-    //  8 triangles.)
-    if (far)
-      leafCards(s, P.white, 0.15, 0.05, [
-        [0.3, 0, 5.3, 7.4, 1.25, 0, 6, 1],
-        [1.87, 0, 5.3, 7.4, 1.25, 0, 6, 1],
-      ]);
-    else {
-      const C = [];
-      for (let i = 0; i < 12; i++) C.push([i * 0.5236 + 0.2, 2.95 + (i % 3) * 0.12, 5.2 + (i % 2 ? 0.55 : -0.4), 1.5, 1.45, 0.15]);
-      for (let i = 0; i < 7; i++) C.push([i * 0.8976 + 0.45, 2.15, 6.5, 1.45, 1.4, 0.75]);
-      C.push([0.4, 0.3, 7.05, 1.5, 1.4, 0], [1.45, 0.3, 7.05, 1.5, 1.4, 0], [2.5, 0.3, 7.05, 1.5, 1.4, 0]);
-      leafCards(s, P.white, 0.15, 0.05, C);
+    const CL = [];
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.571 + 0.35,
+        R = 1.45 + (i % 2) * 0.35;
+      CL.push([0.16 + Math.cos(a) * R * 1.08, 4.45 + (i % 2) * 0.6, 0.06 + Math.sin(a) * R * 1.08, 1.0 + (i % 2) * 0.1]);
     }
+    for (const a of [1.13, 4.27]) CL.push([0.15 + Math.cos(a) * 1.05, 5.95, 0.05 + Math.sin(a) * 1.05, 0.95]);
+    CL.push([0.15, 6.55, 0.05, 0.92]);
+    if (far) {
+      // THE FAR CROWN IN THE NEAR ONE'S CLUSTERS (round 17, the review SO4: the far crown, fourteen eight-faced lumps wrapped round
+      // one heap with two long strips through it, read as "a heap of square cards" with a boxy outline where the near crown is
+      // seven sprays of leaf with the sky between them). Now each of the near crown's seven clusters, where it is: one eight-faced
+      // mass of its size (the lower half of it the darker under-leaf) and one crossed cut-out card fanned out of it, face-on where
+      // it breaks the outline, a little larger than a near card so its ragged edge is the cluster's edge. 7 x 8 + 7 x 8 = 112
+      // triangles where the heap and its strips were 120: the same outline, open between the clusters, no more triangles.
+      const fc = [];
+      CL.forEach(([x, y, z, q], c) => {
+        const seed = 11 + c * 5.3;
+        leaves(s, P.white, x, y - 0.05 * q, z, 1.05 * q, 1, 0.85, 1, seed, -1, P.cream, 0.18);
+        const dx = x - 0.15,
+          dz = z - 0.05,
+          d = Math.hypot(dx, dz),
+          a0 = d > 0.2 ? Math.atan2(dz, dx) : c * 1.1;
+        fc.push([a0 + 0.13 * c, d + q * 0.55, y + 0.1 * q, 2.15 * q, 2.0 * q, 0.35]);
+      });
+      leafCards(s, P.white, 0.15, 0.05, fc, true);
+      return;
+    }
+    // THE NEAR CROWN IN CLUSTERS (r16, H15 again: from the seat the crowns still read as faceted lumps, "blobs"). It was one heap of
+    // thirteen masses over a solid core, a single rounded mass with leaf cards round its waist. Now the leaf hangs where the wood
+    // goes: a cluster at the end of each of the four limbs (two low, two higher), two on the shoulders between them and one on top,
+    // each of three masses (the lowest the darker under-leaf) and three cut-out cards fanned out of it, and NO core: between the
+    // clusters the crown is open, the limbs show and the sky comes through, so it reads as sprays of leaf at different depths.
+    // The same height, spread and colours as before (the far version is unchanged). 21 masses and 21 cards: 504 triangles
+    // where the heap and its cards were 368.
+    const cards = [];
+    CL.forEach(([x, y, z, q], c) => {
+      const seed = 11 + c * 5.3;
+      for (let m = 0; m < 3; m++) {
+        const a = m * 2.39996 + seed,
+          lo = m === 0,
+          k = 0.85 + 0.3 * fbm3(c * 1.7 + m, seed, 0.5, 1);
+        leaves(
+          s,
+          lo ? P.cream : P.white,
+          x + Math.cos(a) * q * (lo ? 0.2 : 0.42),
+          y + (lo ? -0.28 : 0.12 + 0.1 * m) * q,
+          z + Math.sin(a) * q * (lo ? 0.2 : 0.42),
+          (lo ? 0.72 : 0.6) * q * k,
+          1,
+          0.8,
+          1,
+          seed + m * 3.7,
+          0,
+          P.cream,
+          0.22,
+        );
+      }
+      // (its cards fanned out from the trunk's line through it: each seen face-on where it breaks the cluster's outline)
+      const dx = x - 0.15,
+        dz = z - 0.05,
+        d = Math.hypot(dx, dz),
+        a0 = d > 0.2 ? Math.atan2(dz, dx) : c * 1.1;
+      for (let m = 0; m < 3; m++) {
+        const a = a0 + (m - 1) * (d > 0.2 ? 0.55 : 2.09) + 0.13 * c;
+        cards.push([a, d * Math.cos(a - a0) + q * 0.62, y + (m === 1 ? 0.25 : -0.12) * q, 1.45 * q, 1.4 * q, m === 1 ? 0.5 : 0.2]);
+      }
+    });
+    leafCards(s, P.white, 0.15, 0.05, cards, true);
   };
-  def('tree', (s) => tree(s, false), { far: (s) => tree(s, true) });
+  def('tree', (s) => tree(s, false), { far: (s) => tree(s, true), cell: 640 });
   const palm = (s, far) => {
     // A COCONUT PALM. (It was a stick with six green boards on it.) A trunk that leans and straightens in three lengths,
     // a crown of nine fronds that rise from it and then hang, each in two pieces, and the nuts under the crown. (Far: the
@@ -1470,6 +1543,7 @@ export function buildProps() {
     g.add(lathe(LANTERN, 8), [3.6, 1.85, 0.6], 0, 0, 0, 0, 0, 0, 1, 1, 1, [1.5, 0.55, 0.14]);
     g.add(new CircleGeometry(0.8, 7).rotateX(Math.PI / 2), [3.0, 1.2, 0.35], 0, 0.055, 0);
   };
+  flameSpots('skylantern', [{ p: [0, 0.02, 0], h: 0.5, r: 0.14, kind: 'oil', lean: [0.1, 0], bright: 1.6 }]); // (it bobs: its flame with it)
   def(
     'skylantern',
     (s, g) => {
@@ -1499,7 +1573,7 @@ export function buildProps() {
       for (const r of [0, Math.PI / 2]) s.box(1.66, 0.025, 0.025, 0, -0.02, 0, P.dsteel, r);
       s.add(cylEnds(0.18, 0.15, 0.16, 5, false, true), P.dsteel, 0, -0.06, 0);
       s.surf(null);
-      g.add(flameGeo(0.45, 0.12, 0.1, 0.8, 4, true), [3.4, 1.6, 0.35], 0, 0.02, 0);
+      // (and the flame on the burner: soft fire, `flameSpots('skylantern')` below; the scenery draws it: props/softflame.js)
     },
     {
       air: 'a paper lantern: the flame in it lifts it',
@@ -1660,7 +1734,11 @@ export function buildProps() {
     );
     s.surf(null);
   };
-  def('mushroom', (s, g) => mushroom(s, g, false), { cast: true, far: (s, g) => mushroom(s, g, true) });
+  def('mushroom', (s, g) => mushroom(s, g, false), {
+    cast: true,
+    far: (s, g) => mushroom(s, g, true),
+    cell: 2000 /* r16: bigger squares, fewer draws; each copy still swaps far at its own distance */,
+  });
   const coral = (s, g, far) => {
     // A TREE OF CORAL, growing on land. (It was seven pipes stuck end to end in two colours.) Branches that curve and climb
     // and thin as they fork, grown out of each other with no seams, on a crusted foot; a polyp of light at the end of every
@@ -1712,7 +1790,10 @@ export function buildProps() {
     s.surf(null);
     s.rock(1.5, 0, 0.1, 0, P.dstone, 1.3, 0.5, 1.2, 4, 0, 0.4, P.stone);
   };
-  def('coral', (s, g) => coral(s, g, false), { far: (s) => coral(s, new Geo(), true) });
+  def('coral', (s, g) => coral(s, g, false), {
+    far: (s) => coral(s, new Geo(), true),
+    cell: 2000 /* r16: bigger squares, fewer draws; each copy still swaps far at its own distance */,
+  });
   const pod = (s, g, far) => {
     // A LANTERN POD of the alien shore. (It was a stick, a cone and a ball.) A stalk that bends as it rises, three strap leaves
     // that arch out of its foot and lie on the ground, a collar at its head and five sepals that cup the glowing bulb and curl
@@ -1853,7 +1934,10 @@ export function buildProps() {
       }
     g.add(new SphereGeometry(0.42, far ? 6 : 8, far ? 4 : 5), G.green, 1.5, 4.85, 0.6, 0, 0, 0, 1, 1.3, 1);
   };
-  def('pod', (s, g) => pod(s, g, false), { far: (s, g) => pod(s, g, true) });
+  def('pod', (s, g) => pod(s, g, false), {
+    far: (s, g) => pod(s, g, true),
+    cell: 2000 /* r16: bigger squares, fewer draws; each copy still swaps far at its own distance */,
+  });
   const tentacle = (s, g, far) => {
     // A TENTACLE out of the ground, curling over. (It was nine cylinders stacked at angles, each a different purple.) One
     // limb that thickens at its root and runs to a curled tip, darker over its back, pale underneath, with a double row
@@ -2951,7 +3035,7 @@ export function buildProps() {
     g.ball(0.25, 10, 12.2, 11, G.red, 1, 1, 1, 5);
     s.surf(null);
   };
-  def('towercap', towercapB, { far: farFrom(towercapB) });
+  def('towercap', towercapB, { far: farFrom(towercapB), cell: 2000 /* r16: bigger squares, fewer draws; each copy still swaps far at its own distance */ });
   // (the same roof without its landing pad, for a tower with the road passing over it: nothing could lift off from there. Its
   //  corner holds a second bank of dry coolers instead)
   const towercapNoPad = (s, g) => {
@@ -3051,7 +3135,7 @@ export function buildProps() {
     for (let i = 0; i < 6; i++) bar(s, P.steel, [-30 + i * 10, -2.95, -2.2], [-20 + i * 10, -2.95, 2.2], 0.16);
     s.surf(null);
   };
-  def('skybridge', skybridgeB, { far: farFrom(skybridgeB) });
+  def('skybridge', skybridgeB, { far: farFrom(skybridgeB), cell: 2000 /* r16: bigger squares, fewer draws; each copy still swaps far at its own distance */ });
   // the COLLAR of a sky bridge where it enters a tower's wall (+x into the wall): an armoured portal in chamfered plate round the
   // end of the gallery, a red belt round it, a lamp over the door, the bearing it sits on.
   const skycollarB = (s, g) => {
@@ -3273,18 +3357,21 @@ export function buildProps() {
       );
       s.cone(0.09, 0.16, x * 0.98, y - 1.14, z * 0.98, cols[i], 4);
       s.surf('cloth');
-      tube(s, P.white, [knot, [x * 0.5, (knot[1] + y - 1.1) / 2, z * 0.5 + 0.1], [x * 0.98, y - 1.12, z * 0.98]], () => 0.012, 3, null, 0);
+      s.held(() => tube(s, P.white, [knot, [x * 0.5, (knot[1] + y - 1.1) / 2, z * 0.5 + 0.1], [x * 0.98, y - 1.12, z * 0.98]], () => 0.012, 3, null, 0));
       s.surf('paint');
     }
     s.surf('cloth');
-    s.cyl(0.012, 0.012, 4.4, 0, 0, 0, P.white, 3);
-    s.cyl(0.06, 0.06, 0.12, 0, 4.36, 0, P.red, 5);
-    s.surf('metal');
-    s.cyl(0.14, 0.17, 0.22, 0, 0, 0, P.dsteel, 6);
+    // (r16: the strings, the ribbon and the weight are held: the far bunch floated free where the near one is tied down)
+    s.held(() => {
+      s.cyl(0.012, 0.012, 4.4, 0, 0, 0, P.white, 3);
+      s.cyl(0.06, 0.06, 0.12, 0, 4.36, 0, P.red, 5);
+      s.surf('metal');
+      s.cyl(0.14, 0.17, 0.22, 0, 0, 0, P.dsteel, 6);
+    });
     s.surf(null);
     void g;
   };
-  // (far: the same balloons where they are; the strings, knots and weight are too fine to see from there: `farFrom`)
+  // (far: the same balloons where they are, and their strings and weight (held); the knots are too fine to see from there: `farFrom`)
   def('balloonbunch', balloonbunchNear, { far: farFrom(balloonbunchNear) });
   def(
     'coaster',
@@ -4204,7 +4291,10 @@ export function buildProps() {
     g.box(0.3, 0.3, 0.3, 38.8, 48.6, 0, G.red);
     // the trolley; then all of it below (30, 46) hangs from there: the lines, the lifting frame, its lit grip, the cargo pod
     s.box(2.2, 0.5, 2.2, 30, 46, 0, P.dsteel);
-    for (const x of [29.8, 30.2]) s.box(0.1, 19, 0.1, x, 26.9, 0, P.black);
+    // (r16: the lines and the slings are held: the far version had lost them and the pod hung from nothing)
+    s.held(() => {
+      for (const x of [29.8, 30.2]) s.box(0.1, 19, 0.1, x, 26.9, 0, P.black);
+    });
     s.add(
       loft([
         { z: -0.4, pts: oct(1.6, 1.1, 0.3, 26.45, 30) },
@@ -4212,10 +4302,12 @@ export function buildProps() {
       ]),
       P.red,
     );
-    for (const k of [-1, 1]) {
-      bar(s, P.black, [30, 25.9, 0], [30 + k * 1.4, 24.1, 1.2], 0.07);
-      bar(s, P.black, [30, 25.9, 0], [30 + k * 1.4, 24.1, -1.2], 0.07);
-    }
+    s.held(() => {
+      for (const k of [-1, 1]) {
+        bar(s, P.black, [30, 25.9, 0], [30 + k * 1.4, 24.1, 1.2], 0.07);
+        bar(s, P.black, [30, 25.9, 0], [30 + k * 1.4, 24.1, -1.2], 0.07);
+      }
+    });
     s.box(3.4, 0.3, 2.8, 30, 23.8, 0, P.navy);
     g.box(3.0, 0.08, 2.4, 30, 23.72, 0, PORT);
     s.add(

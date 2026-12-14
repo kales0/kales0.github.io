@@ -183,6 +183,10 @@ function hide(cols, rows, seed) {
       const a = (i / cols) * 6.2832;
       return 0.55 * Math.sin(11 * a + seed) + 0.3 * Math.sin(17 * a + seed * 2.3) + 0.15 * Math.sin(5 * a + seed * 0.7);
     },
+    fine = (i) => {
+      const a = (i / cols) * 6.2832;
+      return 0.6 * Math.sin(23 * a + seed * 1.3) + 0.4 * Math.sin(31 * a + seed * 0.4);
+    },
     // how far down each meridian the hide runs (radians from the top): short over the neck behind the head (the head and its
     // cheek hair cover there), long over the flanks, on the back over the haunch and down the rump
     reach = (a) => {
@@ -226,7 +230,14 @@ function hide(cols, rows, seed) {
       B = S[j + 1],
       d = [0, 1, 2].map((m) => A[3][m] + (B[3][m] - A[3][m]) * f),
       // the hair's depth: thin on the crown, deep over the flanks; the hanks stand out of it more the further down they run
-      depth = 0.05 + 0.13 * t * t + hank(i) * 0.05 * Math.min(1, t * 2.5),
+      // (round 16: "from directly above it reads a little smooth, like leather": the crown and back carry ridges too now, finer
+      //  ones (a second wave, 23 and 31 to the round) that give way to the flanks' hanks lower down; only the first ring is left
+      //  smooth, where the hair parts)
+      depth =
+        0.05 +
+        0.13 * t * t +
+        hank(i) * 0.05 * Math.min(1, t * 6) +
+        (fine(i) * 0.045 + (rnd(i + 201) - 0.5) * 0.04) * Math.max(0, 1 - t * 1.1) * Math.min(1, t * 6),
       // the fall: below the widest part the hair no longer follows the body in, it hangs (pulled down, a little out)
       sag = Math.max(0, t - 0.55) * 0.22;
     return [0, 1, 2].map((m) => A[m] + (B[m] - A[m]) * f + d[m] * depth - (m === 1 ? sag : 0));
@@ -243,23 +254,9 @@ function hide(cols, rows, seed) {
     const top = at(0, 0.0001);
     for (let i = 0; i <= cols; i++) grid[0][i] = [top[0], Math.max(top[1], y / cols + 0.02), top[2]];
   }
-  // THE HEM: each hank's crest hangs on as a lock; the troughs between are cut short
-  const lock = [];
-  for (let i = 0; i <= cols; i++) {
-    const m = i % cols,
-      h = hank(m),
-      L = 0.06 + Math.max(0, h) * 0.22 + rnd(m) * 0.08 + (rnd(m + 41) > 0.88 ? 0.2 : 0);
-    const A = grid[rows - 2][i],
-      B = grid[rows - 1][i],
-      dl = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) || 1,
-      // down the fall and a little more down (a lock hangs, it does not stick out)
-      dir = [(B[0] - A[0]) / dl, (B[1] - A[1]) / dl - 0.6, (B[2] - A[2]) / dl],
-      dn = Math.hypot(...dir);
-    lock.push([B[0] + (dir[0] / dn) * L, B[1] + (dir[1] / dn) * L, B[2] + (dir[2] / dn) * L]);
-  }
-  grid.push(lock);
   const R = grid.length;
-  // colour: streaks along the fall (a shade a meridian, eased into its neighbours), roots darker, ends rimed
+  // colour: streaks along the fall (a shade a meridian, eased into its neighbours), roots darker, ends rimed. One scale `T`
+  // runs from the crown (0) through the hide's hem (0.62) to the hanks' points (1), so the rime is on the ends of the hair
   const streak = [];
   for (let i = 0; i <= cols; i++) {
     const m = i % cols,
@@ -269,13 +266,14 @@ function hide(cols, rows, seed) {
       k = 0.8 + rnd(m + 7) * 0.4 + (rnd(m + 13) > 0.84 ? 0.55 : 0) + hank(m) * 0.2;
     streak.push(c0.map((v, j) => ((v * 3 + c1[j]) / 4) * k));
   }
+  const tone = (i, T) => {
+    const rime = Math.max(0, T - 0.72) * 0.75;
+    return streak[i].map((v, j) => v * (0.62 + T * 0.55) * (1 - rime) + [0.5, 0.55, 0.62][j] * rime * 0.6);
+  };
   for (let r = 0; r < R; r++)
     for (let i = 0; i <= cols; i++) {
       P.push(...grid[r][i]);
-      const t = r / (R - 1),
-        rime = Math.max(0, t - 0.72) * 0.75,
-        c = streak[i];
-      COL.push(...c.map((v, j) => v * (0.62 + t * 0.55) * (1 - rime) + [0.5, 0.55, 0.62][j] * rime * 0.6));
+      COL.push(...tone(i, (r / (R - 1)) * 0.55));
     }
   // outward faces (seen from outside, counter-clockwise)
   for (let r = 0; r < R - 1; r++)
@@ -286,28 +284,136 @@ function hide(cols, rows, seed) {
         d = c + 1;
       idx.push(a, c, b, b, c, d);
     }
-  // the turned-under edge: a strip back up inside the hem, 6 cm in, to the row above the hem's
-  const base = P.length / 3;
-  for (let i = 0; i <= cols; i++) {
-    const L = grid[R - 1][i],
-      U = grid[R - 3][i],
-      cx = L[0] - C[0],
-      cz = L[2] - C[2],
-      ln = Math.hypot(cx, cz) || 1;
-    P.push(L[0] - (cx / ln) * 0.06, L[1] + 0.03, L[2] - (cz / ln) * 0.06);
-    P.push(U[0] - (cx / ln) * 0.08, U[1], U[2] - (cz / ln) * 0.08);
-    const c = streak[i].map((v) => v * 0.45);
-    COL.push(...c, ...c.map((v) => v * 0.7));
+  // THE HANKS (round 16; the review: the lower skirt was "still the old separate flat locks under round 15's new hide"). What
+  // they replaced: a second `drape` round the barrel, 60 single-sheet locks starting inside the hide. Now the hide's hem runs on
+  // down in hanks: each takes three to five of the hide's meridians, its top edge IS the hem (the same vertices, so the light
+  // and the streaks run on without a seam), it hangs straight down outside the body to its own length (longer at the flanks
+  // than at chest and rump, some short, one in seven well below the rest), narrows a little and ends ragged (each meridian its
+  // own length; a first try ran each hank to a point and the hem read as a row of icicles), and has a back: an inner face a
+  // hand in from the outer one, thick in the middle of the hank and thin at its edges, with the sides closed, so it is a lock
+  // of hair with body and never a sheet seen edge-on.
+  const AX = [0, -0.05], // (the skirt's axis, x and z)
+    reachAt = (dx, dz, y) => {
+      let k = 1.7;
+      while (k > 0.1 && !inBody(AX[0] + dx * k, y, AX[1] + dz * k)) k -= 0.01;
+      return k;
+    },
+    K = rows > 10 ? 6 : 3,
+    widths = [];
+  {
+    const pat = cols > 60 ? [4, 3, 5, 4, 3, 5, 4, 4, 3, 5] : [2, 3, 2, 2, 3],
+      least = cols > 60 ? 3 : 2;
+    let sum = 0,
+      j = 0;
+    while (sum < cols) {
+      let w = pat[j++ % pat.length];
+      if (cols - sum - w < least) w = cols - sum;
+      widths.push(w);
+      sum += w;
+    }
   }
-  for (let i = 0; i < cols; i++) {
-    const o = (R - 1) * W + i, // outer hem
-      p = base + i * 2, // inner edge
-      q2 = p + 2,
-      u = p + 1,
-      u2 = p + 3;
-    // the lip from the outer hem to the inner edge (faces down and out), then the inside (faces in)
-    idx.push(o, p, o + 1, o + 1, p, q2);
-    idx.push(p, u, q2, q2, u, u2);
+  const vert = (p, c) => {
+      P.push(...p);
+      COL.push(...c);
+      return P.length / 3 - 1;
+    },
+    // a triangle wound to face `want` (each one checked, so no face can come out the wrong way)
+    tri = (a, b, c, want) => {
+      const A = [P[a * 3], P[a * 3 + 1], P[a * 3 + 2]],
+        u = [P[b * 3] - A[0], P[b * 3 + 1] - A[1], P[b * 3 + 2] - A[2]],
+        v = [P[c * 3] - A[0], P[c * 3 + 1] - A[1], P[c * 3 + 2] - A[2]],
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) idx.push(a, c, b);
+      else idx.push(a, b, c);
+    },
+    strands = []; // [vertex, meridian, across x, across z]: the hanks' outer vertices, for the strand light below
+  let i0 = 0;
+  for (let h = 0; h < widths.length; h++) {
+    const w = widths[h],
+      i1 = i0 + w,
+      E0 = grid[R - 1][i0],
+      E1 = grid[R - 1][i1],
+      a0 = Math.atan2(E0[0] - AX[0], E0[2] - AX[1]),
+      a1 = Math.atan2(E1[0] - AX[0], E1[2] - AX[1]),
+      ac = a0 + Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) / 2,
+      // its foot: about 0.75 up at the flanks, 0.9 at chest and rump (the legs' own hair shows under it); some shorter, one in seven well below the rest
+      yb = 0.74 + 0.16 * Math.cos(ac) ** 2 + (rnd(h + 91) - 0.5) * 0.18 - (rnd(h + 97) > 0.86 ? 0.15 : 0),
+      O = [],
+      I = [],
+      out = [];
+    for (let k = 0; k <= K; k++) {
+      O.push([]);
+      I.push([]);
+    }
+    for (let i = i0; i <= i1; i++) {
+      const u = (i - i0) / w,
+        bulge = Math.sin(Math.PI * u),
+        H = grid[R - 1][i],
+        ai = Math.atan2(H[0] - AX[0], H[2] - AX[1]),
+        da = Math.atan2(Math.sin(ai - ac), Math.cos(ai - ac)),
+        rH = Math.hypot(H[0] - AX[0], H[2] - AX[1]),
+        // (each meridian of the hank a little longer or shorter: the end is ragged, not cut)
+        ybi = yb + (rnd(i + 131) - 0.5) * 0.12 - (rnd(i + 151) > 0.8 ? 0.07 : 0);
+      O[0].push((R - 1) * W + i);
+      let rr = rH;
+      for (let k = 0; k <= K; k++) {
+        const f = k / K,
+          y = H[1] + (ybi - H[1]) * f,
+          // (narrowing to the point: the meridians drawn in toward the hank's middle, slowly at first)
+          a = ac + da * (1 - 0.5 * f ** 1.5),
+          dx = Math.sin(a),
+          dz = Math.cos(a);
+        // hanging straight: never drawn in under the body, pushed out where the body is wider (with the hair's depth)
+        rr = Math.max(rr, reachAt(dx, dz, y) + 0.05);
+        const ro = rr * (1 + 0.05 * f) + bulge * 0.035 * (1 - 0.5 * f),
+          th = k === 0 ? 0.12 : (0.025 + 0.055 * bulge) * (1 - 0.65 * f),
+          ri = ro - th,
+          c = tone(i, 0.55 + 0.3 * f);
+        if (k > 0) {
+          const o = vert([AX[0] + dx * ro, y, AX[1] + dz * ro], c);
+          O[k].push(o);
+          strands.push([o, i % cols, dz, -dx]);
+        }
+        I[k].push(
+          vert(
+            [AX[0] + dx * ri, y + (k === 0 ? 0.06 : 0), AX[1] + dz * ri],
+            c.map((v) => v * 0.6),
+          ),
+        );
+        if (k === 0) out.push([dx, 0, dz]);
+      }
+    }
+    for (let j = 0; j < w; j++) {
+      const ow = out[j],
+        iw = [-ow[0], 0, -ow[2]];
+      for (let k = 0; k < K; k++) {
+        tri(O[k][j], O[k + 1][j], O[k][j + 1], ow);
+        tri(O[k][j + 1], O[k + 1][j], O[k + 1][j + 1], ow);
+        tri(I[k][j], I[k + 1][j], I[k][j + 1], iw);
+        tri(I[k][j + 1], I[k + 1][j], I[k + 1][j + 1], iw);
+      }
+      // the end of the hank, ragged (each meridian its own length) and closed between its two faces
+      tri(O[K][j], I[K][j], O[K][j + 1], [0, -1, 0]);
+      tri(O[K][j + 1], I[K][j], I[K][j + 1], [0, -1, 0]);
+      // the top of the hank's back, under the hem (faces down: its own copies of the hem's points, so the hem keeps its light)
+      const h0 = vert(grid[R - 1][i0 + j], [0.01, 0.008, 0.006]),
+        h1 = vert(grid[R - 1][i0 + j + 1], [0.01, 0.008, 0.006]);
+      tri(h0, I[0][j], h1, [0, -1, 0]);
+      tri(h1, I[0][j], I[0][j + 1], [0, -1, 0]);
+    }
+    // the sides, closed down to the point
+    for (const [j, sgn] of [
+      [0, -1],
+      [w, 1],
+    ]) {
+      const side = [out[j][2] * sgn, 0, -out[j][0] * sgn];
+      for (let k = 0; k < K; k++) {
+        const o0 = k === 0 ? vert(grid[R - 1][i0 + j], tone(i0 + j, 0.55)) : O[k][j];
+        tri(o0, O[k + 1][j], I[k][j], side);
+        tri(I[k][j], O[k + 1][j], I[k + 1][j], side);
+      }
+    }
+    i0 = i1;
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
@@ -338,13 +444,199 @@ function hide(cols, rows, seed) {
         ay = B[1] - A[1],
         az = B[2] - A[2],
         al = Math.hypot(ax, ay, az) || 1,
-        j = (0.55 * (rnd(m + 71) - 0.5) + 0.22 * Math.sin(m * 2.7 + seed)) * Math.min(1, (r / (R - 1)) * 3),
+        j = (0.55 * (rnd(m + 71) - 0.5) + 0.22 * Math.sin(m * 2.7 + seed)) * Math.min(1, 0.85 + (r / (R - 1)) * 2),
         x = n.getX(k) + (ax / al) * j,
         y = n.getY(k) + (ay / al) * j,
         z = n.getZ(k) + (az / al) * j,
         l = Math.hypot(x, y, z) || 1;
       n.setXYZ(k, x / l, y / l, z / l);
     }
+  // (and down the hanks, the same streak a meridian as the hide above them)
+  for (const [k, m, ax, az] of strands) {
+    const j = 0.55 * (rnd(m + 71) - 0.5) + 0.22 * Math.sin(m * 2.7 + seed),
+      x = n.getX(k) + ax * j,
+      y = n.getY(k),
+      z = n.getZ(k) + az * j,
+      l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(k, x / l, y / l, z / l);
+  }
+  return geo;
+}
+
+// THE HAIR OF A LEG IN HANKS (round 17; round 16's NOT DONE: "the mammoth's leg hair is still the old pleated locks" under the
+// new coat). What it replaced: a `drape` of 14 single-sheet locks round each thigh, pleated, each ending in a point. Now the leg
+// wears what the coat's hem wears (see the hanks in `hide`): a ring of hanks round the thigh from inside it (`y0`, hidden under
+// the skirt) down past the knee to the ankle, each hank three or four meridians wide, standing out of the next where it bulges,
+// narrowing a little as it falls, its end ragged (each meridian its own length), one in six or seven well below the rest; each
+// has a back a finger or two in from the front (thick in the hank's middle, thin at its edges) and closed sides and end, so it
+// is a lock with body and never a sheet. The colour is the coat's: a streak a meridian from the same five browns, a lighter
+// strand now and then, darker at the root, the ends rimed; and the light breaks in strands down it as on the coat.
+// `m` meridians round, `K` steps from top to end.
+function legHanks(cx, cz, y0, seed, m, K) {
+  const rnd = (i) => {
+      const v = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    hank = (i) => {
+      const a = (i / m) * 6.2832;
+      return 0.6 * Math.sin(3 * a + seed) + 0.4 * Math.sin(5 * a + seed * 2.3);
+    },
+    streak = [];
+  for (let i = 0; i <= m; i++) {
+    const q = i % m,
+      c0 = HAIR[Math.floor(rnd(q + 3) * 5)],
+      c1 = HAIR[Math.floor(rnd(((q + 1) % m) + 3) * 5)],
+      k = 0.8 + rnd(q + 7) * 0.4 + (rnd(q + 13) > 0.84 ? 0.55 : 0) + hank(q) * 0.2;
+    streak.push(c0.map((v, j) => ((v * 3 + c1[j]) / 4) * k));
+  }
+  const tone = (i, T) => {
+      const rime = Math.max(0, T - 0.72) * 0.75;
+      return streak[i].map((v, j) => v * (0.62 + T * 0.55) * (1 - rime) + [0.5, 0.55, 0.62][j] * rime * 0.6);
+    },
+    P = [],
+    COL = [],
+    idx = [],
+    strands = [],
+    vert = (p, c) => {
+      P.push(...p);
+      COL.push(...c);
+      return P.length / 3 - 1;
+    },
+    tri = (a, b, c, want) => {
+      const A = [P[a * 3], P[a * 3 + 1], P[a * 3 + 2]],
+        u = [P[b * 3] - A[0], P[b * 3 + 1] - A[1], P[b * 3 + 2] - A[2]],
+        v = [P[c * 3] - A[0], P[c * 3 + 1] - A[1], P[c * 3 + 2] - A[2]],
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) idx.push(a, c, b);
+      else idx.push(a, b, c);
+    };
+  // the hanks' widths in meridians (uneven), the first one starting at a turn of its own so no two legs part the same way
+  const pat = m > 20 ? [4, 3, 5, 4, 3, 5, 4] : [3, 4, 3, 4],
+    widths = [];
+  for (let sum = 0, j = Math.floor(rnd(5) * pat.length); sum < m; j++) {
+    let w = pat[j % pat.length];
+    if (m - sum - w < 2) w = m - sum;
+    widths.push(w);
+    sum += w;
+  }
+  const turn = rnd(9) * 6.2832;
+  let i0 = 0;
+  for (let h = 0; h < widths.length; h++) {
+    const w = widths[h],
+      ac = turn + ((i0 + w / 2) / m) * 6.2832,
+      // its end: about at the ankle (0.2 up), some a little shorter, one in seven down over the foot
+      yb = 0.22 + (rnd(h + 91) - 0.5) * 0.12 - (rnd(h + 97) > 0.86 ? 0.09 : 0),
+      O = [],
+      I = [],
+      out = [];
+    for (let k = 0; k <= K; k++) {
+      O.push([]);
+      I.push([]);
+    }
+    for (let i = i0; i <= i0 + w; i++) {
+      const u = (i - i0) / w,
+        bulge = Math.sin(Math.PI * u),
+        da = ((i - i0 - w / 2) / m) * 6.2832 * (1 + ((h % 2) * 0.6) / w),
+        ybi = yb + (rnd(i + 131) - 0.5) * 0.1 - (rnd(i + 151) > 0.75 ? 0.07 : 0);
+      for (let k = 0; k <= K; k++) {
+        const f = k / K,
+          y = y0 + (ybi - y0) * f,
+          a = ac + da * (1 - 0.12 * f ** 1.5),
+          dx = Math.sin(a),
+          dz = Math.cos(a),
+          // out of the thigh (0.19, inside it) to its full spread a step down, then hanging with a little flare
+          ro = k === 0 ? 0.19 : 0.262 + 0.03 * f + (h % 2) * 0.022 + bulge * 0.045 * (1 - 0.4 * f),
+          th = k === 0 ? 0.02 : (0.022 + 0.04 * bulge) * (1 - 0.6 * f),
+          c = tone(i, 0.55 + 0.3 * f);
+        const o = vert([cx + dx * ro, y, cz + dz * ro], c);
+        O[k].push(o);
+        if (k > 0) strands.push([o, i % m, dz, -dx]);
+        I[k].push(
+          vert(
+            [cx + dx * (ro - th), y, cz + dz * (ro - th)],
+            c.map((v) => v * 0.6),
+          ),
+        );
+        if (k === 0) out.push([dx, 0, dz]);
+      }
+    }
+    for (let j = 0; j < w; j++) {
+      const ow = out[j],
+        iw = [-ow[0], 0, -ow[2]];
+      for (let k = 0; k < K; k++) {
+        tri(O[k][j], O[k + 1][j], O[k][j + 1], ow);
+        tri(O[k][j + 1], O[k + 1][j], O[k + 1][j + 1], ow);
+        tri(I[k][j], I[k + 1][j], I[k][j + 1], iw);
+        tri(I[k][j + 1], I[k + 1][j], I[k + 1][j + 1], iw);
+      }
+      // the end, ragged and closed between the two faces
+      tri(O[K][j], I[K][j], O[K][j + 1], [0, -1, 0]);
+      tri(O[K][j + 1], I[K][j], I[K][j + 1], [0, -1, 0]);
+    }
+    // the sides, closed (the top lies inside the thigh)
+    for (const [j, sgn] of [
+      [0, -1],
+      [w, 1],
+    ]) {
+      const side = [out[j][2] * sgn, 0, -out[j][0] * sgn];
+      for (let k = 0; k < K; k++) {
+        tri(O[k][j], O[k + 1][j], I[k][j], side);
+        tri(I[k][j], O[k + 1][j], I[k + 1][j], side);
+      }
+    }
+    i0 += w;
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+  geo.setAttribute('color', new BufferAttribute(new Float32Array(COL), 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // the light in strands down each hank (the coat's own streak: each meridian's normal turned a little across the fall)
+  const n = geo.attributes.normal;
+  for (const [k, q, ax, az] of strands) {
+    const j = 0.55 * (rnd(q + 71) - 0.5) + 0.22 * Math.sin(q * 2.7 + seed),
+      x = n.getX(k) + ax * j,
+      y = n.getY(k),
+      z = n.getZ(k) + az * j,
+      l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(k, x / l, y / l, z / l);
+  }
+  return geo;
+}
+
+// THE UNDER-LAYER (round 17, the review FR4: from the seat the coat "reads as a fringe of flat planks with light between them"):
+// behind the hanks, a band of dark under-hair round the skirt from inside the hide down to just above the hanks' feet, so where
+// two hanks part the eye meets more hair in shadow, never the light beyond. On the skirt's own outline (`inBody`), a hand in from
+// the hanks; both sides drawn (from under the belly it is hair too). `m` steps round.
+function underLayer(m) {
+  const P = [],
+    C = [],
+    N = [],
+    idx = [],
+    Y = [1.34, 1.06, 0.8],
+    dark = [0.022, 0.015, 0.011];
+  for (const y of Y)
+    for (let i = 0; i <= m; i++) {
+      const a = (i / m) * 6.2832,
+        f = (0.9 + (1.44 - y) * 0.14) * 1.01;
+      P.push(Math.sin(a) * 0.8 * f, y, -0.05 + Math.cos(a) * 1.16 * f);
+      N.push(Math.sin(a), -0.1, Math.cos(a)); // (one normal for both sides: two windings on shared points would cancel)
+      C.push(...dark.map((v) => v * (0.8 + (0.4 * ((i * 7) % 5)) / 4)));
+    }
+  const W = m + 1;
+  for (let r = 0; r < Y.length - 1; r++)
+    for (let i = 0; i < m; i++) {
+      const a = r * W + i,
+        b = a + 1,
+        c = a + W,
+        d = c + 1;
+      idx.push(a, c, b, b, c, d, a, b, c, b, d, c);
+    }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+  geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
+  geo.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3));
+  geo.setIndex(idx);
   return geo;
 }
 
@@ -356,12 +648,12 @@ export function mammoth(s, g, far = false) {
   s.ball(1, 0, 1.3, -0.05, FUR, 0.72, 0.66, 1.05, R(12), FUR2); // (barrel)
   s.ball(0.62, 0, 1.78, 0.32, FUR2, 0.95, 0.72, 1.0, R(10), FUR); // (hump over the shoulders)
   s.ball(0.58, 0, 1.42, -0.72, FUR, 1.05, 0.9, 0.85, R(9), FUR3); // (haunch)
-  // the skirt: from inside the barrel out over its widest and down, the hem cut into locks
+  // (the skirt is the hide's own hanks now (round 16): see `hide`)
   s.surf('paint');
-  s.add(drape(0, -0.05, 1.42, 0.66, 0.98, 0.78, 1.13, 0.46, 0.4, far ? 40 : 60, 3), [1, 1, 1]);
   // THE CAPE: one hide over the hump, the back and the top of the skirt (see `hide`), so the hair is layered and not one fringe,
   // and the back is hair and not a plateau (the ice comes up through it)
   s.add(hide(far ? 44 : 88, far ? 8 : 13, 7), [1, 1, 1]);
+  s.add(underLayer(far ? 16 : 32), [1, 1, 1]); // (the dark under-hair behind the hanks: see `underLayer`)
   // THE LEGS: thigh in its hair, shin, broad foot, toenails
   for (const k of [-1, 1])
     for (const [j, z] of [-0.78, -0.12, 0.55].entries()) {
@@ -371,7 +663,8 @@ export function mammoth(s, g, far = false) {
       s.cyl(0.17, 0.2, 0.5, x, 0.1, z, FUR3, R(8)); // (the shin, in its own shorter hair)
       // the hair of the leg, from under the skirt down over the knee to the ankle, so the leg is a column of hair and not a post
       s.surf('paint');
-      s.add(drape(x, z, 0.98, 0.17, 0.17, 0.27, 0.27, 0.74, 0.1, far ? 9 : 14, 5 + j * 3 + (k > 0 ? 1 : 0)), [1, 1, 1]);
+      // (round 17: in hanks like the coat's hem; it was `drape(x, z, 0.98, 0.17, 0.17, 0.27, 0.27, 0.74, 0.1, far ? 9 : 14, seed)`)
+      s.add(legHanks(x, z, 0.98, 5 + j * 3 + (k > 0 ? 1 : 0), far ? 14 : 28, far ? 2 : 3), [1, 1, 1]);
       s.surf('plaster');
       s.cyl(0.21, 0.25, 0.14, x, 0, z, HIDE, R(10)); // (the foot: broad, its sole on the ice)
       if (!far)

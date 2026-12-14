@@ -28,6 +28,7 @@ import {
 import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, hipGeo, rgb } from '../Geo.js';
 import { fernNear, palmNear, fernFar, palmFar, tuft, tuftCards } from '../props/plants.js';
+import { cardStrip } from '../props/canopy.js';
 import { shadowFromFar } from '../ShadowFar.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 
@@ -912,18 +913,29 @@ function monsoonProps() {
   // coconuts; and nine fronds on their midribs, each rising out and hanging, the blade cut into leaflets along its edge.
   // (FAR, from 120 m: the same trunk on the same curve and flare in fewer rings and five sides, the same nine fronds each a
   //  bent blade of six triangles; the boots and coconuts, inside the crown, left out. It was five fronds on a thin grey pole.)
+  // (r17 W3, the review: "a curved stick with seven flat bent green blades, bright lime, faceted: a toy palm". THE NEAR PALM
+  //  REBUILT on the same numbers, so the far one and every placement stay: the trunk on its curve in more, finer rings, every
+  //  other ring a leaf scar, its foot swollen; a crown shaft of leaf bases (green-brown, smooth) over the boots; three nuts in
+  //  a hand under it; the same nine fronds on the same curves, each now a rib and its LEAFLETS: the `frond` cell (a cut-out of
+  //  narrow leaflets with gaps between them, so the edge is feathered and the sky comes through) laid along the rib's arch in three
+  //  lengths as a shallow roof, both faces (props/canopy.js `cardStrip`; they were geometry, 896 triangles, for a few days); and two DEAD fronds hanging brown against the trunk under the crown. The
+  //  green toned to the land: a deep olive leaf with paler yellow-green tips, not lime. The far version takes the same greens.)
+  const PFR = [0x355f28, 0x2c5424, 0x3f6a2c],
+    PTIP = 0x7d8f45,
+    PDEAD = 0x7a6040,
+    PDEADT = 0x5e4a33;
   const palm = (s, far) => {
     s.surf('plaster'); // (bark: smooth, grey, cracked: not sawn planks)
-    const ring = (t, i) => (0.42 - t * 0.15 + Math.max(0, 0.12 - t) * 3.2) * (far || i % 2 ? 1 : 0.93);
+    const ring = (t, i) => (0.42 - t * 0.15 + Math.max(0, 0.12 - t) * 3.2) * (far || i % 2 ? 1 : 0.9);
     s.add(
       sweepGeo(
-        far ? palmPath(9).filter((_, i) => [0, 1, 4, 7, 9].includes(i)) : palmPath(9),
+        far ? palmPath(9).filter((_, i) => [0, 1, 4, 7, 9].includes(i)) : palmPath(11),
         (t, j, n, i) => {
           const r = ring(t, i),
             a = (j / n) * 6.2832;
           return [Math.cos(a) * r, Math.sin(a) * r];
         },
-        far ? 5 : 7,
+        far ? 5 : 6,
         { caps: !far },
       ),
       PALMBARK,
@@ -941,38 +953,80 @@ function monsoonProps() {
     s.surf(null);
     const top = [4.4, 14.0, 0];
     if (!far) {
-      s.ball(0.5, top[0], top[1] + 0.2, 0, 0x5a4a30, 1, 1.3, 1, 7); // (the boots of the old fronds)
+      // the crown shaft: the leaf bases wrapped round the top of the trunk, swelling a little; the boots of old fronds under it
+      s.surf('plaster');
+      s.add(new CylinderGeometry(0.36, 0.4, 1.1, 7, 1, false), 0x5c6a3a, top[0], top[1] + 0.05, 0, 0, 0, 0, 1, 1, 1, 0x4a4a2e);
+      s.add(new CylinderGeometry(0.42, 0.3, 0.55, 7, 1, true), 0x5a4a30, top[0], top[1] - 0.6, 0);
       s.surf('paint');
       for (let i = 0; i < 3; i++) {
         const a = i * 2.1 + 0.4;
-        s.add(new OctahedronGeometry(0.32, 1), i % 2 ? 0x6a7a2a : 0x7a6a2a, top[0] + Math.cos(a) * 0.42, top[1] - 0.25, Math.sin(a) * 0.42);
+        s.add(
+          new IcosahedronGeometry(0.27, 0),
+          i % 2 ? 0x5e6a2a : 0x6e5a2a,
+          top[0] + Math.cos(a) * 0.46,
+          top[1] - 0.32 - (i % 2) * 0.15,
+          Math.sin(a) * 0.46,
+          0,
+          a,
+          0,
+          1,
+          1.15,
+          1,
+        );
       }
       s.surf(null);
+      // two dead fronds hanging brown under the crown, against the trunk
+      for (const a of [2.0, 4.6]) {
+        const d = [Math.cos(a), 0, Math.sin(a)];
+        const o = [top[0] + d[0] * 0.38, top[1] - 0.45, d[2] * 0.38];
+        cardStrip(
+          s,
+          [o, [o[0] + d[0] * 0.7, o[1] - 1.5, o[2] + d[2] * 0.7], [o[0] + d[0] * 1.1, o[1] - 3.9, o[2] + d[2] * 1.1]],
+          [-d[2], 0, d[0]],
+          () => 0.5,
+          'frondDry',
+          PDEAD,
+          { bend: 0.35 },
+        );
+      }
     }
     for (let i = 0; i < 9; i++) {
       const a = i * 0.698 + (i % 2) * 0.2,
-        d = [Math.cos(a), 0, Math.sin(a)];
+        d = [Math.cos(a), 0, Math.sin(a)],
+        o = [top[0] + d[0] * 0.3, top[1] + 0.35, d[2] * 0.3],
+        L = 6.8 - (i % 3) * 0.6,
+        rise = 0.32 + (i % 3) * 0.14,
+        droop = 0.42 + (i % 2) * 0.12,
+        c = PFR[i % 3];
       // (a coconut's fronds go out nearly level and hang only at their tips; the young ones in the middle stand up)
-      frond(
-        s,
-        i % 3 ? P.leaf : P.dleaf,
-        P.lime,
-        [top[0] + d[0] * 0.3, top[1] + 0.35, d[2] * 0.3],
-        d,
-        6.8 - (i % 3) * 0.6,
-        1.25,
-        0.32 + (i % 3) * 0.14,
-        0.42 + (i % 2) * 0.12,
-        5,
-        0.55,
-        far ? 1 : 0,
-      );
+      if (far) {
+        // (narrower than the old blade: the near frond's leaflets hang, so it is narrower seen from above; leaf, as the near one is)
+        s.surf('foliage');
+        frond(s, 0x2c5024, 0x3e6430, o, d, L, 0.85, rise, droop, 5, 0.55, 1);
+        s.surf(null);
+      } else {
+        // the rib, three-sided, tapering to the tip
+        const Q = [];
+        for (let k = 0; k <= 3; k++) {
+          const t = k / 3;
+          Q.push([o[0] + d[0] * L * t, o[1] + L * (rise * Math.sin(t * 2.4) - droop * t * t), o[2] + d[2] * L * t]);
+        }
+        s.surf('foliage');
+        s.add(
+          sweepGeo(Q, (t, j, n) => [Math.cos((j / n) * 6.2832) * (0.07 - t * 0.05), Math.sin((j / n) * 6.2832) * (0.07 - t * 0.05)], 3, { caps: false }),
+          0x6a7a3a,
+        );
+        s.surf(null);
+        // (r17, the coordinator: "decals and textures to keep our models performance good": the leaflets are the `frond` cell, laid
+        //  along the rib's own arch in three lengths, a shallow roof either side of it, both faces; 24 triangles a frond)
+        cardStrip(s, Q, [-d[2], 0, d[0]], () => L / 8, 'frond', c, { bend: 0.22 });
+      }
     }
   };
   def('palm', (s) => palm(s, false), {
     anim: 'sway',
     // (CUT INTO BIG SQUARES, `cell`: a hand-made far version cuts a batch into squares of 320-500 m so the far one can take over square by square, and every square is a draw: the start line went from 587 draws to 741. Squares this big keep most of the saving)
-    cell: 700,
+    cell: 800, // (r17: 700 -> 800: the near palm is heavier, and its squares would otherwise be cut finer: one more draw at the start line)
     far: (s) => palm(s, true),
   });
   // A TREE FERN'S YOUNGER COUSIN on the forest floor: a crown of fronds from one root, the outer ones arching out and down,

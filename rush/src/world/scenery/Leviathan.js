@@ -1091,9 +1091,14 @@ function leviathanProps() {
         [14.4, -8.6],
       ]) {
         const h = z < 0 ? 8 : 5;
-        s.surf('wood').box(0.3, h, 0.3, x, 0, z, P.dplank);
-        s.surf('iron');
-        s.box(0.8, 0.1, 0.8, x, h, z, P.tar);
+        // (round 16, the review: the automatic far version left out the two front posts and the lanterns' foot and cap, and their
+        //  lights hung in the air: post, foot and cap are held into it; the cage's wires stay near only)
+        s.held(() => {
+          s.surf('wood').box(0.3, h, 0.3, x, 0, z, P.dplank);
+          s.surf('iron');
+          s.box(0.8, 0.1, 0.8, x, h, z, P.tar);
+          s.add(new ConeGeometry(0.62, 0.42, 4), P.tar, x, h + 1.1, z, 0, Math.PI / 4, 0);
+        });
         g.box(0.56, 0.78, 0.56, x, h + 0.1, z, G.warm);
         for (const [a, b] of [
           [-1, -1],
@@ -1102,7 +1107,6 @@ function leviathanProps() {
           [-1, 1],
         ])
           s.box(0.07, 0.8, 0.07, x + a * 0.3, h + 0.1, z + b * 0.3, P.tar);
-        s.add(new ConeGeometry(0.62, 0.42, 4), P.tar, x, h + 1.1, z, 0, Math.PI / 4, 0);
         s.box(0.06, 0.22, 0.3, x, h + 1.3, z, P.tar);
       }
       s.surf('cloth');
@@ -1379,8 +1383,20 @@ export class LeviathanScenery extends SceneryBase {
         ice = M.onBeforeCompile,
         key = M.customProgramCacheKey;
       M.flatShading = false;
+      if (M.defines) delete M.defines.LAND_FACET_MIX; // (this land has its own blend of smooth and facet, below: SceneryBase `landShade`)
       M.onBeforeCompile = (sh, r) => {
         ice(sh, r);
+        // (round 17, the review WA2: "thin dark slanting lines at an even spacing down the canyon wall" at s 7744. Not shadows: the
+        //  same with `#iceshadow=0`, on the card from one camera. The land's ice is mapped from above only (`planar`), so on a
+        //  wall each crack where it meets the rim is drawn straight down the whole face, a streak every few metres with a notch at
+        //  its top. Where a facet is steeper than about 45 degrees it is mapped from the side it faces instead (still two reads
+        //  of the texture, one projection a facet: the seam falls on the facets' own edges).)
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#define ICET(s, o) texture2D(uFrost, vIceW.xz * s + o)',
+          `vec3 iN0 = abs(normalize(cross(dFdx(vIceW), dFdy(vIceW))));
+          vec2 iP = iN0.y > 0.7 ? vIceW.xz : (iN0.x > iN0.z ? vIceW.zy : vIceW.xy);
+          #define ICET(s, o) texture2D(uFrost, iP * s + o)`,
+        );
         sh.fragmentShader = sh.fragmentShader.replace(
           '#include <normal_fragment_begin>',
           `#include <normal_fragment_begin>

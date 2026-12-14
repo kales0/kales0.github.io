@@ -316,7 +316,10 @@ export function extraProps(x) {
         // in the faces across x, and in the faces across z
         const lz = 2 * Z - 0.08,
           lx = 2 * X - 0.08;
-        s.add(new BoxGeometry(0.02, 0.05 * ys, Math.hypot(lz, yb - ya)), ST, sd * (X - 0.052), my, 0, -up * Math.atan2(yb - ya, lz), 0, 0);
+        // (the braces across x of one panel and the next meet in a V at the panel's line: in one plane they fought, and the cure
+        //  for that (world/Geo.js `_settle`) stepped them out a little more at every pass, until one stood 3 mm off the chord's
+        //  face and fought that. Every other panel's brace is 2 cm further in, so they never share a plane.)
+        s.add(new BoxGeometry(0.02, 0.05 * ys, Math.hypot(lz, yb - ya)), ST, sd * (X - 0.052 - (i % 2) * 0.02), my, 0, -up * Math.atan2(yb - ya, lz), 0, 0);
         s.add(new BoxGeometry(Math.hypot(lx, yb - ya), 0.05 * ys, 0.02), ST, 0, my, sd * (Z - 0.052), 0, 0, up * Math.atan2(yb - ya, lx));
       }
     }
@@ -715,7 +718,7 @@ export function extraProps(x) {
       ])
         s.box(0.05, 1.05, 0.05, px, Y, pz, ST);
       for (const y of [Y + 0.55, Y + 1.03]) {
-        s.box(3.19, 0.045, 0.045, 0, y, 2.7, ST);
+        s.box(3.14, 0.045, 0.045, 0, y, 2.7, ST); // (its ends inside the corner posts: ends flush with the posts' faces fought them)
         for (const sd of [-1, 1]) s.box(0.045, 0.045, 1.65, sd * 1.57, y, 1.9, ST);
       }
       for (const sd of [-1, 1]) {
@@ -754,6 +757,7 @@ export function* routesStep(S) {
     liq = S.liquids().filter((L) => L.kind === 'water'),
     icy = x.kit === 'frostbite' || x.kit === 'wake';
   let nPier = 0;
+  const stood = [];
   for (const r of S.track.routes) {
     if (spent(SL[0])) yield;
     if (r.under || x.noPiers) continue;
@@ -766,7 +770,11 @@ export function* routesStep(S) {
         g = S.groundAt(f.p.x, f.p.z, S.ctx.theme.floor ?? 0),
         gap = top - g;
       if (gap < 9 || gap > 400) continue;
-      if (S.occ.roadAbove(f.p.x, f.p.z, 8) < f.p.y - 9) continue;
+      if (
+        S.occ.roadAbove(f.p.x, f.p.z, 8) < f.p.y - 9 &&
+        (through(f.p.x, f.p.z, g, top, f, r, u - 30, u + 30) || held(f.p.x, f.p.z, top, Math.max(0.6, f.hw / 11)))
+      )
+        continue;
       {
         const m = frameOn(S.track, r.toMain(u)),
           dx = f.p.x - m.p.x,
@@ -812,7 +820,7 @@ export function* routesStep(S) {
         g = S.groundAt(f.p.x, f.p.z, S.ctx.theme.floor ?? 0),
         gap = top - g;
       if (gap < 9 || gap > 400) continue;
-      if (S.occ.roadAbove(f.p.x, f.p.z, 8) < f.p.y - 9) continue;
+      if (S.occ.roadAbove(f.p.x, f.p.z, 8) < f.p.y - 9 && through(f.p.x, f.p.z, g, top, f, T, i - 30, i + 45)) continue;
       if (T !== S.track) {
         const m = frameOn(S.track, T.toMain(i + rr)),
           dx = f.p.x - m.p.x,
@@ -827,6 +835,27 @@ export function* routesStep(S) {
   if (spent()) yield;
   yield;
 
+  // (does a road pass through where the pier would stand? `roadAbove` asks only whether any road within two 16 m squares is
+  //  lower than the deck, and so it also refused piers where the lower road is the deck's own descent or a road beside, never under,
+  //  the pier (round 16's engine log: "may hide piers on other circuits"; round 17 counted Solstice 5, Cinder 7, Rapids 1, Deeps 23).
+  //  This is the exact question, asked only where roadAbove refuses: any sample of any road, but the deck's own rows i0..i1, within
+  //  its half width and the pier's foot of the shaft's axis, and between the ground and the pier's head. Asked of a world's own
+  //  piers too (`extras.pier`: Deeps' viaduct piers, Rapids'): Deeps stands 23 more (the owner, 14 December: "Add all 23"))
+  function through(px, pz, g, top, f, T0, i0, i1) {
+    const w = Math.max(0.6, f.hw / 11),
+      rad = 2.3 * 1.4 * Math.min(1.45 * w, Math.max(w, (top - g) / 45)) + 1;
+    for (const t of [S.track, ...S.track.routes])
+      for (let k = 0; k < t.count; k++) {
+        if (t === T0 && k >= i0 && k <= i1) continue;
+        const j = k * 3,
+          hw = t.halfWidth[k] + rad,
+          dx = t.pos[j] - px,
+          dz = t.pos[j + 2] - pz,
+          y = t.pos[j + 1];
+        if (dx * dx + dz * dz < hw * hw && y > g - 2 && y < top - 1) return true;
+      }
+    return false;
+  }
   // (is something of the scenery already standing under that deck end, up near its underside: a ship it lands on (Solstice's
   //  carrier at s 6840), a tower, a trestle? Then that carries it, and a pier would stand through it.)
   function held(px, pz, top, w) {
@@ -854,6 +883,9 @@ export function* routesStep(S) {
   }
 
   function pier(f, top, g, gap) {
+    // (never two piers in one place: a route's support and a landing's pier can fall within a few metres of each other)
+    for (const q of stood) if (Math.hypot(q[0] - f.p.x, q[1] - f.p.z) < 9 && Math.abs(q[2] - top) < 12) return;
+    stood.push([f.p.x, f.p.z, top]);
     // (a world may have piers of its own: `extras.pier = { shaft, head }`, props of its kit; the head is not stretched)
     const ry = Math.atan2(f.t.x, f.t.z),
       w = Math.max(0.6, f.hw / 11);

@@ -12,14 +12,17 @@ import {
   CylinderGeometry,
   DoubleSide,
   Euler,
+  Frustum,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshDepthMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Quaternion,
+  RGBADepthPacking,
   RingGeometry,
   ShaderMaterial,
   BackSide,
@@ -30,6 +33,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { addHook } from './Graphics.js';
 
 export const PAINTS = [
   { name: 'Solar Flare', body: 0xff5a1f, accent: 0xffd166 },
@@ -115,7 +119,10 @@ function ring(z, hw, y0, y1, k = 0.5, taper = 0.8, seg = 5) {
 const _q = new Quaternion(),
   _e = new Euler(),
   _m = new Matrix4(),
-  _c = new Color();
+  _c = new Color(),
+  _v = new Vector3(),
+  _Y = new Vector3(0, 1, 0),
+  _S1 = new Vector3(1, 1, 1);
 /** Normalise a primitive for merging: no UVs, optional vertex colour, baked transform. */
 function part(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, color = null) {
   geo.deleteAttribute('uv');
@@ -694,6 +701,248 @@ function sharedMaterials(ctx) {
   return sharedMats;
 }
 
+// ── THE FLEET (r16 helper "draws"; r17 helper "fleet": instanced) ─────────────────────────────────────────────────────
+// Every rival was six draws in the picture (the bodywork; glass, accent and dark hardware; lamps and light rings) and one in each
+// shadow cascade: at a start line 42 + 21 draws for seven small things (Frostbite's start: 75 of its 290 draws with the player).
+// So the rivals that stand in the race's scene are drawn as SIX INSTANCED MESHES for all of them, one a material, and their
+// bodies as one instanced draw in each cascade. Each of the six holds the rival shape of EVERY design, one after another, each
+// vertex marked with its design (`aShape`); each copy carries the design of its car (`iShape`), and the vertex shader sends
+// every vertex of the other designs off the picture (a whole triangle at a time: all three of its corners are of one design).
+// A design is a few thousand vertices: four designs for each of seven cars is a fraction of what one prop batch costs the
+// card, and the draws are the card's own instancing (no texture reads, no multi-draw). Paint, accent and ring colours are each
+// car's own (a colour per copy, multiplied by a white material: the same product the shader made before), and the batches'
+// materials are the shared ones' settings. The matrices are written relative to an origin near the camera (snapped to 512 m),
+// so a car 5 km from the world's centre is drawn with the precision it had as a mesh of its own. A car whose shadow cannot
+// reach the picture is left out. The player's car is drawn by its own meshes (its shapes differ: the front wheels steer, and
+// from the seat it is not drawn at all); the garage's cars are never in a fleet. The exhaust jets and headlamp beams are each
+// car's own as before (the jets only while boosting, the beams only at night).
+// `__review.feature('fleet', false)`: every car drawn by its own meshes again, to compare.
+// WHY THE ROUND-16 FLEET (three BatchedMeshes) COST TIME (r17, found by counting the WebGL calls a frame, which other tabs
+// cannot disturb, in one page at Solstice's start): (1) a fault in three r170: before each draw WebGLRenderer asks a BatchedMesh
+// for `colorTexture`, which it does not have (it is `_colorsTexture`), so a batch WITHOUT colours (glass, dark, lamps) had its
+// program looked up and every uniform sent again at EVERY draw (uniform calls 947 → 884 a frame with a getter); (2) three sorts
+// and culls a batch's cars again for every camera, the picture's and each cascade's, and uploads the draw list (a texture)
+// each time: 1.9 → 13.6 texture uploads a frame; (3) the shared glass / dark / lamp materials, drawn by a batch and by the
+// seat's plain meshes, had their program switched twice a frame; (4) even with those three cured, a multi-draw cost as much
+// script to issue as the plain draws it replaced (timed inside renderBufferDirect: the six batches 0.17 ms a frame, 7-55 µs a
+// call, as three binds three textures and builds the draw list for each), and the owner's card runs WebGL through ANGLE on
+// Direct3D 11, which has no multi-draw: one multi-draw is still one draw a car inside the driver. Instancing has none of that.
+const FLEETS = new Map(); // (scene → fleet)
+const subGeo = (geo, gi) => {
+  // (one material group of a non-indexed geometry as a geometry of its own)
+  const gr = geo.groups[gi],
+    g = new BufferGeometry();
+  for (const k in geo.attributes) {
+    const a = geo.attributes[k];
+    g.setAttribute(k, new BufferAttribute(a.array.slice(gr.start * a.itemSize, (gr.start + gr.count) * a.itemSize), a.itemSize));
+  }
+  return g;
+};
+/** The shader's part: every vertex not of this copy's design is sent off the picture (with the rest of its triangle). */
+const shapeHook = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute float aShape;\nattribute float iShape;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\n  if (abs(aShape - iShape) > 0.5) gl_Position = vec4(4.0, 4.0, 4.0, 1.0);');
+};
+let fleetDepth = null;
+const _o = new Matrix4(),
+  _pv = new Matrix4(),
+  _fr = new Frustum(),
+  _cc = new Vector3(),
+  _col = new Color(),
+  CULL_R = 12, // (m: a car's half length and the reach of its shadow in a low sun)
+  MAXC = 16;
+class Fleet {
+  constructor(scene, ctx) {
+    this.scene = scene;
+    this.cars = [];
+    this.on = false;
+    const own = (m) => {
+      addHook(m, shapeHook);
+      m.customProgramCacheKey = () => 'fleet' + (m.defines && m.defines.USE_CSM ? ':csm' : '');
+      return m;
+    };
+    const bodyMat = own(
+      ctx.register(
+        new MeshPhysicalMaterial({
+          color: 0xffffff,
+          metalness: 0.55,
+          roughness: 0.34,
+          clearcoat: 1,
+          clearcoatRoughness: 0.06,
+          envMapIntensity: 1.25,
+          side: DoubleSide,
+        }),
+      ),
+    );
+    const accentMat = own(ctx.register(new MeshStandardMaterial({ color: 0xffffff, metalness: 0.4, roughness: 0.4 })));
+    const ringMat = own(new MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false }));
+    // (the batches' own glass, dark and lamp materials, the same settings as the shared ones)
+    const glassMat = own(ctx.register(new MeshPhysicalMaterial({ color: 0x0b1018, metalness: 0.9, roughness: 0.08, envMapIntensity: 1.6, side: DoubleSide }))),
+      darkMat = own(ctx.register(new MeshStandardMaterial({ color: 0x17151a, metalness: 0.3, roughness: 0.6 }))),
+      lampMat = own(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    if (!fleetDepth) {
+      fleetDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+      fleetDepth.onBeforeCompile = shapeHook;
+      fleetDepth.customProgramCacheKey = () => 'fleetdepth';
+      fleetDepth.userData.keep = true;
+    }
+    // per mesh: its material, the rival shape of each design, and whether each copy has its own colour
+    const N = DESIGNS.length,
+      defs = [
+        ['body', bodyMat, (D) => D.paint, true],
+        ['glass', glassMat, (D) => subGeo(D.trimAll, 0), false],
+        ['accent', accentMat, (D) => subGeo(D.trimAll, 1), true],
+        ['dark', darkMat, (D) => subGeo(D.trimAll, 2), false],
+        ['lamps', lampMat, (D) => subGeo(D.glowAll, 0), false],
+        ['ring', ringMat, (D) => subGeo(D.glowAll, 1), true],
+      ];
+    this.iShape = new InstancedBufferAttribute(new Float32Array(MAXC), 1);
+    this.iMat = new InstancedBufferAttribute(new Float32Array(MAXC * 16), 16);
+    this.b = {};
+    for (const [name, mat, shape, coloured] of defs) {
+      const list = [];
+      for (let d = 0; d < N; d++) {
+        const g = shape(designGeo(d)).clone(),
+          n = g.attributes.position.count;
+        g.setAttribute('aShape', new BufferAttribute(new Float32Array(n).fill(d), 1));
+        list.push(g);
+      }
+      const geo = mergeGeometries(list);
+      if (!geo) throw new Error('fleet: the designs of ' + name + ' do not merge');
+      geo.setAttribute('iShape', this.iShape);
+      const im = new InstancedMesh(geo, mat, MAXC);
+      im.instanceMatrix = this.iMat;
+      if (coloured) im.instanceColor = new InstancedBufferAttribute(new Float32Array(MAXC * 3).fill(1), 3);
+      im.name = 'fleet:' + name;
+      im.frustumCulled = false; // (each car is culled by itself, in `sync`)
+      im.matrixAutoUpdate = false;
+      im.count = 0;
+      this.b[name] = im;
+    }
+    const B = this.b;
+    B.body.castShadow = true;
+    B.body.receiveShadow = true;
+    B.body.customDepthMaterial = fleetDepth;
+    B.glass.receiveShadow = B.accent.receiveShadow = B.dark.receiveShadow = true;
+    this.all = Object.values(B);
+    this.list = []; // (the cars drawn, in the order of their copies)
+    this.listKey = '';
+    this.ox = this.oy = this.oz = NaN;
+    for (const m of this.all) {
+      m.visible = false;
+      scene.add(m);
+    }
+    (globalThis.__fleet = globalThis.__fleet || []).push(...this.all);
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = function (renderer, sc, camera, rt) {
+      prev.call(this, renderer, sc, camera, rt);
+      fleetOf(sc)?.sync(camera);
+    };
+  }
+  join(car) {
+    car._fleet = this;
+    this.cars.push(car);
+  }
+  design() {
+    this.listKey = ''; // (the copies' designs are written again at the next picture)
+  }
+  paint() {
+    this.listKey = '';
+  }
+  /** Before each picture: which cars are drawn, and each one's matrix (written only when something moved). */
+  sync(cam) {
+    const on = !globalThis.__perf?.noFleet;
+    if (on !== this.on) {
+      this.on = on;
+      for (const c of this.cars) for (const m of c._parts) m.visible = !on;
+      if (!on) for (const m of this.all) m.visible = false;
+      this.listKey = '';
+    }
+    if (!on) return;
+    const p = cam.matrixWorld.elements,
+      ox = Math.round(p[12] / 512) * 512,
+      oy = Math.round(p[13] / 512) * 512,
+      oz = Math.round(p[14] / 512) * 512;
+    if (ox !== this.ox || oy !== this.oy || oz !== this.oz) {
+      this.ox = ox;
+      this.oy = oy;
+      this.oz = oz;
+      for (const m of this.all) {
+        m.matrix.makeTranslation(ox, oy, oz);
+        m.matrixWorld.copy(m.matrix);
+      }
+    }
+    // (a car out of the camera's view by more than its shadow's reach is left out: only the four side planes, so the depth
+    //  convention of the projection does not matter)
+    _pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    _fr.setFromProjectionMatrix(_pv);
+    const L = this.list;
+    L.length = 0;
+    let key = '';
+    for (const c of this.cars) {
+      let vis = c.group.visible && c.exterior.visible && c.group.parent === this.scene;
+      if (!vis) continue;
+      const e = c._parts[0].matrixWorld.elements;
+      _cc.set(e[12], e[13], e[14]);
+      for (let k = 0; k < 4 && vis; k++) vis = _fr.planes[k].distanceToPoint(_cc) > -CULL_R;
+      if (!vis || L.length >= MAXC) continue;
+      L.push(c);
+      key += c._fi + ',';
+    }
+    const n = L.length,
+      B = this.b;
+    for (const m of this.all) {
+      m.count = n;
+      m.visible = n > 0;
+    }
+    if (!n) return;
+    if (key !== this.listKey) {
+      // (who is drawn changed, or a car's design or paint: each copy's design and colours again)
+      this.listKey = key;
+      const D = DESIGNS.length;
+      for (let k = 0; k < n; k++) {
+        const c = L[k];
+        this.iShape.array[k] = ((c.design % D) + D) % D;
+        B.body.setColorAt(k, c.paintMat.color);
+        B.accent.setColorAt(k, c.accentMat.color);
+        B.ring.setColorAt(k, c.glowMat.color);
+      }
+      this.iShape.needsUpdate = true;
+      B.body.instanceColor.needsUpdate = B.accent.instanceColor.needsUpdate = B.ring.instanceColor.needsUpdate = true;
+    }
+    const a = this.iMat.array;
+    for (let k = 0; k < n; k++) {
+      _o.copy(L[k]._parts[0].matrixWorld);
+      _o.elements[12] -= ox;
+      _o.elements[13] -= oy;
+      _o.elements[14] -= oz;
+      _o.toArray(a, k * 16);
+    }
+    this.iMat.needsUpdate = true;
+  }
+}
+const fleetOf = (scene) => FLEETS.get(scene);
+let _fid = 0;
+/** A rival that has just been put straight into a Scene joins that scene's fleet (made with the first). */
+function joinFleet(car, scene, ctx) {
+  if (!scene || !scene.isScene || car._fleet || car.isPlayer) return;
+  let F = FLEETS.get(scene);
+  if (F === null) return;
+  if (!F) {
+    try {
+      FLEETS.set(scene, (F = new Fleet(scene, ctx)));
+    } catch (e) {
+      console.warn('[cars] no fleet: ' + e.message);
+      FLEETS.set(scene, null);
+      return;
+    }
+  }
+  car._fi = _fid++;
+  F.join(car);
+  for (const m of car._parts) m.visible = !F.on;
+}
+
 export class CarModel {
   /**
    * @param {{register: Function}} ctx
@@ -738,12 +987,8 @@ export class CarModel {
     if (isPlayer) {
       this.tyreMat = ctx.register(new MeshStandardMaterial({ color: 0x17151a, metalness: 0.3, roughness: 0.6, vertexColors: true }));
       this.rimMat = ctx.register(new MeshStandardMaterial({ color: paint.accent, metalness: 0.4, roughness: 0.4, vertexColors: true }));
-      for (const [x, z] of D.front) {
-        const w = new Mesh(D.frontWheel, [this.tyreMat, this.rimMat, this.glowMat]);
-        w.position.set(x, 0.36, z);
-        this.exterior.add(w);
-        this.frontWheels.push(w);
-      }
+      // (both front wheels in one instanced mesh, three draws for six (r16); each copy's matrix is its place and steer)
+      this.exterior.add(this._wheelPair(D));
     }
     // boost exhaust: a soft glowing volume out of each nozzle's throat (see ExhaustMaterial), all jets in one mesh
     this.flameMat = new ExhaustMaterial();
@@ -762,6 +1007,8 @@ export class CarModel {
 
     this.cockpit = null;
     if (isPlayer) this._buildCockpit(g, S, D);
+    // (put straight into a Scene: drawn in that scene's fleet, see Fleet)
+    this.group.addEventListener('added', () => joinFleet(this, this.group.parent, ctx));
   }
 
   /** Swap the bodywork for another world's car. */
@@ -772,11 +1019,14 @@ export class CarModel {
     body.geometry = D.paint;
     trim.geometry = this.isPlayer ? D.trimRear : D.trimAll;
     glow.geometry = this.isPlayer ? D.glowRear : D.glowAll;
-    this.frontWheels.forEach((w, i) => {
+    for (const w of this.frontWheels) {
       w.geometry = D.frontWheel;
-      w.position.set(D.front[i % 2][0], 0.36, D.front[i % 2][1]);
-    }); // the two outside, then the two seen from the seat
+      w.userData.front = D.front;
+      this._steer(w, this._steerA || 0);
+      w.computeBoundingSphere();
+    } // (the pair outside, and the pair seen from the seat)
     this._jets(D);
+    if (this._fleet) this._fleet.design(this);
     if (this._seat) {
       this._seat[0].geometry = D.cockpitPaint;
       this._seat[1].geometry = D.interior;
@@ -810,6 +1060,7 @@ export class CarModel {
     this.accentMat.color.set(p.accent);
     if (this.rimMat) this.rimMat.color.set(p.accent);
     this.glowMat.color.set(p.accent).multiplyScalar(2.2);
+    if (this._fleet) this._fleet.paint(this);
   }
 
   _buildCockpit(g, S, D) {
@@ -822,17 +1073,17 @@ export class CarModel {
     };
     // the bodywork you can see from the seat; the cabin trim; the dark hardware; and the front wheels, which steer
     this._seat = [add(new Mesh(D.cockpitPaint, this.paintMat)), add(new Mesh(D.interior, S.interior)), add(new Mesh(D.cockpitDark, S.dark))];
-    for (const [x, z] of D.front) {
-      const w = add(new Mesh(D.frontWheel, [this.tyreMat, this.rimMat, this.glowMat]));
-      w.position.set(x, 0.36, z);
-      this.frontWheels.push(w);
-    }
+    add(this._wheelPair(D));
     // instrument display
     const cv = document.createElement('canvas');
     cv.width = 512;
     cv.height = 192;
     this.dashCtx = cv.getContext('2d');
+    this._dashGpu = [cv, this.dashCtx];
     this.dashTex = new CanvasTexture(cv);
+    // (ON unless turned off, round 18: asked, the owner said "just make a decision here": ~0.45 ms of picture time at Cinder's start
+    //  for figures whose anti-aliased edges differ by at most 2 of 255. `__review.feature('dashSoft', false)` = the old way.)
+    if (globalThis.__perf?.dashSoft !== false) this.dashSoft(true);
     this.dashTex.colorSpace = SRGBColorSpace;
     const screen = add(new Mesh(new BoxGeometry(0.3, 0.1125, 0.012), new MeshBasicMaterial({ map: this.dashTex, toneMapped: false })));
     screen.position.set(0, 0.775, -0.5);
@@ -857,6 +1108,29 @@ export class CarModel {
     this._lit = -1;
   }
 
+  /**
+   * THE DASH DRAWN ON A CANVAS IN MAIN MEMORY (r17, helper "fleet"; OFF unless asked: `__review.feature('dashSoft', true)` or
+   * `__perf.dashSoft` before loading). Sending the ordinary (accelerated) canvas to the card 20 times a second cost about 0.45 ms
+   * of the card's picture pass a frame at Cinder's start (six alternations in one page: 3.22 against 2.77 ms; script +0.08 ms):
+   * Chrome has to hand the picture across between the two contexts. Drawn in main memory it is a plain upload. NOT ON because
+   * it is not the same picture to the last bit: the figures' anti-aliased edges differ by at most 2 of 255 on about 0.7 % of
+   * the bytes (the owner's rule for his cockpit: not one pixel changed). For him to judge.
+   */
+  dashSoft(on) {
+    if (!this._dashGpu) return;
+    if (on && !this._dashSoftC) {
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 192;
+      this._dashSoftC = [cv, cv.getContext('2d', { willReadFrequently: true })];
+    }
+    const [cv, ctx] = on ? this._dashSoftC : this._dashGpu;
+    this.dashCtx = ctx;
+    this.dashTex.image = cv;
+    this._dashKey = null;
+    this._dashTimer = 0;
+  }
+
   /** Redraw the dash display (throttled). */
   updateDash(dt, speedDisplay, rpm, gear, boost, boosting, unit) {
     if (!this.cockpit) return;
@@ -874,13 +1148,22 @@ export class CarModel {
     this._dashTimer -= dt;
     if (this._dashTimer > 0) return;
     this._dashTimer = 1 / 20;
+    // (r17: drawn and sent to the card only when something it SHOWS has changed: the lit segments, the figures, the unit, the
+    //  gear, the boost line's colour and its length to a 255th of a pixel (finer than one shade of its edge pixel). A redraw and
+    //  upload of the 512 x 192 canvas cost about 0.18 ms of the card a frame at 20 a second (helper "card"). The same picture.
+    //  `__review.feature('dashSkip', false)`: redrawn every time, as before.)
+    const segs = 30;
+    let litN = 0;
+    for (let i = 0; i < segs; i++) if (i / segs < rpm) litN++;
+    const key = litN + '|' + Math.round(speedDisplay) + '|' + unit + '|' + gear + '|' + (boosting ? 1 : 0) + '|' + Math.round(480 * boost * 255);
+    if (key === this._dashKey && !globalThis.__perf?.noDashSkip) return;
+    this._dashKey = key;
     const x = this.dashCtx,
       W = 512,
       H = 192;
     x.fillStyle = '#07060a';
     x.fillRect(0, 0, W, H);
     // rev bar
-    const segs = 30;
     for (let i = 0; i < segs; i++) {
       const on = i / segs < rpm;
       x.fillStyle = on ? (i > 25 ? '#ff3b30' : i > 20 ? '#ffb020' : '#35e0ff') : '#1a1820';
@@ -908,7 +1191,10 @@ export class CarModel {
 
   /** Per-frame visual state. Wheels are rotationally symmetric, so only steering is animated. */
   animate(dt, speed, steer, boosting) {
-    for (const w of this.frontWheels) w.rotation.y = -steer * 0.38;
+    if (steer !== this._steerA) {
+      this._steerA = steer;
+      for (const w of this.frontWheels) this._steer(w, steer);
+    }
     // the burn comes up fast and dies away a little slower (by the clock: the same at any frame rate); the jet grows with it
     const target = boosting ? 1 : 0,
       o = this.flameMat.opacity;
@@ -919,6 +1205,27 @@ export class CarModel {
     this.flames.scale.z = 0.35 + 0.65 * this.flameMat.opacity;
     if (this.yoke) this.yoke.rotation.z = -steer * 1.35;
     void speed;
+  }
+
+  /** The two front wheels as one instanced mesh (tyre, rim, light ring: three draws). */
+  _wheelPair(D) {
+    const w = new InstancedMesh(D.frontWheel, [this.tyreMat, this.rimMat, this.glowMat], 2);
+    w.userData.front = D.front;
+    this._steer(w, 0);
+    w.computeBoundingSphere();
+    this.frontWheels.push(w);
+    return w;
+  }
+  /** Each wheel at its place, turned by the steer (as `rotation.y = -steer * 0.38` on a mesh of its own was). */
+  _steer(w, steer) {
+    const F = w.userData.front;
+    _q.setFromAxisAngle(_Y, -steer * 0.38);
+    for (let i = 0; i < 2; i++) {
+      _v.set(F[i][0], 0.36, F[i][1]);
+      _m.compose(_v, _q, _S1);
+      w.setMatrixAt(i, _m);
+    }
+    w.instanceMatrix.needsUpdate = true;
   }
 
   setView(firstPerson) {

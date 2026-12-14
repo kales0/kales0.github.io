@@ -5,7 +5,21 @@ import { spent, slots } from '../core/Slice.js';
 import { kindOf, declashSteps as declashCore } from './Declash.js';
 import { awaitJob, jobsMode } from '../core/Jobs.js';
 import { decalMesh } from '../render/DecalTex.js';
-import { Box3, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Sphere } from 'three';
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  Quaternion,
+  Euler,
+  Vector3,
+  Sphere,
+} from 'three';
 
 const SL = slots(12);
 const tris = (g) => (g ? (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3 : 0);
@@ -890,6 +904,184 @@ export class Scatter {
     }
   }
 
+  /**
+   * LIGHTS OF MANY PROPS IN ONE DRAW (r16, helper "draws"). Every batch's lit parts were a draw of their own (its `glow`): on the
+   * Deeps' start line 200 draws a frame, many of them a square of a few houses' windows. A glow that is drawn for all its
+   * copies whatever the camera does (no far glow of its own: then it always draws every copy) changes only by the batch's
+   * distance cut-off (`reach`) and by the frustum. So once a world is built those glows are BAKED, each copy's lit parts
+   * moved to where it stands, into one mesh a square of BAKE_CELL metres (at most BAKE_TRIS triangles), drawn with a twin of
+   * the glow material in which:
+   *  - each window's pattern (which pane is lit, how bright, which tint: render/SurfaceTex.js `applyWindows`) comes from a
+   *    seed every vertex carries, `aWxz`, the very numbers the instanced draw took it from (its copy's x and z): the same
+   *    windows, lit the same;
+   *  - each copy keeps its batch's distance cut-off: `aCut` is the batch's centre and the distance beyond which `_cull` hid
+   *    it (its reach plus its radius; none for a prop that `lights` its glow from anywhere); a vertex past it is thrown out of
+   *    the picture, and every vertex of a triangle carries the same, so the whole triangle goes.
+   * The batches' own glow meshes stay (the tools read them) but are drawn by nobody (layers). Batches a world switches by
+   * itself (Cinder's cave, `far0`), thinned ones (fillers), animated glows and tinted ones are left as they were.
+   * `__review.feature('glowBake', false)`: drawn as before, to compare.
+   */
+  bakeGlow(parent, skip = () => false) {
+    const BAKE_CELL = 1000,
+      BAKE_TRIS = 60000,
+      gm = this.glowMat,
+      cells = new Map();
+    for (const b of this.built || []) {
+      const g = b.glow;
+      if (!g || b.lg || b.filler || g.material !== gm || g.instanceColor || !g.visible || g.parent !== parent || b.far0 !== undefined || skip(b)) continue;
+      if (b.far !== Infinity && !(b.far > 0)) continue;
+      const geo = g.geometry;
+      if (!geo.index || !geo.attributes.aSurf || !geo.attributes.color || geo.attributes.color.itemSize !== 3) continue;
+      const names = Object.keys(geo.attributes).filter((k) => k !== 'aDecal');
+      if (names.some((k) => !['position', 'normal', 'color', 'aSurf'].includes(k))) continue;
+      const k = Math.floor(b.c.x / BAKE_CELL) + ':' + Math.floor(b.c.z / BAKE_CELL);
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(b);
+    }
+    const out = (this._baked = []),
+      from = (this._bakedFrom = []);
+    const NM = new Matrix3(),
+      V = new Vector3();
+    for (const list of cells.values()) {
+      // (one mesh, or several while a square holds more than BAKE_TRIS)
+      const groups = [];
+      let cur = [],
+        ct = 0;
+      for (const b of list) {
+        const t = tris(b.glow.geometry) * b.glow.count;
+        if (cur.length && ct + t > BAKE_TRIS) {
+          groups.push(cur);
+          cur = [];
+          ct = 0;
+        }
+        cur.push(b);
+        ct += t;
+      }
+      if (cur.length) groups.push(cur);
+      for (const G of groups) {
+        if (G.length < 2 && G[0].glow.count < 2) continue; // (one copy of one prop: nothing to save)
+        let nv = 0,
+          ni = 0;
+        for (const b of G) {
+          nv += b.glow.geometry.attributes.position.count * b.glow.count;
+          ni += b.glow.geometry.index.count * b.glow.count;
+        }
+        // (positions about the square's middle: the mesh stands there, so a light 5 km from the world's centre keeps its precision)
+        let cx = 0,
+          cy = 0,
+          cz = 0;
+        for (const b of G) ((cx += b.c.x), (cy += b.c.y), (cz += b.c.z));
+        cx = Math.round(cx / G.length);
+        cy = Math.round(cy / G.length);
+        cz = Math.round(cz / G.length);
+        const P = new Float32Array(nv * 3),
+          N = new Float32Array(nv * 3),
+          C = new Float32Array(nv * 3),
+          A = new Float32Array(nv),
+          D = new Float32Array(nv * 4),
+          W = new Float32Array(nv * 2),
+          K = new Float32Array(nv * 4),
+          I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+        let v = 0,
+          o = 0;
+        for (const b of G) {
+          const geo = b.glow.geometry,
+            gp = geo.attributes.position,
+            gn = geo.attributes.normal,
+            gc = geo.attributes.color,
+            ga = geo.attributes.aSurf,
+            gd = geo.attributes.aDecal,
+            gi = geo.index.array,
+            M = b.glow.instanceMatrix.array,
+            cut = b.lights || b.far === Infinity ? 0 : b.far + b.r;
+          for (let j = 0; j < b.glow.count; j++) {
+            m.fromArray(M, j * 16);
+            NM.getNormalMatrix(m);
+            const v0 = v;
+            for (let i = 0; i < gp.count; i++, v++) {
+              V.fromBufferAttribute(gp, i).applyMatrix4(m);
+              P[v * 3] = V.x - cx;
+              P[v * 3 + 1] = V.y - cy;
+              P[v * 3 + 2] = V.z - cz;
+              if (gn) {
+                V.fromBufferAttribute(gn, i).applyMatrix3(NM).normalize();
+                N[v * 3] = V.x;
+                N[v * 3 + 1] = V.y;
+                N[v * 3 + 2] = V.z;
+              }
+              C[v * 3] = gc.getX(i);
+              C[v * 3 + 1] = gc.getY(i);
+              C[v * 3 + 2] = gc.getZ(i);
+              A[v] = ga.getX(i);
+              if (gd) {
+                D[v * 4] = gd.getX(i);
+                D[v * 4 + 1] = gd.getY(i);
+                D[v * 4 + 2] = gd.getZ(i);
+                D[v * 4 + 3] = gd.getW(i);
+              } else D[v * 4 + 3] = 1; // (what an absent attribute reads: not a decal)
+              W[v * 2] = M[j * 16 + 12];
+              W[v * 2 + 1] = M[j * 16 + 14];
+              K[v * 4] = b.c.x;
+              K[v * 4 + 1] = b.c.y;
+              K[v * 4 + 2] = b.c.z;
+              K[v * 4 + 3] = cut;
+            }
+            for (let i = 0; i < geo.index.count; i++) I[o++] = gi[i] + v0;
+          }
+        }
+        const bg = new BufferGeometry();
+        bg.setAttribute('position', new BufferAttribute(P, 3));
+        bg.setAttribute('normal', new BufferAttribute(N, 3));
+        bg.setAttribute('color', new BufferAttribute(C, 3));
+        bg.setAttribute('aSurf', new BufferAttribute(A, 1));
+        bg.setAttribute('aDecal', new BufferAttribute(D, 4));
+        bg.setAttribute('aWxz', new BufferAttribute(W, 2));
+        bg.setAttribute('aCut', new BufferAttribute(K, 4));
+        bg.setIndex(new BufferAttribute(I, 1));
+        bg.computeBoundingSphere();
+        bg.computeBoundingBox();
+        const mesh = new Mesh(bg, this._bakeMat());
+        mesh.position.set(cx, cy, cz);
+        mesh.updateMatrix();
+        mesh.matrixAutoUpdate = false;
+        mesh.name = 'glowbake';
+        decalMesh(mesh);
+        parent.add(mesh);
+        out.push(mesh);
+        for (const b of G) {
+          b.glow.layers.disableAll(); // (drawn by nobody: the baked mesh draws it)
+          b.baked = mesh;
+          from.push(b);
+        }
+      }
+    }
+    return out.length;
+  }
+  /** The glow material's twin for baked lights: the window's seed and the batch's cut-off from each vertex (see `bakeGlow`). */
+  _bakeMat() {
+    if (this._bm) return this._bm;
+    const gm = this.glowMat,
+      mat = (this._bm = gm.clone());
+    mat.onBeforeCompile = (sh, r) => {
+      if (gm.onBeforeCompile) gm.onBeforeCompile(sh, r);
+      const seed = 'float wp = 0.0;';
+      if (!sh.vertexShader.includes(seed)) console.warn('bakeGlow: the window shader has changed; baked windows take no seed');
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 aWxz;\nattribute vec4 aCut;')
+        .replace(seed, seed + '\n        wp = fract(sin(dot(aWxz, vec2(12.9898, 78.233))) * 43758.5453);')
+        .replace(
+          '#include <fog_vertex>',
+          '#include <fog_vertex>\n      if (aCut.w > 0.0 && distance(cameraPosition, aCut.xyz) > aCut.w) gl_Position = vec4(4.0, 4.0, 4.0, 1.0);',
+        );
+    };
+    mat.customProgramCacheKey = () => 'win:bake';
+    return mat;
+  }
+  /** The review tools' switch: the baked lights, or the batches' own glows as before. */
+  bakeOn(on) {
+    for (const m of this._baked || []) m.visible = on;
+    for (const b of this._bakedFrom || []) on ? b.glow.layers.disableAll() : b.glow.layers.set(0);
+  }
   /**
    * Thin out filler props by drawing only the first fraction of each batch. Placement
    * order is random, so this is an even thinning — and it is instant, no rebuild.

@@ -14,7 +14,7 @@
 import { BoxGeometry, CylinderGeometry, ConeGeometry, LatheGeometry, TorusGeometry, ExtrudeGeometry, Shape, Vector2 } from 'three';
 import { registerPalette } from '../Surface.js';
 import { sweepGeo } from '../scenery/Monsoon.js';
-import { flameGeo } from '../Geo.js';
+import { flameSpots } from './softflame.js';
 
 export const W = {
   wood: 0x8a6446, // weathered timber brought out on the sledges
@@ -209,6 +209,18 @@ export function harpoonRack(s, g, far) {
 // THE TRY-WORKS: where the catch is boiled down. A hearth of firebrick on a timber skid (so its heat does not sink it through
 // the floe), two iron try-pots set into its top with their rims proud of it, two fire mouths in its front with fire in them,
 // an iron stack at the back, a cooling tank, a skimmer and a ladle hung on the side, a heap of scrap fuel in front.
+// THE TRY-WORKS' FIRES (r16: soft fire; they were twisted lathes of glow), one in each fire mouth, in the try-works' own metres;
+// and where the props that carry a try-works put it (props/floemarks.js `part`: whaleCamp at (6.5, 0.02, 2.5) turned -0.5,
+// quayGear at (0, 0.05, 0)), so the scenery finds every one
+const TRY_FIRE = [-0.6, 0.6].map((x) => ({ p: [x, 0.58, 0.99], h: 0.44, r: 0.24, kind: 'wood', lean: [0, 0.12] }));
+const tryAt = (dx, dy, dz, ry) =>
+  TRY_FIRE.map((f) => ({
+    ...f,
+    p: [dx + f.p[0] * Math.cos(ry) + f.p[2] * Math.sin(ry), dy + f.p[1], dz - f.p[0] * Math.sin(ry) + f.p[2] * Math.cos(ry)],
+    lean: [f.lean[1] * Math.sin(ry), f.lean[1] * Math.cos(ry)],
+  }));
+flameSpots('whalecamp', tryAt(6.5, 0.02, 2.5, -0.5));
+flameSpots('quaygear', tryAt(0, 0.05, 0, 0));
 export function tryWorks(s, g, far) {
   // the skid: three runners and a deck of planks
   s.surf('wood');
@@ -232,11 +244,7 @@ export function tryWorks(s, g, far) {
     const ex = new ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false, curveSegments: far ? 3 : 6 });
     s.surf('iron').add(ex, SOOT, x, 0.55, 0.92);
     s.surf(null);
-    // (the fire itself, a little inside the mouth: tongues of flame, never cones)
-    if (g) {
-      g.add(flameGeo(0.42, 0.2, 0.12, 0.9, 6), FIRE, x - 0.08, 0.58, 1.0);
-      g.add(flameGeo(0.34, 0.16, -0.15, -0.8, 6), EMBER, x + 0.09, 0.58, 0.98);
-    }
+    // (the fire itself, a little inside the mouth: soft fire, `TRY_FIRE` below, drawn by the scenery: props/softflame.js)
     if (!far) s.add(new BoxGeometry(0.62, 0.05, 0.12), W.iron, x, 0.53, 1.02); // (the iron sill under each mouth)
   }
   // the pots: turned iron bowls sunk in the coping, rims proud of it, dark oil in them

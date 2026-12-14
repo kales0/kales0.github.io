@@ -21,6 +21,46 @@ import {
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
 import { PostFX, COCKPIT_DEPTH } from './PostFX.js';
 import { setSurfaceRelief } from './SurfaceTex.js';
+import { installGpuBy } from './CardProf.js';
+
+/**
+ * Add a hook to a material's shader, keeping whatever hook it has (the shadow system's, or an accessor's, which then runs it
+ * after what is beneath). Returns the material.
+ */
+export function addHook(mat, fn) {
+  const d = Object.getOwnPropertyDescriptor(mat, 'onBeforeCompile');
+  if (d && d.get) {
+    // (an accessor: ours goes on top of it, and what is set into the slot still goes to it)
+    const get = d.get,
+      set = d.set;
+    Object.defineProperty(mat, 'onBeforeCompile', {
+      configurable: true,
+      get: () => (sh, r) => {
+        const f = get.call(mat);
+        if (f) f(sh, r);
+        fn(sh, r);
+      },
+      set: (f) => set && set.call(mat, f),
+    });
+  } else if (d && d.value && d.value._shadow) {
+    // (registered under the shadow system: ours joins the material's own, which runs before the shadow system's)
+    const own = mat.userData.ownHook;
+    mat.userData.ownHook = own
+      ? function (sh, r) {
+          own.call(this, sh, r);
+          fn(sh, r);
+        }
+      : fn;
+  } else if (d && d.value) {
+    const below = d.value;
+    mat.onBeforeCompile = function (sh, r) {
+      below.call(this, sh, r);
+      fn(sh, r);
+    };
+  } else mat.onBeforeCompile = fn;
+  mat.needsUpdate = true;
+  return mat;
+}
 import { clamp, damp } from '../core/math.js';
 
 /** Shared sun direction. Mutated in place by the sky when the time of day changes. */
@@ -31,6 +71,7 @@ export class Graphics {
   constructor(canvas, settings) {
     this.canvas = canvas;
     this.settings = settings;
+    installGpuBy(); // (a measuring tool for the console: render/CardProf.js)
     const q = (this.q = settings.quality);
     setSurfaceRelief(q.relief !== false); // (the grain's relief: render/SurfaceTex.js)
 
@@ -62,6 +103,53 @@ export class Graphics {
     this.reversed = renderer.capabilities.reverseDepthBuffer === true && renderer.state.buffers.depth.getReversed() === true;
     this.canReverse = this.reversed; // (`setDepthMode` may turn it back the old way for the review tools' A/B; the game never does)
     if (this.reversed) this._reverseHooks(renderer);
+    // (THE SHADOWS WHEN THE COCKPIT IS DRAWN FIRST: three picks the casters by the layers of the camera it is rendering with and
+    //  draws the maps in whatever depth range is set. When the first render of a frame is the cockpit's (`render`, the nose
+    //  first), the casters are picked by the world camera and the maps drawn in the world's range, exactly as before.)
+    this._shadowCam = null;
+    this._worldRange = [0, 1];
+    // OPAQUE THINGS BY SHADER, THEN BY MATERIAL, THEN NEAREST FIRST (round 17, helper "card"). three sorts opaque things nearest
+    // first by their origin, so neighbours in the list keep changing shader, and each change of shader sends the card that
+    // shader's uniforms and lights again. On the owner's card the picture does not wait on its pixels (drawn at a sixteenth of
+    // the pixels, or with a third of the triangles, the picture pass takes as long) but on the stream of draws and state the
+    // browser hands it, so a shader change costs more than the depth test can save. Grouped by shader the changes go from
+    // about 124 to 101 a frame at Solstice's start. renderOrder still comes first; transparent things are sorted as before.
+    // `__perf.noProgSort`: three's own order.
+    const props = renderer.properties,
+      pk = (m) => {
+        if (m._pkv !== m.version) {
+          const pr = props.get(m).currentProgram;
+          if (!pr) return -1;
+          m._pk = pr.id;
+          m._pkv = m.version;
+        }
+        return m._pk;
+      };
+    this._progSort = (a, b) => {
+      if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+      if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+      const pa = pk(a.material),
+        pb = pk(b.material);
+      if (pa !== pb) return pa - pb;
+      if (a.material.id !== b.material.id) return a.material.id - b.material.id;
+      if (a.z !== b.z) return a.z - b.z;
+      return a.id - b.id;
+    };
+    {
+      const sm = renderer.shadowMap,
+        smR = sm.render.bind(sm),
+        gl = renderer.getContext();
+      sm.render = (lights, scene, camera) => {
+        if (!this._shadowCam || !sm.enabled || !sm.needsUpdate) return smR(lights, scene, camera);
+        gl.depthRange(this._worldRange[0], this._worldRange[1]);
+        try {
+          return smR(lights, scene, this._shadowCam);
+        } finally {
+          // (back to the cockpit's slice, which the render that asked for the shadows is drawing in)
+          gl.depthRange(this.reversed ? 1 - COCKPIT_DEPTH : 0, this.reversed ? 1 : COCKPIT_DEPTH);
+        }
+      };
+    }
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = NoToneMapping; // tone mapping happens in the composite pass
@@ -103,7 +191,45 @@ export class Graphics {
     this.fx = { boost: 0, speed: 0, blur: 0, fade: 1, flash: 0, impact: 0, roar: 0, roarX: 0.5, roarY: 0.5 };
     this._fwd = new Vector3();
     this._m = new Matrix4();
+    // (a CUT: the camera somewhere it could not have got to by moving: see `_cutCheck`)
+    this._camP = new Vector3();
+    this._camV = new Vector3();
+    this._camF = new Vector3();
+    this._camOk = false;
+    this._cutDue = false;
+    this.cuts = 0;
     this.resize();
+  }
+
+  /** The next frame is a new shot (a respawn, a change of view, a cut of the camera): nothing is carried over from the last. */
+  cut() {
+    this._cutDue = true;
+  }
+
+  // THE FIRST FRAME AFTER A CUT (round 16; HANDOFF 4bi 'NOT DONE': "the first render or two after a long camera jump is washed
+  // pale and colour-fringed"). Three things read the last frame: the motion blur (it smears every pixel along the line from where
+  // it was to where it is: after a cut that is across half the picture, the sky streaked into everything), the far resolve (its
+  // history is of another place) and the eye's exposure (it adapts over a second). Seen on the card at a respawn, at the switch
+  // between the seat and the chase view and at a look behind. A cut is the camera where it could not have got to by moving: more
+  // than 3 m off where its last motion would have put it, or turned more than 30 degrees in one frame (nothing the rig does
+  // steadily moves a metre off its course or turns 10 degrees in a frame). On a cut the picture starts afresh.
+  _cutCheck(cam, dt) {
+    const p = cam.position;
+    cam.getWorldDirection(this._fwd);
+    let cut = this._cutDue || !this._camOk;
+    if (!cut) {
+      const ex = this._camP.x + this._camV.x * dt - p.x,
+        ey = this._camP.y + this._camV.y * dt - p.y,
+        ez = this._camP.z + this._camV.z * dt - p.z;
+      cut = ex * ex + ey * ey + ez * ez > 9 || this._fwd.dot(this._camF) < 0.866;
+    }
+    if (cut || !(dt > 0)) this._camV.set(0, 0, 0);
+    else this._camV.copy(p).sub(this._camP).divideScalar(dt);
+    this._camP.copy(p);
+    this._camF.copy(this._fwd);
+    this._camOk = true;
+    this._cutDue = false;
+    return cut;
   }
 
   _depthModeHooks = [];
@@ -174,9 +300,38 @@ export class Graphics {
   };
   register = (material) => {
     this.materials.add(material);
-    if (this.csm) this.csm.setupMaterial(material);
+    if (this.csm) this._shadowHook(material);
     return material;
   };
+
+  // A MATERIAL'S OWN HOOK AND THE SHADOW SYSTEM'S, BOTH (round 16; HANDOFF 4bi 'NOT DONE'). `csm.setupMaterial` ASSIGNS its own
+  // `onBeforeCompile`, so a material registered with a hook of its own lost it (a helper had to bake colours into geometry for
+  // it), and `csm.dispose` DELETES the hook at every change of shadows. Now: the material's own hook is kept in
+  // `userData.ownHook` and the slot holds one function that runs it and then the shadow system's. A hook put on after
+  // registering goes in the same way through `addHook` (render/Ice.js). An ACCESSOR on the slot (the props' grain, the road's
+  // stones, the lava, the creatures: each runs what is set into it and then its own) is left to do that, as before.
+  _shadowHook(m) {
+    const d = Object.getOwnPropertyDescriptor(m, 'onBeforeCompile');
+    if (d && d.get) return this.csm.setupMaterial(m);
+    if (d && d.value && !d.value._shadow) m.userData.ownHook = d.value;
+    this.csm.setupMaterial(m);
+    const shadow = m.onBeforeCompile,
+      both = function (sh, r) {
+        const own = m.userData.ownHook;
+        if (own) own.call(this, sh, r);
+        shadow.call(this, sh, r);
+      };
+    both._shadow = true;
+    m.onBeforeCompile = both;
+  }
+
+  /** Put the material's own hook back where the shadow system took the slot away (CSM.dispose deletes it). */
+  _ownHooksBack() {
+    for (const m of this.materials) {
+      const own = m.userData && m.userData.ownHook;
+      if (own && !Object.getOwnPropertyDescriptor(m, 'onBeforeCompile')) m.onBeforeCompile = own;
+    }
+  }
 
   /** (Re)create the sun for a shadow mode: cascades, one map, or none. Safe to call live. */
   _buildLights(q) {
@@ -216,8 +371,10 @@ export class Graphics {
         l.layers.enable(1);
         l.shadow.normalBias = 0.06;
       }
-      for (const m of this.materials) this.csm.setupMaterial(m);
+      this._ownHooksBack();
+      for (const m of this.materials) this._shadowHook(m);
     } else {
+      this._ownHooksBack();
       const sun = (this.sun = new DirectionalLight(SUN_COLOR, intensity));
       sun.layers.enable(1);
       if (q.shadows === 'single') {
@@ -364,6 +521,38 @@ export class Graphics {
     }
   }
 
+  // THE FAR CASCADE EVERY OTHER FRAME WHEN THE VIEW HOLDS STILL (round 17, helper "card"). The last of the sun's cascades covers
+  // 300-1100 m and holds more casters than the two near ones (about 74 draws of 175 at Solstice's start). Its map is drawn in
+  // the world's own space and read through the matrix it was drawn with (three keeps `shadow.matrix` from the last time the
+  // map was drawn), so a map one frame old still puts every standing thing's shadow exactly where it was: only a thing moving
+  // 300 m off can lag by one frame (half a metre at 100 km/h: under one texel of that map, 0.4-0.8 m). It is skipped only on
+  // every other frame, never after a cut, and only while the camera has turned less than 0.6 degrees and moved less than 3 m
+  // since the map was drawn (so the band the map covers is still the band in view: in a bend, on a jump, it is drawn every
+  // frame). `__perf.noShadowSkip`: every frame, as before.
+  _farCascade(cam, cut) {
+    if (!this.csm) return;
+    const L = this.csm.lights,
+      sh = L[L.length - 1].shadow;
+    if (globalThis.__perf?.noShadowSkip) {
+      sh.autoUpdate = true;
+      return;
+    }
+    sh.autoUpdate = false;
+    const F = this._skipF || (this._skipF = new Vector3()),
+      P = this._skipP || (this._skipP = new Vector3());
+    const still = !cut && sh.map && !this._skipLast && this._fwd.dot(F) > 0.99995 && cam.position.distanceToSquared(P) < 9;
+    if (still) {
+      sh.needsUpdate = false;
+      this._skipLast = true;
+      this.shadowSkips = (this.shadowSkips || 0) + 1;
+    } else {
+      sh.needsUpdate = true;
+      this._skipLast = false;
+      F.copy(this._fwd);
+      P.copy(cam.position);
+    }
+  }
+
   render(dt) {
     const r = this.renderer,
       gl = r.getContext(),
@@ -389,23 +578,62 @@ export class Graphics {
       this.sun.target.updateMatrixWorld();
     }
 
-    // eye adaptation: stare at the sun and the world stops down a touch
-    cam.getWorldDirection(this._fwd);
-    const facing = clamp(this._fwd.dot(SUN_DIR), 0, 1);
-    this.exposure = damp(this.exposure, (this.baseExposure || 1) * (1.06 - 0.26 * facing * facing), 2.5, dt);
+    const cut = this._cutCheck(cam, dt) && this.cutsOn !== false; // (`cutsOn = false`: the old way, for an A/B in one page)
+    if (cut) {
+      this.cuts++;
+      post.cut();
+    }
+    this._farCascade(cam, cut);
+    // eye adaptation: stare at the sun and the world stops down a touch (after a cut, at once)
+    const facing = clamp(this._fwd.dot(SUN_DIR), 0, 1),
+      ex = (this.baseExposure || 1) * (1.06 - 0.26 * facing * facing);
+    this.exposure = cut ? ex : damp(this.exposure, ex, 2.5, dt);
 
+    // (the shader order for the world; the cockpit's few parts keep three's own order, so that its coplanar faces (the glowing
+    //  rim in the tyre) settle their ties exactly as before)
+    const sortW = globalThis.__perf?.noProgSort ? null : this._progSort;
     r.setRenderTarget(post.sceneRT);
     r.shadowMap.needsUpdate = r.shadowMap.enabled;
     r.autoClear = true;
     // (the cockpit's slice of the depth range is at the near end: 0..C the old way, 1-C..1 reversed)
-    const rev = this.reversed;
-    gl.depthRange(rev ? 0 : COCKPIT_DEPTH, rev ? 1 - COCKPIT_DEPTH : 1);
-    r.render(this.scene, cam);
-    if (this.cockpitVisible) {
+    const rev = this.reversed,
+      w0 = rev ? 0 : COCKPIT_DEPTH,
+      w1 = rev ? 1 - COCKPIT_DEPTH : 1;
+    this._worldRange[0] = w0;
+    this._worldRange[1] = w1;
+    // THE NOSE FIRST (round 17, helper "card"). From the seat the cockpit (the car's nose, the wheels, the dash) covers a
+    // quarter of the picture and is the nearest thing in it. It used to be drawn LAST, over a world already drawn behind it,
+    // so every pixel of road and land under the nose was shaded and then thrown away. Drawn FIRST, in its own slice of the
+    // depth range (which is nearer than any of the world's), the depth test throws those world pixels away before their
+    // shaders run. The same picture: the cockpit is opaque, and nothing of the world is drawn without the depth test. The
+    // shadow maps are drawn in the first render of a frame: here that is the cockpit's, so they are drawn with the world
+    // camera's layers and in the world's depth range (`_shadowCam`, see the constructor). `__perf.noNoseFirst`: the old way.
+    if (this.cockpitVisible && !globalThis.__perf?.noNoseFirst) {
       r.autoClear = false;
+      r.clear();
       gl.depthRange(rev ? 1 - COCKPIT_DEPTH : 0, rev ? 1 : COCKPIT_DEPTH);
-      r.render(this.scene, this.cockpitCamera);
+      this._shadowCam = cam;
+      r.setOpaqueSort(null);
+      try {
+        r.render(this.scene, this.cockpitCamera);
+      } finally {
+        this._shadowCam = null;
+      }
+      gl.depthRange(w0, w1);
+      r.setOpaqueSort(sortW);
+      r.render(this.scene, cam);
       r.autoClear = true;
+    } else {
+      gl.depthRange(w0, w1);
+      r.setOpaqueSort(sortW);
+      r.render(this.scene, cam);
+      if (this.cockpitVisible) {
+        r.setOpaqueSort(null);
+        r.autoClear = false;
+        gl.depthRange(rev ? 1 - COCKPIT_DEPTH : 0, rev ? 1 : COCKPIT_DEPTH);
+        r.render(this.scene, this.cockpitCamera);
+        r.autoClear = true;
+      }
     }
     gl.depthRange(0, 1);
 

@@ -266,10 +266,12 @@ export function chuteMast(s, g, far) {
     s.box(W - 1.6, H, 0.07, 0, y0 - H - 0.04, 0, C.red);
     for (const k of [-1, 1]) s.box(0.8, H, 0.07, k * (W / 2 - 0.4), y0 - H - 0.04, 0, C.white);
     // (its bands of colour: two thin white stripes stood a little proud on both faces, not in them)
-    for (const z of [-0.05, 0.05]) for (const yy of [0.22, H - 0.34]) s.box(W - 1.7, 0.12, 0.03, 0, y0 - H - 0.04 + yy, z, C.white);
+    for (const z of [-0.05, 0.05]) for (const yy of [0.07, H - 0.17]) s.box(W - 1.7, 0.1, 0.03, 0, y0 - H - 0.04 + yy, z, C.white);
     // (round 14, the review: "the banner is a plain flat panel". The course's name across it between the bands, white
-    //  stencilled figures on both faces: two `stencil4` repeats of 2.4 x 0.6 m each side, 8 triangles)
-    for (const k of [-1, 1]) s.decal('stencil4', 4.8, 0.6, 0, y0 - H - 0.04 + 0.75, k * 0.035, { n: [0, 0, k], rep: [2, 1], col: C.white });
+    //  stencilled figures on both faces, 8 triangles. Round 17: two `stencil4` repeats of 2.4 x 0.6 m read as a speckle from
+    //  the seat ("too small to read as lettering"): the bands moved out to the hem, the figures fill the cloth between them, two
+    //  repeats of 4.0 x 1.0 m (figures 0.8 m tall, from 0.48), still the fleet's invented alphabet, upright on both faces)
+    for (const k of [-1, 1]) s.decal('stencil4', 8.0, 1.0, 0, y0 - H - 0.04 + H / 2, k * 0.035, { n: [0, 0, k], rep: [2, 1], col: C.white });
   }
 }
 

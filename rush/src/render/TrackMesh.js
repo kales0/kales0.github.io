@@ -41,10 +41,62 @@ import { roadDetail } from './RoadDetail.js';
 import { sectionPoint } from '../track/Section.js';
 import { awaitJob } from '../core/Jobs.js';
 
-const SL = slots(46); // (one count for each loop below that asks whether its time is up: core/Slice.js)
+const SL = slots(47); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
 const OVER_GRID = new WeakMap(); // (see TrackMesh._overRoad)
 const CHUNK = 110; // samples per chunk (~220 m)
+const FIX_CELL = 4000, // (m: the square a merged fixture mesh may span, see `_fixtureSteps`)
+  _ID = new Matrix4();
+const RUN_N = 9, // (distance chunks merged into one run at most: see `_runSteps`)
+  RUN_TRIS = 60000,
+  RUN_GAP = 400,
+  RUN_SUB = 3,
+  NEAR_N = 3; // (full-detail chunks merged into one near run at most)
+/** One geometry of several with the same attributes (all vertices of each copied; indices moved on), or null if they differ. */
+function mergeRun(list) {
+  const g0 = list[0],
+    names = Object.keys(g0.attributes),
+    idx = !!g0.index;
+  let nv = 0,
+    ni = 0;
+  for (const g of list) {
+    if (!!g.index !== idx || Object.keys(g.attributes).length !== names.length) return null;
+    for (const n of names) {
+      const a = g.attributes[n],
+        b = g0.attributes[n];
+      if (!a || a.isInterleavedBufferAttribute || a.itemSize !== b.itemSize || a.normalized !== b.normalized || a.array.constructor !== b.array.constructor)
+        return null;
+    }
+    nv += g.attributes.position.count;
+    ni += idx ? g.index.count : 0;
+  }
+  const out = new BufferGeometry();
+  for (const n of names) {
+    const b = g0.attributes[n],
+      arr = new b.array.constructor(nv * b.itemSize);
+    let o = 0;
+    for (const g of list) {
+      const a = g.attributes[n];
+      arr.set(a.array.subarray(0, a.count * a.itemSize), o);
+      o += a.count * a.itemSize;
+    }
+    out.setAttribute(n, new BufferAttribute(arr, b.itemSize, b.normalized));
+  }
+  if (idx) {
+    const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let o = 0,
+      base = 0;
+    for (const g of list) {
+      const a = g.index.array;
+      for (let i = 0; i < g.index.count; i++) I[o++] = a[i] + base;
+      base += g.attributes.position.count;
+    }
+    out.setIndex(new BufferAttribute(I, 1));
+  }
+  out.computeBoundingSphere();
+  out.computeBoundingBox();
+  return out;
+}
 const PIPE_SOLID_PHI = 1.12; // radians either side of a full pipe's floor that are solid road
 
 /**
@@ -727,6 +779,85 @@ export class TrackMesh {
       }
       yield;
     }
+    if (!this._main) yield* this._fixtureSteps();
+  }
+
+  /**
+   * THE ROAD'S FIXTURES IN FEWER DRAWS (r17, helper "fleet"). Gates, launch frames, noses and their lights are built a run or
+   * a bucket at a time: at a start line 18-24 draws a frame of meshes that share a handful of materials and never move or
+   * change. Here every such mesh (opaque, static, always shown, of one material) is ALSO kept merged with the others of its
+   * material in the same FIX_CELL square, one mesh each (the same vertices, copied: nothing about the road's look changes),
+   * and the merged ones are drawn in their place. The road's chunks and runs, see-through, instanced and animated meshes are
+   * left alone. `__review.feature('roadFix', false)`: the meshes one by one again.
+   */
+  *_fixtureSteps() {
+    const own = new Set();
+    for (const c of this.chunks) for (const m of [...c.hi, ...c.lo]) own.add(m);
+    for (const T of [this, ...this.subs]) for (const m of T._runs || []) own.add(m);
+    const plain = (o) => {
+      for (let q = o; q && q !== this.group; q = q.parent) if (q.matrixAutoUpdate || !q.matrix.equals(_ID)) return false;
+      return true;
+    };
+    const by = new Map(),
+      bs = new Vector3();
+    this.group.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || own.has(o) || !o.visible || !o.frustumCulled) return;
+      const m = o.material,
+        g = o.geometry;
+      if (
+        !m ||
+        Array.isArray(m) ||
+        m.transparent ||
+        g.groups.length ||
+        g.morphAttributes.position ||
+        o.onBeforeRender !== Mesh.prototype.onBeforeRender ||
+        !plain(o)
+      )
+        return;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      bs.copy(g.boundingSphere.center);
+      const k = [
+        m.uuid,
+        o.castShadow,
+        o.receiveShadow,
+        o.renderOrder,
+        o.layers.mask,
+        o.customDepthMaterial ? o.customDepthMaterial.uuid : '',
+        Math.floor(bs.x / FIX_CELL),
+        Math.floor(bs.z / FIX_CELL),
+      ].join(':');
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(o);
+    });
+    this._fix = [];
+    for (const list of by.values()) {
+      if (spent(SL[46])) yield;
+      if (list.length < 2) continue;
+      const g = mergeRun(list.map((o) => o.geometry));
+      if (!g) continue;
+      g.computeBoundingSphere();
+      const o0 = list[0],
+        m = new Mesh(g, o0.material);
+      m.castShadow = o0.castShadow;
+      m.receiveShadow = o0.receiveShadow;
+      m.renderOrder = o0.renderOrder;
+      m.layers.mask = o0.layers.mask;
+      if (o0.customDepthMaterial) m.customDepthMaterial = o0.customDepthMaterial;
+      m.matrixAutoUpdate = false;
+      m.name = 'fixtures';
+      this.group.add(m);
+      this._fix.push({ m, list });
+      yield;
+    }
+    this._applyFix();
+  }
+  /** The merged fixtures drawn, or their meshes one by one (`feature('roadFix')`). */
+  _applyFix() {
+    const on = !globalThis.__perf?.noRoadFix;
+    for (const { m, list } of this._fix || []) {
+      m.visible = on;
+      for (const o of list) o.visible = !on;
+    }
   }
 
   /** Quality control: distance at which chunks swap to their light version, and fraction of rail lights drawn. */
@@ -754,6 +885,7 @@ export class TrackMesh {
       for (const m of c.hi) m.visible = near;
       for (const m of c.lo) m.visible = !near && (!far || m.material === this.glowMat);
     }
+    this._applyRuns();
   }
 
   /** Free every GPU resource this circuit owns. */
@@ -815,6 +947,138 @@ export class TrackMesh {
       i = j;
       yield;
     }
+    yield* this._runSteps();
+  }
+
+  /**
+   * RUNS OF DISTANCE CHUNKS (r16, helper "draws"). A chunk of road is about 220 m; beyond `lodDistance` it is drawn in its
+   * distance version, three draws (surface, the structure under it, its lights) and one more in each shadow cascade it falls
+   * in. From a start line most of a circuit is in view that way: 50-150 draws a frame of a thousand for road nobody can make
+   * out (the owner's card is bound by draws, not triangles). So runs of up to RUN_N neighbouring chunks of the same build (a
+   * jump's gap of up to RUN_GAP m between two does not end a run) are ALSO kept merged, one mesh a material for the run (the same vertices, copied: nothing about the road's look
+   * changes), and while every chunk of a run is in its distance version (and all on the same side of `farRoad`), the run's
+   * meshes are drawn and its chunks' distance meshes are not. When any one of them comes near, the run gives way to its
+   * chunks as before. Only opaque materials are merged (glass and water keep their own sorting). `feature('roadRuns')`.
+   */
+  *_runSteps() {
+    const C = this.chunks,
+      runs = (this.runs = []);
+    this._runs = [];
+    const tr = (c) => c.lo.reduce((a, m) => a + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0);
+    let i = 0;
+    while (i < C.length) {
+      if (spent(SL[46])) yield;
+      let j = i + 1,
+        tris = tr(C[i]);
+      // (neighbours along the road: a jump's gap between two chunks is no reason to stop a run)
+      while (j < C.length && j - i < RUN_N && tris + tr(C[j]) < RUN_TRIS && C[j].center.distanceTo(C[j - 1].center) < C[j].radius + C[j - 1].radius + RUN_GAP) {
+        tris += tr(C[j]);
+        j++;
+      }
+      if (j - i >= 2) {
+        const r = yield* this._makeRun(C.slice(i, j));
+        // (and inside it, smaller runs of RUN_SUB, drawn while the whole run cannot be: a run with one chunk near)
+        if (r && j - i > RUN_SUB) {
+          r.subs = [];
+          for (let a = i; a < j; a += RUN_SUB)
+            if (Math.min(j, a + RUN_SUB) - a >= 2) {
+              const q = yield* this._makeRun(C.slice(a, Math.min(j, a + RUN_SUB)));
+              if (q) r.subs.push(q);
+            }
+        }
+        if (r) runs.push(r);
+      }
+      i = j;
+    }
+    // NEAR RUNS (r17, helper "fleet"). The same for the full-detail versions, NEAR_N chunks at a time: from a start line 5-10
+    // chunks are near, three draws each (surface, structure, lights) and one in each cascade. While every chunk of a near run
+    // is near, the run's merged meshes (the same vertices, copied) are drawn in their place. A near chunk is a few thousand
+    // triangles: a run drawn whole where one of its chunks is out of view costs the card almost nothing. `feature('roadNear')`.
+    const near = (this.nearRuns = []);
+    for (let a = 0; a + 1 < C.length; a += NEAR_N) {
+      if (spent(SL[46])) yield;
+      let b = a + 1;
+      while (b < C.length && b - a < NEAR_N && C[b].center.distanceTo(C[b - 1].center) < C[b].radius + C[b - 1].radius + RUN_GAP) b++;
+      if (b - a < 2) continue;
+      const r = yield* this._makeRun(C.slice(a, b), 'hi');
+      if (r) near.push(r);
+    }
+  }
+  /** One run's merged meshes (one a material its chunks' distance versions share) → { members, slots, merged } or null. */
+  *_makeRun(members, part = 'lo') {
+    const key = (m) => m.material.uuid + ':' + m.renderOrder + ':' + m.castShadow + ':' + m.receiveShadow,
+      by = new Map();
+    for (const c of members)
+      for (const m of c[part]) {
+        if (m.material.transparent) continue;
+        const k = key(m);
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push(m);
+      }
+    const slots = [],
+      merged = new Set();
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      const g = mergeRun(list.map((m) => m.geometry));
+      if (!g) continue;
+      const m0 = list[0],
+        m = new Mesh(g, m0.material);
+      m.castShadow = m0.castShadow;
+      m.receiveShadow = m0.receiveShadow;
+      m.renderOrder = m0.renderOrder;
+      m.matrixAutoUpdate = false;
+      m.visible = false;
+      this.group.add(m);
+      this._runs.push(m);
+      slots.push(m);
+      for (const q of list) merged.add(q);
+      yield;
+    }
+    return slots.length ? { members, slots, merged, on: false } : null;
+  }
+  /** Which of each run's meshes, or its chunks' distance meshes, are drawn (after the chunks' own near / far choice). */
+  _applyRuns() {
+    const off = !!globalThis.__perf?.noRoadRuns;
+    // (a run is drawn whole when every chunk of it is in its distance version, on the same side of `farRoad`)
+    const whole = (r) => {
+      if (off) return false;
+      const far = !!r.members[0].far;
+      for (const c of r.members) if (c.near || !!c.far !== far) return false;
+      return true;
+    };
+    const show = (r, on) => {
+      const far = !!r.members[0].far;
+      for (const m of r.slots) m.visible = on && (!far || m.material === this.glowMat);
+      r.on = on;
+    };
+    const chunks = (r, on) => {
+      for (const c of r.members) if (!c.near) for (const m of c.lo) if (r.merged.has(m)) m.visible = !on && (!c.far || m.material === this.glowMat);
+    };
+    for (const r of this.runs || []) {
+      const all = whole(r);
+      show(r, all);
+      if (all || !r.subs) chunks(r, all);
+      else {
+        chunks(r, false);
+        for (const q of r.subs) {
+          const a = whole(q);
+          show(q, a);
+          if (a) chunks(q, true);
+        }
+      }
+      if (all && r.subs) for (const q of r.subs) show(q, false);
+    }
+    // (a near run is drawn whole while every chunk of it is near; otherwise its chunks' own full-detail meshes, as they chose)
+    const nearOff = !!globalThis.__perf?.noRoadNear;
+    for (const r of this.nearRuns || []) {
+      let all = !nearOff;
+      for (const c of r.members) if (!c.near) all = false;
+      if (all === r.on && r.on !== undefined && !all) continue;
+      for (const m of r.slots) m.visible = all;
+      for (const c of r.members) for (const m of c.hi) if (r.merged.has(m)) m.visible = !all && c.near;
+      r.on = all;
+    }
+    for (const s of this.subs) s._applyRuns();
   }
 
   /** Build one chunk's meshes at detail level `lod` (0 full, 1 distance) and return them. */

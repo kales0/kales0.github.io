@@ -124,11 +124,9 @@ export function paintRoadCanvases(th) {
   }
   paint(0.85, 0.22, 0, S, th.edge);
   paint(ROAD_TILE - 1.07, 0.22, 0, S, th.edge);
-  // lane dashes: one short faint one every eighteen metres. This is a circuit, not a highway; the centre is marked by
-  // lights set into the surface (TrackMesh._buildStuds), not by paint.
-  a.globalAlpha = 0.42;
-  for (const x of [6.0, 12.0]) paint(x - 0.08, 0.16, 0, S / 8, th.dash);
-  a.globalAlpha = 1;
+  // NO PAINTED LANE DASHES (the owner, 13 December: "the center dots are lights, but more painted dashed lines are weird for
+  // a race track to have"). There were two rows of short faint dashes, one every eighteen metres. The centre is marked by
+  // lights set into the surface (TrackMesh._buildStuds), not by paint; the edges by the kerbs and edge lines above.
   // paint wear
   const wear = a.getImageData(0, 0, S, S),
     wd = wear.data;

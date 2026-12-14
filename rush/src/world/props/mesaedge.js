@@ -82,13 +82,22 @@ function ledges(lods, rng, n, y0, y1) {
 
 /**
  * Dress a wall: `lines` are cliffSkin lines ({ p0, along, out, len, skip, near }) laid in front of the wall looking into it.
- *  o: { seed, band, step, reach, shrubs (how many), rng, add(prop, x, y, z, ry, s), ground(x, z) }
+ *  (a line may carry its own `steep` (the rise in 3 m that counts as a wall), `band` and `reach`)
+ *  o: { seed, band, step, reach, steep, shrubs (how many), rng, add(prop, x, y, z, ry, s), ground(x, z) }
  */
 export function* mesaEdge(S, lines, o) {
   const all = [];
   let seed = o.seed || 1;
   for (const line of lines) {
-    const lods = yield* cliffSkin(S, 0, 0, { seed: seed++, crest: true, step: o.step || 4, reach: o.reach || 150, steep: 3, band: o.band, line });
+    const lods = yield* cliffSkin(S, 0, 0, {
+      seed: seed++,
+      crest: true,
+      step: o.step || 4,
+      reach: line.reach || o.reach || 150,
+      steep: line.steep || o.steep || 3,
+      band: line.band || o.band,
+      line,
+    });
     recolour(lods, seed);
     all.push(...lods);
   }

@@ -143,13 +143,14 @@ export function pipevalve(s, g) {
   s.add(new BoxGeometry(1.0, 1.1, 1.5), C.conc, 1.15, 0, 0);
   s.add(new BoxGeometry(0.2, 0.9, 1.3), C.conc, 0.6, 0, 0);
   s.surf('metal');
+  // (r16: the bracket the lamp hangs from, kept far off: the near lamp's light is drawn with the far version too, and hung in the air)
+  s.add(new BoxGeometry(0.3, 0.06, 0.18), C.steel, 0.42, 0.62, 0);
   if (!far) {
     s.add(new BoxGeometry(0.06, 1.14, 0.08), C.steel, 0.66, 0, -0.68);
     s.add(new BoxGeometry(0.06, 1.14, 0.08), C.steel, 0.66, 0, 0.68);
     s.add(new BoxGeometry(0.06, 0.08, 1.44), C.steel, 0.66, 0.56, 0);
     // a stencilled plate on the collar and a small lamp over it (it is looked at by someone walking the line)
     s.add(new BoxGeometry(0.03, 0.22, 0.4), 0xd8c038, 0.49, 0.32, 0);
-    s.add(new BoxGeometry(0.3, 0.06, 0.18), C.steel, 0.42, 0.62, 0);
     g.add(new CylinderGeometry(0.06, 0.08, 0.12, 6), WARM, 0.36, 0.53, 0);
   }
   s.surf(null);

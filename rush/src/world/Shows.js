@@ -113,6 +113,7 @@ import {
   whiteout,
 } from './ShowTools.js';
 import { SHOWS } from './shows/index.js';
+import { softFlamesAt } from './props/softflame.js';
 
 // Things that burn, in any world: [prop, where on it, how big]. They were glowing cones once, and looked like it.
 // A fourth entry names a prop only the right world has: every world has a `gantry`, but only the fire world's has braziers on
@@ -126,18 +127,36 @@ const FLAMES = [
   ['gantry', [16, 19.9, 0], 1.2, 'ziggurat'],
   ['gantry', [-16, 19.9, 0], 1.2, 'ziggurat'],
 ];
+// (r17: the gantry's baskets have had their own soft fire since round 16 (scenery/Cinder.js `flameSpots('gantry')`): with the
+//  shows' fires soft too, these two would burn a second fire in the same baskets)
+const FIRE_HAS_OWN = new Set(['gantry']);
 function flameSetup(S) {
   const out = [];
   for (const [prop, at, size, needs] of FLAMES) {
     if (!S.props[prop] || (needs && !S.props[needs])) continue;
+    if (FIRE_HAS_OWN.has(prop) && !FIRE_OLD()) continue;
     const a = S._emitters(prop, at),
       b = S._emitters(prop, [at[0], at[1] + 1, at[2]]);
     a.forEach((p, i) => out.push({ p, s: size * p.distanceTo(b[i]) }));
   }
   return out;
 }
+// THE SHOWS' FIRES ARE SOFT FIRE (r17). They were puffs of the particle fire, camera-facing cards tested against the scene only
+// at their middle: from close by a bonfire's flame washed over the logs in front of it (the review, FR1), a torch's over its
+// cup. Now each is a flame of the soft fire (props/softflame.js), which is tested against the scene at the depth of the fire it
+// shows, in the circuit's one draw of it where there is one (else one draw for all of them). Sized as the puffs were: they rose
+// about three times `s` and were about `s` across. Only the sparks are still particles. `__showFire = false` before loading:
+// the old puffs.
+const FIRE_OLD = () => globalThis.__showFire === false;
+function flameSoft(S, flames) {
+  if (FIRE_OLD() || !flames.length) return null;
+  const spots = flames.map((f) => ({ p: [f.p.x, f.p.y - 0.1 * f.s, f.p.z], h: 2.8 * f.s, r: 0.85 * f.s, kind: 'wood', lean: [0.08, 0.04], bright: 1.25 }));
+  return softFlamesAt(S.group, spots, { into: S._fires || null, uLife: S._lifeTime || null });
+}
 function flameTick(sh, dt, cam) {
-  const fx = sh.fx;
+  const fx = sh.fx,
+    soft = !!sh.soft;
+  if (sh.soft && sh.soft !== sh.S._fires) sh.soft.update(sh.cam, (sh.ft = (sh.ft || 0) + dt));
   for (const f of sh.flames) {
     const p = f.p,
       dx = p.x - cam.x,
@@ -148,21 +167,22 @@ function flameTick(sh, dt, cam) {
     const s = f.s;
     let n = due(f, 'n', d2 > 170 * 170 ? 9 : 17, dt);
     while (n--) {
-      fx.emit(
-        FIRE,
-        PUFF,
-        p.x + rnd(-0.3, 0.3) * s,
-        p.y + rnd(0, 0.4) * s,
-        p.z + rnd(-0.3, 0.3) * s,
-        rnd(-0.7, 0.7) * s,
-        rnd(2.6, 5) * s,
-        rnd(-0.7, 0.7) * s,
-        rnd(0.55, 0.95),
-        0.95 * s,
-        rnd(1.7, 2.4) * s,
-        -3.5 * s,
-        1.3,
-      );
+      if (!soft)
+        fx.emit(
+          FIRE,
+          PUFF,
+          p.x + rnd(-0.3, 0.3) * s,
+          p.y + rnd(0, 0.4) * s,
+          p.z + rnd(-0.3, 0.3) * s,
+          rnd(-0.7, 0.7) * s,
+          rnd(2.6, 5) * s,
+          rnd(-0.7, 0.7) * s,
+          rnd(0.55, 0.95),
+          0.95 * s,
+          rnd(1.7, 2.4) * s,
+          -3.5 * s,
+          1.3,
+        );
       if (n % 5 === 0)
         fx.emit(EMBER, STREAK, p.x, p.y + s, p.z, rnd(-2, 2) * s, rnd(4, 9) * s, rnd(-2, 2) * s, rnd(0.6, 1.2), 0.07 * s + 0.08, 0.04, -2, 0.8, 0.02);
     }
@@ -237,13 +257,14 @@ export function* showSetup(S) {
     if (st.ice) st.ice.visible = true;
     if (st.sheet) st.sheet.visible = true;
   } // everything is drawn once before it is put to sleep, so no shader is built mid-race
-  S._show = { def: st ? def : null, fx, st, flames, hoops, hint: 0, speed: 60, awake: false, warm: 4 };
+  S._show = { def: st ? def : null, fx, st, flames, hoops, hint: 0, speed: 60, awake: false, warm: 4, S, soft: flameSoft(S, flames), cam: null };
 }
 
 /** Each frame: where the player (or the camera) is along the lap and how fast, and whatever the set piece does about it. */
 export function showTick(S, dt, camera, focus) {
   const sh = S._show;
   if (!sh || !(dt > 0)) return;
+  sh.cam = camera;
   if (sh.flames.length) flameTick(sh, dt, camera.position);
   if (sh.hoops.length) hoopTick(sh, S, camera.position);
   if (!sh.def) {

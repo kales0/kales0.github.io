@@ -624,6 +624,12 @@ export class PostFX {
     r.autoClear = autoClear;
   }
 
+  /** A new shot: the next frame is drawn without the last one (no motion blur across the cut, no far resolve from another place). */
+  cut() {
+    this._hasPrev = false;
+    this._histOk = false;
+  }
+
   /** The depth buffer's direction (Graphics.setDepthMode: review tools only). */
   setReversed(v) {
     this.reversed = v;

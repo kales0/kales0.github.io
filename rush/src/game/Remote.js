@@ -676,7 +676,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (S._moverInstOn) S._moverInstOn(on);
           P.noMoverInst = !on;
         } else if (name === 'shadowDepth') P.noShadowDepth = !on;
-        else if (name === 'landMerge') {
+        else if (name === 'fleet') P.noFleet = !on;
+        else if (name === 'crowdBatch') {
+          P.noCrowdBatch = !on;
+          if (S._crowdBatchOn) S._crowdBatchOn(on);
+        } else if (name === 'glowBake') {
+          P.noGlowBake = !on;
+          if (S.sc.bakeOn) S.sc.bakeOn(on);
+        } else if (name === 'roadRuns') {
+          P.noRoadRuns = !on;
+          if (G.world.trackMesh && G.world.trackMesh._applyRuns) G.world.trackMesh._applyRuns();
+        } else if (name === 'dashSkip') P.noDashSkip = !on;
+        else if (name === 'dashSoft') {
+          P.dashSoft = on;
+          if (G.playerModel && G.playerModel.dashSoft) G.playerModel.dashSoft(on);
+        } else if (name === 'roadNear') {
+          P.noRoadNear = !on;
+          if (G.world.trackMesh && G.world.trackMesh._applyRuns) G.world.trackMesh._applyRuns();
+        } else if (name === 'roadFix') {
+          P.noRoadFix = !on;
+          if (G.world.trackMesh && G.world.trackMesh._applyFix) G.world.trackMesh._applyFix();
+        } else if (name === 'landMerge') {
           if (S._landMergeOn) S._landMergeOn(on);
           P.noLandMerge = !on;
         } else return { unknown: name };
@@ -693,6 +713,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           moverInst: !P.noMoverInst,
           landMerge: !P.noLandMerge,
           shadowDepth: !P.noShadowDepth,
+          fleet: !P.noFleet,
+          roadRuns: !P.noRoadRuns,
+          roadFix: !P.noRoadFix,
+          roadNear: !P.noRoadNear,
+          dashSkip: !P.noDashSkip,
+          dashSoft: P.dashSoft !== false,
+          glowBake: !P.noGlowBake,
+          crowdBatch: !P.noCrowdBatch,
         };
       };
 

@@ -28,6 +28,7 @@ import { makeRng, smoothstep, fbm3, lerp } from '../../core/math.js';
 import { FLAG } from '../../track/Track.js';
 import { veilShape, reserveVeil, buildVeilMountain, buildPlunge } from '../VeilMountain.js';
 import { cliffSkin } from '../props/cliffskin.js';
+import { bough, curve, leafMass, leafCards, cardStrip } from '../props/canopy.js';
 import { hillSkin } from '../props/hillskin.js';
 import { fishnet, junk, marker } from '../props/lagoon.js';
 
@@ -134,27 +135,33 @@ export class RapidsScenery extends MonsoonScenery {
       Y = new Vector3(0, 1, 0);
     registerPalette({ teak: TEAK, dteak: DTEAK, leaf: LEAF, dleaf: DLEAF, lime: LIME, moss: MOSS });
     for (const h of [0x9a9684, 0xb9b3a0, 0xc9c4b2, 0x7d7a6c]) surface(h, 'masonry');
-    // (FAR, from 350 m: made by the same hand from the same draws. The trunk in one open length on the same taper, carried up
-    //  into the crown; the same eight buttresses, as four crossed fins, each pair on its own line and reach; the six limbs,
-    //  three-sided; and the same seven pads where they are, each pad and the tuft on it one lump of twenty-four triangles,
-    //  through the near pad's own curve at its widest and at its shoulder, as high as the tuft, the top carried over to
-    //  where the tuft sits. The vines left out. It was
-    //  seven flat discs and two fins: the crown went from a heap of rounded pads to a stack of hexagonal plates.)
+    // (r16 and before: a round trunk in three lengths, limbs to seven rounded pads with a tuft on each; far, seven lumps.)
+    // THE KAPOK, REBUILT (r17 W2, the review: "a straight trunk under a flat lumpy disc of one green; read as lollipops /
+    // bonsai"). The same tree in the same place and the same size: a buttressed trunk forty metres up and a broad umbrella of
+    // a crown some forty-five across. But the trunk TAPERS into the crown and FORKS: six boughs leave it in two tiers (a
+    // kapok's are near level, climbing at their ends), each forks once, and the leaf hangs where the wood goes: a cluster at
+    // every bough's end and one over the top, each cluster a domed mass flat beneath with a darker one tucked under it, and
+    // crossed cut-out leaf cards (`leafcard`) standing out of its rim so the outline is sprays, not a smooth line. Between the
+    // clusters the crown is OPEN: the boughs show and the sky comes through. Three greens (an olive, a mid and a dark under-
+    // leaf), not one. Bark: `plaster` (smooth, grey-brown, fissured), as before.
+    // (FAR, from 350 m: the same trunk, open and five-sided; the same four crossed fins for the eight buttresses; the boughs to
+    //  every other cluster, three-sided; every cluster where it is, each its domed mass in twenty faces with its own colours;
+    //  two long crossed cards through the crown's waist for its ragged edge. The outline, steps and colours are the near one's.)
+    const KG = [0x4f7d36, 0x3c6c30, 0x5d8a3c],
+      KU = 0x1d3f1f;
     const kapok = (s, far) => {
       const r = makeRng(4);
-      // (WHAT IT IS MADE OF: the trunk, its buttresses and limbs are living bark, smooth and grey-brown and fissured, as a
-      //  kapok's is: not sawn boards (`wood` lays planks with their joints on whatever it is given), so `plaster`, the
-      //  surface of a smooth skin with fine cracks and stains. The crown is leaf, the vines are leaf: by their colours.)
       s.surf('plaster');
-      if (far) s.add(new CylinderGeometry(1.02, 2.4, 32, 5, 1, true), DTEAK, 0, 16, 0, 0, 0, 0, 1, 1, 1, TEAK);
+      if (far) s.add(new CylinderGeometry(0.85, 2.4, 33, 5, 1, true), DTEAK, 0, 16.5, 0, 0, 0, 0, 1, 1, 1, TEAK);
       else {
         let y = 0;
         for (const [rb, rt, h] of [
-          [2.4, 1.8, 10],
-          [1.8, 1.45, 10],
-          [1.45, 1.1, 10],
+          [2.4, 1.75, 11],
+          [1.75, 1.25, 11],
+          [1.25, 0.8, 11],
         ]) {
-          s.cyl(rt, rb, h, 0, y, 0, DTEAK, 8, 0, 0, TEAK);
+          // (open: each length's ends are inside the next, or in the ground, or in the crown's leader)
+          s.add(new CylinderGeometry(rt, rb, h, 8, 1, true), DTEAK, 0, y + h / 2, 0, 0, 0, 0, 1, 1, 1, TEAK);
           y += h;
         }
       }
@@ -162,125 +169,87 @@ export class RapidsScenery extends MonsoonScenery {
         const a = i * 0.785 + 0.2,
           L = 3.4 + (i % 2) * 1.4,
           h = 6.5 + (i % 3) * 1.3;
-        // (far: fin i and fin i + 4 lie on one line through the trunk with the same reach: one diamond across both)
-        // (far, without the diamond under each, which is in the ground as the trunk's open foot is)
         if (far) s.add(new ConeGeometry(1, (h + 6.5 + ((i + 4) % 3) * 1.3) / 2, 4, 1, true), DTEAK, 0, 3.1, 0, 0, -a, 0, 1.7 + L * 0.84, 1, 0.16, TEAK);
         else s.add(new ConeGeometry(1, h, 4), DTEAK, Math.cos(a) * (1.7 + L * 0.34), 3.1, Math.sin(a) * (1.7 + L * 0.34), 0, -a, 0, L * 0.5, 1, 0.16, TEAK);
       }
-      const pads = [[0, 36.5, 0, 9.5]];
+      // the clusters: [x, y, z, R] (R the half spread of its mass), first the one over the top
+      const CL = [[0.6, 36.2, -0.4, 7.2]],
+        B = []; // the boughs: [from, to] (to = a cluster)
       for (let i = 0; i < 6; i++) {
-        const a = i * 1.047 + r() * 0.5,
-          d = r.range(8.5, 12.5);
-        pads.push([Math.cos(a) * d, 32.2 + r.range(0, 3.2), Math.sin(a) * d, r.range(6.4, 8.6)]);
+        const a = i * 1.047 + r() * 0.45,
+          d = r.range(10.5, 14.5),
+          lo = i % 2 === 0,
+          y0 = lo ? 24.5 + r() * 1.5 : 28.5 + r() * 1.5,
+          R = r.range(5.6, 7.2);
+        CL.push([Math.cos(a) * d, (lo ? 30.6 : 33.4) + r.range(-0.6, 0.8), Math.sin(a) * d, R]);
+        B.push([a, y0, CL.length - 1]);
       }
-      pads.forEach(([x, py, z, R], i) => {
-        const A = new Vector3(0, 27.5 + (i % 3), 0),
-          B = new Vector3(x, py - R * 0.2, z),
-          D = B.clone().sub(A),
-          len = D.length(),
-          limb = new CylinderGeometry(0.3, 0.62, len, far ? 3 : 6, 1, far);
-        limb.applyQuaternion(new Quaternion().setFromUnitVectors(Y, D.clone().normalize()));
-        // (far: the limbs to every other pad: the rest are hidden under the crown from that far, and every triangle of this
-        //  far tree is drawn some nine hundred times a frame, shadows and all)
-        if (i && (!far || i % 2)) s.surf('plaster').add(limb, DTEAK, (A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
-        else limb.dispose();
-        s.surf(null);
-        const tx = r.range(-1.5, 1.5),
-          tz = r.range(-1.5, 1.5);
-        if (far) {
-          // (six sides drawn round the near one's eight: as much leaf, not less. THE RIM: it was one ring, at its widest, so the
-          //  pad's edge was a knife from any distance; now two rings either side of the near pad's own equator, on its curve,
-          //  so the edge is rounded as the near one's is and the swap does not show)
-          // (round 8: five sides, not six, drawn a little wider so the leaf is as much: a fifth of this tree's far triangles, of
-          //  which some nine hundred are drawn a frame, for a corner nobody sees at 350 m)
-          const k = 1.1;
-          s.add(
-            lumpGeo(
-              [
-                [0, -0.5 * R],
-                [0.95 * R * k, -0.34 * R],
-                [1.32 * R * k, 0.02 * R],
-                [0.88 * R * k, 0.42 * R],
-                [0, 0.62 * R],
-              ],
-              5,
-              tx,
-              tz,
-              i,
-            ),
-            i % 2 ? LEAF : DLEAF,
-            x,
-            py,
-            z,
-            0,
-            0,
-            0,
-            1,
-            1,
-            1,
-            LIME,
-          );
-        } else {
-          // (the pad: a round cushion 1.3 R across and half R high, its rim on its own equator, and the tuft on it; each a lump
-          //  shaded round, on the same curve the far one is cut from)
-          s.add(
-            lumpGeo(
-              [
-                [0, -0.5 * R],
-                [0.92 * R, -0.35 * R],
-                [1.3 * R, 0],
-                [0.92 * R, 0.35 * R],
-                [0, 0.5 * R],
-              ],
-              9,
-              0,
-              0,
-              i,
-            ),
-            i % 2 ? LEAF : DLEAF,
-            x,
-            py,
-            z,
-            0,
-            0,
-            0,
-            1,
-            1,
-            1,
-            LIME,
-          );
-          s.add(
-            lumpGeo(
-              [
-                [0, -0.02 * R],
-                [0.72 * R, 0.28 * R],
-                [0.5 * R, 0.52 * R],
-                [0, 0.62 * R],
-              ],
-              7,
-              0,
-              0,
-              i + 0.4,
-            ),
-            LEAF,
-            x + tx,
-            py,
-            z + tz,
-            0,
-            0,
-            0,
-            1,
-            1,
-            1,
-            LIME,
-          );
+      s.surf('plaster');
+      // (the leader: the trunk's own line carried up into the top cluster)
+      if (!far) bough(s, DTEAK, curve([0, 32.5, 0], [0.2, 34, -0.1], [0.6, 35.6, -0.4], 2), (t) => 0.8 - t * 0.45, 4, TEAK);
+      B.forEach(([a, y0, ci], k) => {
+        const [x, y, z, R] = CL[ci],
+          ca = Math.cos(a),
+          sa = Math.sin(a),
+          from = [ca * 0.5, y0, sa * 0.5],
+          end = [x * 0.86, y - R * 0.22, z * 0.86],
+          mid = [ca * Math.hypot(x, z) * 0.5, y0 + 1.2, sa * Math.hypot(x, z) * 0.5];
+        if (!far || k % 2) bough(s, DTEAK, curve(from, mid, end, far ? 2 : 3), (t) => 0.62 - t * 0.36, far ? 3 : 4, TEAK);
+        if (far) return;
+        // its fork: a lesser limb from two-thirds along, out to the side and up into the same cluster's far edge
+        const f0 = curve(from, mid, end, 3)[2],
+          side = k % 2 ? 1 : -1,
+          f1 = [x * 0.95 - sa * side * R * 0.55, y - R * 0.05, z * 0.95 + ca * side * R * 0.55];
+        bough(s, DTEAK, [f0, [(f0[0] + f1[0]) / 2, (f0[1] + f1[1]) / 2 + 0.6, (f0[2] + f1[2]) / 2], f1], (t) => 0.3 - t * 0.17, 3, TEAK);
+        // a hanging vine off every other bough
+        if (k % 2 === 0) {
+          const vp = curve(from, mid, end, 4)[2]; // (from a point ON the bough, under it)
+          s.add(new CylinderGeometry(0.05, 0.05, 9 + k, 3, 1, true), MOSS, vp[0], vp[1] - (9 + k) / 2 - 0.4, vp[2]);
         }
-        if (i % 2) {
-          const a = r() * 6.283,
-            d = R * 0.9,
-            len2 = r.range(6, 13);
-          if (!far) s.cyl(0.05, 0.05, len2, x + Math.cos(a) * d, py - R * 0.3 - len2, z + Math.sin(a) * d, MOSS, 4);
+      });
+      s.surf(null);
+      // the leaf: each cluster a domed mass, flat under, and a darker smaller one under its inner side (the shade inside)
+      CL.forEach(([x, y, z, R], c) => {
+        const col = KG[c % 3],
+          seed = 7 + c * 4.1;
+        leafMass(s, col, KU, x, y, z, R, 1, 0.42, 1, seed, far ? 0 : 1, 0.55, 0.6);
+      });
+      if (far) {
+        leafCards(
+          s,
+          KG[0],
+          0,
+          0,
+          [
+            [0.4, 0, 32.4, 44, 4.4, 0, 10, 1],
+            [1.97, 0, 32.4, 44, 4.4, 0, 10, 1],
+          ],
+          false,
+        );
+        return;
+      }
+      // the cards: three to a cluster fanned out of its rim, each seen face-on where it breaks the outline (two to the top one)
+      CL.forEach(([x, y, z, R], c) => {
+        const cards = [],
+          d = Math.hypot(x, z),
+          a0 = d > 1 ? Math.atan2(z, x) : 0.8;
+        // (two round the rim either side, and a third between them: higher and leaning out, or, on every other cluster, hanging
+        //  out of the flat underside and leaning down. The top cluster: three round it.)
+        for (let m = 0; m < 3; m++) {
+          const a = c ? a0 + (m === 1 ? 0.1 : (m - 1) * 0.5) : a0 + m * 2.09,
+            hang = c && m === 1 && c % 2 === 0;
+          cards.push([
+            a,
+            (c ? d * Math.cos(a - a0) : 0) + R * (hang ? 0.55 : 0.88),
+            y + (hang ? -R * 0.32 : m === 1 ? 0.7 : -0.3),
+            6,
+            4,
+            hang ? -0.5 : m === 1 ? 0.4 : 0.15,
+            3,
+            2,
+          ]);
         }
+        leafCards(s, KG[(c + 2) % 3], 0, 0, cards, true);
       });
     };
     def('kapok', (s) => kapok(s, false), {
@@ -539,9 +508,13 @@ export class RapidsScenery extends MonsoonScenery {
         s.surf(null);
       }
       s.add(new CylinderGeometry(0.04, 0.05, 0.75, far ? 3 : 4), 0xcdb85c, 0.25, 2.88, 0, 0, 0, -1.1);
-      s.box(0.02, 0.22, 0.02, 0.56, 2.94, 0, DTEAK);
+      // (r16, the review of round 15: far off the cap, the light and the foot each hung on nothing: the cord did not reach the cap
+      //  and the cage was left out. The cord runs down to the cap now, and the cage's four ribs are kept far off, a little thicker.)
+      s.box(far ? 0.03 : 0.02, 0.32, far ? 0.03 : 0.02, 0.56, 2.84, 0, DTEAK);
       s.add(new ConeGeometry(0.16, 0.12, far ? 4 : 6), DTEAK, 0.56, 2.8, 0);
-      if (!far) for (let i = 0; i < 4; i++) s.box(0.02, 0.32, 0.02, 0.56 + Math.cos(i * 1.571 + 0.78) * 0.12, 2.56, Math.sin(i * 1.571 + 0.78) * 0.12, DTEAK);
+      //  (and the ribs run from the foot to the cap: they stopped 15 cm over the foot)
+      for (let i = 0; i < 4; i++)
+        s.box(far ? 0.03 : 0.02, 0.46, far ? 0.03 : 0.02, 0.56 + Math.cos(i * 1.571 + 0.78) * 0.12, 2.4, Math.sin(i * 1.571 + 0.78) * 0.12, DTEAK);
       s.cyl(0.13, 0.1, 0.05, 0.56, 2.36, 0, DTEAK, far ? 4 : 6);
       if (!far) g.ball(0.11, 0.56, 2.58, 0, [3.4, 1.7, 0.5], 1, 1.3, 1, 6);
     };
@@ -1006,7 +979,16 @@ export class RapidsScenery extends MonsoonScenery {
     if (spent()) yield;
     yield* hillSkin(this, 190, 470, { seed: 4, clear: 11, reach: 140, tile: 80, far: 320 });
     if (spent()) yield;
-    yield* cliffSkin(this, 2740, 3150, { seed: 3, band: [-30, 70] }); // (on to the slot: s 6100-6300 was bare between them)
+    // (r17 W1, the review: "the land beside the river: big flat-shaded green facets, one green ... at the seat's height it fills the
+    //  lower third of the view" (drone 1130, 6600; seat 3000, 6600). The turf on the three stretches it named that had none: s 980-1320
+    //  round the heavy place, s 2860-3180, and s 6380-6660 on to the plain below the Leap. Big tiles (240 m): every tile is a draw.)
+    yield* hillSkin(this, 490, 660, { seed: 14, clear: 11, reach: 140, tile: 80, far: 320 });
+    if (spent()) yield;
+    yield* hillSkin(this, 1430, 1590, { seed: 16, clear: 11, reach: 140, tile: 80, far: 320 });
+    if (spent()) yield;
+    yield* hillSkin(this, 3190, 3330, { seed: 18, clear: 11, reach: 140, tile: 80, far: 320 });
+    if (spent()) yield;
+    yield* cliffSkin(this, 2740, 3150, { seed: 3, band: [-30, 70], crest: true }); // (r17 W5: crest, the rim broken into tors: it was one ruled line) // (on to the slot: s 6100-6300 was bare between them)
     if (spent()) yield;
     yield* cliffSkin(this, 3140, 3370, { seed: 7, band: [-110, 150], reach: 170, clear: 4, steep: 1.6 }); // (r13, GPU review 2: band to +150 m and on to u 3370: the right-hand block past the lip stands 100 m over the flight and its upper face, over +50, was still big smooth facets) // (steep 1.6: the slot's upper slopes, 30-40 degrees, were left as flat facets above the beds)
     if (spent()) yield;

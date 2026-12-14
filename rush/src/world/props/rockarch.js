@@ -49,19 +49,30 @@ export function rockarch(s, g) {
         0.5 +
         // (near: the rock broken finer along its length, in steps where the beds part, so its outline is ragged, not swollen)
         (far ? 0 : (fbm3(Math.cos(a) * 2.8 + t * 19, Math.sin(a) * 2.8, t * 11, 2) - 0.5) * 0.55 + Math.round(Math.sin(t * 31 + a * 2) * 1.4) * 0.05),
-      top = Math.max(0, -Math.sin(a)); // (sweep's ring: N is along Z (`up`), B in the arc's plane)
-    return [depth * (1 + n * 0.45), thick * (1 + n * 0.5 + top * 0.08)];
+      top = Math.max(0, -Math.sin(a)), // (sweep's ring: N is along Z (`up`), B in the arc's plane)
+      // (r17, the review of round 16, W4: "a smooth red tube studded with spheres; cartoon". The rock is BEDDED: layers about
+      //  a metre and a half thick, each standing out or set back from the next where weather has eaten the softer ones, so the
+      //  outline steps in ledges, up the legs above all; the height of this point in the rock picks its bed)
+      al = Math.PI * (0.02 + 0.96 * t),
+      yv = pts[i][1] - Math.sin(al) * Math.sin(a) * thick,
+      bed = Math.floor(yv / 1.55 + Math.sin(pts[i][0] * 0.09) * 0.6),
+      ledge = ((((bed * 0.618) % 1) + 1) % 1) - 0.5; // (far too: the far version keeps the stepped outline)
+    return [depth * (1 + n * 0.45 + ledge * 0.16), thick * (1 + n * 0.5 + top * 0.08 + ledge * 0.2)];
   };
   s.surf('rock');
-  s.add(
-    sweep(pts, SEG, sec, [0, 0, 1], (i, a, p, nrm) => {
+  const body = sweep(pts, SEG, sec, [0, 0, 1], (i, a, p, nrm) => {
       // beds of paler and darker stone run through it (by height in the rock), with a wash of the darker in the hollows
       const bed = Math.sin(p[1] * 1.15 + Math.sin(p[0] * 0.21) * 1.6),
         c = mix(BAS[2], BAS[1], 0.5 + 0.5 * bed);
-      return mix(c, BAS[0], 0.3 * (fbm3(p[0] * 0.3, p[1] * 0.3, p[2] * 0.3, 2) - 0.2));
+      // (r17: the beds' colours sharper, a pale band at each parting where the ledges are)
+      const part = Math.abs(((p[1] / 1.55) % 1) + 1) % 1 < 0.12 ? 0.35 : 0;
+      return mix(mix(c, BAS[0], 0.3 * (fbm3(p[0] * 0.3, p[1] * 0.3, p[2] * 0.3, 2) - 0.2)), [0.2, 0.15, 0.19], part);
     }),
-    [1, 1, 1],
-  );
+    // (r17: broken faces, flat as every rock in the game is, not a smooth skin: each face its own plane)
+    flatBody = body.toNonIndexed();
+  flatBody.computeVertexNormals();
+  body.dispose();
+  s.add(flatBody, [1, 1, 1]);
   // its feet: rubble and the root of it in the walls; blocks half come away along its edges
   for (const k of [-1, 1]) {
     s.rock(6.2, k * 22.6, 1.6, 0.4, BAS[1], 1.1, 0.9, 1.15, 70 + k, far ? 0 : 1, 0.45, BAS[0]);
@@ -70,6 +81,15 @@ export function rockarch(s, g) {
     if (!far) {
       s.rock(1.6, k * 13.5, 16.9, 4.1, BAS[1], 1.3, 0.8, 1, 79 + k, 1, 0.4);
       s.rock(1.2, k * 8.2, 19.6, -3.9, BAS[2], 1.2, 0.8, 1.1, 82 + k, 1, 0.4);
+      // (r17: TALUS, what has fallen off it, heaped at each foot against the wall and spilling a little out: angular blocks
+      //  and slabs of the same beds, big ones first, small ones lying on and between them; none nearer the road than 19 m)
+      for (let j = 0; j < 9; j++) {
+        const r = j < 3 ? 1.5 - j * 0.2 : 0.45 + ((j * 7) % 5) * 0.14,
+          x = k * (19.2 + ((j * 5) % 7) * 0.9 + r * 0.5),
+          z = (((j * 11) % 9) - 4) * 1.15,
+          y = Math.max(0, 1.4 - Math.abs(Math.abs(x) - 24) * 0.25) + r * 0.25;
+        s.rock(r, x, y, z, BAS[(j + 1) % 3], 1.3 + (j % 2) * 0.4, 0.55 + (j % 3) * 0.12, 1.1, 110 + j * 3 + k, 0, 0.3, BAS[j % 3]);
+      }
     }
   }
   // blocks coming away along its edges and lying on its deck: broken off the bed above, half sunk in the rock they lie on
@@ -79,11 +99,13 @@ export function rockarch(s, g) {
         t = th[i],
         a = Math.PI * (0.02 + 0.96 * t),
         [dep, thk] = sec(i, 0.5 * Math.PI),
-        side = k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : -1,
-        r = 0.9 + ((k * 7) % 5) * 0.32,
+        side = k % 6 === 0 ? 0 : k % 2 ? 1 : -1, // (r17: fewer on its back: a row of them there read as studs)
+        r = 0.7 + ((k * 7) % 5) * 0.36,
         o = side === 0 ? thk * 0.85 : thk * 0.45,
         z = pts[i][2] + side * dep * 0.82;
-      s.rock(r, pts[i][0] + Math.cos(a) * o, pts[i][1] + Math.sin(a) * o, z, BAS[k % 3], 1.3, 0.75, 1.1, 90 + k, 1, 0.45, BAS[(k + 1) % 3]);
+      // (r17: they were round knobs (`rock` in its finest, roughest form, 80 faces); now blocks broken along the beds: the
+      //  coarse form, twenty faces, flat and long, lying the way the beds lie, half sunk in what they lie on)
+      s.rock(r, pts[i][0] + Math.cos(a) * o * 0.86, pts[i][1] + Math.sin(a) * o * 0.86, z, BAS[k % 3], 1.6, 0.5, 1.15, 90 + k, 0, 0.28, BAS[(k + 1) % 3]);
     }
   s.surf(null);
   // the fire: a crack along the soffit, glowing deep in it, wider where the rock is thinnest; and the drips

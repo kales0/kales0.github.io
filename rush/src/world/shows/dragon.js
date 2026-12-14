@@ -257,9 +257,74 @@ export const show = {
       B = 0xc9bc9f,
       D = 0x6a5e52,
       K = 0x140e12;
-    sk.ball(9, 0, 3, -4, B, 1, 0.78, 1.25, 12, D);
-    sk.ball(6.6, 0, 0.6, 9, B, 0.86, 0.6, 1.9, 11, D);
+    // (r17, the review: "a smooth pale-peach dome with two big round sockets: from the road a cartoon pig-skull, one flat colour,
+    //  no weathering". Old bone now: the surface of weathered bone (`plaster`, as the dead thing's other skull), the case and the
+    //  snout stained darker low down and in their hollows, a crest of bone along the crown and a ridge across the back where the
+    //  neck held, heavy brows over the sockets, knuckles at the back of the jaw, and the sutures where its plates grew together
+    //  wandering over the crown, dark (decals))
+    sk.surf('plaster');
+    sk.ball(9, 0, 3, -4, B, 1, 0.78, 1.25, 16, D);
+    sk.ball(6.6, 0, 0.6, 9, B, 0.86, 0.6, 1.9, 14, D);
     sk.ball(3, 0, 3.4, 4, D, 2.2, 0.5, 1.4, 8);
+    {
+      // a point on the case (centre 0, 3, -4; radii 9, 7.02, 11.25) above (x, z), and the way it faces there
+      const CR = [9, 7.02, 11.25],
+        onCase = (x, z) => {
+          const u = x / CR[0],
+            w = (z + 4) / CR[2],
+            y = CR[1] * Math.sqrt(Math.max(0.02, 1 - u * u - w * w)),
+            n = new Vector3(x / CR[0] ** 2, y / CR[1] ** 2, (z + 4) / CR[2] ** 2).normalize();
+          return [[x, 3 + y, z], n];
+        };
+      const crest = [];
+      for (let i = 0; i <= 8; i++) {
+        const z = -13.5 + i * 2.2,
+          [q] = onCase(0, z);
+        crest.push(new Vector3(q[0], q[1] + 0.15, q[2]));
+      }
+      sk.add(
+        tubeGeo(
+          crest,
+          (a) => 0.9 * Math.sin(Math.PI * (0.15 + 0.85 * a)) + 0.2,
+          5,
+          () => bone,
+          new Vector3(1, 0, 0),
+        ),
+        WHITE,
+      );
+      const nuch = [];
+      for (let i = 0; i <= 6; i++) {
+        const x = -7 + (i / 6) * 14,
+          [q, n] = onCase(x, -13.2);
+        nuch.push(new Vector3(q[0] + n.x * 0.2, q[1] - 1.4 + n.y * 0.2, q[2] + n.z * 0.2));
+      }
+      sk.add(
+        tubeGeo(
+          nuch,
+          (a) => 0.85 - Math.abs(a - 0.5) * 0.7,
+          5,
+          () => dbone,
+          new Vector3(0, 0, -1),
+        ),
+        WHITE,
+      );
+      for (const k of [-1, 1]) {
+        sk.ball(2.7, k * 4.7, 6.0, 3.6, B, 1.25, 0.5, 0.95, 8, D); // (the brow)
+        sk.rock(1.9, k * 5.6, -0.8, -12.5, D, 1, 0.8, 1.2, 61 + k, 1, 0.35); // (the knuckle at the jaw's hinge)
+      }
+      for (const [x, z, w, ux, uz] of [
+        [0, 1.5, 4.2, 0, 1],
+        [0, -7, 4.6, 0, 1],
+        [-3.6, -3, 3.6, 0.35, 1],
+        [3.6, -3, 3.6, -0.35, 1],
+        [0, -10.5, 4.2, 1, 0.2],
+        [-6.4, -6, 3.2, 0, 1],
+        [6.4, -6, 3.2, 0, 1],
+      ]) {
+        const [q, n] = onCase(x, z);
+        sk.decal('crackglow', w, w * 0.32, q[0], q[1], q[2], { n: [n.x, n.y, n.z], up: [ux, 0, uz], col: 0x3a2c22, lift: 0.04 });
+      }
+    }
     sk.beam(7, 0.5, 17, 0, -2.6, 9, K);
     for (const k of [-1, 1]) {
       sk.ball(3.1, k * 4.6, 3.0, 2.4, K, 0.62, 0.9, 1.1, 8);
@@ -436,9 +501,9 @@ export const show = {
             rnd(-4, 4),
             rnd(10, 24),
             rnd(-4, 4),
-            rnd(0.6, 1.1),
-            2.5,
-            rnd(6, 9),
+            rnd(0.5, 0.9),
+            2.0,
+            rnd(4, 6), // (r17: the burst a little smaller: it was 6-9 m balls)
             -6,
             1.2,
           );
@@ -458,20 +523,23 @@ export const show = {
         dirty = true;
       }
       if (r.lit > 0) {
-        let n = due(r, 'f', 15, dt);
+        // (r17, the review: "round puffs of orange cloud, cotton-ball fireballs, not flames licking up". The burning that follows
+        //  the burst: twice as many puffs, a third the size, rising faster and dying sooner, so they stream up off the bone's point
+        //  in tongues and do not swell into balls)
+        let n = due(r, 'f', 34, dt);
         while (n--)
           fx.emit(
             FIRE,
             PUFF,
-            r.tip.x + rnd(-1, 1),
-            r.tip.y + rnd(-2, 0),
-            r.tip.z + rnd(-1, 1),
-            rnd(-2, 2),
-            rnd(7, 15),
-            rnd(-2, 2),
-            rnd(0.5, 0.9),
-            2,
-            rnd(4.5, 7),
+            r.tip.x + rnd(-0.7, 0.7),
+            r.tip.y + rnd(-1.2, 0),
+            r.tip.z + rnd(-0.7, 0.7),
+            rnd(-1.2, 1.2),
+            rnd(12, 20),
+            rnd(-1.2, 1.2),
+            rnd(0.3, 0.55),
+            1.4,
+            rnd(1.6, 2.6),
             -8,
             1.4,
           );

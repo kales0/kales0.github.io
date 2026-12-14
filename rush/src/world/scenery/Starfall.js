@@ -31,7 +31,8 @@ import {
   Vector3,
 } from 'three';
 import { SceneryBase, propKit } from '../SceneryBase.js';
-import { Geo, flameGeo } from '../Geo.js';
+import { Geo } from '../Geo.js';
+import { flameSpots, softFlames } from '../props/softflame.js';
 import { makeRng, fbm3, ridged3 } from '../../core/math.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sparks } from '../../render/Particles.js';
@@ -231,12 +232,19 @@ const ROOM = {
   ],
   // a cube of truss thirty metres on a side: a ball in its middle and one in each corner
   girder: [[0, 0, 0, 15]].concat([-10, 10].flatMap((a) => [-10, 10].flatMap((b) => [-10, 10].map((c) => [a, b, c, 9])))),
-  asteroid: [[0, 0, 0, 10.7]],
+  asteroid: [[0, 0, 0, 12.5]], // (r17: the longer rock with its second lump)
   debris: [[0, 0, 0, 4.7]],
   astronaut: [[0, 0, 0, 3.7]],
   saucer: [[0, -2.3, 0, 21]],
 };
 
+// (r17, W2: each drifting rock its own shade of the field's rock, from where it is (no random number drawn: everything placed after
+//  the rocks stays where it was): dark basalt, a brown, a cool grey, the paler dusty one; none brighter than its own colours)
+const ROCK_TINTS = [0xc8c4c8, 0xa89c8c, 0x7c7884, 0x948a80, 0xb4aea8, 0x8a8278, 0x6a6670];
+export function rockTint(x, y, z) {
+  const h = Math.sin(x * 12.9898 + y * 4.1414 + z * 78.233) * 43758.5453;
+  return ROCK_TINTS[Math.floor((h - Math.floor(h)) * ROCK_TINTS.length) % ROCK_TINTS.length];
+}
 /**
  * A ROCK OF SPACE: an asteroid, a moonlet. Not a faceted blob (the owner, 11 December: "basic polygonal shapes are not acceptable,
  * things need smaller details"), but a body shaped by what happens to rock out here: lumpy at the largest scale, its surface
@@ -246,7 +254,13 @@ const ROOM = {
  * how finely it is divided (the far version of the same rock: the same numbers, a coarser division). Returns the geometry with
  * a colour per vertex, at the rock's own size, for Geo.add with colour [1, 1, 1].
  */
-export function craterRock(r, { seed = 0, detail = 3, rough = 0.32, craters = 9, sx = 1, sy = 1, sz = 1, col = 0x5a5470, col2 = 0x8a84a0, big = 1 } = {}) {
+// (r17, the review's W2 "grey-white potato lumps all alike": `cuts` are fracture planes [nx, ny, nz, d] (d from the centre at radius
+//  1): where the rock reaches past one it is broken off flat there, a fresh face with a hard edge, a shade darker than the dusty
+//  rises; `lobe` [x, y, z, r, k] swells a second body into the first (a rubble pile's two lumps, a waist between them).)
+export function craterRock(
+  r,
+  { seed = 0, detail = 3, rough = 0.32, craters = 9, sx = 1, sy = 1, sz = 1, col = 0x5a5470, col2 = 0x8a84a0, big = 1, cuts = null, lobe = null } = {},
+) {
   let g = new IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
@@ -264,6 +278,7 @@ export function craterRock(r, { seed = 0, detail = 3, rough = 0.32, craters = 9,
     B = new Color(col2),
     pos = g.attributes.position,
     cols = new Float32Array(pos.count * 3),
+    cutOf = new Int8Array(pos.count).fill(-1),
     o = seed * 3.7;
   for (let k = 0; k < pos.count; k++) {
     const x = pos.getX(k),
@@ -286,18 +301,53 @@ export function craterRock(r, { seed = 0, detail = 3, rough = 0.32, craters = 9,
       h += dp * 0.38 * e;
       rim = Math.max(rim, e);
     }
+    if (lobe) {
+      const [lx, ly, lz, lr, lk] = lobe,
+        dl = vx * lx + vy * ly + vz * lz;
+      h *= 1 + lk * Math.exp(-(((1 - dl) / lr) ** 2)) - lk * 0.35 * Math.exp(-((dl / 0.32) ** 2)); // (the second body, and the waist between)
+    }
+    let cut = 0;
+    if (cuts)
+      cuts.forEach(([nx, ny, nz, cd], ci) => {
+        const dd = vx * nx + vy * ny + vz * nz;
+        if (dd > 0.05 && h > cd / dd) {
+          h = cd / dd + (fbm3(vx * 7 + o, vy * 7, vz * 7 - o, 2) - 0.5) * 0.03; // (the broken face: flat, with a little grain)
+          cut = 1;
+          cutOf[k] = ci;
+        }
+      });
     pos.setXYZ(k, vx * h * r * sx, vy * h * r * sy, vz * h * r * sz);
     // the colour: the two rocks mixed by a slow noise, a vein, pale dust on the rises, dark floors, bright rims
     const n = fbm3(vx * 2.6 - o, vy * 2.6 + o, vz * 2.6, 3),
       vein = Math.max(0, 1 - Math.abs(fbm3(vx * 1.7 + 9 + o, vy * 1.7, vz * 1.7 - 4, 2) - 0.5) * 9),
       m = Math.min(1, Math.max(0, (n - 0.35) * 2.2)),
-      lit = (1 + (h - 1) * 1.6) * (1 - floor * 0.62) * (1 + rim * 0.45) * (1 - vein * 0.3); // (r11: the floors darker and the rims brighter: from the road the craters did not show)
+      lit = (1 + (h - 1) * 1.6) * (1 - floor * 0.62) * (1 + rim * 0.45) * (1 - vein * 0.3) * (cut ? 0.6 : 1); // (r11: the floors darker and the rims brighter: from the road the craters did not show; r17: a broken face darker, unweathered)
     cols[k * 3] = (A.r + (B.r - A.r) * m) * lit;
     cols[k * 3 + 1] = (A.g + (B.g - A.g) * m) * lit;
     cols[k * 3 + 2] = (A.b + (B.b - A.b) * m) * lit;
   }
   g.setAttribute('color', new BufferAttribute(cols, 3));
   g.computeVertexNormals();
+  // (r17: a broken face is FLAT, its edge a hard crease: its vertices take the plane's own normal (through the rock's stretch), so
+  //  it does not shade as one more smooth swell of the potato)
+  if (cuts) {
+    const nrm = g.attributes.normal;
+    for (let k = 0; k < pos.count; k++) {
+      const ci = cutOf[k];
+      if (ci < 0) continue;
+      const [nx, ny, nz] = cuts[ci],
+        ax = nx / sx,
+        ay = ny / sy,
+        az = nz / sz,
+        l = Math.hypot(ax, ay, az);
+      // (most of the plane's normal and a little of the rock's own: flat, but not a mirror that lights up white all at once)
+      const fx = (ax / l) * 0.7 + nrm.getX(k) * 0.3,
+        fy = (ay / l) * 0.7 + nrm.getY(k) * 0.3,
+        fz = (az / l) * 0.7 + nrm.getZ(k) * 0.3,
+        fl = Math.hypot(fx, fy, fz) || 1;
+      nrm.setXYZ(k, fx / fl, fy / fl, fz / fl);
+    }
+  }
   return g;
 }
 
@@ -322,6 +372,42 @@ function starProps() {
   const tube = (s, col, a, b, r, n = 6, rb = r, open = false) => s.add(along(new CylinderGeometry(rb, r, len(a, b), n, 1, open), a, b), col, 0, 0, 0);
   const bar = (s, col, a, b, w, d = w) => s.add(along(new BoxGeometry(w, len(a, b), d), a, b), col, 0, 0, 0);
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  // (r17) A FLAT PLATE of thickness th whose middle face is the polygon `pts` (3 or more points in one plane, in order): a gusset,
+  // a bracket. Every face wound outward.
+  const plate = (pts, th) => {
+    const [a0, a1, a2] = pts,
+      u = [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]],
+      v = [a2[0] - a0[0], a2[1] - a0[1], a2[2] - a0[2]],
+      nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      nl = Math.hypot(...nn),
+      h = th / 2,
+      o = [(nn[0] / nl) * h, (nn[1] / nl) * h, (nn[2] / nl) * h],
+      T0 = pts.map((p) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]]),
+      B0 = pts.map((p) => [p[0] - o[0], p[1] - o[1], p[2] - o[2]]),
+      c = [0, 0, 0],
+      out = [];
+    for (const p of pts) for (let k = 0; k < 3; k++) c[k] += p[k] / pts.length;
+    const face = (a, b, d) => {
+      const x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        y = [d[0] - a[0], d[1] - a[1], d[2] - a[2]],
+        f = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]],
+        m = [(a[0] + b[0] + d[0]) / 3 - c[0], (a[1] + b[1] + d[1]) / 3 - c[1], (a[2] + b[2] + d[2]) / 3 - c[2]];
+      out.push(...a, ...(f[0] * m[0] + f[1] * m[1] + f[2] * m[2] < 0 ? [...d, ...b] : [...b, ...d]));
+    };
+    for (let k = 1; k < pts.length - 1; k++) {
+      face(T0[0], T0[k], T0[k + 1]);
+      face(B0[0], B0[k], B0[k + 1]);
+    }
+    for (let k = 0; k < pts.length; k++) {
+      const q = (k + 1) % pts.length;
+      face(T0[k], T0[q], B0[q]);
+      face(T0[k], B0[q], B0[k]);
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(out, 3));
+    geo.computeVertexNormals();
+    return geo;
+  };
   // THIS FLEET'S FIGURES (the same as on the Dreadnought's decks: scenery/Dreadnought.js): a spine crossed by slanted bars, and
   // dots; no Earth letter, digit or arrow (a spine with two strokes at its head read as an arrow on the deck: 12 December). GLYPH[n] is a list of strokes [x0, y0, x1, y1] in a cell 0.6 wide and 1 high.
   // glyph(G, n, x, y, z, h, col): the figure n painted h high on a wall that faces +z, its foot at y, a few centimetres proud.
@@ -719,6 +805,17 @@ function starProps() {
         s.add(c0, P.solar, xc, 0.27, z);
         s.add(c1, P.solar2, xc, 0.27, z);
         s.surf('metal');
+        if (far)
+          for (const e of [-1, 1]) {
+            // (r17: the far blanket keeps its deep frame: the outline and its shade are what reads at 350 m)
+            s.box(51.6, 0.5, 0.5, xc, 0.1, z + e * 14.75, P.grey);
+            s.box(0.5, 0.46, 29.4, xc + e * 25.75, 0.1, z, P.grey);
+          }
+        else {
+          // the mullions in the gaps between the cells (0.3 of the 0.5 m gap, 0.2 m proud of the cells; across over along)
+          for (let q = 1; q < 6; q++) s.box(0.3, 0.42, 28.9, xc - 25 + q * (50 / 6), 0.1, z, P.grey);
+          for (let q = 1; q < 4; q++) s.box(50.9, 0.38, 0.3, xc, 0.1, z - 14 + q * 7, P.grey);
+        }
         for (const e of [-1, 1]) {
           const zz = z + e * 9;
           if (far) {
@@ -726,8 +823,12 @@ function starProps() {
             s.add(along(new CylinderGeometry(0.3, 0.3, 4.6 - W, 3, 1, true), [k * W, 0.15, zz], [k * 4.6, 0.15, zz]), P.grey, 0, 0, 0);
             continue;
           }
-          tube(s, P.grey, [xc - 25.8, 0.18, z + e * 14.8], [xc + 25.8, 0.18, z + e * 14.8], 0.2, 5);
-          tube(s, P.grey, [xc + e * 25.8, 0.18, z - 14.8], [xc + e * 25.8, 0.18, z + 14.8], 0.2, 5);
+          // (r17, the review's W5 "flat blue grids with no frame depth from the seat": the frame round the blanket was a tube 0.4
+          //  thick lying level with the cells. Now it is a channel half a metre deep standing a third of a metre over the cells
+          //  (the long sides over the short at the corners), and between the cells mullions stand proud of them, so from the
+          //  road each blanket is a frame of panes with light and shade along every bar)
+          s.box(51.6, 0.5, 0.5, xc, 0.1, z + e * 14.75, P.grey);
+          s.box(0.5, 0.46, 29.4, xc + e * 25.75, 0.1, z, P.grey);
           // the arms off the mast, each through its hinge block
           s.box(0.8, 0.8, 1.2, k * (W + 0.5), -0.4, zz, P.dark);
           bar(s, P.grey, [k * (W + 0.8), 0.15, zz], [k * 4.4, 0.15, zz], 0.36, 0.5);
@@ -848,6 +949,38 @@ function starProps() {
       s.add(new TorusGeometry(0.95, 0.14, 4, 10), P.dark, 0, -5.4, -3.25);
       g.add(new CircleGeometry(0.6, 8), G.teal, 0, -5.4, -3.22, 0, Math.PI, 0);
       lamp(s, g, F[2][0], -5.25, F[2][2], G.teal, 0.5);
+    }
+    // (r17, the review's W4: "yellow cylinders with plain caps, placed by dice, not by purpose" (the owner's words of the deck's
+    //  depots). Each depot now sits on the station's FUEL MAIN: the header pipe under its manifold plate runs out 15 m either
+    //  side along its x, so depots set in a row 30 m apart (`_depotRow`) make one line of pipe, joint to joint, each joint a
+    //  pair of bolted flanges and, at a row's end, a flange with its shut-off valve and handwheel. The riser from the plate
+    //  down into the main, a saddle clamp where the main passes under the frame, hazard stripes round the plate's edge.)
+    {
+      const hy = -7.15,
+        hz = M[2];
+      s.add(new CylinderGeometry(0.45, 0.45, 30, far ? 6 : 10, 1, true), P.panel, 0, hy, hz, 0, 0, Math.PI / 2);
+      for (const e of [-1, 1]) {
+        s.add(new CylinderGeometry(0.78, 0.78, 0.36, far ? 6 : 12), P.dark, e * 14.82, hy, hz, 0, 0, Math.PI / 2); // (the flange at each end: meets the next depot's)
+        if (!far) {
+          s.add(new CylinderGeometry(0.62, 0.62, 0.9, 10), P.grey, e * 13.9, hy, hz, 0, 0, Math.PI / 2); // (the valve body)
+          s.cyl(0.08, 0.08, 0.7, e * 13.9, hy + 0.5, hz, P.grey, 5);
+          s.add(new TorusGeometry(0.42, 0.06, 4, 10), P.violet, e * 13.9, hy + 1.22, hz, Math.PI / 2, 0, 0); // (its handwheel)
+        }
+      }
+      s.cyl(0.32, 0.32, 0.9, 0, hy + 0.2, hz, P.grey, far ? 5 : 8); // the riser, from the main up into the plate
+      for (const e of [-1, 1]) {
+        // the saddle clamps where the main passes under the frame's two long sides
+        s.box(0.7, 0.75, 1.1, e * 4.16, hy + 0.05, hz, P.dark);
+        if (!far) s.add(new TorusGeometry(0.5, 0.08, 4, 10), P.dark, e * 4.16 + 0.42 * e, hy, hz, 0, Math.PI / 2, 0);
+      }
+      // hazard stripes round the manifold plate's edge (a decal on each of its four sides: what is under it is under pressure)
+      for (const [nx, nz] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        s.decal('hazard', 4.8, 0.48, M[0] + nx * 2.5, -6.0, M[2] + nz * 2.5, { n: [nx, 0, nz], rep: [10, 1], col: 0xd9a420 });
     }
     // the beacon
     line(P.grey, [0, 5.3, 8.6], [0, 8.4, 8.6], 0.1, 4);
@@ -1391,10 +1524,68 @@ function starProps() {
       }
       s.box(0.56, 0.56, 2 * T - 0.9, k * T, -0.28, 0, P.grey);
       s.box(2 * T - 0.9, 0.56, 0.56, 0, -0.28, k * T, P.grey);
-      s.add(new BoxGeometry(0.72, 2.4, 2.4), P.dark, k * T, 0, 0, Math.PI / 4, 0, 0);
-      s.add(new BoxGeometry(2.4, 2.4, 0.72), P.dark, 0, 0, k * T, 0, 0, Math.PI / 4);
+      // (r17: the plate where the X crosses the ties, 3.4 m across, was 2.4: from 150 m it is the mass at a face's middle)
+      s.add(new BoxGeometry(0.72, 3.4, 3.4), P.dark, k * T, 0, 0, Math.PI / 4, 0, 0);
+      s.add(new BoxGeometry(3.4, 3.4, 0.72), P.dark, 0, 0, k * T, 0, 0, Math.PI / 4);
       // one diagonal across the top and one across the bottom
       brace([-(T - 1), k * T, -k * (T - 1)], [T - 1, k * T, k * (T - 1)], 0.2);
+    }
+    // (r17, the review's W3 "open box frames of thin square tubes with no joints, plates or bracing detail; at a distance a wire
+    //  grid": THE GUSSETS. At every corner, in each of the three faces that meet there, a triangular plate 6.2 m along each
+    //  chord, in the members' own plane (inside the chords and braces, nothing standing proud of a face: no far flicker), the
+    //  X brace's end riveted to it. Kept far: the corners' plates are what give the frame its weight at a distance.)
+    {
+      const L = 6.2,
+        th = 0.2;
+      for (const x of C)
+        for (const y of C)
+          for (const z of C) {
+            const ex = -Math.sign(x) * L,
+              ey = -Math.sign(y) * L,
+              ez = -Math.sign(z) * L;
+            s.add(
+              plate(
+                [
+                  [x, y, z],
+                  [x, y + ey, z],
+                  [x, y, z + ez],
+                ],
+                th,
+              ),
+              P.grey,
+              0,
+              0,
+              0,
+            ); // (grey as the braces: a dark plate is lost against the sky)
+            s.add(
+              plate(
+                [
+                  [x, y, z],
+                  [x + ex, y, z],
+                  [x, y, z + ez],
+                ],
+                th,
+              ),
+              P.grey,
+              0,
+              0,
+              0,
+            );
+            s.add(
+              plate(
+                [
+                  [x, y, z],
+                  [x + ex, y, z],
+                  [x, y + ey, z],
+                ],
+                th,
+              ),
+              P.grey,
+              0,
+              0,
+              0,
+            );
+          }
     }
     // the cable tray down one corner, clipped to its chord
     s.box(0.7, 2 * T - 2, 0.22, T - 0.75, -T + 1, T - 0.2, P.dark);
@@ -1458,8 +1649,30 @@ function starProps() {
     ['girder_b', [3.4, 1.7, 0.3], [0.4, 3.2, 1.4]],
   ])
     def(name, (s, g) => litCube(s, g, c1, c2, false), { glowAnim: 'throb', far: (s) => litCube(s, NOGLOW(), c1, c2, true) });
+  // (r17, W3) THE WALKWAY along the cube's bottom edge on +x: a deck of grating on its stringers, carried off the bottom chord
+  // on brackets, a hand rail on posts along its open side, a lamp on two of the posts. The crews walk the frame: a person's
+  // scale on a 30 m cube. (Far: the deck, its stringer, the rail and three of its posts.)
+  const walkway = (s, g, far) => {
+    s.surf('metal');
+    const x0 = T - 2.0,
+      y0 = -T + 0.9,
+      Lz = 2 * T - 2.6;
+    s.box(2.2, 0.16, Lz, x0, y0, 0, P.dark);
+    if (!far) s.decal('grille', 2.2, Lz, x0, y0 + 0.16, 0, { n: [0, 1, 0], up: [0, 0, 1], rep: [2, 23], col: P.dark });
+    s.box(0.14, 0.34, Lz, x0 - 1.1, y0 - 0.12, 0, P.grey);
+    for (let i = 0; i < (far ? 3 : 6); i++) {
+      const z = -Lz / 2 + 0.4 + (i * (Lz - 0.8)) / (far ? 2 : 5);
+      s.box(0.1, 1.1, 0.1, x0 - 1.05, y0 + 0.16, z, P.grey);
+      if (!far) bar(s, P.grey, [T - 0.45, -T + 0.2, z], [x0 - 0.6, y0 - 0.02, z], 0.18, 0.12); // (its bracket from the chord)
+      if (!far && (i === 1 || i === 4)) g.ball(0.14, x0 - 1.05, y0 + 1.36, z, G.white, 1, 1, 1, 5);
+    }
+    tube(s, P.grey, [x0 - 1.05, y0 + 1.26, -Lz / 2 + 0.3], [x0 - 1.05, y0 + 1.26, Lz / 2 - 0.3], 0.06, far ? 3 : 5);
+    if (!far) tube(s, P.grey, [x0 - 1.05, y0 + 0.7, -Lz / 2 + 0.3], [x0 - 1.05, y0 + 0.7, Lz / 2 - 0.3], 0.045, 4);
+    s.surf(null);
+  };
   const girderB = (s, g, far) => {
     cube(s, g, far);
+    walkway(s, g, far);
     // (its two marker lamps, on the inner corners of two nodes)
     if (far) return;
     lamp(s, g, T - 1.0, T - 0.3, T - 1.0, G.gold, 0.6);
@@ -1471,6 +1684,7 @@ function starProps() {
   // a band of the station's violet across one plate, a lit strip along the top seam, and a work lamp on a node looking at it.
   const girderP = (s, g, far) => {
     cube(s, g, far);
+    walkway(s, g, far);
     s.surf('metal');
     const W = T - 0.95,
       pw = W - 0.2; // (each plate: a quarter of the face, 0.4 m of open seam between them)
@@ -2760,7 +2974,30 @@ function starProps() {
   //  polyhedron at 120 m. The rocks a kilometre off (`deeprock`, 300 m across) go from 80 faces to 180 for the same reason.)
   const asteroidN = (s, detail) => {
     s.surf('rock');
-    s.add(craterRock(8, { seed: 5, detail, sx: 1.2, sy: 0.85, sz: 1, craters: 12, big: 1.15, rough: 0.3 }), [1, 1, 1]);
+    // (r17, W2: one rock, all alike, a round potato that looked the same from every side whatever way it tumbled. Now a long
+    //  rubble body with a second lump, three fracture faces and its darker basalt tones: tumbling at random, each copy shows a
+    //  different outline (end on a broken knob, side on a peanut, face on a flat scar). Each copy is tinted too (`_rockTint`).)
+    s.add(
+      craterRock(8, {
+        seed: 5,
+        detail,
+        sx: 1.4,
+        sy: 0.78,
+        sz: 0.95,
+        craters: 12,
+        big: 1.1,
+        rough: 0.34,
+        col: 0x3a3740,
+        col2: 0x625b68,
+        lobe: [0.85, 0.2, 0.3, 0.55, 0.22],
+        cuts: [
+          [-0.75, 0.35, 0.56, 0.74],
+          [0.2, -0.9, -0.38, 0.7],
+          [0.35, 0.55, -0.76, 0.8],
+        ],
+      }),
+      [1, 1, 1],
+    );
     s.surf(null);
   };
   def('asteroid', (s) => asteroidN(s, 6), { anim: 'spin', far: (s) => asteroidN(s, 3) }); // (no shadow: free in open space, kept off the road, its shadow falls on nothing; that pays for the finer rock)
@@ -2769,7 +3006,27 @@ function starProps() {
   //  smaller craters over the big ones, 1620 faces near; far, the same numbers at 720 faces, so the outline does not change.)
   const asteroidLB = (s, detail) => {
     s.surf('rock');
-    s.add(craterRock(8, { seed: 5, detail, sx: 1.2, sy: 0.85, sz: 1, craters: 16, big: 1.25, rough: 0.34 }), [1, 1, 1]);
+    // (r17: the big ones another rock: squatter, a different seed, two broken faces, a lump on one flank)
+    s.add(
+      craterRock(8, {
+        seed: 11,
+        detail,
+        sx: 1.15,
+        sy: 0.9,
+        sz: 1.05,
+        craters: 16,
+        big: 1.25,
+        rough: 0.38,
+        col: 0x393640,
+        col2: 0x655e6c,
+        lobe: [-0.5, -0.3, 0.8, 0.6, 0.16],
+        cuts: [
+          [0.8, 0.5, -0.33, 0.78],
+          [-0.3, 0.8, -0.5, 0.82],
+        ],
+      }),
+      [1, 1, 1],
+    );
     s.surf(null);
   };
   def('asteroidL', (s) => asteroidLB(s, 8), { cast: true, anim: 'spin', far: (s) => asteroidLB(s, 5) });
@@ -3769,24 +4026,53 @@ function starProps() {
   //  visor, the pack and its tanks and jets, the boots, the case. Left out: light-lines, pouches, bellows, rims, cuffs, rings
   //  and the tether, a few centimetres thick at his size.)
   const astroB = (s, g, far, work = false) => {
-    const N = far ? 4 : 6;
+    const N = far ? 4 : 6,
+      NL = far ? 4 : 8; // (r17: the limbs eight-sided near: six read as square tubes at 10-20 m, "toy robots")
     // the torso: the hard shell, the chest plate standing proud on it
+    // (r17, the review's W1 "boxy limbs and torso": the shell's section was eight straight sides; near it is a rounded
+    //  section of fourteen points (a squared ellipse, flatter across the chest than round the flanks) in five rings from the
+    //  hip up through the chest to the shoulders' slope. Far it is the old eight-sided shell, the same outline.)
     const sec = (w, d, y, k = 1) => ({
-      pts: [
-        [w, d * 0.55],
-        [w * 0.6, d],
-        [-w * 0.6, d],
-        [-w, d * 0.55],
-        [-w, -d * 0.7],
-        [-w * 0.55, -d],
-        [w * 0.55, -d],
-        [w, -d * 0.7],
-      ].map(([x, z]) => [x * k, z * k]),
+      pts: far
+        ? [
+            [w, d * 0.55],
+            [w * 0.6, d],
+            [-w * 0.6, d],
+            [-w, d * 0.55],
+            [-w, -d * 0.7],
+            [-w * 0.55, -d],
+            [w * 0.55, -d],
+            [w, -d * 0.7],
+          ].map(([x, z]) => [x * k, z * k])
+        : Array.from({ length: 14 }, (_, i) => {
+            const a = 0.22 + (i / 14) * Math.PI * 2,
+              c = Math.cos(a),
+              sn = Math.sin(a);
+            return [w * k * Math.sign(c) * Math.abs(c) ** 0.62, d * k * Math.sign(sn) * Math.abs(sn) ** 0.7 * (sn < 0 ? 1 : 1.0)];
+          }),
       z: y,
     });
-    const upright = (geo) => geo.rotateX(-Math.PI / 2).rotateY(Math.PI); // (lofted along z: its z becomes height, its front faces +z)
+    const upright = (geo, smooth = false) => {
+      geo.rotateX(-Math.PI / 2).rotateY(Math.PI); // (lofted along z: its z becomes height, its front faces +z)
+      if (!smooth) return geo;
+      // (r17: near, the shell is shaded smooth, its shoulders rounding over into the top: a suit, not a faceted crate)
+      geo.deleteAttribute('normal');
+      const m = mergeVertices(geo, 1e-4);
+      m.computeVertexNormals();
+      return m;
+    };
     s.surf('paint');
-    s.add(upright(loft([sec(0.36, 0.27, -0.05), sec(0.44, 0.31, 0.3), sec(0.53, 0.36, 0.85), sec(0.4, 0.3, 1.24)])), P.hull);
+    s.add(
+      upright(
+        loft(
+          far
+            ? [sec(0.36, 0.27, -0.05), sec(0.44, 0.31, 0.3), sec(0.53, 0.36, 0.85), sec(0.4, 0.3, 1.24)]
+            : [sec(0.36, 0.27, -0.05), sec(0.43, 0.31, 0.3), sec(0.52, 0.36, 0.8), sec(0.5, 0.35, 1.08), sec(0.38, 0.29, 1.26)],
+        ),
+        !far,
+      ),
+      P.hull,
+    );
     if (!far) {
       // the chest plate: a shallow shell on the front of the chest, a few centimetres proud
       s.surf('metal');
@@ -3835,11 +4121,11 @@ function starProps() {
         b2 = [b[0] + d[0] * e, b[1] + d[1] * e, b[2] + d[2] * e];
       s.surf('cloth');
       if (far) rod3(s, P.hull, a, b2, r + rb);
-      else tube(s, P.hull, a, b2, r, N, rb);
+      else tube(s, P.hull, a, b2, r, NL, rb);
       s.surf('metal');
     };
-    const joint = (p, r) => {
-      if (!far) s.add(new SphereGeometry(r, 6, 3), P.grey, p[0], p[1], p[2]);
+    const joint = (p, r, big = false) => {
+      if (!far) s.add(new SphereGeometry(r, big ? 8 : 6, big ? 4 : 3), P.grey, p[0], p[1], p[2]); // (r17: the elbows and knees 8 x 4, round from the road; shoulder and hip are under the guard and in the shell)
     };
     // a bellows over a bend: rings square to the limb from p towards q, a little way along it
     const bellows = (p, q, r, n = 1) => {
@@ -3849,7 +4135,7 @@ function starProps() {
         const t = 0.1 * i;
         s.add(
           along(
-            new CylinderGeometry(r, r, 0.035, 7),
+            new CylinderGeometry(r, r, 0.035, 8, 1, true), // (r17: open: the limb fills it)
             [p[0] + d.x * t, p[1] + d.y * t, p[2] + d.z * t],
             [p[0] + d.x * (t + 0.035), p[1] + d.y * (t + 0.035), p[2] + d.z * (t + 0.035)],
           ),
@@ -3886,8 +4172,8 @@ function starProps() {
       const k = Math.sign(sh[0]);
       joint(sh, 0.2);
       limb(sh, el, 0.17, 0.15);
-      joint(el, 0.15);
-      bellows(el, wr, 0.16);
+      joint(el, 0.15, true);
+      bellows(el, wr, 0.16, 2); // (r17: two rings over the elbow, the joint reads as a suit's)
       limb(el, wr, 0.15, 0.125);
       cuff(wr, el, 0.15);
       // the shoulder guard over the joint: a shell, its rim
@@ -3895,7 +4181,8 @@ function starProps() {
       // the gloved hand: the palm and fingers in one rounded mass, the thumb
       const d = new Vector3(wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]).normalize(),
         h = [wr[0] + d.x * 0.17, wr[1] + d.y * 0.17, wr[2] + d.z * 0.17];
-      if (!far) s.add(new SphereGeometry(0.12, N, 3), P.grey, h[0], h[1], h[2], 0, 0, 0, 1.15, 1.25, 0.8);
+      // (r16: the far version had no hands, so the cutter's light hung off the end of the arm: the hand is kept, plainer)
+      s.add(new SphereGeometry(0.12, N, far ? 2 : 3), P.grey, h[0], h[1], h[2], 0, 0, 0, 1.15, 1.25, 0.8);
       if (!far) tube(s, P.grey, [h[0] - d.x * 0.06, h[1] - d.y * 0.06, h[2] - d.z * 0.06], [h[0] + 0.02, h[1] + 0.04, h[2] + 0.14], 0.04, 6, 0.035);
     }
     for (const [hp, kn, an] of [
@@ -3912,8 +4199,8 @@ function starProps() {
     ]) {
       joint(hp, 0.2);
       limb(hp, kn, 0.2, 0.18);
-      joint(kn, 0.17);
-      bellows(kn, an, 0.19);
+      joint(kn, 0.17, true);
+      bellows(kn, an, 0.19, 2);
       limb(kn, an, 0.18, 0.14);
       cuff(an, kn, 0.17);
       if (!far) s.add(new SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), P.panel, kn[0], kn[1], kn[2] + 0.1, Math.PI / 2 - 0.2, 0, 0); // the knee cop
@@ -3942,10 +4229,11 @@ function starProps() {
       if (!far) s.box(0.24, 0.04, 0.3, an[0], an[1] - 0.39, an[2] + 0.04, P.black); // (the mag plate)
     }
     // the helmet: the neck ring, the shell, the visor of dark glass in its rim, the highlight across the glass, lamps, aerial
-    if (!far) s.add(new CylinderGeometry(0.3, 0.34, 0.16, 10), P.grey, 0, 1.28, 0);
+    // (r16: kept in the far version too, plainer: without it the head floated free of the shoulders)
+    s.add(new CylinderGeometry(0.3, 0.34, far ? 0.2 : 0.16, far ? 6 : 10), P.grey, 0, 1.28, 0);
     s.surf('paint');
     s.add(new SphereGeometry(0.46, far ? 6 : 9, far ? 4 : 6), P.hull, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08);
-    s.add(new SphereGeometry(0.478, far ? 4 : 8, far ? 1 : 3, Math.PI * 0.5 - 1.05, 2.1, 1.05, 0.95), P.black, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08);
+    s.add(new SphereGeometry(0.478, far ? 4 : 10, far ? 1 : 3, Math.PI * 0.5 - 1.05, 2.1, 1.05, 0.95), P.black, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08); // (r17: near 10 x 3, its rim round, not a row of flats)
     s.surf('metal');
     if (!far) {
       // the highlight on the glass: two thin pale streaks lying on the curve of the visor, as the light lies on a curved pane
@@ -3964,10 +4252,12 @@ function starProps() {
       }
       // THE BROW LAMP that finds him from the road (the brief: lights that read at 150 m): a bar over the visor in its housing,
       // a strip of white light the width of his helmet, as bright as the glow is allowed to bloom
-      s.add(new BoxGeometry(0.42, 0.13, 0.12), P.dark, 0, 2.05, 0.4, -0.75, 0, 0);
-      g.add(new BoxGeometry(0.36, 0.075, 0.04), [5, 5, 4.6], 0, 2.07, 0.47, -0.75, 0, 0);
+      // (r17, the review's W1 "a cube head lamp": it was a box on his brow. Now the housing is a band lying on the helmet's
+      //  curve over the visor, the strip of light let into it along the same curve)
+      s.add(new CylinderGeometry(0.325, 0.42, 0.13, 10, 1, true, -0.62, 1.24), P.dark, 0, 2.0, 0.0, 0, 0, 0, 1, 1, 1.08);
+      g.add(new CylinderGeometry(0.367, 0.41, 0.06, 10, 1, true, -0.55, 1.1), [5, 5, 4.6], 0, 2.0, 0.0, 0, 0, 0, 1, 1, 1.08);
       tube(s, P.dark, [-0.3, 2.0, -0.2], [-0.42, 2.46, -0.32], 0.02, 4); // the stub aerial
-      g.box(0.08, 0.06, 0.06, 0.36, 1.92, 0.3, [0.3, 2.6, 2.1]);
+      g.ball(0.035, 0.36, 1.92, 0.3, [0.3, 2.6, 2.1], 1, 1, 1, 5); // (its status lamp, a bead, not a cube)
     }
     // the pack on his back: chamfered, its tanks, a cluster of jets at each corner, the main jets between, the lamp on top
     if (far) s.box(0.84, 1.8, 0.56, 0, -0.56, -0.58, P.panel);
@@ -4002,7 +4292,7 @@ function starProps() {
           s.box(0.16, 0.16, 0.16, k * 0.5, y - 0.08, -0.82, P.dark);
           if (!far) {
             tube(s, P.black, [k * 0.58, y, -0.82], [k * 0.68, y, -0.82], 0.025, 4, 0.045, true);
-            tube(s, P.black, [k * 0.5, y, -0.9], [k * 0.5, y, -1.0], 0.025, 4, 0.045, true);
+            // (r17: one jet a corner, not two: a figure's worth of triangles back for his limbs)
           }
         }
       if (!far) {
@@ -4011,20 +4301,38 @@ function starProps() {
       }
       if (!far) g.add(new CircleGeometry(0.11, 9), [0.3, 2.6, 2.1], k * 0.2, -0.775, -0.72, Math.PI / 2, 0, 0);
     }
+    // (r17, W1: the pack's two umbilicals, from its flanks round under each arm to the connectors either side of the chest)
+    if (!far)
+      for (const k of [-1, 1]) {
+        const H = [
+          [k * 0.44, 0.62, -0.42],
+          [k * 0.53, 0.52, -0.12],
+          [k * 0.5, 0.46, 0.2],
+          [k * 0.3, 0.5, 0.36],
+        ];
+        for (let i = 0; i < 3; i++) tube(s, P.black, H[i], H[i + 1], 0.045, 5, 0.045, true);
+        s.box(0.14, 0.12, 0.07, k * 0.3, 0.44, 0.33, P.dark);
+      }
     // the pack's lights: a strobe in a housing on its top, and a strip of light down each of its back edges, the length of him
     // (and on a short whip over the pack his locator, the size of a fist, red: the one light of him a driver sees at 150 m)
     s.cyl(0.1, 0.12, 0.08, 0, 1.2, -0.58, P.dark, 6);
-    if (!far) s.cyl(0.025, 0.025, 1.12, 0, 1.26, -0.62, P.grey, 4);
-    if (!far) s.cyl(0.22, 0.22, 0.05, 0, 2.38, -0.62, P.dark, 8);
-    g.cyl(0.2, 0.2, 0.3, 0, 2.43, -0.62, [5, 0.6, 0.4], 8);
-    if (!far) s.cyl(0.22, 0.18, 0.05, 0, 2.73, -0.62, P.dark, 8);
+    // (r16: the whip and the locator's foot are kept far off: the locator's light is drawn with the far version, and hung in the air)
+    // (r17, the review's SF4: the whip was 5 cm thick at a figure 4.3 m tall drawn at half that, under a pixel even on the props
+    //  sheet, and the locator on it a 0.4 m drum of light 1.1 m over the pack: "a small pale cube hangs above the helmet". Now
+    //  the whip is a seen one, 10 cm at its boss tapering to 4, rising from the pack's right shoulder beside the helmet, not
+    //  over it; the locator a red bead the size of a fist in a collar at its tip. The whip is held into the far version.)
+    s.cyl(0.085, 0.1, 0.07, 0.3, 1.19, -0.66, P.dark, far ? 5 : 8);
+    s.held(() => tube(s, P.grey, [0.3, 1.24, -0.66], [0.4, 1.98, -0.74], 0.05, far ? 4 : 6, 0.022));
+    s.cyl(0.06, 0.06, 0.05, 0.4, 1.96, -0.74, P.dark, far ? 5 : 8);
+    g.ball(0.075, 0.4, 2.06, -0.74, [5, 0.6, 0.4], 1, 1, 1, 6);
     for (const k of [-1, 1]) g.box(0.18, 1.3, 0.05, k * 0.28, -0.3, -0.875, [0.5, 3.8, 3.3]);
+    // the cutter in his right hand (r16: its body kept far off too, so its light is in his hand, not beside it)
+    s.add(zcyl(0.07, 0.08, 0.48, P.dark, far ? 5 : 8), [1, 1, 1], 1.12, 0.12, 0.78);
     if (!far) {
-      // the cutter in his right hand, lit: a band of light round its body, the nozzle white-hot, and at work its flame
-      s.add(zcyl(0.07, 0.08, 0.48, P.dark, 8), [1, 1, 1], 1.12, 0.12, 0.78);
+      // lit: a band of light round its body, the nozzle white-hot, and at work its flame
       g.add(new CylinderGeometry(0.085, 0.085, 0.06, 8), [0.5, 3.8, 3.3], 1.12, 0.12, 0.92, Math.PI / 2, 0, 0);
       g.add(new CircleGeometry(0.05, 6), [4.6, 4.2, 5], 1.12, 0.12, 1.025);
-      if (work) g.add(flameGeo(0.42, 0.07, 0.05, 0.6, 5, true), [3.2, 2.6, 5], 1.12, 0.12, 1.02, Math.PI / 2, 0, 0);
+      // (at work, its flame: soft fire, `flameSpots('spacer')` below)
       // the tether: from the D-ring, slack in a long curve, to the tool case (at work: to the clip on what he is working on), with a
       // line of light along its whole length (the brief: findable from the road)
       const [ex, ey, ez] = work ? [1.12, -1.33, 1.53] : [-1.42, -2.72, 1.24],
@@ -4039,8 +4347,7 @@ function starProps() {
         ]);
       }
       for (let i = 0; i < 6; i++) {
-        tube(s, P.panel, pts[i], pts[i + 1], 0.03, 4);
-        tube(g, [3.4, 2.1, 0.5], pts[i], pts[i + 1], 0.055, 4);
+        tube(g, [3.4, 2.1, 0.5], pts[i], pts[i + 1], 0.055, 4, 0.055, true); // (r17: the 3 cm solid line that lay hidden inside this one is gone; open: its segments meet end to end)
       }
     }
     // AT WORK, his work lamp: clamped to the buoy's upper cone on a short arm, its head over his shoulder looking down at the
@@ -4116,6 +4423,7 @@ function starProps() {
   def('astronaut', (s, g) => astroB(s, g, false), { anim: 'spin', far: (s) => astroB(s, NOGLOW(), true) });
   // THE SAME SPACER AT WORK beside the road: clipped to a marker buoy of the course by his tether, his cutter's flame on its band,
   // his case clipped to his thigh. He holds still at his work (he is on a short line and both hands are busy): no tumble.
+  flameSpots('spacer', [{ p: [1.12, 0.12, 1.02], h: 0.46, r: 0.08, kind: 'torch', dir: 'z', bright: 1.2 }]); // (the cutter's flame, off its nozzle)
   def('spacer', (s, g) => astroB(s, g, false, true), { far: (s) => astroB(s, NOGLOW(), true, true) });
   // WRECKAGE, tumbling: a hull plate torn along one edge, its stiffeners on the back broken off short, the frame
   // still along its other edge, a blanket of foil on its face with one corner peeled up off the tear, a length of
@@ -4298,6 +4606,7 @@ export class StarfallScenery extends SceneryBase {
       );
   }
   afterScatter() {
+    this._fires = softFlames(this, { anims: { x_drone: 'bob' } }); // (r16: the spacers' cutters and the drones' lift jets, soft fire, one draw)
     // (r15: the parked freighters take their far shape at 450 m, the distance the flying ones take theirs; the engine's rule for
     //  a thing their size would have it at 120 m, where her engines and gear are still plain to see)
     for (const b of this.sc._all || []) if (b.prop === 'shuttle' && b.lo) b.lodAt = 450;
@@ -4442,6 +4751,34 @@ export class StarfallScenery extends SceneryBase {
     for (const b of B) this._claimBall(b[0], b[1], b[2], b[3]);
     return true;
   }
+  // (r17, W4) A ROW OF FUEL DEPOTS ON THEIR MAIN, by purpose and not by dice: `n` depots 30 m apart along a straight line parallel
+  // to the road's heading at track u, `d` metres beyond its edge on `side` (+1 right), `dy` above or below it, all the same way
+  // up and round, so their header pipes meet flange to flange in one line of pipe. A depot with no room is left out and the
+  // main is shut off at the valve either side of the gap. Returns how many were put down.
+  _depotRow(u, side, n, d, dy = 0) {
+    const f = this.frame(u),
+      tl = Math.hypot(f.t.x, f.t.z) || 1,
+      ax = f.t.x / tl,
+      az = f.t.z / tl,
+      rx = -az,
+      rz = ax,
+      sg = (f.r.x * rx + f.r.z * rz > 0 ? 1 : -1) * side, // (the road's right, flattened, times the side asked for)
+      ry = Math.atan2(-az, ax),
+      bx = f.p.x + rx * sg * (f.hw + d),
+      bz = f.p.z + rz * sg * (f.hw + d),
+      y = f.p.y + dy;
+    let put = 0;
+    for (let i = 0; i < n; i++) {
+      const o = (i - (n - 1) / 2) * 30,
+        x = bx + ax * o,
+        z = bz + az * o;
+      if (!this.occ.free(x, z, 16, y - 16, y + 12) || this.roadNear(x, y - 20, y + 20, z, 30)) continue;
+      if (!this._fits('tank', x, y, z, ry, 1, 0, 0, 13)) continue;
+      this.sc.add('tank', x, y, z, ry, 1);
+      put++;
+    }
+    return put;
+  }
   /** Props floating in a shell round a stretch of road (SceneryBase's, and each one given room of its own: see ROOM above). */
   // IS THE WAY CLEAR: no road within r of the line from o along d (a unit vector) for len metres. (What a dish looks at, what
   // a docking port is approached along: the owner, 12 December, "always consider narratives".)
@@ -4451,7 +4788,7 @@ export class StarfallScenery extends SceneryBase {
   }
   // `lines`: [[origin, direction, length], …] in the prop's own frame at scale 1: each must be clear of the road as the thing is put
   // down (what it points at, what it is approached along), or the place is not used.
-  _cloud(prop, u0, u1, n, r0, r1, { rng, sc = [0.8, 1.3], tints = null, r = 6, spin = true, below = false, flank = false, lines = null } = {}) {
+  _cloud(prop, u0, u1, n, r0, r1, { rng, sc = [0.8, 1.3], tints = null, r = 6, spin = true, below = false, flank = false, lines = null, dry = false } = {}) {
     n = Math.round(n * this.density);
     const t = this.track.count;
     for (let i = 0; i < n; i++) {
@@ -4479,9 +4816,10 @@ export class StarfallScenery extends SceneryBase {
           });
         if (!ok) continue;
       }
+      if (dry) continue; // (`dry`: every number drawn as before and nothing put down: what is placed after keeps its place)
       const pp = prop === 'asteroid' && s > 2 ? 'asteroidL' : prop; // (a big rock is the finer one)
       if (!this._fits(pp, x, y, z, ry, s, rx, rz, r)) continue;
-      this.sc.add(pp, x, y, z, ry, s, tint, s, rx, rz);
+      this.sc.add(pp, x, y, z, ry, s, tint ?? (prop === 'asteroid' ? rockTint(x, y, z) : null), s, rx, rz);
     }
   }
 
@@ -4804,7 +5142,12 @@ export class StarfallScenery extends SceneryBase {
     this._cloud('dome', f.u0 - 40, f.u1 + 40, 34, 70, 260, { rng, sc: [0.7, 1.8], r: 26, spin: false });
     if (spent()) yield;
     yield;
-    this._cloud('tank', f.u0 - 40, f.u1 + 60, 40, 46, 200, { rng, sc: [0.8, 2], r: 13 });
+    // (r17, W4: forty depots strewn by dice round the tube, any size, any way up. Now the gardens' fuel main: a row of four
+    //  beside the tube on the right below the road, three on the left above it. The dice are still thrown (`dry`), so every
+    //  dome, module and rock after them stays where it was.)
+    this._depotRow((f.u0 + f.u1) / 2, 1, 4, 62, -22);
+    this._depotRow(f.u0 + 30, -1, 3, 70, 16);
+    this._cloud('tank', f.u0 - 40, f.u1 + 60, 40, 46, 200, { rng, sc: [0.8, 2], r: 13, dry: true });
     if (spent()) yield;
     yield;
     this._cloud('module', f.u0, f.u1 + 80, 12, 90, 260, { rng, sc: [1, 2], r: 26, spin: false, lines: MODULE_WAYS });
@@ -4831,7 +5174,8 @@ export class StarfallScenery extends SceneryBase {
     const rh = makeRng(373);
     this._cloud('dome', f.u1 + 100, f.u1 + 260, 6, 60, 130, { rng: rh, sc: [0.7, 1.3], r: 26, spin: false, flank: true });
     if (spent()) yield;
-    this._cloud('tank', f.u1 + 90, f.u1 + 260, 12, 40, 110, { rng: rh, sc: [0.8, 1.6], r: 13, flank: true });
+    this._depotRow(f.u1 + 175, 1, 3, 60, -26); // (r17, W4: the domes' water main: three depots in a row, not twelve by dice)
+    this._cloud('tank', f.u1 + 90, f.u1 + 260, 12, 40, 110, { rng: rh, sc: [0.8, 1.6], r: 13, flank: true, dry: true });
     if (spent()) yield;
     // (r15: the work round the arm is kept clear of loose rock: two of these floated just under its boom and spar, 19 and 39 m
     //  below it. A ball of room 42 m round it, claimed for the rocks only (the domes and tanks above are placed already; a rock
@@ -5156,7 +5500,11 @@ export class StarfallScenery extends SceneryBase {
     this._cloud('crane', f.u0, f.u1, 12, 150, 230, { rng, sc: [0.8, 1.3], r: 50 });
     if (spent()) yield;
     yield;
-    this._cloud('tank', f.u0 - 40, f.u1 + 40, 30, 90, 220, { rng, sc: [1, 2.4], r: 13 });
+    // (r17, W4: the convoy's fuel farm, where its haulers take on fuel: a row of five on the left below the road and a row
+    //  of three further on, on the right below it, in place of thirty depots by dice)
+    this._depotRow((f.u0 + f.u1) / 2, -1, 5, 70, -48); // (below the road: the convoy's ships hold station above it)
+    this._depotRow(f.u1 - 30, 1, 3, 90, -52);
+    this._cloud('tank', f.u0 - 40, f.u1 + 40, 30, 90, 220, { rng, sc: [1, 2.4], r: 13, dry: true });
     if (spent()) yield;
     yield;
     const h = this.feature('Asteroid Hop'),
@@ -5719,6 +6067,7 @@ export class StarfallScenery extends SceneryBase {
   }
 
   tick(dt, time, camera) {
+    if (this._fires) this._fires.update(camera, time);
     if (this._fleet) this._fleetPlace();
     if (this._batches) this._batchPlace(camera);
     if (this._lods)

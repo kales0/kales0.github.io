@@ -9,6 +9,9 @@
 import {
   BackSide,
   CubeCamera,
+  DataTexture,
+  FloatType,
+  NearestFilter,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -41,9 +44,25 @@ float auN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
   return mix(mix(auH(i), auH(i + vec2(1, 0)), f.x), mix(auH(i + vec2(0, 1)), auH(i + vec2(1, 1)), f.x), f.y); }
 // where across the curtains a place on the sheet is: 1 unit = from one curtain to the next. Grows steadily across them, and
 // the bends are a function of the place along them only, so a curtain is never a loop.
+// (THE TWO NOISES OF auAcross FROM A TABLE (round 17, helper "card"). Both run along one row of the noise only (their second
+//  coordinate is fixed, 1.3 and 7.1), so each is a noise of one number: the hash at each whole number, mixed between the two
+//  rows by a fixed weight, is the same every frame and is read from \`uAuT\` (r: the 1.3 row, g: the 7.1 row; 4096 whole
+//  numbers from -2048), two reads in place of eight hashes. auAcross is worked out 13 times a sky pixel and is most of the
+//  aurora's cost. The table is made on the CPU in the card's own float steps (\`auroraTable\`): it differs from the hash by
+//  about a part in a million. Outside the table, or with \`__perf.noAuroraLUT\`, the hash as before.)
+uniform sampler2D uAuT;
+uniform float uAuFast;
+float auN1(float x, int ch) {
+  float i = floor(x), f = fract(x);
+  if (uAuFast < 0.5 || i < -2048.0 || i > 2046.0) return ch == 0 ? auN(vec2(x, 1.3)) : auN(vec2(x, 7.1));
+  f = f * f * (3.0 - 2.0 * f);
+  int k = int(i) + 2048;
+  vec2 a = texelFetch(uAuT, ivec2(k, 0), 0).rg, b = texelFetch(uAuT, ivec2(k + 1, 0), 0).rg;
+  return ch == 0 ? mix(a.r, b.r, f) : mix(a.g, b.g, f);
+}
 float auAcross(vec2 p, float t) {
   float x = p.x * 0.8 + p.y * 0.6, y = p.y * 0.8 - p.x * 0.6;            // the curtains run east-north-east
-  return y * 0.16 + (auN(vec2(x * 0.09 + t * 0.004, 1.3)) - 0.5) * 2.2 + (auN(vec2(x * 0.31 - t * 0.009, 7.1)) - 0.5) * 0.55;
+  return y * 0.16 + (auN1(x * 0.09 + t * 0.004, 0) - 0.5) * 2.2 + (auN1(x * 0.31 - t * 0.009, 1) - 0.5) * 0.55;
 }
 vec3 aurora(vec3 rd, float t) {
   if (rd.y < 0.02) return vec3(0.0);
@@ -73,6 +92,51 @@ vec3 aurora(vec3 rd, float t) {
   return acc * (8.0 / float(AU_N)) * smoothstep(0.02, 0.2, rd.y);
 }
 `;
+
+/**
+ * The table `uAuT` of AURORA_GLSL: for each whole number i from -2048 to 2047, auN's hash at (i, 1) and (i, 2) mixed by the
+ * weight of fract(1.3), and at (i, 7) and (i, 8) by that of fract(7.1), worked out in single-precision steps as the card does.
+ * One texture for every material that draws the aurora (`auroraUniforms()`).
+ */
+let _auTex = null;
+export function auroraTable() {
+  if (_auTex) return _auTex;
+  const F = Math.fround,
+    fr = (v) => F(v - Math.floor(v)),
+    K = F(0.1031),
+    C = F(33.33),
+    h = (px, py) => {
+      // auH: p3 = fract(p.xyx * 0.1031); p3 += dot(p3, p3.yzx + 33.33); fract((p3.x + p3.y) * p3.z)
+      let x = fr(F(px * K)),
+        y = fr(F(py * K)),
+        z = x;
+      const d = F(F(F(x * F(y + C)) + F(y * F(z + C))) + F(z * F(x + C)));
+      x = F(x + d);
+      y = F(y + d);
+      z = F(z + d);
+      return fr(F(F(x + y) * z));
+    },
+    sw = (f) => F(F(f * f) * F(3 - F(2 * f))),
+    w1 = sw(fr(F(1.3))),
+    w2 = sw(fr(F(7.1))),
+    N = 4096,
+    d = new Float32Array(N * 4);
+  for (let k = 0; k < N; k++) {
+    const i = k - 2048;
+    d[k * 4] = F(h(i, 1) + F(F(h(i, 2) - h(i, 1)) * w1));
+    d[k * 4 + 1] = F(h(i, 7) + F(F(h(i, 8) - h(i, 7)) * w2));
+    d[k * 4 + 3] = 1;
+  }
+  _auTex = new DataTexture(d, N, 1, RGBAFormat, FloatType);
+  _auTex.minFilter = _auTex.magFilter = NearestFilter;
+  _auTex.generateMipmaps = false;
+  _auTex.needsUpdate = true;
+  return _auTex;
+}
+/** The uniforms AURORA_GLSL reads besides the caller's own time. */
+export function auroraUniforms() {
+  return { uAuT: { value: auroraTable() }, uAuFast: { value: 1 } };
+}
 
 const COMMON = /* glsl */ `
 precision highp float;
@@ -896,6 +960,7 @@ export class Sky {
         uPlanetR: { value: 0.155 },
         uSpace: { value: 0 },
         uAurora: { value: 0 },
+        ...auroraUniforms(),
         uRings: { value: 1 },
         uPlA: { value: new Vector3() },
         uPlB: { value: new Vector3() },
@@ -1198,6 +1263,7 @@ export class Sky {
 
   update(camera, time) {
     this.material.uniforms.uTime.value = time;
+    this.material.uniforms.uAuFast.value = globalThis.__perf?.noAuroraLUT ? 0 : 1;
     this.mesh.position.copy(camera.position);
   }
 }

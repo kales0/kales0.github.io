@@ -33,6 +33,7 @@ import { makeRng, fbm3, smoothstep, lerp } from '../../core/math.js';
 import { pressRidge } from '../props/pressridge.js';
 import { bergStand, bergIce } from '../props/bergstand.js';
 import { whaleCamp, campFlag, lookout, hulk, quayGear, iceMark } from '../props/floemarks.js';
+import { softFlames } from '../props/softflame.js';
 
 const SL = slots(29); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -240,6 +241,142 @@ function wakeProps() {
     VLITE = vertGeo(1),
     VFAR = vertGeo(2),
     VFARLITE = vertGeo(3);
+  // THE HEAPS' VERTEBRA (round 16; the review: the bonepiles' vertebrae "still read somewhat blocky": a six-sided drum, a canal
+  // that was a cylinder poking out of it, and spine and wings as four-sided blades with every facet lit flat). One bone of about
+  // 200 triangles, shaded smooth: the centrum a spool on eight sides, its end plates dished and their rims rounded over and
+  // swollen, waisted between; the neural arch a hoop springing from the top of the drum with the canal open THROUGH it (you
+  // see the snow through the hole, not a dark plug); the spine rising out of the hoop's crown, raked back, broad fore and aft and
+  // thin across, closing to a rounded end; the two transverse processes flat wings out of the drum's flanks, drooping and
+  // narrowing. Darker underneath, the `plaster` grain on it (pitted, stained). Spine along Z, 4.6 long (the old
+  // bone's 5.8 against its 4.1 across read as a barrel).
+  // `far` (beyond 150 m): the same outline on five sides and three corners a limb, about 80 triangles.
+  const heapVert = (far) => {
+    const v = new Geo(),
+      L = 2.3,
+      R = 2.05,
+      sides = far ? 5 : 12, // (round 17, the review WA4: "a flat eight-sided disc": twelve near)
+      prof = (
+        far
+          ? [
+              [0.001, -L + 0.12],
+              [R * 1.06, -L + 0.3],
+              [R * 1.06, L - 0.3],
+              [0.001, L - 0.12],
+            ]
+          : [
+              [0.001, -L + 0.3],
+              [R * 0.78, -L + 0.12],
+              [R * 1.07, -L + 0.5],
+              [R * 0.88, 0],
+              [R * 1.07, L - 0.5],
+              [R * 0.78, L - 0.12],
+              [0.001, L - 0.3],
+            ]
+      ).map(([r, h]) => new Vector2(r, h)),
+      drum = new LatheGeometry(prof, sides);
+    drum.rotateX(Math.PI / 2);
+    v.surf('plaster');
+    v.add(drum, DBONE, 0, 0, 0, 0, 0, 0, 1, 1, 1, BONE);
+    // the neural arch: a hoop over the canal, its feet in the top of the drum
+    const C = [0, R * 0.92 + 0.95],
+      hoop = [];
+    for (let i = 0; i <= (far ? 2 : 4); i++) {
+      const a = (i / (far ? 2 : 4)) * Math.PI;
+      const end = i === 0 || i === (far ? 2 : 4);
+      // (its feet carried down into the drum, so no open end shows at the drum's waist)
+      hoop.push([Math.cos(a) * (end ? 1.15 : 1.3), C[1] - 0.95 + 0.1 + Math.sin(a) * 1.3 - (end ? 1.05 : 0), 0.15]);
+    }
+    v.add(
+      sweepGeo(
+        hoop,
+        (t, j, m) => {
+          const a = (j / m) * 6.2832;
+          return [Math.cos(a) * 0.5, Math.sin(a) * 1.0];
+        },
+        far ? 3 : 4,
+        { up: [0, 0, 1], caps: false },
+      ),
+      DBONE,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      BONE,
+    );
+    // a blade along `path`, `W` wide along Z and `H` thick, both closing toward the end (to `end` of themselves)
+    const blade = (path, W, H, end, n) =>
+      v.add(
+        sweepGeo(
+          path,
+          (t, j, m) => {
+            // (a lens: sharp fore and aft, round through the thickness, as these processes are)
+            const a = (j / m) * 6.2832,
+              k = 1 - (1 - end) * t ** 1.3;
+            return [Math.cos(a) * H * 0.5 * k, Math.sin(a) * W * 0.5 * k];
+          },
+          n,
+          { up: [0, 0, 1], caps: true },
+        ),
+        DBONE,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        BONE,
+      );
+    const top = C[1] - 0.95 + 0.1 + 1.3;
+    // the spine, out of the hoop's crown, raked back
+    blade(
+      far
+        ? [
+            [0, top - 0.2, 0.15],
+            [0, top + 6.2, -1.8],
+          ]
+        : [
+            [0, top - 0.2, 0.15],
+            [0, top + 3.1, -0.5],
+            [0, top + 6.2, -1.8],
+            [0, top + 7.1, -2.3],
+          ],
+      2.0,
+      0.8,
+      far ? 0.42 : 0.12, // (round 17, WA4: "square-cut processes": near, each runs on to a blunt point, six sides round)
+      far ? 3 : 6,
+    );
+    // the transverse processes, out of the drum's flanks, drooping
+    for (const k of [-1, 1])
+      blade(
+        far
+          ? [
+              [k * R * 0.7, 0.1, 0.2],
+              [k * 5.4, -0.7, 0.5],
+            ]
+          : [
+              [k * R * 0.7, 0.1, 0.2],
+              [k * 3.6, 0.0, 0.3],
+              [k * 5.4, -0.7, 0.5],
+              [k * 6.2, -1.1, 0.55],
+            ],
+        3.2,
+        0.75,
+        far ? 0.4 : 0.12,
+        far ? 3 : 6,
+      );
+    v.surf(null);
+    return v.build();
+  };
+  const VHEAP = heapVert(false),
+    VHEAPFAR = heapVert(true);
   // (`lite`: 1 or true the heaps' bone; 3 the heaps' bone from far off)
   const vert = (s, x, y, z, k = 1, ry = 0, lite = false) => s.add((lite === 3 ? VFARLITE : lite ? VLITE : VERT).clone(), [1, 1, 1], x, y, z, 0, ry, 0, k, k, k);
   // the same from far off (vertGeo, mode 2: made by the same hand)
@@ -327,8 +464,14 @@ function wakeProps() {
         y = Math.sin(a) * 0.968;
       s.surf('iron');
       if (far) {
-        s.add(new TorusGeometry(0.026, 0.0035, 3, 8), TAR, x, y + 0.006, 0, 0, a, 0);
-        s.box(0.0032, 0.1485, 0.0032, x, y - 0.167, 0, TAR); // (the chain, as one bar)
+        // (round 16, the review: the far arch's lanterns hung without their hangers: ring, chain and lantern were all under the
+        //  far version's smallest size and left out. Held in now)
+        s.held(() => {
+          s.add(new TorusGeometry(0.026, 0.0035, 3, 8), TAR, x, y + 0.006, 0, 0, a, 0);
+          // (the chain, as one bar: as wide as the near one's links (0.0095) less their gaps; at 0.0032 it was a third of that,
+          //  under a pixel from the far version's 350 m, and the lantern hung on nothing)
+          s.box(0.007, 0.1485, 0.007, x, y - 0.167, 0, TAR);
+        });
       } else {
         s.torus(0.026, 0.0035, x, y + 0.006, 0, TAR, 0, a, 6.2832, 10);
         // (thirteen links, down to the lantern's cap: six stopped short of it, and the lantern hung in the air five metres under the
@@ -345,11 +488,13 @@ function wakeProps() {
       }
       // the lantern: a cap, a cage of four wires round the light, a foot
       const ly = y - 0.21;
-      s.add(new ConeGeometry(0.03, 0.022, far ? 4 : 6), TAR, x, ly + 0.034, 0);
-      s.cyl(0.024, 0.024, 0.006, x, ly + 0.02, 0, TAR, far ? 4 : 6);
-      if (!far)
-        for (let i = 0; i < 4; i++) s.box(0.0028, 0.04, 0.0028, x + Math.cos(i * 1.571 + 0.78) * 0.02, ly - 0.02, Math.sin(i * 1.571 + 0.78) * 0.02, TAR);
-      s.cyl(0.022, 0.018, 0.008, x, ly - 0.028, 0, TAR, far ? 4 : 6);
+      s.held(() => {
+        s.add(new ConeGeometry(0.03, 0.022, far ? 4 : 6), TAR, x, ly + 0.034, 0);
+        s.cyl(0.024, 0.024, 0.006, x, ly + 0.02, 0, TAR, far ? 4 : 6);
+        if (!far)
+          for (let i = 0; i < 4; i++) s.box(0.0028, 0.04, 0.0028, x + Math.cos(i * 1.571 + 0.78) * 0.02, ly - 0.02, Math.sin(i * 1.571 + 0.78) * 0.02, TAR);
+        s.cyl(0.022, 0.018, 0.008, x, ly - 0.028, 0, TAR, far ? 4 : 6);
+      });
       s.surf(null);
       if (!far) g.ball(0.016, x, ly, 0, LAMP, 1, 1.3, 1, 6);
     }
@@ -856,17 +1001,20 @@ function wakeProps() {
       [2.8, -6.5, -1.5, 1.4, 0.16, 1.05, 7],
     ])
       if (far) rockFar(s, r, x, -0.35, z, SNOW, sx, sy, sz, sd, 1, 0.14, ICE, 'slab');
-      else s.rock(r, x, -0.35, z, SNOW, sx, sy, sz, sd, 1, 0.14, ICE); // (detail 1: there are a hundred and fifty of these)
+      else s.rock(r, x, -0.35, z, SNOW, sx, sy, sz, sd, 2, 0.14, ICE); // (round 17, WA4: "a pale low-poly lump (a dozen facets)": detail 2 near; the far one is unchanged)
     s.surf(null);
     // the vertebrae: [x, y, z, size, rx, ry, rz] (spine along Z in the bone: laid along X here, as the animal lay)
-    const V = far ? VFARLITE : VLITE;
+    // (round 16: the heaps' own vertebra, `heapVert`; and a fifth, come loose and lying tipped at the drift's end)
+    const V = far ? VHEAPFAR : VHEAP;
     for (const [x, y, z, k, rx, ry, rz] of [
       [-6.2, 0.1, -0.6, 0.42, 0.12, 1.5, 0.06], // (upright, a little sunk)
       [-3.0, 0.55, 0.1, 0.4, 0.0, 1.62, 1.35], // (fallen on its side: the wing up, the spine out sideways)
       [0.3, 0.7, -0.2, 0.38, 0.0, 1.45, 2.75], // (on its back, half under)
       [3.4, -1.0, 0.4, 0.4, 0.25, 1.7, -0.35], // (deep: its spine and a wing out of the snow)
+      [6.6, 0.15, -1.9, 0.34, 0.5, 0.6, -1.2], // (loose, tipped forward on its wing, the spine out over the snow)
     ])
       s.add(V.clone(), [1, 1, 1], x, y, z, rx, ry, rz, k, k, k);
+    s.surf('plaster'); // (round 17, WA4: the vertebrae's bone grain on the ribs and the jaw too: pitted and stained)
     // the ribs: each a long flat bow, both its ends in the snow; [x, z, length, turn, lean, sunk]: `lean` from standing on
     // edge (0, an arch over the drift) to lying flat (1.57), `sunk` how deep its ends go
     for (const [x, z, r, ry, tip, sunk] of [
@@ -878,7 +1026,7 @@ function wakeProps() {
       [5.6, 2.4, 4.2, 2.2, 1.48, 0.2],
     ]) {
       const P = [],
-        n = far ? 4 : 8;
+        n = far ? 4 : 10;
       for (let i = 0; i <= n; i++) {
         const t = i / n;
         P.push([t * r * 1.25, Math.sin(t * Math.PI) * r * 0.36, 0]);
@@ -887,8 +1035,12 @@ function wakeProps() {
         sweepGeo(
           P,
           (t, j, m) => {
-            const w = r * (0.07 - t * 0.035),
-              h = r * (0.032 - t * 0.012),
+            // (round 16: "ribs that taper": from a swollen head where it met the spine down to a quarter of that at its end)
+            // (round 17, WA4: "the rib ends are cut square": near, each end rounded off to a blunt tip)
+            const head = Math.max(0, 1 - t * 7) * 0.018,
+              rd = far ? 1 : Math.sqrt(Math.max(0.04, 1 - Math.abs(2 * t - 1) ** 8)),
+              w = r * (0.075 - t * 0.055 + head) * rd,
+              h = r * (0.036 - t * 0.026 + head * 0.6) * rd,
               a = (j / m) * 6.2832;
             return [Math.cos(a) * h, Math.sin(a) * w];
           },
@@ -916,9 +1068,18 @@ function wakeProps() {
         P.push([-1.5 + t * 9.5, 0.75 - t * 0.9 + Math.sin(t * Math.PI) * 0.25, -2.2 + Math.sin(t * 2.6) * 0.9]);
       }
       s.add(
-        sweepGeo(P, (t, j, m) => [Math.cos((j / m) * 6.2832) * (0.42 - t * 0.26), Math.sin((j / m) * 6.2832) * (0.65 - t * 0.4)], far ? 4 : 7, {
-          up: [0, 1, 0],
-        }),
+        // (round 16: a jaw is a tall flat bow, not a rod: narrow across, deep up and down, rounded off at the hinge (it was cut off
+        //  square there, and read as a great carrot))
+        sweepGeo(
+          P,
+          (t, j, m) => {
+            const a = (j / m) * 6.2832,
+              e = t < 0.14 ? 0.55 + 0.45 * Math.sin((t / 0.14) * 1.5708) : 1;
+            return [Math.cos(a) * (0.3 - t * 0.17) * e, Math.sin(a) * (0.72 - t * 0.46) * e];
+          },
+          far ? 4 : 7,
+          { up: [0, 0, 1] },
+        ),
         DBONE,
         0,
         0,
@@ -932,6 +1093,7 @@ function wakeProps() {
         BONE,
       );
     }
+    s.surf(null);
     // snow piled in the lee of the bones
     if (!far) {
       s.surf('snow');
@@ -981,6 +1143,7 @@ export class WakeScenery extends LeviathanScenery {
   /** Far versions cast shadows only near (Monsoon.js `farShade`): bergs and floes 400 m, the rest 250 m. */
   afterScatter(reg) {
     super.afterScatter(reg);
+    this._fires = softFlames(this); // (r16: the try-works' fires, soft fire, one draw: props/softflame.js)
     farShade(this, { floeberg: 400, farberg: 400, icestand: 600, bergslab: 600, quaystand: 600, pressridge: 150, pressridge2: 150 });
   }
   /** The Sound is under pack ice: no swell crosses it. */
@@ -1120,6 +1283,7 @@ export class WakeScenery extends LeviathanScenery {
   // in the signal locker: nine seconds of it, over her whole length. Once a visit: she is quiet again until you have been away.
   tick(dt, time, camera, focus) {
     super.tick(dt, time, camera, focus);
+    if (this._fires) this._fires.update(camera, time);
     if (this._col) this._col.tick(dt, time, focus || camera.position);
     const S = this._ship;
     if (!S || !this.fireworks) return;
