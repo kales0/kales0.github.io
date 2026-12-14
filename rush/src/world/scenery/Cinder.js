@@ -24,6 +24,7 @@ import {
   TetrahedronGeometry,
   Color,
   CylinderGeometry,
+  Group,
   Mesh,
   RingGeometry,
   MeshBasicMaterial,
@@ -45,6 +46,7 @@ import { lavaCascade, lavaStrip, joinRuns } from '../LavaRun.js';
 import { puffs, embers, crust } from '../props/cinderAir.js';
 import { pyramid, causeway, seaRafts, heatRing, machinery, SPECS, tierY, stairW } from '../props/pyramid.js';
 import { Sparks } from '../../render/Particles.js';
+import { firebirdFlock, firebirdPlace } from '../props/firebird.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp, clamp } from '../../core/math.js';
 
 const SL = slots(30); // (one count for each loop below that asks whether its time is up: core/Slice.js)
@@ -58,8 +60,10 @@ const P = {
   iron: 0x574c50,
   rust: 0x7a3b22,
   brass: 0xb8862e,
-  bone: 0xe6dcc8,
-  dbone: 0xa89a80,
+  // (r14: "smooth cream, clay-model look": the bones of something dead on a burning mountain for an age are not cream. Old bone,
+  //  weathered grey-ivory, darker and sooted where it is thinner or nearer the ash: a step down in both)
+  bone: 0xb9ab92,
+  dbone: 0x6f6252,
   char: 0x2c2224,
   blood: 0x8a1c14,
   crimson: 0xc22a18,
@@ -82,6 +86,7 @@ const CRYSTAL = [0xffb070, 0xffc890, 0xff9a78, 0xf0b0d8, 0xa8d8ff, 0xffb070, 0xc
 // (where the ladle car stands at the end of a smelter's runner, smelter-local z; its x is 9: the crane's hook is over it)
 const SMELTER_CAR = 15.6;
 const PIER = { head: 5.0, foot: 3.1, top: -0.55, bearings: [-5.6, -2.0, 2.0, 5.6], rocker: 0.62 };
+const POOL = new Set(['chartree', 'fumarole', 'spire', 'boulder', 'geyser']); // (r15: one batch each, cut by `cell`: see `begin`)
 const FILLERS = new Set(['geode', 'spire', 'columns', 'boulder', 'chartree', 'egg', 'obelisk', 'ruin', 'banner']);
 
 // THE SAME ROCK, LIGHTER, for a far version. Geo.rock at detail 1 is an icosahedron cut once (80 faces) and pushed in and out
@@ -369,6 +374,7 @@ function cinderProps() {
     }
   };
   def('spire', (s, g) => spire(s, g, false), {
+    cell: 2000, // (r15: pooled, see `begin`)
     cast: true,
     glowAnim: 'flicker',
     far: (s) => spire(s, new Geo(), true),
@@ -448,6 +454,7 @@ function cinderProps() {
     {
       cast: true,
       anim: 'ember',
+      cell: 1500, // (r15: pooled, see `begin`)
       // (far: the same two stones. The big one had been drawn from the uncut solid, which made a pyramid of its crown as it
       //  was swapped: it is the same cut stone less twelve corners now, rockLo; the small one is drawn whole)
       far: (s) => {
@@ -547,7 +554,9 @@ function cinderProps() {
       [0.5, 4.6, 0.8],
     ]) {
       const [cx, cz, rr] = at(y);
-      g.add(new BoxGeometry(0.07, h, 0.03), G.ember, cx + Math.cos(a) * (rr * 0.86 + 0.02), y, cz + Math.sin(a) * (rr * 0.86 + 0.02), 0, Math.PI / 2 - a, 0.15); // (on the faces of a five-sided trunk: 0.81 of its radius at their middles)
+      // (r14: one face, the one that looks out, at the box's outer face: the crack is ON the bark and nothing sees its sides or
+      //  back. Was a box, 12 triangles a crack; now 2. 1744 trees)
+      g.add(new PlaneGeometry(0.07, h), G.ember, cx + Math.cos(a) * (rr * 0.86 + 0.035), y, cz + Math.sin(a) * (rr * 0.86 + 0.035), 0, Math.PI / 2 - a, 0.15); // (on the faces of a five-sided trunk: 0.81 of its radius at their middles)
     }
     for (const i of [1, 3]) {
       const p = limbs[i][1];
@@ -558,6 +567,7 @@ function cinderProps() {
     anim: 'sway',
     // (from a hundred and twenty metres: the trunk and two limbs, three-sided)
     far: (s) => charTree(s, null, true),
+    cell: 1500, // (r15: pooled, see `begin`)
   });
   // A FUMAROLE: A VENT IN BROKEN CRUST. (Round 9: it was a mound with a glow on top, two stepped cones and a lit disc; the
   // brief: "a vent in broken crust with sulphur crusts, a throat you can see into".) The ground's crust heaved up round a
@@ -600,8 +610,8 @@ function cinderProps() {
       if (far) clotLo(s, k, x, 0.05, z, c, 1.2, 0.28, 0.9, 31 + i * 3);
       else s.rock(k, x, 0.05, z, c, 1.25, 0.26, 0.95, 31 + i * 3, 0, 0.3, P.ash);
     }
-    if (far) return;
-    // sulphur grown on the lip where the gas comes out, and the pale salts round it
+    // sulphur grown on the lip where the gas comes out, and the pale salts round it (r15: far too: its yellow is one of the
+    // vent's colours, and the far version is drawn from 120 m now, r15 `POOL`)
     s.surf('ground');
     for (const [a, r, sz] of [
       [0.5, 1.17, 0.34],
@@ -610,14 +620,20 @@ function cinderProps() {
     ]) {
       // (crusts: eight-faced lumps, flattened onto the lip)
       const w = wob(a);
-      clotLo(s, sz, Math.sin(a) * r * w, 0.94, Math.cos(a) * r * w, P.sulphur, 1.4, 0.45, 1.1, a * 7);
+      // (r14: "small yellow diamond chips": crusts lie in a skin on the lip, flatter, and the yellow is the dull one of sulphur
+      //  stained by soot and the gas, not paint)
+      clotLo(s, sz, Math.sin(a) * r * w, 0.94, Math.cos(a) * r * w, 0xa8902e, 1.7, 0.24, 1.3, a * 7);
       if (sz > 0.33) clotLo(s, sz * 0.7, Math.sin(a + 0.3) * r * w * 1.25, 0.68, Math.cos(a + 0.3) * r * w * 1.25, P.salt, 1.3, 0.35, 1.0, a * 9);
     }
     s.surf('rock');
+    if (far) return s.surf(null);
     for (const [a, d] of [[1.4, 2.6]]) clotLo(s, 0.32, Math.sin(a) * d, 0.12, Math.cos(a) * d, P.char, 1, 0.7, 1.2, a * 5); // (clinker)
     s.surf(null);
     // the fire at the bottom, a dull ring of hot wall above it, and the cracks between the plates
-    g.add(new CircleGeometry(0.62, 7), G.hot, 0, 0.14, 0, -Math.PI / 2, 0, 0);
+    // (r14: "a flat orange disc": the floor of the throat was lit white-orange wall to wall. Now the melt is a smaller pool, dull
+    //  red round a hotter heart, so the throat reads as a hole going down to fire, not a lit lid)
+    g.add(new CircleGeometry(0.5, 7), G.red, 0, 0.13, 0, -Math.PI / 2, 0, 0);
+    g.add(new CircleGeometry(0.22, 6), G.ember, 0.05, 0.135, -0.03, -Math.PI / 2, 0, 0);
     {
       // (the hot band of the throat's wall: the same turn of it, a hair inside, wobbling with it)
       const band = new LatheGeometry([new Vector2(0.88, 0.7), new Vector2(0.69, 0.34)], n),
@@ -627,13 +643,14 @@ function cinderProps() {
         bp.setXYZ(k, bp.getX(k) * w, bp.getY(k), bp.getZ(k) * w);
       }
       band.computeVertexNormals();
-      g.add(band, G.red);
+      g.add(band, [1.3, 0.12, 0.04]); // (r14: a dull heat on the walls, so the throat reads as dark going down to the fire)
     }
     for (let i = 0; i < 4; i += 2) {
       const a = i * 1.571 + 0.4 + (i % 2) * 0.3 + 0.78,
         l = 1.1 + (i % 2) * 0.4,
         d = 1.15 + l / 2;
-      g.add(new BoxGeometry(0.07, 0.03, l), G.ember, Math.sin(a) * d, 0.02 + (d - 1.15) * -0.05, Math.cos(a) * d, 0, a, 0);
+      // (r14: the crack's top face only, where the box's top was: it lies on the ground between the plates; 2 triangles for 12)
+      g.add(new PlaneGeometry(0.07, l).rotateX(-Math.PI / 2), G.ember, Math.sin(a) * d, 0.035 + (d - 1.15) * -0.05, Math.cos(a) * d, 0, a, 0);
     }
   };
   def('fumarole', (s, g) => fumarole(s, g, false), {
@@ -662,15 +679,16 @@ function cinderProps() {
     for (let i = 0; i < 5; i++) {
       const a = i * 1.2566 + 0.3,
         k = 1.5 + (i % 3) * 0.25;
-      if (far)
-        clotLo(s, k * 0.82, Math.cos(a) * 3.1, 0.7, Math.sin(a) * 3.1, i % 2 ? P.dbasalt : P.basalt, 1.3, 0.75, 1.05, 31 + i * 5); // (an octahedron reaches further than a lump of the same size)
+      // (r15, far: the same lump from the same numbers, one step coarser, 20 faces: as eight-faced clots the ring was a crown of
+      //  points, and the far version is drawn from 120 m now)
+      if (far) s.rock(k, Math.cos(a) * 3.1, 0.7, Math.sin(a) * 3.1, i % 2 ? P.dbasalt : P.basalt, 1.3, 0.75, 1.05, 31 + i * 5, 0, 0.42, P.char);
       else s.rock(k, Math.cos(a) * 3.1, 0.7, Math.sin(a) * 3.1, i % 2 ? P.dbasalt : P.basalt, 1.3, 0.75, 1.05, 31 + i * 5, 1, 0.42, P.char);
     }
     for (let i = 0; i < 6; i++) {
       const a = i * 1.0472 + 0.75,
         k = 0.75 + (i % 2) * 0.22;
-      if (far) clotLo(s, k * 0.85, Math.cos(a) * 2.05, 2.05 + (i % 3) * 0.15, Math.sin(a) * 2.05, i % 2 ? P.char : P.dbasalt, 1.2, 1.0, 0.9, 51 + i * 3);
-      else s.rock(k, Math.cos(a) * 2.05, 2.05 + (i % 3) * 0.15, Math.sin(a) * 2.05, i % 2 ? P.char : P.dbasalt, 1.2, 1.0, 0.9, 51 + i * 3, 0, 0.45);
+      // (r15: the lip near and far alike: these are already the coarse lumps)
+      s.rock(k, Math.cos(a) * 2.05, 2.05 + (i % 3) * 0.15, Math.sin(a) * 2.05, i % 2 ? P.char : P.dbasalt, 1.2, 1.0, 0.9, 51 + i * 3, 0, 0.45);
     }
     if (far) return;
     // spatter on the ground round it
@@ -742,7 +760,7 @@ function cinderProps() {
     //  sprites up out of every geyser's throat, a white-hot core and a wider red spray (SceneryBase `_smoke`), and the gobs
     //  that `tick` bursts out of them.)
   };
-  def('geyser', (s, g) => geyser(s, g, false), { glowAnim: 'throb', far: (s) => geyser(s, null, true) });
+  def('geyser', (s, g) => geyser(s, g, false), { glowAnim: 'throb', far: (s) => geyser(s, null, true), cell: 1500 });
   // A crack in an egg's shell, alight: a jagged line from near its crown down one side, each step a thin strip lying ON the
   // shell (lifted a hair off it, facing out), so the fire reads as coming through the shell and not as a lit board stuck to it.
   // The shell is the unit sphere drawn (sx, sy, sz); the line is made in that sphere's frame and placed with the egg.
@@ -1032,12 +1050,13 @@ function cinderProps() {
           k = r.range(1.5, 2.6);
         s.rock(k, Math.cos(a) * 8.7, 0.2, Math.sin(a) * 8.7, i % 2 ? P.dbasalt : P.basalt, 1.2, 0.7, 1, i * 3 + 1, 0, 0.4);
       }
-      g.cyl(8, 8, 0.3, 0, 0.0, 0, G.lava, 12);
+      // (r14: "a flat bright yellow disc with dark plates on it, one flat colour". THE LAVA ITSELF IS NOT IN THE PROP NOW: it is
+      //  drawn as the lava of this planet is drawn (render/Lava.js `lavaFlowMaterial`, its skin, its plates, its seams, its rind
+      //  at the bank), one mesh for every pool, laid by the cave where the props are placed (`_poolLava`). Under it, the dish.
+      //  The rng draws of the nine loose plates that sat on the old disc are still made, so nothing after them moves.)
       for (let i = 0; i < 9; i++) {
-        const a = i * 0.698 + 0.2,
-          d = i % 3 === 0 ? 2.6 : r.range(4, 6.6),
-          k = r.range(1.1, 2.1);
-        s.add(new CylinderGeometry(k, k * 1.1, 0.16, 5 + (i % 3)), P.char, Math.cos(a) * d, 0.34, Math.sin(a) * d, 0, a * 2, 0, 1.25, 1, 0.85);
+        r.range(4, 6.6);
+        r.range(1.1, 2.1);
       }
       // stones and cinders strewn on the shore, between the rim rocks and out from them
       for (let i = 0; i < 10; i++) {
@@ -1051,8 +1070,8 @@ function cinderProps() {
           d = 5.2;
         s.add(new BoxGeometry(1.8, 0.14, 0.7), P.char, Math.cos(a) * d, 0.42, Math.sin(a) * d, 0.35, -a, 0);
       }
-      g.add(new SphereGeometry(2.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), G.hot, 0.4, 0.2, 0.3, 0, 0, 0, 1, 0.45, 1);
-      g.add(new SphereGeometry(0.9, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), G.white, 0.4, 0.85, 0.3, 0, 0, 0, 1, 0.5, 1);
+      // (the welling in the middle: a low swell of the melt, no longer a white-hot ball on it)
+      g.add(new SphereGeometry(2.1, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), G.lava, 0.4, 0.12, 0.3, 0, 0, 0, 1, 0.22, 1);
     },
     { glowAnim: 'throb' },
   );
@@ -1579,8 +1598,10 @@ function cinderProps() {
       s.box(34, 3, 5.4, 10, 24.2, 0, P.iron);
       for (const k of [-1, 1]) {
         s.add(new BoxGeometry(35, 0.3, 3.6), P.rust, 10, 27.8, k * 1.45, k * 0.42, 0, 0);
-        g.box(32, 1.1, 0.08, 10, 25.2, k * 2.74, G.ember); // (its windows, lit from below)
-        for (let x = -6; x <= 26; x += 4) s.box(0.24, 1.3, 0.16, x, 25.1, k * 2.78, P.char); // (their mullions)
+        // (its windows, lit from below. r14 DECALS: they were a lit glow box and nine mullion boxes a side, 120 triangles; now a
+        //  row of framed windows on the monitor's face (frame, mullion, transom, putty) with the light in their panes: 4)
+        s.decal('window', 32, 1.1, 10, 25.75, k * 2.7, { n: [0, 0, k], col: P.char, rep: [16, 1] });
+        g.decal('windowlit', 32, 1.1, 10, 25.75, k * 2.7, { n: [0, 0, k], col: G.ember, rep: [16, 1], lift: 0.03, window: false });
       }
       // the five doorways, each in its frame under a hood, and the rails out of the middle one
       // THE DOORWAYS ARE OPENINGS (round 9: each was a bright flat panel in the wall). Through each, the bay behind: its back
@@ -1608,6 +1629,7 @@ function cinderProps() {
         s.box(5.4, 0.06, 1.3, x, 2.2, 13.0, P.iron); // (the threshold plate)
         // the leaf, 2.8 wide, run back to cover a little of the opening, outside the frame; its rail over the opening
         s.box(2.8, 8.6, 0.18, x + o * 2.9, 2.3, 13.92, P.rust);
+        // (r14: tried as riveted 'rivets' decal strips: from 12 m the straps all but vanished into the leaf: kept as geometry)
         for (const y of [3.4, 6.6, 9.8]) s.box(2.84, 0.14, 0.08, x + o * 2.9, y, 14.04, P.iron);
         s.box(0.12, 8.6, 0.08, x + o * 2.9, 2.3, 14.04, P.iron);
         for (const dx of [-1.0, 1.0]) {
@@ -1692,7 +1714,9 @@ function cinderProps() {
         }
         s.cyl(3.1, 2.6, 1.6, x, 20 + h - 0.4, -5, P.iron, 8);
         s.surf('masonry');
-        g.cyl(2.3, 2.3, 0.5, x, 20.2 + h, -5, G.ember, 8);
+        // (r15, review C2: the fire stood 2.3 m out in a crown whose throat is 2.6: the far version's coarser crown (six sides,
+        //  2.25 to a flat) let it through, four lit rings switching on at the swap. Narrower and lower, inside any crown)
+        g.cyl(1.95, 1.95, 0.4, x, 19.55 + h, -5, G.ember, 8); // (below the stack's own top: lit only from above, near or far)
       }
       // the duct from the furnace house to the hall, on two trestles
       s.surf('iron');
@@ -1933,8 +1957,10 @@ function cinderProps() {
     for (const x of [3.6, 14.4])
       for (const z of [-6.06, 6.06]) {
         if (far) continue;
-        s.box(2.2, 1.6, 0.14, x, 5.4, z, P.char);
-        g.box(1.8, 1.2, 0.06, x, 5.6, z + Math.sign(z) * 0.08, G.ember);
+        // (r15: framed window and its lit panes as decals on the casting house's wall, 4 triangles for 24)
+        const n = [0, 0, Math.sign(z)];
+        s.decal('window', 2.2, 1.6, x, 6.2, Math.sign(z) * 6.0, { n, col: P.char });
+        g.decal('windowlit', 2.2, 1.6, x, 6.2, Math.sign(z) * 6.0, { n, col: G.ember, lift: 0.03, window: false });
       }
     s.box(6.2, 5, 0.6, 9, 0, 5.9, P.char);
     s.surf('masonry');
@@ -2107,14 +2133,36 @@ function cinderProps() {
       const pts = arcPts(0, -4, 21, Math.PI * 0.43, Math.PI * 1.56, 14),
         rad = pts.map((_, i) => {
           const t = i / 14;
-          return 2.1 - 1.15 * t + 0.35 * Math.sin(t * 9) * (1 - t) * 0.3;
+          return 2.2 - 1.55 * t + 0.35 * Math.sin(t * 9) * (1 - t) * 0.3; // (r15: tapering to a blunt end in the ash)
         });
-      s.add(bone(pts, rad, 6, 0.62), P.bone, 0, 0, 0, 0, 0, 0, 1, 1, 1);
+      s.add(bone(pts, rad, 6, 0.62), P.bone, 0, 0, 0, 0, 0, 0, 1, 1, 1, P.dbone); // (r14: graded, sooted toward the ash it goes into)
       // the head of the rib, a knob where it meets the spine
       s.ball(2.4, pts[0][0] + 0.6, pts[0][1] + 0.4, 0, P.dbone, 1, 0.9, 1.15, 7, P.bone);
       // the vertebra: a spool along z with flared rims
-      s.add(new CylinderGeometry(2.6, 2.6, 9, 8, 1, true), P.dbone, 0, 18.6, 0, Math.PI / 2, 0, 0, 1, 1, 1, P.bone);
-      for (const z of [-4.6, 4.6]) s.add(new CylinderGeometry(3.3, 3.0, 1.2, 8), P.bone, 0, 18.6, z, Math.PI / 2, 0, 0);
+      // (r15: long enough to meet the next one's, a thin dark disc between: the vertebrae are one spine down the pipe, not a row
+      //  of loose spools; waisted, as a vertebra's body is)
+      //  of loose spools 22 m apart. Two vertebrae a rib: its own, and the one between it and the next rib, which carries no rib;
+      //  waisted, as a vertebra's body is)
+      for (const vz of [0, 11]) {
+        s.add(new CylinderGeometry(2.6, 2.6, 9.6, 8, 2, true), P.dbone, 0, 18.6, vz, Math.PI / 2, 0, 0, 0.88, 1, 0.88, P.bone);
+        for (const z of [-4.6, 4.6]) s.add(new CylinderGeometry(3.3, 3.0, 1.0, 8), P.bone, 0, 18.6, vz + z, Math.PI / 2, 0, 0);
+        s.add(new CylinderGeometry(3.0, 3.0, 0.5, 8), P.char, 0, 18.6, vz + 5.5, Math.PI / 2, 0, 0); // the disc to the next
+        if (vz)
+          s.add(
+            bone(
+              [
+                [0, 20, vz + 0.6],
+                [0, 23.5, vz - 0.6],
+                [0, 27, vz - 2.4],
+              ],
+              [1.7, 1.2, 0.3],
+              6,
+              0.4,
+              [0, 0, 1],
+            ),
+            P.bone,
+          );
+      }
       // the blade over it, raked back along the spine and thinning to its tip, and the stubs that met its neighbours
       s.add(
         bone(
@@ -2171,14 +2219,109 @@ function cinderProps() {
       // upper teeth along its edge, fangs at the front; the arches of the cheeks back to the hinge; the lower jaw, two blades of
       // bone meeting at the chin, dropped a little open, its teeth turned up; and the horns sweeping back and down.
       s.surf('plaster'); // (bone)
-      s.add(new SphereGeometry(15, 12, 8), P.bone, 0, 14, -8, 0, 0, 0, 1, 0.78, 1.15, P.dbone);
-      s.add(new SphereGeometry(1, 8, 5), P.bone, 0, 23.4, -9, 0, 0, 0, 1.6, 3.2, 13); // the crest
+      // r15 ("still stylised: make it read as weathered bone of a great beast: sutures, eye sockets with depth, teeth seated in
+      // sockets"). THE BRAIN CASE is no longer a smooth ball: the same size and place, its surface uneven as old bone is, a
+      // sagittal crest grown out of it along the top (it was a loose ball laid on it), hollow at the temples behind the eyes,
+      // pitted and stained, darker toward the ash it lies in; the EYE SOCKETS are holes in it now: a deep bowl going into the
+      // skull, dark at the back, with the fire far down in it, and a rim of bone round each; the SUTURES where its plates grew
+      // together wander across the crown (decals); the TEETH stand in a ridge of bone along each jaw, each in its own socket.
+      const CC = [0, 14, -8],
+        CR = [15, 11.7, 17.25],
+        // (a point of the case's surface in the direction of p from its middle, and the way it faces there)
+        onCase = (p) => {
+          const v = [(p[0] - CC[0]) / CR[0], (p[1] - CC[1]) / CR[1], (p[2] - CC[2]) / CR[2]],
+            l = Math.hypot(...v),
+            q = [CC[0] + (p[0] - CC[0]) / l, CC[1] + (p[1] - CC[1]) / l, CC[2] + (p[2] - CC[2]) / l],
+            n = [(q[0] - CC[0]) / CR[0] ** 2, (q[1] - CC[1]) / CR[1] ** 2, (q[2] - CC[2]) / CR[2] ** 2],
+            m = Math.hypot(...n);
+          return [q, n.map((c) => c / m)];
+        },
+        SOCK = [-1, 1].map((k) => onCase([k * 7.8, 15, 4.9])),
+        HOLE = 3.0;
+      {
+        const sph = new SphereGeometry(1, 44, 26),
+          sp = sph.attributes.position,
+          col = [];
+        for (let k = 0; k < sp.count; k++) {
+          const x = sp.getX(k),
+            y = sp.getY(k),
+            z = sp.getZ(k),
+            n = fbm3(x * 2.4 + 3.1, y * 2.4, z * 2.4 + 1.7, 3),
+            pit = fbm3(x * 9 + 7, y * 9, z * 9, 2),
+            d = 1 + (n - 0.5) * 0.07 - Math.max(0, pit - 0.62) * 0.05;
+          let X = x * CR[0] * d,
+            Y = y * CR[1] * d,
+            Z = z * CR[2] * d;
+          Y += 2.4 * Math.exp(-(X * X) / 3.2) * Math.max(0, y) ** 2 * (Z < 6 ? 1 : 0.4); // the crest
+          X *= 1 - 0.1 * Math.exp(-((Z + 1.5) ** 2) / 30 - (Y - 1) ** 2 / 22); // the temples
+          sp.setXYZ(k, X + CC[0], Y + CC[1], Z + CC[2]);
+          // (old bone: pale on the crown, stained in its pits and its low parts, sooted where it meets the ash)
+          const c = (0.8 + 0.32 * n - Math.max(0, pit - 0.55) * 0.9) * (0.62 + 0.38 * Math.min(1, Math.max(0, (Y + 8) / 16)));
+          col.push(c, c * 0.97, c * 0.92);
+        }
+        sph.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+        sph.computeVertexNormals();
+        // (the holes for the eyes: every face whose middle is within HOLE of a socket's mouth is taken out)
+        const flat = sph.toNonIndexed(),
+          fp = flat.attributes.position,
+          keep = [];
+        for (let t = 0; t < fp.count; t += 3) {
+          const mx = (fp.getX(t) + fp.getX(t + 1) + fp.getX(t + 2)) / 3,
+            my = (fp.getY(t) + fp.getY(t + 1) + fp.getY(t + 2)) / 3,
+            mz = (fp.getZ(t) + fp.getZ(t + 1) + fp.getZ(t + 2)) / 3;
+          if (!SOCK.some(([q]) => Math.hypot(mx - q[0], my - q[1], mz - q[2]) < HOLE)) keep.push(t);
+        }
+        const out = new BufferGeometry();
+        for (const name of ['position', 'normal', 'color']) {
+          const A = flat.attributes[name],
+            arr = new Float32Array(keep.length * 9);
+          keep.forEach((t, j) => {
+            for (let v = 0; v < 3; v++) for (let c = 0; c < 3; c++) arr[j * 9 + v * 3 + c] = A.array[(t + v) * 3 + c];
+          });
+          out.setAttribute(name, new BufferAttribute(arr, 3));
+        }
+        s.add(out, P.bone);
+        flat.dispose();
+        sph.dispose();
+      }
+      // the sutures: wandering seams across the crown where its plates met, one over the top and one down each side
+      for (const [px, py, pz, w, ux, uz] of [
+        [0, 30, -3.5, 4.4, 0, 1],
+        [-5.5, 30, -2.6, 3.6, 0.3, 1],
+        [5.5, 30, -2.6, 3.6, -0.3, 1],
+        [0, 30, -12, 4.0, 1, 0.15],
+        [-9.5, 20, -9, 3.4, 0, 1],
+        [9.5, 20, -9, 3.4, 0, 1],
+      ]) {
+        const [q, n] = onCase([px, py, pz]);
+        s.decal('crackglow', w, w * 0.32, q[0], q[1], q[2], { n, up: [ux, 0, uz], col: 0x3c2e24, lift: 0.04 });
+      }
       for (const k of [-1, 1]) {
         s.add(new SphereGeometry(1, 8, 5), P.bone, k * 7.5, 19.2, 2.6, 0, k * 0.25, 0, 4.2, 2.4, 7); // a brow
-        s.surf('paint')
-          .add(new SphereGeometry(1, 8, 5), P.char, k * 7.8, 15, 4.2, 0, k * 0.2, 0, 3.4, 3.8, 3)
-          .surf('plaster'); // its socket
-        g.ball(1.4, k * 7.6, 15, 6.3, G.ember, 1, 1.2, 0.8, 6);
+        // the socket: a bowl going into the skull from the hole, dark at the back; a rim of bone round its mouth
+        const [q, n] = SOCK[(k + 1) / 2],
+          into = new Vector3(-n[0], -n[1], -n[2]),
+          bowl = new SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+          bp = bowl.attributes.position,
+          bc = [];
+        bowl.scale(HOLE + 0.35, 3.4, HOLE + 0.35);
+        for (let v = 0; v < bp.count; v++) {
+          const t = bp.getY(v) / 3.4; // (0 at the mouth, 1 at the back)
+          bc.push(...[0.3, 0.25, 0.21].map((c) => c * (1 - t * 0.9) + 0.025)); // (first seen on the card it was lit pale inside: a cup, not a hollow)
+        }
+        bowl.setAttribute('color', new BufferAttribute(new Float32Array(bc), 3));
+        // (seen from outside, into its hollow: its faces turned to the inside)
+        const bi = bowl.index.array;
+        for (let v = 0; v < bi.length; v += 3) [bi[v + 1], bi[v + 2]] = [bi[v + 2], bi[v + 1]];
+        const bn = bowl.attributes.normal;
+        for (let v = 0; v < bn.count; v++) bn.setXYZ(v, -bn.getX(v), -bn.getY(v), -bn.getZ(v));
+        bowl.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), into));
+        bowl.translate(q[0] - into.x * 0.3, q[1] - into.y * 0.3, q[2] - into.z * 0.3);
+        s.surf('paint').add(bowl, 0xffffff).surf('plaster');
+        const rim = new TorusGeometry(HOLE + 0.2, 0.62, 5, 16);
+        rim.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), into));
+        s.add(rim, P.dbone, q[0], q[1], q[2], 0, 0, 0, 1, 1, 1);
+        g.ball(0.42, q[0] + into.x * 2.9, q[1] + into.y * 2.9, q[2] + into.z * 2.9, [1.6, 0.14, 0.04], 1, 1, 1, 6); // (the fire far down in the hollow)
         // the cheek's arch back to the hinge, and the hinge
         s.add(
           bone(
@@ -2253,20 +2396,73 @@ function cinderProps() {
       s.add(new CylinderGeometry(4.8, 9.5, 27, 10, 1, false), P.bone, 0, 9.6, 17.5, Math.PI / 2, 0, 0, 1.05, 1, 0.62, P.dbone);
       s.add(new SphereGeometry(1, 8, 5), P.bone, 0, 14.2, 17, -0.2, 0, 0, 2.2, 1.3, 13.5);
       s.add(new SphereGeometry(1.6, 7, 4), P.bone, 0, 3.4, 30.6, 0, 0, 0, 1.4, 0.8, 1.1);
-      // the teeth: down from the snout's lower edge, up from the jaw, the longest at the front
+      // the teeth: down from the snout's lower edge, up from the jaw, the longest at the front, each standing in its socket in a
+      // ridge of bone along the jaw (r15: they were cones stuck to the snout's edge)
       const r = (z) => 9.5 - ((z - 4) / 27) * 4.7;
       for (const k of [-1, 1]) {
+        const up = [],
+          lo = [];
+        for (let i = 0; i <= 9; i++) {
+          const z = 6.8 + i * 2.6;
+          up.push([k * r(z) * 0.86, 9.6 - r(z) * 0.62 * 0.62 + 0.45, z]);
+        }
+        for (let i = 0; i <= 7; i++) {
+          const t = (i - 0.5) / 6;
+          lo.push([k * (9.5 - t * 6.4), 6.6 - t * 2.3 - 0.1, 10 + t * 18]);
+        }
+        s.add(
+          bone(
+            up,
+            up.map((_, i) => 1.05 - i * 0.03),
+            6,
+            0.55,
+            [0, 1, 0],
+          ),
+          P.bone,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          P.dbone,
+        );
+        s.add(
+          bone(
+            lo,
+            lo.map((_, i) => 0.95 - i * 0.03),
+            6,
+            0.55,
+            [0, 1, 0],
+          ),
+          P.bone,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          P.dbone,
+        );
         for (let i = 0; i < 9; i++) {
           const z = 8 + i * 2.6,
             L = i === 7 ? 3.8 : 1.8 + (i % 3) * 0.5;
-          s.add(new ConeGeometry(0.55 + L * 0.1, L, 4), P.bone, k * r(z) * 0.86, 9.6 - r(z) * 0.62 * 0.62 - L / 2 + 0.4, z, Math.PI, 0, 0);
+          s.add(new ConeGeometry(0.55 + L * 0.1, L + 0.6, 5), P.bone, k * r(z) * 0.86, 9.6 - r(z) * 0.62 * 0.62 - L / 2 + 0.4, z, Math.PI, 0, 0);
+          s.add(new CylinderGeometry(0.7 + L * 0.1, 0.62 + L * 0.1, 0.35, 6, 1, true), P.char, k * r(z) * 0.86, 9.6 - r(z) * 0.62 * 0.62 - 0.12, z); // (its socket's lip)
         }
         for (let i = 0; i < 7; i++) {
           const t = i / 6,
             z = 10 + t * 18,
             x = k * (9.5 - t * 6.4),
             L = i === 5 ? 3.6 : 1.4 + (i % 2) * 0.6;
-          s.add(new ConeGeometry(0.5 + L * 0.1, L, 4), P.dbone, x, 6.6 - t * 2.3 + L / 2, z);
+          s.add(new ConeGeometry(0.5 + L * 0.1, L + 0.6, 5), P.dbone, x, 6.6 - t * 2.3 + L / 2 - 0.3, z);
+          s.add(new CylinderGeometry(0.66 + L * 0.1, 0.58 + L * 0.1, 0.35, 6, 1, true), P.char, x, 6.6 - t * 2.3 + 0.12, z);
         }
       }
       s.surf(null);
@@ -2452,8 +2648,9 @@ function cinderProps() {
       }
       for (const x of [-14.25, 14.25]) {
         s.box(2.6, 3.0, 0.16, x, 0, -19.16, P.dbasalt); // (the frame)
-        s.box(2.1, 2.7, 0.14, x, 0, -19.27, P.iron); // (the door)
-        for (const y of [0.6, 1.5, 2.3]) s.box(2.14, 0.1, 0.05, x, y, -19.36, P.rust); // (its straps)
+        // (the door: r14 DECALS, an iron door with its seam, hinges and handle on the frame's face; it was a door box and three
+        //  strap boxes, 48 triangles, now 2)
+        s.decal('hatch', 2.1, 2.7, x, 1.4, -19.24, { n: [0, 0, -1], col: P.iron });
         s.box(0.12, 0.12, 0.62, x, 3.62, -19.38, P.iron); // (the lamp's bracket)
         cage(s, g, x, 3.1, -19.62);
       }
@@ -2857,10 +3054,11 @@ function cinderProps() {
             for (const dy of [-0.33, 0.33]) {
               // (a lens: six sides standing 12 cm out of the panel and its face; its back is in the panel. Eight sides were 4.6k of
               //  the gantry's 12.8k triangles, for lenses half a metre across seen from the grid ten metres under them)
+              // (r15: a `lamp` decal on the panel's face, round, with its hot middle and dark rim, 2 triangles for 18: seen from the
+              //  grid ten metres under it the 12 cm of the old lens's side was not seen)
               const L = lit && g ? g : s,
                 c = lit && g ? [2.7, 2.0, 1.05] : P.dstone;
-              L.add(new CylinderGeometry(0.27, 0.27, 0.12, 6, 1, true), c, cx + dx, cy + dy, zs * 0.56, Math.PI / 2, 0, 0);
-              L.add(new CircleGeometry(0.27, 6), c, cx + dx, cy + dy, zs * 0.62, 0, zs > 0 ? 0 : Math.PI, 0);
+              L.decal('lamp', 0.56, 0.56, cx + dx, cy + dy, zs * 0.51, { n: [0, 0, zs], col: c });
             }
         }
       }
@@ -3094,71 +3292,8 @@ function cinderProps() {
     { lod: false, surf: 'iron' },
   );
   // ── things that fly ──
-  // A FIREBIRD. (Its wings were six lit boards and its tail three more.) The wing is a leading edge that arches and sweeps
-  // back, and off it a fan of nine feathers, short coverts by the body and long primaries out to the tip, each a tapered blade
-  // turned out a little more than the last, white-hot by the body, then the colour of embers, red at the tips; seen from above
-  // and below. The body is a long ball of fire, the head with a crest of three flames, a brass beak, and the tail three long
-  // tongues of flame streaming back. (Right wing, hinged at the shoulder: the flyer mirrors it for the left.)
-  def('firewing', (s, g) => {
-    const E = (t) => [18 * t, 2.4 * t * (1 - t), -1.6 * t * t],
-      blade = (A, B, C, D, tip = [1, 1, 1]) => {
-        // a quad A B C D (root left, root right, tip right, tip left), both faces
-        // (r13, "the phoenix birds read as flat paper cut-outs: each wing is a few flat pale-yellow planks": one flat colour
-        //  a feather. Each now burns from its root out: full heat at the root, cooling to a dull red at its tip (`tip`, which
-        //  tints the colour it is given), so the wing is a fire that fades at its edges, not a cut-out.)
-        const geo = new BufferGeometry();
-        geo.setAttribute('position', new BufferAttribute(new Float32Array([...A, ...B, ...C, ...D, ...A, ...B, ...C, ...D]), 3));
-        geo.setAttribute('color', new BufferAttribute(new Float32Array([1, 1, 1, 1, 1, 1, ...tip, ...tip, 1, 1, 1, 1, 1, 1, ...tip, ...tip]), 3));
-        geo.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]); // (each face its own corners, so each has its own normal)
-        geo.computeVertexNormals();
-        return geo;
-      };
-    // the arm along the leading edge
-    for (let i = 0; i < 6; i++) {
-      const a = E(i / 6),
-        b = E((i + 1) / 6),
-        w0 = 1.3 * (1 - (i / 6) * 0.7),
-        w1 = 1.3 * (1 - ((i + 1) / 6) * 0.7);
-      g.add(
-        blade([a[0], a[1], a[2] + 0.3], [b[0], b[1], b[2] + 0.3], [b[0], b[1] - 0.1, b[2] - w1], [a[0], a[1] - 0.1, a[2] - w0], [0.8, 0.6, 0.5]),
-        i < 3 ? G.hot : G.ember,
-      );
-    }
-    for (let i = 0; i < 9; i++) {
-      const t = (i + 0.5) / 9,
-        R = E(t),
-        L = 3 + 6.5 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (0.5 + t * 0.6),
-        dx = 0.12 + 0.75 * t,
-        dz = -1,
-        n = Math.hypot(dx, dz),
-        ux = dx / n,
-        uz = dz / n,
-        w = 2.9 - t * 0.9, // (wider than the gap between their roots: they overlap, and the wing reads as one, notched at its edge)
-        // (across the blade: along the leading edge)
-        T = [ux * L, -0.25 - t * 0.4, uz * L],
-        a = [R[0] - w * 0.5, R[1], R[2] - 0.6],
-        b = [R[0] + w * 0.5, R[1], R[2] - 0.6];
-      g.add(
-        blade(a, b, [b[0] + T[0] - w * 0.38, b[1] + T[1], b[2] + T[2]], [a[0] + T[0] + w * 0.12, a[1] + T[1], a[2] + T[2]], [0.34, 0.12, 0.08]),
-        t < 0.2 ? G.hot : t < 0.62 ? G.ember : G.red,
-      );
-    }
-  });
-  def('firebird', (s, g) => {
-    g.ball(3, 0, 0, 0, G.ember, 0.7, 0.6, 2.2, 7);
-    g.ball(1.5, 0, 0.8, 5.4, G.hot, 0.8, 0.8, 1.2, 6);
-    // the tail: three tongues of flame laid back along -z, spreading
-    for (const [ry, h, c, x] of [
-      [0, 13, G.ember, 0],
-      [0.22, 10, G.red, 0.5],
-      [-0.22, 10, G.red, -0.5],
-    ])
-      g.add(flameGeo(h, 1.15, 0.12, 1.4, 5, true), c, x, 0.3, -4.6, -Math.PI / 2 + 0.08, ry, 0);
-    g.add(flameGeo(8, 0.7, 0.1, -1.2, 5, true), G.hot, 0, 0.3, -4.4, -Math.PI / 2 + 0.05, 0, 0);
-    // the crest on the head, leaning back
-    for (let i = 0; i < 3; i++) g.add(flameGeo(2.4 - i * 0.5, 0.32, 0.25, 0.8, 4, true), i ? G.ember : G.hot, 0, 1.5, 5.6 - i * 0.6, -0.7, 0, 0);
-    s.add(new Geo().cone(0.7, 2.4, 0, 0, 0, P.brass, 4).build(), [1, 1, 1], 0, 0, 7.4, Math.PI / 2, 0, 0);
-  });
+  // (THE FIREBIRD is not a prop any more: it was fire built of polygons, a ball of glow, flat lit feathers, cones of light for
+  //  tail and crest. r15: it is a volume of soft fire, every bird of the circuit one draw: props/firebird.js, `_firebird`.)
   return K;
 }
 
@@ -3274,6 +3409,23 @@ export class CinderScenery extends SceneryBase {
     if (renderer) renderer.initTexture(t);
   }
   begin() {
+    // r15: THE STREWN THINGS DRAWN IN THEIR HUNDREDS KEEP ONE BATCH EACH, whatever district placed them (`POOL`). Placed district by
+    // district (a wastes square, the charwood, the switchbacks …) each batch was some eighty trees or thirty vents: too light for
+    // Scatter to give it its far version (heavy: 12000 triangles a batch), so all 1744 burnt trees, 651 vents, 796 spires, 699
+    // boulders and 180 geysers were drawn whole at any distance. Pooled, each is cut into squares of its prop's `cell` (as large
+    // as the districts were, so no more draws) and every copy beyond its swap distance takes the far shape.
+    const sc = this.sc,
+      batch = sc._batch.bind(sc);
+    sc._batch = (prop) => {
+      if (!POOL.has(prop)) return batch(prop);
+      const d = sc.district;
+      sc.district = 'pool';
+      try {
+        return batch(prop);
+      } finally {
+        sc.district = d;
+      }
+    };
     const tex = (this.veinTex = CinderScenery.veins());
     this.terrainMat.emissiveMap = tex;
     this.terrainMat.emissive = new Color(1, 1, 1);
@@ -3666,6 +3818,61 @@ export class CinderScenery extends SceneryBase {
         sc.add('pierrocker', bx, top - 0.06, bz, ry, 1, null, 1, 0, bank);
       }
     }
+  }
+  /** r14: the lava of the cave's pools, as the planet's lava (render/Lava.js): a disc at x, y, z of radius R, its rind at the
+   *  bank; `_poolLava(null)` makes the one mesh of all of them. */
+  _poolLava(x, y, z, R) {
+    const L = this._pools || (this._pools = []);
+    if (x !== null) {
+      L.push([x, y, z, R]);
+      return;
+    }
+    if (!L.length) return;
+    const RING = [0, 0.3, 0.55, 0.75, 0.9, 1],
+      N = 18,
+      geos = [];
+    L.forEach(([px, py, pz, R2], pi) => {
+      const nv = 1 + (RING.length - 1) * N,
+        pos = new Float32Array(nv * 3),
+        nor = new Float32Array(nv * 3),
+        uv = new Float32Array(nv * 2),
+        fq = new Float32Array(nv * 2),
+        idx = [];
+      const put = (v, r, a) => {
+        const w = 1 + (r > 0.95 ? 0.08 * Math.sin(a * 5 + pi) : 0),
+          x = px + Math.cos(a) * r * R2 * w,
+          z = pz + Math.sin(a) * r * R2 * w;
+        pos.set([x, py, z], v * 3);
+        nor.set([0, 1, 0], v * 3);
+        uv.set([x * 9, z * 9], v * 2); // (plates of the skin a couple of metres across: the lake's are thirty)
+        fq.set([Math.min(1, (1 - r) * 3.2), 0.2 + pi * 0.13], v * 2);
+      };
+      put(0, 0, 0);
+      for (let i = 1; i < RING.length; i++) for (let j = 0; j < N; j++) put(1 + (i - 1) * N + j, RING[i], (j / N) * 6.2832);
+      for (let j = 0; j < N; j++) idx.push(0, 1 + ((j + 1) % N), 1 + j);
+      for (let i = 1; i < RING.length - 1; i++)
+        for (let j = 0; j < N; j++) {
+          const a = 1 + (i - 1) * N + j,
+            b = 1 + (i - 1) * N + ((j + 1) % N),
+            c = a + N,
+            d = b + N;
+          idx.push(a, b, d, a, d, c);
+        }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(pos, 3));
+      g.setAttribute('normal', new BufferAttribute(nor, 3));
+      g.setAttribute('uv', new BufferAttribute(uv, 2));
+      g.setAttribute('fq', new BufferAttribute(fq, 2));
+      g.setIndex(idx);
+      geos.push(g);
+    });
+    const uT = this._lavaT || (this._lavaT = { value: 0 });
+    if (!this.timeUniforms.includes(uT)) this.timeUniforms.push(uT);
+    const m = new Mesh(joinRuns(geos), lavaFlowMaterial({ speed: 0.08 }, uT));
+    m.matrixAutoUpdate = false;
+    m.name = 'pool lava';
+    this.group.add(m);
+    this._pools = [];
   }
   _inCave(x, z) {
     const c = this.caveLine;
@@ -4113,16 +4320,21 @@ export class CinderScenery extends SceneryBase {
           n = fbm3(Math.cos(a) * 2.4 + 9, a * 1.9 + u * 0.045, u * 0.06, 3),
           n2 = fbm3(u * 0.02, a * 0.8, 3.3, 2);
         const wide = Math.max(0, fr.hw - 9); // the cavern is as much bigger as the road through it is wider
-        const R = (33 + wide * 1.05 + (n - 0.5) * 24 + (n2 - 0.5) * 14) * flare,
-          H = (27 + wide * 0.5 + (n - 0.5) * 18 + (n2 - 0.5) * 16) * flare;
+        // (r15, the cave-mouth mound: "a dark faceted lump". Crags a few metres deep on the scale of the facets, so the hill over
+        //  the cave breaks into ledges and knuckles of rock instead of a smooth swelling)
+        const n3 = fbm3(Math.cos(a) * 6.5 + 2, a * 5.2 + u * 0.23, u * 0.19, 2),
+          R = (33 + wide * 1.05 + (n - 0.5) * 24 + (n2 - 0.5) * 14 + (n3 - 0.5) * 9) * flare,
+          H = (27 + wide * 0.5 + (n - 0.5) * 18 + (n2 - 0.5) * 16 + (n3 - 0.5) * 8) * flare;
         const edge = k === 0 || k === K;
         const lx = Math.cos(a) * R + (rng() - 0.5) * 2,
           ly = edge ? -14 : Math.sin(a) * H + 2 + (rng() - 0.5) * 2;
         pos.push(fr.p.x + X.x * lx, fr.p.y + ly, fr.p.z + X.z * lx);
         const sh = 0.5 + n * 0.9;
         cin.push(0.02 * sh, 0.012 * sh, 0.026 * sh);
-        const oc = 0.05 + n * 0.07;
-        cout.push(oc * 0.95, oc * 0.86, oc);
+        // (r15: the island's own rock, a warm dark basalt with lighter knuckles, ash on the upper slopes; it was 0.05-0.12 and blue:
+        //  near black, "a dark faceted lump" against the land round it)
+        const oc = 0.1 + n * 0.08 + (n3 - 0.5) * 0.06 + Math.max(0, Math.sin(a)) * 0.02; // (0.15+ read beige on the sunlit top)
+        cout.push(oc * 1.05, oc * 0.9, oc * 0.8);
       }
       if (r > 0)
         for (let k = 0; k < K; k++) {
@@ -4277,13 +4489,21 @@ export class CinderScenery extends SceneryBase {
       this._fireFall('deep', 'stream', pts, out, null, { x: f2.x, y: g, z: f2.z });
       const dF = dFoot - 3;
       const pc = at(dF - 4);
-      sc.add('lavapool', pc.x, g + 0.4, pc.z, rng() * 6, rng.range(0.75, 1.0));
+      {
+        const ry = rng() * 6,
+          k = rng.range(0.75, 1.0);
+        sc.add('lavapool', pc.x, g + 0.4, pc.z, ry, k);
+        this._poolLava(pc.x, g + 0.4 + 0.3 * k, pc.z, 8.4 * k);
+      }
       // the rock round it lit red: about the fissure, down the wall under it, and the floor at its foot
       tintAt(r, k, col.setRGB(1, 0.3, 0.04), 0.22);
       tintAt(r, side > 0 ? 1 : K - 1, col, 0.16);
       tintAt(r, side > 0 ? 5 : K - 5, col, 0.08);
     }
+    const nKids = this.group.children.length;
     this._fireFallsDraw('deep');
+    this._poolLava(null);
+    this._caveOwn = this.group.children.slice(nKids); // (r14: drawn only near the cave, `_caveCull`)
     if (spent()) yield;
     const mk = (colors) => {
       const g = new BufferGeometry();
@@ -4311,6 +4531,7 @@ export class CinderScenery extends SceneryBase {
     inner.matrixAutoUpdate = false;
     yield;
     this.group.add(shell, inner);
+    this._caveOwn.push(inner); // (its back faces are drawn from outside too, under the shell)
     if (spent()) yield;
     yield;
     // and from the middle of the roof, the big ones: geodes hanging like chandeliers, some of them a burst of three. Each
@@ -5277,7 +5498,7 @@ export class CinderScenery extends SceneryBase {
       //  moat. Wider than they were by half.)
       if (rng() < 0.6) {
         const along = rng.range(4, 30),
-          w = rng.range(5.2, 7),
+          w = rng.range(5.2, 7) * 1.5, // (r14: "Cinder Wall falls small from the seat": half as wide again, and their shelves)
           top = fr.p.y + rng.range(42, 52),
           yL = fr.p.y + 20,
           bx = fr.p.x - N.x * 6.4 + T.x * along,
@@ -5297,7 +5518,7 @@ export class CinderScenery extends SceneryBase {
           const oL = 0.6 + Math.min(13, 2.4 * Math.sqrt(top - yL - 4.8));
           this._fireFall('wall', 'stream', fall, { x: -N.x, y: 0, z: -N.z }, null, { x: bx + N.x * oL, y: yL, z: bz + N.z * oL });
           // the shelf it lands on: broken column ends, half in the wall, tipped back
-          sc.add('boulder', bx + N.x * 5, yL - 2.2, bz + N.z * 5, Math.atan2(N.x, N.z), 1.5, null, 0.4 * 1.5, -0.1, 0, 1.5 * 1.5);
+          sc.add('boulder', bx + N.x * 5, yL - 2.2, bz + N.z * 5, Math.atan2(N.x, N.z), 2.1, null, 0.4 * 1.5, -0.1, 0, 1.5 * 2.1);
           // and from the shelf down the face behind the road to the moat
           const pts = [],
             halo = [];
@@ -5837,9 +6058,7 @@ export class CinderScenery extends SceneryBase {
         ph = i * 2.0944 + 0.6,
         y = this.ringY + 70 + i * 55,
         sp = 0.085;
-      const g = this._flyer(
-        'firebird',
-        'firewing',
+      const g = this._firebird(
         (o, t) => {
           const a = t * sp + ph;
           o.position.set(C.x + Math.cos(a) * R, y + Math.sin(t * 0.4 + ph) * 22, C.z + Math.sin(a) * R);
@@ -5875,9 +6094,7 @@ export class CinderScenery extends SceneryBase {
       const sp = ((i % 2 ? -1 : 1) * 26) / R,
         ph = i * 2.3,
         yy = y;
-      const g = this._flyer(
-        'firebird',
-        'firewing',
+      const g = this._firebird(
         (o, t) => {
           const a = t * sp + ph;
           o.position.set(cx + Math.cos(a) * R, yy + Math.sin(t * 0.3 + ph) * 18, cz + Math.sin(a) * R);
@@ -5924,9 +6141,7 @@ export class CinderScenery extends SceneryBase {
           last = -1;
         const v = 22 + (k % 3) * 5,
           dir = k % 2 ? 1 : -1;
-        const g = this._flyer(
-          'firebird',
-          'firewing',
+        const g = this._firebird(
           (o, time) => {
             const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, time - last));
             last = time;
@@ -5943,6 +6158,13 @@ export class CinderScenery extends SceneryBase {
         );
         g.scale.setScalar(1.2 + (k % 3) * 0.25);
       }
+    }
+    // (r15: every firebird is one draw, a volume of fire: props/firebird.js)
+    if (this._birds && this._birds.length) {
+      const uT = { value: 0 };
+      this.timeUniforms.push(uT);
+      this._flock = firebirdFlock(this._birds.length, uT);
+      this.group.add(this._flock, this._flock.userData.back);
     }
     // everything that burns, smokes
     if (spent()) yield;
@@ -6075,8 +6297,78 @@ export class CinderScenery extends SceneryBase {
     this._bombT = 2;
   }
 
+  /**
+   * A FIREBIRD'S FLIGHT (r15): a mover like `_flyer`'s, whose object is never drawn: it carries the bird's place, turn and size,
+   * which `tick` writes into the flock (props/firebird.js), with the beat of its wings (`flap` beats a second x 2pi, `amp` rad;
+   * the phase as `_flyer` gave it). `hinge` is the old model's and is built into the volume.
+   */
+  _firebird(fn, { flap = 3, amp = 0.6 } = {}) {
+    const grp = new Group();
+    (this._birds ||= []).push({ grp, flap, amp, ph: this.movers.length * 1.7 });
+    this.movers.push({ grp, fn });
+    return grp;
+  }
+
+  /**
+   * r14 (Cinder over its frame rule): WHAT IS INSIDE THE CAVE IS NOT DRAWN FROM FAR OFF. The Crystal Cave is a closed shell; its
+   * crystals, chandeliers, pools, falls and its lit inner skin were all drawn from the start line, 1.6 km away, behind the
+   * shell (about 110 thousand triangles and 30 draws a frame there). Beyond `R` metres of the cave's road they are switched off
+   * (a little slack, so the line does not flicker); the shell itself, and anything outside it, is always drawn. The props are
+   * switched by their batch's `far` (Scatter `cull` keeps them off), the cave's own meshes directly.
+   */
+  _caveCull(p) {
+    const c = this.caveLine;
+    if (!c || !this._caveOwn) return;
+    const B = this.sc.built;
+    if (B && B.length !== this._caveN) {
+      // (the batches are made a slice at a time: look again whenever more have come)
+      this._caveN = B.length;
+      const keep = new Set(['geode', 'chandelier_a', 'chandelier_b', 'lavapool']);
+      this._caveB = B.filter((b) => keep.has(b.prop) && this._inCave(b.c.x, b.c.z));
+      for (const b of this._caveB) if (b.far0 === undefined) b.far0 = b.far;
+      this._caveOff = undefined;
+    }
+    let d = Infinity;
+    for (let i = 0; i < c.length; i += 3) d = Math.min(d, (c[i].x - p.x) ** 2 + (c[i].z - p.z) ** 2);
+    d = Math.sqrt(d);
+    // (r15: AND WHEREVER A MOUTH IS LOOKED INTO. From further off than R the inside was off, so a camera flying in toward a
+    //  mouth saw through it (the shell is drawn from outside only) and then had the whole cave pop in at 520 m. Now the inside
+    //  is drawn from any distance up to 2.4 km in front of either mouth, within a wide cone round the way out of it.)
+    const n = c.length - 1,
+      see = [
+        [c[0], c[Math.min(n, 4)]],
+        [c[n], c[Math.max(0, n - 4)]],
+      ].some(([m, q]) => {
+        const tx = m.x - q.x,
+          tz = m.z - q.z,
+          tl = Math.hypot(tx, tz) || 1,
+          vx = p.x - m.x,
+          vz = p.z - m.z,
+          along = (vx * tx + vz * tz) / tl,
+          side = Math.abs((vx * tz - vz * tx) / tl);
+        return along > -20 && along < 2400 && side < 90 + along * 0.85;
+      });
+    const R = 520,
+      off = !see && (this._caveOff ? d > R - 40 : d > R);
+    if (off === this._caveOff) return;
+    this._caveOff = off;
+    for (const m of this._caveOwn) m.visible = !off;
+    for (const b of this._caveB || []) {
+      b.far = off ? -1 : b.far0;
+      b.solid.visible = !off && !b.isLo;
+      if (b.lo) b.lo.visible = !off && b.isLo;
+      if (b.glow) b.glow.visible = !off;
+    }
+  }
+
   tick(dt, time, camera) {
     if (this.veinTex) this.veinTex.offset.set(time * 0.0016, time * 0.0011); // the veins creep downhill
+    if (camera) this._caveCull(camera.position);
+    if (this._flock && camera)
+      this._birds.forEach((b, i) => {
+        if (!b.grp.visible) b.grp.scale.setScalar(0); // (a mover put away)
+        firebirdPlace(this._flock, i, b.grp, b.flap, b.amp, b.ph, camera);
+      });
     if (!this.bombs) return;
     this._bombT -= dt;
     if (this._bombT <= 0) {

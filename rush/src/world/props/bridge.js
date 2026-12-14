@@ -86,7 +86,14 @@ const fbox = (s, F, u0, u1, y0, y1, o0, o1, col) => {
 };
 const platesOn = (s, F, u0, u1, y0, y1, col, pu = 4.5, pv = 4.2) => {
   if (u1 - u0 < 0.5 || y1 - y0 < 0.4) return;
-  plates(s, col, F.P(u0, y0), F.P(u1, y0), F.P(u1, y1), F.P(u0, y1), F.n, Math.max(1, Math.round((u1 - u0) / pu)), Math.max(1, Math.round((y1 - y0) / pv)));
+  // (r14, JOB 1: the plates were raised boxes, 12 triangles each and 751 of them on the tower; now the `panel` decal tiled over
+  //  the wall's own face, one quad a run: the same courses, seams and screws, the windows' hoods, sills and mullions still built)
+  const c = F.P((u0 + u1) / 2, (y0 + y1) / 2, 0);
+  s.decal('panel', u1 - u0, y1 - y0, c[0], c[1], c[2], {
+    n: F.n,
+    rep: [Math.max(1, Math.round((u1 - u0) / pu)), Math.max(1, Math.round((y1 - y0) / pv))],
+    col,
+  });
 };
 // A BAND OF WINDOWS SET INTO A FACE, from ua to ub, glass from yb to yb + 1.5 (the plating is kept off yb - 0.3 .. yb + 1.8)
 const windows = (s, g, F, yb, ua, ub, seed) => {
@@ -143,8 +150,15 @@ const tier = (s, g, x0, x1, y0, y1, z0, z1, ch, col, rows, seed) => {
     };
   for (const k of ['px', 'nx', 'pz', 'nz']) wall(s, g, F[k], y0, yt, rows[k] || [], col, seed + k.length * 7 + (k[1] === 'x' ? 1 : 2));
   const r2 = Math.SQRT1_2;
-  plates(s, col, [x1, yt, z0], [x1, yt, z1], [x1 - ch, y1, z1], [x1 - ch, y1, z0], [r2, r2, 0], Math.max(1, Math.round((z1 - z0) / 4.5)), 1);
-  plates(s, col, [x0, yt, z1], [x0, yt, z0], [x0 + ch, y1, z0], [x0 + ch, y1, z1], [-r2, r2, 0], Math.max(1, Math.round((z1 - z0) / 4.5)), 1);
+  for (const k of [-1, 1]) {
+    const xe = k > 0 ? x1 : x0;
+    s.decal('panel', z1 - z0, ch * Math.SQRT2, xe - (k * ch) / 2, (yt + y1) / 2, (z0 + z1) / 2, {
+      n: [k * r2, r2, 0],
+      up: [-k * r2, r2, 0],
+      rep: [Math.max(1, Math.round((z1 - z0) / 4.5)), 1],
+      col,
+    });
+  }
   // a frame standing out up each corner
   for (const z of [z0 + 0.35, z1 - 0.35]) for (const x of [x0 - 0.15, x1 + 0.15]) s.box(0.5, yt - y0, 0.7, x, y0, z, C.dhull);
   return F;

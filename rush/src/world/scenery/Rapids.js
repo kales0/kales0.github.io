@@ -995,7 +995,7 @@ export class RapidsScenery extends MonsoonScenery {
     if (spent()) yield;
     // (RAP-R1: the open grassy slopes in 13 m flat facets, below the Leap s 6660-7120 and round the lagoon s 380-940: a skin of turf
     //  over them, props/hillskin.js)
-    yield* hillSkin(this, 3330, 3560, { seed: 2, clear: 11, reach: 170 });
+    yield* hillSkin(this, 3330, 3725, { seed: 2, clear: 11, reach: 170 }); // (r14, RAPIDS-H7: on to u 3725: the plain at s 7120-7440 was still bare 13 m facets from the drone, with nothing on them)
     if (spent()) yield;
     yield* hillSkin(this, 1110, 1300, { seed: 6, clear: 11, reach: 170, side: -1 }); // (GPU review 2: the flat to the left at s 2420-2460, across from the cliff)
     if (spent()) yield;

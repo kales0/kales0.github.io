@@ -2400,6 +2400,225 @@ TABS: see agents/LAUNCH-r13.md, "Tabs": helpers close their own tab; successors 
 coordinator keeps one anchor tab and sweeps leftovers at the end of a batch.
 
 
+
+## 4bh. ROUND 14 (13 December, evening): decals, fewer triangles, and what a frame really costs. Built on 4bg.
+
+THE OWNER ASKED: "continue working with your subagents through remaining work but … reevaluate all 'finished' models for where
+we missed opportunities to use decals or textures for improved performance with none or negligible visual fidelity loss but
+performance gains", and during it: "it is important the decal versions are of similar quality to the original, that we don't
+lose too much". So every conversion had one gate: SAME LOOK FROM WHERE IT IS SEEN, before and after on his card; where the
+decal read worse the geometry stayed (and several did: listed below).
+HOW: one helper a circuit plus shared ones, as rounds 12-13; briefs agents/r14-*.txt (common part r14-common.txt), launch notes
+agents/LAUNCH-r14.md, EVERY HELPER'S REPORT in agents/r14-reports.md (read that for the detail this section leaves out), logs
+agents/logs/r14/. The helpers' Chrome prompts: after the owner restarted Chrome and Claude, new helpers' tabs opened unasked.
+A helper that finishes can be given more by `SendMessage` to its id (it resumes from its transcript, no new agent).
+
+THE MOST IMPORTANT FINDING (helper "perf"): ON HIS CARD THE FRAME IS BOUND BY SCRIPT, NOT BY TRIANGLES OR PIXELS. A quarter of
+the resolution changes nothing; half a million triangles fewer changes nothing; what costs is each DRAW the script issues
+(about 800-1100 a frame at 4-6 µs; a draw ≈ 8000 triangles, measured). The first merge of this round had 10-25 % fewer
+triangles and was 12 % SLOWER. Cause: three.js keeps one vertex-array state per (geometry OBJECT, program); instanced batches of
+one prop in different squares shared one geometry object, so every such draw set up all its attributes again (3,281
+vertexAttribPointer a frame on Solstice). `SceneryBase._ownGeometry()` now gives each such batch a VIEW of the geometry (same
+buffers, nothing copied): GL calls a frame 9,787 → 4,405. FROM NOW ON: count DRAWS and script time first
+(`__review.prof(n)`: script and card ms, calls and triangles BY PASS; `__review.feature(name, on)` switches views / shadowFar /
+decals / squareLod / crowd / farGlow / zrev / a2c / plainMat inside one loaded page; between two LOADS the time moves ±0.3 ms,
+so only A/B in one page can be trusted). `time(120)` with other tabs live is worthless.
+
+NEW IN THE ENGINE:
+- DECALS (`s.decal(cell, w, h, x, y, z, { n, up, rot, rep, col, lift })`, `g.decal(…)` for light): one quad in the prop's own
+  draw call, lit, with relief, cut-out, casting no shadow, kept in far versions, never fighting its face (pulled toward the eye
+  in the shader). 29 cells drawn at load (render/DecalTex.js; names in world/Surface.js). THE GUIDE IS agents/DECALS-READY.md:
+  read it before using one. What a decal cannot match: anything seen edge-on or against the sky, anything standing off its
+  face, slats that lean (the catcher's louvres went flat), straps on a door from 12 m (vanished), a solar field's cells (went
+  plain). tools/decal-audit.mjs ranks a circuit's props by triangles in plates / tiny parts / repeats (review/decal-<id>.txt).
+- THE DEPTH BUFFER IS REVERSED (near 1, far 0, 32-bit float; `Graphics._reverseHooks`; three r170's own switch sets
+  EXT_clip_control the wrong way, so we set it; `#zrev=0` = the old way; without the extension the old way by itself). It cures
+  the fighting of close faces far off (1-3 km band: flicker down up to 19 %). ANY shader that throws a vertex away must throw
+  the whole primitive (render/Plume.js did it a corner at a time: a bright line across the screen with z in 0..1).
+  `__review.flicker(…, { ab: true })` and `__review.ab(s, …)` measure both ways in one frozen moment.
+- EACH COPY OF A PROP TAKES ITS FAR VERSION AT ITS OWN DISTANCE (Scatter: near list / far list inside a square; a square splits
+  into two draws only while that saves ≥ 8000 triangles; `__squareLod = true` = the old rule). Light batches (fewer than 12
+  copies) now have far versions too (kinds built / hut / mass / rock, never plants or animals): THEIR HAND-MADE `far:` BUILDERS
+  HAD NEVER BEEN DRAWN BEFORE, and some are poor: carriers, haultruck, cablestation are `lod: false` until their far versions
+  keep what they lose (deck rings, grille and load, lit front). A far version may have its own glow (`far: (s, g) => …`).
+- SHADOWS FROM THE FAR SHAPE (world/ShadowFar.js): in the coarse cascades (and beyond 90 m in the finest) a near square casts
+  its far version's outline, where that saves ≥ 3000 triangles. Rapids' gorge: 1.34 M → 1.02 M shadow triangles a frame.
+- THE CROWD BY SIZE ON THE SCREEN: over 20 px the full figure (as before), 20-8 px the plain shape, under 8 px a 35-triangle
+  speck with the kind's colours and the arms thrown up; lists kept in slots and dealt on one shared 6 m step of the camera.
+  Crowd triangles at a start line −49 to −59 %.
+- The road: light strips one-sided; straight road leaves out cross-sections within 4 mm of the line between their neighbours.
+- Particles draw only the live ones; hoop and Deeps show rings are soft puffs.
+
+PER CIRCUIT (triangles a copy before → after; all judged on his card; "BETTER/EQUAL" is the helper's verdict):
+- SOLSTICE: block 2408 → 1686 and towercap 1292 → 968 (windows, fans, louvres, helipad as decals: BETTER), house 418 → 338 + a
+  far version (all 256 had been drawn whole), container, lamp (hidden caps only), skylantern + far, huts weatherboards, junk
+  stern windows, carrier deck paint as faces. Rebuilt from the open list: flag, hot-air balloon, airship fins, monolith,
+  hoverbuoy, pod bulbs (H12), Sky Ladder gantries and cleft walls, canyon land lit 150 m round the masts. The hoverstand's far
+  version keeps its roof sun now (it lacked it in the published game too).
+- DEEPS: windows of every cliff house, tower, hall and adobe as decals with frames (BETTER); stone courses as `ashlar`;
+  shop fronts without the faces that look into the wall; bolts and wheel nuts as `stud`; shutters as `louvre`; far versions for
+  vine, pennants, shade, pilaster, cornice. The deck over the Drop stands on raked piers from the shaft wall; cableway stations
+  are lit houses with machinery; the grid's posts of fire and crystal are really placed now (a test had thrown all out).
+- STARFALL: the fleet's plasma and lamps one draw each; far versions for ringpanel, spindle, convoy ships, astronauts; windows
+  of ringpanel, dome, capital as decals; solar stiffeners, sat ribs. The convoy's containers are finely corrugated now where
+  they had three bold posts a side (A DIFFERENT LOOK close up: the owner may want the posts back). Keel out of the jump gaps.
+  A construction arm at s 2424. The owner's freighter ('shuttle') untouched.
+- CINDER: ember cracks as single quads (chartree x1744, fumarole x651); the Crystal Cave's contents not drawn from afar
+  (`_caveCull`); lava pools drawn by Lava.js; forge roof windows and anvilstand doors as decals.
+- FROSTBITE: lipfence, chutemast, lodgebase, igloo lighter (hidden faces); lodge windows and shutters as decals; ice-fishing
+  camps on the lake road and lamp masts on the three raised stretches; snow on the snowshed; banner lettering.
+- RAPIDS: tufts as three crossed `grasstuft` cards (128 → 12, x4333); turf over the plain at s 7120-7440; pagoda windows.
+- WAKE: Stalwart containers (`ribs`, `stencil4`), pier rivets, lantern chains as crossed cut-outs (624 → 8); far bergs keep
+  their form through the haze (`berghaze`); two bergs and a whale round the ramp at s 1200-1250; the blowhole lighter.
+- DREADNOUGHT: deck paint as faces (15216 → 5276), bridge wall plates as `panel` decals, ports with `hatch`; the quarry's
+  bench faces pale and bedded with 14 scarps; conveyor houses and deckstand backs rebuilt; derricks and light towers on the
+  empty stretch.
+
+MEASURED ON THE OWNER'S CARD, the final build against the published `1797184615-8b42` (High; the coordinator's own takes with
+every other tab closed: after `up()` wait 7 s, `at(0)`, `time(120)` four times as the car drives on; ms a frame):
+  Solstice 4.91 4.56 3.64 4.01 / 5.01 4.69 3.63 4.01 against 5.17 4.90 3.82 4.22 / 5.03 4.73 3.68 4.17 (about −3 %)
+  Frostbite 3.18 2.93 3.33 3.43 against 3.07 2.92 3.36 3.76 (the first stretch +0.1, then equal or less)
+  Deeps 4.49 3.90 3.59 3.42 against 4.41 3.80 3.56 3.47 (equal within the noise)
+  The perf helper's table (start / heavy place): Cinder 3.99-4.21 vs 4.06-4.14 / 4.29 vs 4.66; Starfall 3.43 vs 3.54 / 3.92 vs
+  4.04; Rapids 3.33-3.47 vs 3.25-3.43 / 4.85 vs 5.02-5.15; Wake 2.82 vs 2.80 / 3.67 vs 3.60; Dreadnought 2.55 vs 2.51 / 3.28 vs 3.38.
+  Start-line triangles, published → final (single takes): Solstice 4.19 → 3.54 M, Deeps 4.09 → 3.72 M, Frostbite 2.26 → 1.82 M.
+CHECKS ON THE PUBLISHED BUILD `1797199821-5379` (over `1797184615-8b42`; 3,307,306 bytes): cloud `check.mjs quick` all clear on 8
+circuits; `lap-test.mjs <id> boost` PASS on all 8 (geometries, textures and heap level from start to end; Solstice now holds 815
+geometries, the views); on his card `up()` errs empty on all 8 at High (the perf helper: also Medium and Low); seat sheets of
+Deeps and of Solstice at noon looked at. NOT run on the final build: zfight / inside-out / fingerprint tools.
+SO: this round made the game LIGHTER (15-20 % fewer triangles, which helps weaker cards) and NOT FASTER ON HIS (script-bound):
+the next gain there is fewer DRAWS (about 1000 a frame on Solstice), not fewer triangles.
+
+NOT DONE / BELOW THE BAR / UNVERIFIED (start here next time):
+- THE ALIASING HALF OF THE FAR FLICKER the owner complained of: dense lit detail under a pixel (Deeps town street's lamps,
+  signs and windows at 300-900 m; Starfall's station and asteroid field). To try: a far fade on glowMat for sub-pixel lights,
+  a far-pixels-only resolve in PostFX; measure with `flicker`.
+- FEWER DRAWS: nothing was done about the count itself. Movers are drawn near at any distance (each needs a far shape swapped
+  in its scenery's tick, as Starfall's `_ferries`).
+- The crowd was never watched from the chase camera while driving; the 6 m step may show there (`STEP` in SceneryBase).
+- Under the reversed buffer, looked at only by automatic comparison (≤ 0.22 % of pixels differ), not one by one: sea, shore
+  foam, the Veil, lava, ice, glass pipes, the headlamp mask, shadow acne. q=medium loaded on all eight by the perf helper only.
+- Far versions of light batches judged by their author only (icepalace, whalecamp, capital, lodgestand, forge, anvilstand,
+  crane, riverstand, sampan, rocket …): the coordinator looked at nine and pulled three.
+- CINDER: the firebird (fire as polygons: needs soft-volume fire), crater mist bank, cave-mouth mound, skull; chartree /
+  fumarole / spire / boulder have no far version (about 1000 chartrees drawn near); cave contents may pop from the free camera.
+- SOLSTICE: H15 (Amber Hairpin trees read as blobs and cones: wants cut-out leaf cards, a `leafcard` cell); the red shapes at
+  s 420-480 are the island's LAND under the Solar Crown (flat dark red, stair-stepped shore: land shading); crownpylon leg
+  ends not looked at; brown block shapes on the car's nose at noon (the nose is the owner's).
+- DEEPS: Great Wheel pours still a uniform bright column front-on (Lava.js); town street plinth / door reveals (what is wanted
+  is not written down: ASK); hoist's `planks` decal not seen on Narrows.
+- FROSTBITE: mammoth cape (`drape` as one solid hide), x_serac (smooth prisms), the Slot still empty, icepalace windows (its
+  ice material takes no decals).
+- WAKE: the pale strip beside the road s 5000-6750 (NOT the shoulder: a straight band where the road bends: Ground.js or the
+  Black Ice route's preparation?); Colossus, whalers' station, hulk, bonepile not judged; landing at s 1152-1200 on nothing.
+- DREADNOUGHT: H7 (white glare of TrackMesh's landing end at s 611-620 seen from s 540); turret, beacon, fighter, frigate,
+  engine, launch, rig, x_turret, borering, roadpod and the capital ships' plating not triaged; quarry's east half in shadow.
+- RAPIDS: tan rail faces at Skyfall s 4050-4230 (TrackMesh); the Veil smears white at speed (motion blur: the owner's);
+  a grey wash over the gorge drone view at s 5800 now and then.
+- STARFALL: lattice barrier (which one the review meant was not found); parked ships have no far version.
+- SHARED: landing trusses do not reach their supports; Occupancy.free refuses every spot within 25-48 m of a raised road;
+  Remote `find`/`props` read only the near copies of a split square; `grasstuft` is lit and has no straw colour; the stencil
+  alphabet is crude; `stud` / `lamp` not yet used on the gantry feet and board lamps.
+- THE OWNER'S CALL, untouched as before; new things he has not seen: every rebuilt prop named above, the camps, the arm at
+  Starfall s 2424, the convoy containers' corrugation.
+
+
+## 4bi. ROUND 15 (13 December, night): FEWER DRAWS, the rest of the far flicker, round 14's leftovers and a review of it. Built on 4bh.
+
+THE OWNER, after round 14: "keep working". Work = 4bh's NOT DONE list. Eleven helpers (briefs agents/r15-*.txt, launch notes
+agents/LAUNCH-r15.md, EVERY REPORT in agents/r15-reports.md, logs agents/logs/r15/, the reviewer's file issues/r15-review.md).
+
+WHAT A FRAME COSTS NOW. Draws a frame, round 14 → round 15 (the draws helper's count, High, noon; start line / heavy place):
+Solstice 1071 → 834 / 1085 → 923; Frostbite 537 → ~463 / 849 → 735; Cinder 999 → 769 / 1064 → 836 (and Cinder's own pooling on
+top); Starfall 677 → 512 / 741 → 568; Rapids 641 → 442 / 1118 → 829; Wake 600 → 486 / 857 → 706; Deeps 987 → 850 / 899 → 707;
+Dreadnought 470 → 399 / 693 → 598. `up()` calls on the merged build: Solstice 874, Frostbite 423, Cinder 684, Starfall 482,
+Rapids 429, Wake 478, Deeps 808, Dreadnought 347.
+TIME on the owner's card, the coordinator's takes, every other tab closed (wait 7 s, `at(0)`, `time(120)` x4; published round 14 →
+round 15): Solstice 5.26 4.90 3.83 4.24 → 4.28 4.10 3.71 3.75; Cinder 4.33 3.90 3.70 3.58 → 4.09 3.68 3.46 3.44; Deeps 4.67 4.20
+4.10 3.90 → 4.32 4.21 4.10 3.91. RAPIDS' START LINE IS CARD-BOUND (`prof`: card 3.7 ms in both builds, wall 3.8-3.9 in both; script
+3.3 → 2.5): no gain there; at Rapids' heavy place (s 1130) 5.3-5.6 → 4.0-4.3 ms (script 5.1 → 3.6, picture draws 830 → 600).
+So: where a place is script-bound it is 5-25 % faster; where it is card-bound (Rapids' start, Frostbite's start) it is level.
+HOW (the helper "draws"; all switchable: `#coarse=0`, `#merge=0`, `feature('landMerge' | 'moverInst' | 'shadowDepth')`;
+`__review.drawsBy(n)` sorts a frame's draws by pass and kind; `__review.abFeature(s, name)` compares on/off pixel by pixel):
+(1) thin prop squares doubled in size until they hold about 24k triangles (each copy keeps its own swap distance); (2) ONE BATCH A
+PROP instead of one a district (`Scatter._mergeDistricts`); (3) land tiles of one material merged in 1300 m squares; (4) movers
+drawn one instanced mesh a kind, written each frame (`_instanceMovers`); (5) the coarse shadow cascades draw only casters whose
+shadow can reach their band. Also: a hand-made `far:` is drawn in light batches whatever the prop's kind; Remote `find`/`props`
+read every copy. In the scenery files: Cinder pools chartree / fumarole / spire / boulder / geyser (their far versions had NEVER
+been drawn: batches of ~80 a district); Starfall's hoops, haulers, astronauts, convoy, sats, dishes are instanced by kind with
+per-copy culling; Deeps' nine gliders are one instanced `gliderset` (54 draws → 2); Solstice's boats, buoys, floating rocks,
+junks, sea stacks, lamps in bigger squares; Frostbite's lamp masts in the start area's batches.
+
+THE FAR FLICKER (helper "render"): a resolve for FAR pixels in PostFX (inside the motion-blur pass: no extra draw while racing;
++1 draw at the start line, slow, and always on Low): pixels beyond 150-300 m are blended 0.8 with the same point last frame,
+rejected where depth or motion does not match, clamped to their neighbours. `__game.gfx.post.farAA = { on, w, k, d0, d1 }`.
+Flicker in the 300 m-1 km band, off → on: Deeps street 0.889 → 0.473; Starfall 0.507 → 0.304 / 1.42 → 0.91 / 1.00 → 0.61;
+Solstice nightfall 1.179 → 0.725; Rapids gorge 2.44 → 1.77. No ghost or trail seen from the seat or the game's chase view at
+speed; far lights stay crisp. NOT seen: interceptors close, the serpent show.
+NEW CELLS: `leafcard`, `lancet` + `lancetlit`, `batten`, `tuftgreen` + `tuftstraw`; `stencil1-4` redrawn (still an INVENTED
+alphabet: the helper first drew real digits and capitals and was sent back; the figures on things already in the game are
+different figures now).
+
+THE REVIEW OF ROUND 14 (issues/r15-review.md; a helper that changes no code). Found and cured: the forge's far chimneys lit;
+Starfall's solar backs and the convoy containers' corrugation too faint from the road (THE GEOMETRY IS BACK: both round-14
+conversions undone); the Solstice monolith's shards hanging free (now on tethers from emitters; its foot spike = three rings of
+light); the balloon's basket a cube (wicker, sandbags, a pilot); a pod lantern; the pagoda's and seatwin's far versions.
+NOT FAULTS: "a line across the road" = the expansion joints painted into the road texture every 6 m (RoadPaint, deliberate);
+the chalet's "red far version" (the near one's red shutters are a companion prop the props sheet does not draw); the snowshed
+(joins up in place); the 254-triangle `whale` (placed nowhere; rebuilt anyway); the gorge's "grey wash" = the boost-pad flash
+(`at(5800)` puts the car on a pad). THE CROWD: no visible change of shape at 20 px or 8 px on four circuits.
+OPEN from it: the first frame after a long camera jump is washed pale (exposure adapting): matters only if a respawn shows it.
+
+PER CIRCUIT, besides the above:
+- CINDER: THE FIREBIRD IS SOFT FIRE (props/firebird.js: a ray-marched volume, all ten one instanced draw: beating wings with
+  primaries, a crested head, a streaming tail); ribs carry vertebrae; skull with real sockets, sutures and seated teeth (still
+  stylised); cave shell cragged and warmer; cave contents also drawn in a cone before each mouth.
+- SOLSTICE: trees and cypresses carry cut-out leaf cards on the crown's edge (`leafCards()`; hard to see from the seat); the
+  carriers' far versions back (deck paint kept); the plateau's south end skinned.
+- FROSTBITE: the mammoth's cape is one hide; seracs are broken glacier ice; the ice palace's windows are lancets with tracery
+  (geometry: its ice material takes no decals; near 10000 → 19072 x2); lantern strings and tall ice spires on the raised stretches.
+- WAKE: THE PALE STRIP WAS THE LAND'S OWN FLAT-SHADED FACES where the shelf under the road drops to the floe (tilted toward the
+  low sun): the land now uses its smooth normal where gentle and the facet where steep; landings have piers; the blowhole is
+  glossy dark water (`wet` material) round a smaller head; lookout decks `planks`.
+- DEEPS: THE "UNIFORM BRIGHT COLUMN" AT THE GREAT WHEEL WAS ITS LAVA CHANNEL SEEN EDGE-ON (a bare glowing torus), never the
+  pours: the channel is an iron trough with crusted lava now (face-on a little less bright); pours ropier with a spreading
+  foot; cablestation far back with every light; the monolith is a shrine stone (ledge, bowls with shards, a cloth).
+- STARFALL: parked freighters have a far version inside their batch beyond 450 m (1,148 triangles; loses glazing panes and
+  transom detail; judged magnified only); the rocks under the construction arm are gone.
+- DREADNOUGHT: haultruck far back (keeps grille and load); small decals on turret, beacon, rig, roadpod, x_turret (judged on
+  sheets only); THE QUARRY IS SEEN FROM NOWHERE A DRIVER GOES (sight lines checked): no more work on it; masts and light
+  towers on the right bank's crest at s 6400-6950; no road pod in a jump's gap (H7: the headlamp lit one before the Catapult's
+  landing: cured by the coordinator in Broadside.js).
+- ROAD: rail inner faces panelled in the shader (cap, kick strip, joints, posts; no draws): Rapids' Skyfall rails, and better
+  on Solstice and Frostbite; rail faces dull painted steel (Starfall's white slab at s 4740-5040); piers under landings (Wake
+  x4, Frostbite's Crevasse); `stud` / `lamp` on gantry feet and boards.
+
+CHECKS ON THE PUBLISHED BUILD `1797203824-5c4a` (over `1797199821-5379`): cloud `check.mjs quick` all clear on 8 circuits;
+`lap-test.mjs <id> boost` PASS on all 8 (geometries, textures, heap level from start to end); on his card `up()` errs empty on
+all 8 at High and at Medium, and at Low on Solstice, Deeps, Starfall, Cinder; one drone sheet a circuit against the published
+round 14 (same pictures). The parked freighter's near/far pair seen by the coordinator: same hull, stripe, legs and engine
+blocks; the far one loses the deck fittings and engine-bay machinery and is a shade paler.
+
+NOT DONE / BELOW THE BAR / UNVERIFIED (start here next time):
+- MORE DRAWS TO LOSE: the cars (41 multi-material draws on every circuit), the crowd, the road, glow parts of different props
+  (the window shader takes its pattern from instanceMatrix), Deeps' start (glow 210 draws; the cliff town's squares).
+- Looked at by the coordinator only as one drone sheet a circuit against the published game (all eight: same pictures) and
+  Cinder's cave from the seat (walls a shade lighter with the new crags): NOT the seat on six circuits, not nightfall, not
+  Medium / Low with the draws changes (`up()` only at High on the merged build).
+- The draws helper: far shadows 300-1100 m not inspected; which copies are thinned on Medium / Low can differ (per square).
+- Every prop with a hand-made `far:` in a light batch is drawn far now: nobody has looked at all of them.
+- CINDER: crater mist bank; crane, banner, obelisk decals; POLYGON FIRE still in the gantry board's end braziers and the
+  forge's work bays (`flameGeo`); the cave's contents never seen through a mouth from afar.
+- SOLSTICE: the hollow each side of the road's descent on the plateau's south end (flat dark red: land shading); the landing at
+  s 3538 has a road under its nose (needs a portal); Launcher ports, Interceptor seams.
+- FROSTBITE: the mammoth's lower skirt (old locks); over the Slot's jump still open sky.
+- WAKE: bonepile still blocky; bergstand's stand not judged; bergslab at s 2400 reads man-made (a stepped pyramid: ASK).
+- DEEPS: town street plinth / door reveals (ASK what is wanted); the wheel's face-on brightness (the owner to judge).
+- DREADNOUGHT: decals not seen close on placed copies.
+- SHARED: the pale first frame after a camera jump; `csm.setupMaterial` overwrites a material's own onBeforeCompile; the ice
+  material has no decal support; fighting hairline faces on gantry foot / pier head.
+- THE OWNER HAS NOT SEEN: everything rebuilt in rounds 14 and 15 (lists in 4bh and above).
+
 ## THE PROJECT FOLDER MOVED (13 December, after round 13)
 The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (served by his XAMPP as
 http://localhost/kales0.github.io/rush/ ; `index.html` there is the deliverable). EVERY older mention of

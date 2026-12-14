@@ -17,9 +17,9 @@
 //
 // One builder with a `far` flag from the same numbers (the same towers, heights, stages, gallery, spire, walls and stair): the
 // far one has six faces round where the near has eight on the small towers, no merlons, brackets or window frames, and keeps
-// the lit windows as glow, so the swap at 6x its size changes no outline and no band.
+// the lit windows (lights, heads and roundel) as glow, so the swap at 6x its size changes no outline and no band.
 
-import { BoxGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry } from 'three';
 
 const TAU = Math.PI * 2;
 
@@ -42,6 +42,53 @@ export function icePalace(s, g, far, P, G) {
     towers.push([a, d, h, w]);
   }
   const at = (a, d) => [Math.sin(a) * d, Math.cos(a) * d];
+  // A LANCET WINDOW (round 15; the owner's list: "its `mat: 'ice'` takes no decals: give the windows as geometry a frame and
+  // tracery worth the name". They were a lit slit 0.7 m wide with a sill, nothing round it.) Now a pointed window of two lights
+  // under a roundel, as a Gothic window is cut: the two lit lights, each with its pointed head, and the lit roundel over them
+  // (glow, near and far: the far version keeps the shape of the light); round it a frame of pale ice standing proud of the
+  // wall: the jambs, the two halves of the pointed arch meeting at its apex, the mullion between the lights rising into a Y of
+  // tracery that holds the roundel (near only). On the face of tower (x, z) that looks out along `th`, `rw` out from its axis,
+  // its sill at `yw`, `wh` the height the slit had. In local terms: lx across the face, ly up, out along the face's normal.
+  const lancet = (x, z, th, rw, yw, wh, col) => {
+    const c = Math.cos(th),
+      sn = Math.sin(th),
+      put = (geo, colr, lx, ly, out, rz, glow) => (glow ? g : s).add(geo, colr, x + sn * (rw + out) + c * lx, yw + ly, z + c * (rw + out) - sn * lx, 0, th, rz),
+      lh = wh * 0.74, // (the lights' straight sides)
+      sp = lh, // (the springing of the arch)
+      HW = 0.8; // (half the opening's width)
+    // the lights and their heads, the roundel: one flat lit face (it lies 6 cm proud of the wall, as the slit's front did), a
+    // pentagon a light and a lozenge, 8 triangles where the slit's box was 12
+    {
+      const P5 = [];
+      const tri = (a, b, d) => P5.push(...a, ...b, ...d);
+      for (const k of [-1, 1]) {
+        const x0 = k * 0.36 - 0.28,
+          x1 = k * 0.36 + 0.28,
+          A = [x0, 0, 0],
+          B = [x1, 0, 0],
+          C = [x1, lh, 0],
+          E = [x0, lh, 0],
+          T = [k * 0.36, lh + 0.3, 0];
+        (tri(A, B, C), tri(A, C, E), tri(E, C, T));
+      }
+      const ry = sp + 0.66;
+      (tri([0, ry - 0.24, 0], [0.24, ry, 0], [0, ry + 0.24, 0]), tri([0, ry - 0.24, 0], [0, ry + 0.24, 0], [-0.24, ry, 0]));
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new BufferAttribute(new Float32Array(P5), 3));
+      geo.computeVertexNormals();
+      put(geo, col, 0, 0, 0.06, 0, true);
+    }
+    if (far) return;
+    // the frame: jambs, the arch's two halves (each from a jamb's head to the apex), the mullion and its Y
+    const D = 0.36,
+      o = 0.12;
+    for (const k of [-1, 1]) {
+      put(new BoxGeometry(0.24, lh, D), P.white, k * (HW + 0.12), lh / 2, o, 0);
+      put(new BoxGeometry(0.24, 1.42, D), P.white, k * 0.5, sp + 0.5, o, k * 0.79);
+      put(new BoxGeometry(0.11, 0.62, D - 0.06), P.white, k * 0.2, sp + 0.2, o, -k * 0.79);
+    }
+    put(new BoxGeometry(0.14, lh, D - 0.06), P.white, 0, lh / 2, o, 0);
+  };
 
   // ── the platform: two tiers, battered, parapets, snow, the stair ──
   s.cyl(44, 47, 3, 0, -2, 0, P.shade, far ? 16 : 24, 0, 0, P.deep); // (the foot, from under the lake's ice)
@@ -148,9 +195,9 @@ export function icePalace(s, g, far, P, G) {
           wh = Math.min(4.2, hh * 0.18);
         for (let f = 0; f < seg; f += 2) {
           const th = ((f + 0.5) / seg) * TAU + (lv ? TAU / seg : 0);
-          g.box(0.7, wh, 0.14, x + Math.sin(th) * rw, yw, z + Math.cos(th) * rw, win, th);
+          lancet(x, z, th, rw, yw, wh, win);
           if (!far) {
-            s.box(1.3, 0.3, 0.45, x + Math.sin(th) * (rw + 0.1), yw - 0.3, z + Math.cos(th) * (rw + 0.1), P.white, th); // (the sill)
+            s.box(2.3, 0.3, 0.5, x + Math.sin(th) * (rw + 0.12), yw - 0.3, z + Math.cos(th) * (rw + 0.12), P.white, th); // (the sill)
           }
         }
       }

@@ -18,7 +18,7 @@ import {
   Vector3,
 } from 'three';
 import { fbm3 } from '../core/math.js';
-import { SURF, surfOf } from './Surface.js';
+import { SURF, surfOf, DECAL } from './Surface.js';
 
 const m4 = new Matrix4(),
   q = new Quaternion(),
@@ -65,6 +65,48 @@ export function withLod(lod, fn) {
 }
 const half = (seg, least) => (LOD ? Math.max(least, Math.ceil(seg / 2)) : seg);
 
+/**
+ * A LIGHT IN A FAR VERSION, COARSER (the far version's glow: PropDef `lodGlow`). A glowing ball, drum or lathe made with its own
+ * sides is made again with half of them (never under eight round and five up for a ball, six for a drum or lathe): a lamp 300 m off is a few pixels of light, and its
+ * sides are not seen. Only if what was passed in is still the shape its numbers say (one turned or moved before it was passed is
+ * left as it is: the box round it must agree).
+ */
+const bb0 = new Vector3(),
+  bb1 = new Vector3();
+function coarser(g) {
+  const P = g.parameters;
+  if (!P) return g;
+  let h = null;
+  // (a ball of light keeps eight sides round and five up, a drum or lathe six round: fewer and it reads as a gem, a diamond,
+  //  even far off: tries at three and at five sides turned a pod's round green lamps into diamonds and gems, seen at 200 m)
+  if (g.type === 'SphereGeometry' && P.widthSegments > 8)
+    h = new SphereGeometry(
+      P.radius,
+      Math.max(8, Math.ceil(P.widthSegments / 2)),
+      Math.max(5, Math.min(P.heightSegments, Math.ceil(P.heightSegments / 2))),
+      P.phiStart,
+      P.phiLength,
+      P.thetaStart,
+      P.thetaLength,
+    );
+  else if (g.type === 'CylinderGeometry' && P.radialSegments > 6)
+    h = new CylinderGeometry(P.radiusTop, P.radiusBottom, P.height, Math.max(6, Math.ceil(P.radialSegments / 2)), 1, P.openEnded, P.thetaStart, P.thetaLength);
+  else if (g.type === 'LatheGeometry' && P.segments > 6) h = new LatheGeometry(P.points, Math.max(6, Math.ceil(P.segments / 2)), P.phiStart, P.phiLength);
+  if (!h) return g;
+  g.computeBoundingBox();
+  h.computeBoundingBox();
+  const a = g.boundingBox,
+    b = h.boundingBox,
+    tol = 0.2 * Math.max(a.getSize(bb0).length(), 1e-6);
+  // (a coarser round shape is a little smaller across; anything moved or turned is far more than that out)
+  if (bb1.subVectors(a.min, b.min).length() > tol || bb1.subVectors(a.max, b.max).length() > tol) {
+    h.dispose();
+    return g;
+  }
+  g.dispose();
+  return h;
+}
+
 export class Geo {
   constructor() {
     this.p = [];
@@ -76,6 +118,8 @@ export class Geo {
     this.parts = []; // (each thing added: its first vertex, one past its last, and the box it fills: for the shade where parts meet, in build)
     this.i = [];
     this.lod = LOD;
+    this.d = null; // (aDecal, four numbers a vertex, only once a decal is laid: u, v, cell, 0 for a decal and 1 for anything else)
+    this.decals = []; // (each decal laid: [first vertex, normal x, y, z]: for `_settle`, which carries a decal out with the face under it)
   }
 
   /** What is added from here on is made of this ('metal', 'wood', … in world/Surface.js), whatever its colour says; null: go by the colour again. */
@@ -85,10 +129,12 @@ export class Geo {
   }
   /** Merge a geometry transformed by position / rotation / scale, painted one colour (or a top/bottom gradient). */
   add(g, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, col2 = null) {
+    if (this.glow && (this.lod || this.coarse)) g = coarser(g);
     m4.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s.set(sx, sy, sz));
     g.applyMatrix4(m4);
-    if (this.lod) {
-      // too small or too thin to see from that far: left out
+    if (this.lod && !this.glow) {
+      // too small or too thin to see from that far: left out. (NOT what gives light: a lamp, a lit window, a sign is seen from
+      //  much further than its size says, at night above all; the far version's glow keeps every one, only coarser.)
       g.computeBoundingBox();
       const bb = g.boundingBox,
         d = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z].sort((p, q2) => q2 - p);
@@ -112,7 +158,9 @@ export class Geo {
       }
     const own = g.attributes.color, // nested Geo: keep its colours, tinted by `col`
       ownM = g.attributes.aSurf,
+      ownD = g.attributes.aDecal,
       sid = this.glow ? windowOf(g) : (this.cur ?? surfOf(col, this.base));
+    if (ownD && !this.d) this._decalsOn();
     const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     for (let k = 0; k < pos.count; k++) {
       const X = pos.getX(k),
@@ -125,6 +173,10 @@ export class Geo {
       if (Y > bx[4]) bx[4] = Y;
       if (Z > bx[5]) bx[5] = Z;
       this.m.push(ownM && this.cur === null ? ownM.getX(k) || sid : sid);
+      if (this.d) {
+        if (ownD) this.d.push(ownD.getX(k), ownD.getY(k), ownD.getZ(k), ownD.getW(k));
+        else this.d.push(0, 0, 0, 1);
+      }
       this.p.push(pos.getX(k), pos.getY(k), pos.getZ(k));
       this.n.push(nor.getX(k), nor.getY(k), nor.getZ(k));
       if (own) this.c.push(own.getX(k) * a[0], own.getY(k) * a[1], own.getZ(k) * a[2]);
@@ -149,6 +201,99 @@ export class Geo {
       }
     this.parts.push([base, base + pos.count, bx, i0, this.i.length]);
     g.dispose();
+    return this;
+  }
+  _decalsOn() {
+    this.d = new Array((this.p.length / 3) * 4);
+    for (let k = 0; k < this.d.length; k += 4) {
+      this.d[k] = this.d[k + 1] = this.d[k + 2] = 0;
+      this.d[k + 3] = 1;
+    }
+  }
+  /**
+   * A DECAL: one flat quad (two triangles) textured with a cell of the decal sheet (render/DecalTex.js; the cells by name in
+   * world/Surface.js, DECAL_NAMES), drawn in the same draw call as the rest of the prop: louvres, grilles, rivet rows, hatches,
+   * window frames, stripes, lettering laid ON a face instead of modelled. Centre at x, y, z (on the face), `w` across and `h`
+   * up. Options: `n` the way it faces (default [0, 0, 1]); `up` the cell's upward direction (default [0, 1, 0], or [0, 0, 1]
+   * when n is ±y); `rot` radians turned about n; `rep` [across, up] times the cell is tiled over it; `col` the tint (white:
+   * the cell's own tones; 0.5 in a cell is `col` exactly); `lift` metres off the face (default 0.02). Not a part: no contact
+   * shade, never settled against others; it casts no shadow and is kept in the far version. Where coverage is low it is cut
+   * out (see DECALS-READY.md for the cells and what reads well). `g.decal(…)` in the glow geometry: the cell times `col` is light.
+   */
+  decal(cell, w, h, x, y, z, o = {}) {
+    const L = typeof cell === 'number' ? cell : DECAL[cell];
+    if (L === undefined) throw new Error(`[decal] there is no decal cell '${cell}'`);
+    if (!this.d) this._decalsOn();
+    let [nx, ny, nz] = o.n || [0, 0, 1];
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl;
+    ny /= nl;
+    nz /= nl;
+    let [ux, uy, uz] = o.up || (Math.abs(ny) > 0.9 ? [0, 0, 1] : [0, 1, 0]);
+    // (up laid into the face; right = up x n, so that across runs left to right as one looks AT the face)
+    const k = ux * nx + uy * ny + uz * nz;
+    ux -= nx * k;
+    uy -= ny * k;
+    uz -= nz * k;
+    let ul = Math.hypot(ux, uy, uz);
+    if (ul < 1e-6) {
+      [ux, uy, uz] = Math.abs(ny) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+      const k2 = ux * nx + uy * ny + uz * nz;
+      ux -= nx * k2;
+      uy -= ny * k2;
+      uz -= nz * k2;
+      ul = Math.hypot(ux, uy, uz);
+    }
+    ux /= ul;
+    uy /= ul;
+    uz /= ul;
+    let rx = uy * nz - uz * ny,
+      ry = uz * nx - ux * nz,
+      rz = ux * ny - uy * nx;
+    const rot = o.rot || 0;
+    if (rot) {
+      const c0 = Math.cos(rot),
+        s0 = Math.sin(rot),
+        Rx = rx * c0 + ux * s0,
+        Ry = ry * c0 + uy * s0,
+        Rz = rz * c0 + uz * s0;
+      ux = ux * c0 - rx * s0;
+      uy = uy * c0 - ry * s0;
+      uz = uz * c0 - rz * s0;
+      rx = Rx;
+      ry = Ry;
+      rz = Rz;
+    }
+    const lift = o.lift ?? 0.02,
+      cx = x + nx * lift,
+      cy = y + ny * lift,
+      cz = z + nz * lift,
+      [ra, rb] = o.rep || [1, 1],
+      a = rgb(o.col ?? 0xffffff),
+      hw = w / 2,
+      hh = h / 2,
+      base = this.p.length / 3;
+    // (a lit pane laid as a decal in the glow (`windowlit`) is a window like any other: its own number, so its light differs
+    //  from the next one's: render/SurfaceTex.js `applyWindows`)
+    let sid = 0;
+    if (this.glow && (o.window ?? L === DECAL.windowlit)) {
+      WIN = (WIN * 73 + 41) % 200;
+      sid = 2 + WIN;
+    }
+    for (const [su, sv] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      this.p.push(cx + rx * hw * su + ux * hh * sv, cy + ry * hw * su + uy * hh * sv, cz + rz * hw * su + uz * hh * sv);
+      this.n.push(nx, ny, nz);
+      this.c.push(a[0], a[1], a[2]);
+      this.m.push(sid);
+      this.d.push(((su + 1) / 2) * ra, ((sv + 1) / 2) * rb, L, 0);
+    }
+    this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    this.decals.push([base, nx, ny, nz]);
     return this;
   }
   box(w, h, d, x, y, z, col, ry = 0, rx = 0, rz = 0) {
@@ -445,6 +590,7 @@ export class Geo {
         steps.set(m, s);
         return s;
       };
+    const carried = new Set();
     for (const m of moves) {
       const [pi, nx, ny, nz, d] = m,
         bx = parts[pi][2],
@@ -460,8 +606,85 @@ export class Geo {
           P[q + 2] += nz * out;
         }
       }
+      // (A DECAL LAID ON A FACE THAT HAS STEPPED OUT GOES WITH IT: it was laid `lift` off that face, and would otherwise be
+      //  left under it. A decal whose middle lies on the face's part, facing its way, a few centimetres off its plane.)
+      for (const dc of this.decals) {
+        if (carried.has(dc) || dc[1] * nx + dc[2] * ny + dc[3] * nz < 0.97) continue;
+        const v0 = dc[0] * 3;
+        let mx = 0,
+          my = 0,
+          mz = 0;
+        for (let k = 0; k < 4; k++) {
+          mx += P[v0 + k * 3] / 4;
+          my += P[v0 + k * 3 + 1] / 4;
+          mz += P[v0 + k * 3 + 2] / 4;
+        }
+        const off = nx * mx + ny * my + nz * mz - d;
+        if (off < -0.002 || off > 0.08) continue;
+        const e = 0.01;
+        if (mx < bx[0] - e || mx > bx[3] + e || my < bx[1] - e || my > bx[4] + e || mz < bx[2] - e || mz > bx[5] + e) continue;
+        carried.add(dc);
+        for (let k = 0; k < 4; k++) {
+          P[v0 + k * 3] += nx * out;
+          P[v0 + k * 3 + 1] += ny * out;
+          P[v0 + k * 3 + 2] += nz * out;
+        }
+      }
     }
     return true;
+  }
+  /**
+   * FOR tools/decal-audit.mjs: every part as [triangles, longest side, thickness, cx, cy, cz]. Thickness is the part's extent
+   * along the normal of its largest triangle, so a plate lying at any angle is seen as a plate.
+   */
+  partStats() {
+    const out = [],
+      p = this.p;
+    for (const [v0, v1, bx, i0, i1] of this.parts) {
+      let best = 0,
+        nx = 0,
+        ny = 1,
+        nz = 0;
+      for (let k = i0; k + 2 < i1; k += 3) {
+        const a = this.i[k] * 3,
+          b = this.i[k + 1] * 3,
+          c = this.i[k + 2] * 3,
+          ux = p[b] - p[a],
+          uy = p[b + 1] - p[a + 1],
+          uz = p[b + 2] - p[a + 2],
+          wx = p[c] - p[a],
+          wy = p[c + 1] - p[a + 1],
+          wz = p[c + 2] - p[a + 2],
+          x = uy * wz - uz * wy,
+          y = uz * wx - ux * wz,
+          z = ux * wy - uy * wx,
+          A = x * x + y * y + z * z;
+        if (A > best) {
+          best = A;
+          nx = x;
+          ny = y;
+          nz = z;
+        }
+      }
+      const l = Math.hypot(nx, ny, nz) || 1;
+      let lo = Infinity,
+        hi = -Infinity;
+      for (let v = v0; v < v1; v++) {
+        const d = (p[v * 3] * nx + p[v * 3 + 1] * ny + p[v * 3 + 2] * nz) / l;
+        if (d < lo) lo = d;
+        if (d > hi) hi = d;
+      }
+      const r = (n) => Math.round(n * 1000) / 1000;
+      out.push([
+        (i1 - i0) / 3,
+        r(Math.max(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2])),
+        r(hi - lo),
+        r((bx[0] + bx[3]) / 2),
+        r((bx[1] + bx[4]) / 2),
+        r((bx[2] + bx[5]) / 2),
+      ]);
+    }
+    return out;
   }
   /** `shade`: false for geometry that gives its own light (a lamp is not darker where it meets its bracket). */
   build(shade = true) {
@@ -479,6 +702,7 @@ export class Geo {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.n), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.c), 3));
     g.setAttribute('aSurf', new BufferAttribute(new Uint8Array(this.m), 1));
+    if (this.d) g.setAttribute('aDecal', new BufferAttribute(new Float32Array(this.d), 4));
     g.setIndex(this.i);
     g.computeBoundingSphere();
     g.computeBoundingBox();

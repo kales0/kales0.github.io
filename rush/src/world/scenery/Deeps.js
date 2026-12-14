@@ -3,7 +3,7 @@
 // three and runs together again at a lake of fire, and where it is widest the market fills it wall to wall. The fire is
 // coming through the walls: it falls from tubes high in the rock, it stands in the bottom of the slot, and it spits.
 // (The props and the wall-finding come from the Narrows, the world this one grew out of; everything that is placed is placed here.)
-import { registerPalette, surface } from '../Surface.js';
+import { registerPalette, surface, surfOf } from '../Surface.js';
 import { spent, slots } from '../../core/Slice.js';
 import {
   AdditiveBlending,
@@ -48,8 +48,33 @@ import { ribpair } from '../props/ribpair.js';
 import { hoodoo } from '../props/hoodoo.js';
 import { sweep } from '../props/sweep.js';
 import { rockarch } from '../props/rockarch.js';
-import { frontArch, frontShutter, frontRound, upwin, cornice, balcony, wallwear, smallWin } from '../props/fronts.js';
+import {
+  frontArch as frontArch0,
+  frontShutter,
+  frontRound as frontRound0,
+  upwin as upwin0,
+  cornice as cornice0,
+  balcony as balcony0,
+  wallwear,
+  smallWin,
+  unseen,
+  cullUnseen,
+  corniceFar,
+} from '../props/fronts.js';
+// (round 14: the faces of the wall props that look into the wall or down at the street are left out: props/fronts.js `cullUnseen`.
+//  upwin, balcony and cornice hang overhead: their undersides are seen, only their backs go)
+const frontArch = unseen(frontArch0),
+  frontRound = unseen(frontRound0),
+  upwin = unseen(upwin0, { floor: -Infinity }),
+  cornice = unseen(cornice0, { floor: -Infinity }),
+  balcony = unseen(balcony0, { floor: -Infinity });
 
+// (round 15, FEWER DRAWS: the squares the town's street trim is cut into (fronts, pilasters, cornices, shades, windows, balconies,
+//  wall wear). Every kind is a draw in every square it has in view, and a lit one two or three (near, far, lights): at 150 m a
+//  side the street from s 6300-6900 drew each kind in up to seven squares. Each copy still takes its far shape at its own
+//  distance (world/Scatter.js), and a square is drawn while its nearest edge is within the kind's `reach`, so a bigger square
+//  leaves nothing out; it only draws a few more copies past their reach, in their far shape.)
+const TOWN_CELL = 300;
 const FALL_ROLL = 10; // (metres of flow a fall's chute stands for: Lava.js lavaFallMaterial `roll`, one for every wall fall)
 const SL = slots(148); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -343,13 +368,28 @@ function deepsProps() {
       s.add(aim(new CylinderGeometry(r, r, L, seg, 1, !cap), dx, dy, dz), col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
     },
     // a hexagon bolt head with its washer, standing out of a face along (nx, ny, nz)
+    // (round 14: the washer six-sided like the head, and neither has the face it sits on: 56 triangles a bolt, now 36, the same
+    //  outline at the size a bolt is ever seen)
     bolt = (s, col, x, y, z, nx, ny, nz, r = 0.06) => {
-      const w = aim(new CylinderGeometry(r * 1.7, r * 1.7, r * 0.35, 8), nx, ny, nz),
-        h = aim(new CylinderGeometry(r, r, r * 1.1, 6), nx, ny, nz);
-      w.translate(nx * r * 0.17, ny * r * 0.17, nz * r * 0.17);
-      h.translate(nx * r * 0.85, ny * r * 0.85, nz * r * 0.85);
-      s.add(w, col, x, y, z);
-      s.add(h, col, x, y, z);
+      // (round 14: a bolt is a `stud` decal on the face it is screwed into, the washer's width across: a hex head on its washer
+      //  with its own relief, 2 triangles where the washer and head were 36. `s.boltGeo` keeps the old one, for a prop that wants it)
+      //  (not in a far version: a bolt is a pixel there, and the kit's own far version left it out as a small part)
+      if (!s.boltGeo) return s.lod || s.far ? s : s.decal('stud', r * 3.6, r * 3.6, x, y, z, { n: [nx, ny, nz], col });
+      const L = Math.hypot(nx, ny, nz),
+        ux = nx / L,
+        uy = ny / L,
+        uz = nz / L;
+      for (const [rr, h0, h1] of [
+        [r * 1.7, 0, r * 0.35],
+        [r, r * 0.3, r * 1.4],
+      ]) {
+        const sd = aim(new CylinderGeometry(rr, rr, h1 - h0, 6, 1, true), nx, ny, nz),
+          cap = aim(new CircleGeometry(rr, 6).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), nx, ny, nz);
+        sd.translate(ux * (h0 + h1) * 0.5, uy * (h0 + h1) * 0.5, uz * (h0 + h1) * 0.5);
+        cap.translate(ux * h1, uy * h1, uz * h1);
+        s.add(sd, col, x, y, z);
+        s.add(cap, col, x, y, z);
+      }
     },
     // an I-beam along Z from z0 to z1, its top at y, `h` deep, `w` wide
     ibeam = (s, col, x, y, z0, z1, h, w) => {
@@ -387,18 +427,10 @@ function deepsProps() {
       if (!inner) {
         s.add(new CylinderGeometry(r * 0.36, r * 0.6, w * 0.08, seg), rim, x + out * w * 0.3, y, z, 0, 0, Math.PI / 2);
         s.add(new CylinderGeometry(r * 0.24, r * 0.3, w * 0.22, 8), hub, x + out * w * 0.38, y, z, 0, 0, Math.PI / 2);
+        // (round 14: the five wheel nuts, 16 triangles each on the hub's face, are `stud` decals there: 2 each)
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * 6.2832;
-          s.add(
-            new CylinderGeometry(r * 0.035, r * 0.035, w * 0.1, 4, 1),
-            0x8a8790,
-            x + out * w * 0.5,
-            y + Math.cos(a) * r * 0.18,
-            z + Math.sin(a) * r * 0.18,
-            0,
-            0,
-            Math.PI / 2,
-          );
+          s.decal('stud', r * 0.09, r * 0.09, x + out * w * 0.49, y + Math.cos(a) * r * 0.18, z + Math.sin(a) * r * 0.18, { n: [out, 0, 0], col: 0x8a8790 });
         }
         s.add(new CylinderGeometry(r * 0.09, r * 0.12, w * 0.12, 6), 0x8a8790, x + out * w * 0.55, y, z, 0, 0, Math.PI / 2);
       }
@@ -975,41 +1007,51 @@ function deepsProps() {
       [0xd9486a, 0xf2e6d0, 0x2aa6a0, 0xe86a2a, 0x5a2c86],
       [0x2aa6a0, 0xe8b23a, 0x3a2c7a, 0xd9788a, 0xf2e6d0],
     ];
-    for (let v = 0; v < 3; v++)
-      def(
-        'pennant_' + v,
-        (s) => {
-          // a woven pennant: hangs from y = 0. 0: a long point; 1: a banner with a swallow tail; 2: a short broad one
-          const C = WEAVES[v],
-            H = v === 0 ? 3.4 : v === 1 ? 5.2 : 2.2,
-            W = v === 0 ? 0.9 : v === 1 ? 0.7 : 1.1,
-            bands = v === 1 ? 7 : 5,
-            half = (y) => (v === 1 ? W : W * (1 - (y / H) * 0.92)); // (y: how far down)
-          for (let b = 0; b < bands; b++) {
-            const y0 = (H * b) / bands,
-              y1 = (H * (b + 1)) / bands,
-              w0 = half(y0),
-              w1 = half(y1),
-              c1 = C[b % C.length],
-              c2 = C[(b + 2) % C.length],
-              m = 3;
-            for (let k = 0; k < m; k++) {
-              const f0 = k / m,
-                f1 = (k + 1) / m,
-                fm = (k + 0.5) / m;
-              // (a tooth pointing down in one colour, and the two halves either side of it in the other)
-              tri(s, -w0 + 2 * w0 * f0, -y0, -w0 + 2 * w0 * f1, -y0, -w1 + 2 * w1 * fm, -y1, c1);
-              tri(s, -w0 + 2 * w0 * f0, -y0, -w1 + 2 * w1 * fm, -y1, -w1 + 2 * w1 * f0, -y1, c2);
-              tri(s, -w0 + 2 * w0 * f1, -y0, -w1 + 2 * w1 * f1, -y1, -w1 + 2 * w1 * fm, -y1, c2);
-            }
+    for (let v = 0; v < 3; v++) {
+      const B = (s, g, far = false) => {
+        // a woven pennant: hangs from y = 0. 0: a long point; 1: a banner with a swallow tail; 2: a short broad one
+        const C = WEAVES[v],
+          H = v === 0 ? 3.4 : v === 1 ? 5.2 : 2.2,
+          W = v === 0 ? 0.9 : v === 1 ? 0.7 : 1.1,
+          bands = v === 1 ? 7 : 5,
+          half = (y) => (v === 1 ? W : W * (1 - (y / H) * 0.92)); // (y: how far down)
+        for (let b = 0; b < bands; b++) {
+          const y0 = (H * b) / bands,
+            y1 = (H * (b + 1)) / bands,
+            w0 = half(y0),
+            w1 = half(y1),
+            c1 = C[b % C.length],
+            c2 = C[(b + 2) % C.length],
+            m = 3;
+          if (far) {
+            // (far: each band one piece of cloth in the colour its weave blends to from there, where a tooth is two pixels: 90 triangles become 20)
+            const A = rgb(c1),
+              B2 = rgb(c2),
+              mix = [(A[0] + B2[0]) / 2, (A[1] + B2[1]) / 2, (A[2] + B2[2]) / 2];
+            const was = s.cur;
+            s.cur = s.cur ?? surfOf(c1, s.base); // (the same surface the woven cloth has, which its colour chose)
+            tri(s, -w0, -y0, w0, -y0, w1, -y1, mix);
+            tri(s, -w0, -y0, w1, -y1, -w1, -y1, mix);
+            s.cur = was;
+            continue;
           }
-          if (v === 1) {
-            tri(s, -W, -H, 0, -H, -W, -H - 1.1, C[0]);
-            tri(s, W, -H, W, -H - 1.1, 0, -H, C[0]);
+          for (let k = 0; k < m; k++) {
+            const f0 = k / m,
+              f1 = (k + 1) / m,
+              fm = (k + 0.5) / m;
+            // (a tooth pointing down in one colour, and the two halves either side of it in the other)
+            tri(s, -w0 + 2 * w0 * f0, -y0, -w0 + 2 * w0 * f1, -y0, -w1 + 2 * w1 * fm, -y1, c1);
+            tri(s, -w0 + 2 * w0 * f0, -y0, -w1 + 2 * w1 * fm, -y1, -w1 + 2 * w1 * f0, -y1, c2);
+            tri(s, -w0 + 2 * w0 * f1, -y0, -w1 + 2 * w1 * f1, -y1, -w1 + 2 * w1 * fm, -y1, c2);
           }
-        },
-        { anim: 'stream', reach: 520 },
-      );
+        }
+        if (v === 1) {
+          tri(s, -W, -H, 0, -H, -W, -H - 1.1, C[0]);
+          tri(s, W, -H, W, -H - 1.1, 0, -H, C[0]);
+        }
+      };
+      def('pennant_' + v, B, { anim: 'stream', reach: 520, far: (s) => B(s, null, true) });
+    }
     for (let v = 0; v < 2; v++)
       def(
         'ribbon_' + v,
@@ -1636,42 +1678,41 @@ function deepsProps() {
     },
     { glowAnim: 'fall', cast: true },
   );
-  def(
-    'forgestand',
-    (s, g) => {
-      // A STAND, cut from the rock: eight tiers of basalt (the same seats as the Narrows' `ledgestand`: 44 wide, a tier 1.2 up
-      // and 2.2 back), a seam of fire along its foot; behind it a wall of basalt columns like the pipes of an organ, crystal
-      // on some and  and over the crowd, in place of cloth, five great SHARDS of obsidian that
-      // stand out from the wall like teeth, a vein of crystal light down the under side of each. A bowl of fire on a column at
-      // each end and two between.
-      for (let i = 0; i < 8; i++) s.box(44, 1.2, 2.2, 0, i * 1.2, -i * 2.2, i % 2 ? OBS2 : BAS);
-      s.box(45, 0.9, 1.1, 0, 0, 1.6, OBS);
-      g.box(44, 0.3, 0.3, 0, 0.5, 1.08, LAVA.glow);
-      for (let j = 0; j <= 20; j++) {
-        const x = -22 + j * 2.2,
-          h = 15 + 7 * Math.abs(Math.sin(j * 0.9)) + (j % 3) * 1.5,
-          z = -18.6 - (j % 2) * 0.9;
-        column(s, 1.3, h + 2, x, -2, z, j % 3 === 0 ? OBS : j % 3 === 1 ? BAS : OBS2);
-        if (j % 4 === 2) crystal(g, x, h - 0.3, z, 3.2 + (j % 3), GEO5[(j >> 1) % 5]);
-      }
-      for (let m = 0; m < 5; m++) {
-        const x = -17.6 + m * 8.8,
-          len = 21 + (m % 2) * 3,
-          sh = new BoxGeometry(8.4, 1.3, len),
-          a = sh.attributes.position;
-        // (a shard: its full width and thickness at the wall, a point at the far end)
-        for (let i = 0; i < a.count; i++) if (a.getZ(i) > 0) a.setXYZ(i, a.getX(i) * 0.1, a.getY(i) * 0.3 - 0.2, a.getZ(i));
-        s.add(facet(sh), m % 2 ? OBS2 : OBS, x, 20.2, -19 + len / 2 - 1, -0.3, 0, 0);
-        g.add(new BoxGeometry(0.5, 0.25, len * 0.62), GEO5[m], x, 19.25, -19 + len * 0.36, -0.3, 0, 0);
-        crystal(g, x + 3.4, 20.6, -18.4, 3.4, GEO5[(m + 2) % 5], 0.2, 1, 0.3);
-      }
-      for (const x of [-21.6, -7.2, 7.2, 21.6]) {
-        column(s, 0.75, 10, x, -1, 2.6, OBS2);
-        bowl(s, g, x, 9, 2.6, 0.55);
-      }
-    },
-    { cast: true, glowAnim: 'flicker' },
-  );
+  const forgestandB = (s, g) => {
+    // A STAND, cut from the rock: eight tiers of basalt (the same seats as the Narrows' `ledgestand`: 44 wide, a tier 1.2 up
+    // and 2.2 back), a seam of fire along its foot; behind it a wall of basalt columns like the pipes of an organ, crystal
+    // on some and  and over the crowd, in place of cloth, five great SHARDS of obsidian that
+    // stand out from the wall like teeth, a vein of crystal light down the under side of each. A bowl of fire on a column at
+    // each end and two between.
+    for (let i = 0; i < 8; i++) s.box(44, 1.2, 2.2, 0, i * 1.2, -i * 2.2, i % 2 ? OBS2 : BAS);
+    s.box(45, 0.9, 1.1, 0, 0, 1.6, OBS);
+    g.box(44, 0.3, 0.3, 0, 0.5, 1.08, LAVA.glow);
+    for (let j = 0; j <= 20; j++) {
+      const x = -22 + j * 2.2,
+        h = 15 + 7 * Math.abs(Math.sin(j * 0.9)) + (j % 3) * 1.5,
+        z = -18.6 - (j % 2) * 0.9;
+      column(s, 1.3, h + 2, x, -2, z, j % 3 === 0 ? OBS : j % 3 === 1 ? BAS : OBS2);
+      if (j % 4 === 2) crystal(g, x, h - 0.3, z, 3.2 + (j % 3), GEO5[(j >> 1) % 5]);
+    }
+    for (let m = 0; m < 5; m++) {
+      const x = -17.6 + m * 8.8,
+        len = 21 + (m % 2) * 3,
+        sh = new BoxGeometry(8.4, 1.3, len),
+        a = sh.attributes.position;
+      // (a shard: its full width and thickness at the wall, a point at the far end)
+      for (let i = 0; i < a.count; i++) if (a.getZ(i) > 0) a.setXYZ(i, a.getX(i) * 0.1, a.getY(i) * 0.3 - 0.2, a.getZ(i));
+      s.add(facet(sh), m % 2 ? OBS2 : OBS, x, 20.2, -19 + len / 2 - 1, -0.3, 0, 0);
+      g.add(new BoxGeometry(0.5, 0.25, len * 0.62), GEO5[m], x, 19.25, -19 + len * 0.36, -0.3, 0, 0);
+      crystal(g, x + 3.4, 20.6, -18.4, 3.4, GEO5[(m + 2) % 5], 0.2, 1, 0.3);
+    }
+    for (const x of [-21.6, -7.2, 7.2, 21.6]) {
+      column(s, 0.75, 10, x, -1, 2.6, OBS2);
+      bowl(s, g, x, 9, 2.6, 0.55);
+    }
+  };
+  // (round 14: its bolts are decals now, and twelve of it fell under the weight at which the kit gives a far version
+  //  (PropDef heavyBatch): the far version is asked for by hand, the same builder with what is small from 340 m left out)
+  def('forgestand', forgestandB, { cast: true, glowAnim: 'flicker', far: farFrom(forgestandB) });
   def(
     'spantower',
     (s, g) => {
@@ -3172,7 +3213,7 @@ function deepsProps() {
       // (THE REVIEW OF 12 DECEMBER: still a box with a sloped top. Now it is knapped: seven faces round and four courses up,
       //  each corner pushed in or out a little, so that every face is a flake of its own and catches the light its own way,
       //  and the top struck off at a slant across the faces. It stands on a stepped socket.)
-      const body = new CylinderGeometry(1, 1, 12, 7, 4),
+      const body = new CylinderGeometry(1, 1, 12, 7, 8),
         bp = body.attributes.position,
         r = makeRng(37),
         jit = {};
@@ -3229,6 +3270,78 @@ function deepsProps() {
           rz = 0.76 * (1 - 0.2 * t);
         s.add(new BoxGeometry(0.16, 1.05, 0.16), 0x120e16, x, y, rz * 0.97, 0, 0, Math.sin(i * 2.3) * 0.35);
         crystal(g, x, y, rz * 0.9, 0.45 + (i % 3) * 0.2, W3, Math.sin(i * 1.3) * 0.5, 0.4, 1);
+      }
+      // (round 14, DEEPS JOB 2 "the monolith: plain and very dark". Black glass is black; what it lacked was the light of its own
+      //  crystal on it, and anything on its back. Now a second, shorter vein of crystal up its back, and THE CRYSTALS' LIGHT ON
+      //  THE GLASS: every vertex of the stone near a spar and facing it is lifted toward white, so that the tint the stone is put
+      //  with (its crystal's colour) is the colour of that light on it: a glow round the band and up both veins, fading into
+      //  the black. The stone is cut eight courses up, not four, so the light has places to fall.)
+      for (let i = 0; i < 4; i++) {
+        const y = 3.4 + i * 1.0,
+          rz = 0.76 * (1 - 0.2 * (y / 12)),
+          x = -0.3 + Math.sin(i * 2.2) * 0.3;
+        s.add(new BoxGeometry(0.14, 1.05, 0.14), 0x120e16, x, y, -rz * 0.97, 0, 0, Math.sin(i * 1.7) * 0.3);
+        crystal(g, x, y, -rz * 0.9, 0.4 + (i % 2) * 0.2, W3, Math.sin(i * 1.1) * 0.4, 0.4, -1);
+      }
+      // (round 15, DEEPS JOB 5 "still plain and very dark: what is it, in the story of the place?". These stones stand on the mesa
+      //  round the great geodes, eight to a ring: the people of the canyon set them up, a henge about each geode, and every stone
+      //  is a shrine to the crystal its band is grown with. So it is made to read as a thing people come to: a ledge of dressed
+      //  stone at its foot with three offering bowls on it, a shard of the crystal in each, glowing; a cloth knotted round it
+      //  under the band with its two tails hanging, and worn, polished glass where hands have touched it beside the crack.
+      //  The stone is tinted with its crystal's colour where it is put (`tintGlow`, and the solid with it): the cloth is pale
+      //  and takes that colour, dyed for the stone it is tied to; the shards light in it, as the band does.)
+      {
+        const CLOTH = [0.92, 0.88, 0.8],
+          bandY = 7.15,
+          bt = bandY / 12,
+          brx = 1.62 * (1 - 0.22 * bt),
+          brz = 0.76 * (1 - 0.2 * bt);
+        // the ledge: two dressed blocks in front of the socket, a step up to its top
+        s.box(2.5, 1.15, 0.72, 0, 0.1, 1.36, OBS2); // (it stands on the socket's foot: the socket is sunk 0.6 where it is put)
+        s.box(2.7, 0.08, 0.84, 0, 1.25, 1.36, OBS);
+        // the bowls (fired clay, the town's red-brown) and the shard in each
+        for (const x of [-0.78, 0, 0.78]) {
+          s.add(new CylinderGeometry(0.2, 0.13, 0.16, 8), [0.42, 0.22, 0.16], x, 1.41, 1.4);
+          s.add(new CylinderGeometry(0.16, 0.16, 0.02, 8), [0.08, 0.05, 0.06], x, 1.49, 1.4);
+          crystal(g, x, 1.47, 1.4, 0.32 + (x === 0 ? 0.12 : 0), W3, x * 0.2, 1, 0.15);
+        }
+        // the cloth: a band knotted round the stone, the knot at its front right, two tails hanging from it
+        s.add(new CylinderGeometry(1, 1, 0.3, 14), CLOTH, 0, bandY, 0, 0, 0, 0.03, brx * 1.05, 1, brz * 1.09);
+        const kx = brx * 0.62,
+          kz = brz * 0.92;
+        s.add(new SphereGeometry(0.17, 6, 4), CLOTH, kx, bandY, kz, 0, 0, 0, 1.2, 0.9, 0.8);
+        s.add(new BoxGeometry(0.16, 1.5, 0.05), CLOTH, kx + 0.1, bandY - 0.82, kz + 0.06, 0.06, 0.2, -0.1);
+        s.add(new BoxGeometry(0.13, 1.1, 0.05), CLOTH, kx - 0.08, bandY - 0.62, kz + 0.08, 0.1, -0.15, 0.12);
+      }
+      {
+        const L = [];
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          L.push([Math.cos(a) * 2.0, 8.6, Math.sin(a) * 1.15, 2.3, 0.8]);
+        }
+        // (and the light of the three shards on the ledge, on the stone's foot and the ledge, and a hand-worn sheen up the crack)
+        for (const x of [-0.78, 0, 0.78]) L.push([x, 1.7, 1.4, 1.6, 0.55]);
+        L.push([0.1, 2.5, 1.0, 1.1, 0.35]);
+        for (let i = 0; i < 6; i++) L.push([Math.sin(i * 1.9) * 0.35, 2.4 + i * 0.95, 1.1, 1.3, 0.5]);
+        for (let i = 0; i < 4; i++) L.push([-0.3 + Math.sin(i * 2.2) * 0.3, 3.4 + i, -1.1, 1.2, 0.45]);
+        const P3 = s.p,
+          N3 = s.n,
+          C3 = s.c;
+        for (let v = 0; v < P3.length; v += 3) {
+          let k = 0;
+          for (const [x, y, z, rr, st] of L) {
+            const dx = x - P3[v],
+              dy = y - P3[v + 1],
+              dz = z - P3[v + 2],
+              d = Math.hypot(dx, dy, dz);
+            if (d >= rr) continue;
+            const f = (N3[v] * dx + N3[v + 1] * dy + N3[v + 2] * dz) / Math.max(d, 1e-3);
+            if (f > -0.2) k += st * (1 - d / rr) ** 2 * (0.4 + 0.6 * Math.max(0, f));
+          }
+          if (k <= 0) continue;
+          k = Math.min(k, 1.2);
+          for (let c = 0; c < 3; c++) C3[v + c] = C3[v + c] + (0.7 - C3[v + c]) * 0.38 * k;
+        }
       }
     },
     { glowAnim: 'throb', reach: 1200, lights: true, tintGlow: true },
@@ -3858,7 +3971,75 @@ function deepsProps() {
         IRONW = 0x2c2530,
         IRON2 = 0x4a3a44;
       // (the lava it carries runs in a channel round the whole of it, between its two rims)
-      g.add(new TorusGeometry(66, 1.1, 5, 72), LAVA.glow, 0, 0, 0);
+      // (round 15, DEEPS JOB 2: "the Great Wheel's pours, front-on: a uniform bright column". Seen on the owner's card from the road
+      //  (2692,64,-695) THAT COLUMN WAS THIS CHANNEL, not the pours: from the road the wheel is edge-on, the pours land behind its
+      //  edge, and a bare tube of glow in one flat colour stood up the middle of it the whole height of the wheel, joined to
+      //  nothing. Now the channel is a trough: an iron wall either side of it (inside and outside, standing past the lava, so
+      //  edge-on the iron is seen and not the fire), carried on a bar at every tie; and the lava in it is lava, crusted dark in
+      //  patches and bright in its cracks (its colour a vertex, the same draw).)
+      const chan = new TorusGeometry(66, 1.1, 5, 144),
+        cp = chan.attributes.position,
+        cc = new Float32Array(cp.count * 3),
+        hash = (n) => {
+          const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+          return x - Math.floor(x);
+        };
+      for (let k = 0; k < cp.count; k++) {
+        // (along the ring, metres: patches of crust a few metres long with hot seams between; across the tube a little more crust at
+        //  its sides, where it touches the iron)
+        const x = cp.getX(k),
+          y = cp.getY(k),
+          z = cp.getZ(k),
+          m = ((Math.atan2(y, x) + Math.PI) * 66) / 3.2,
+          i0 = Math.floor(m),
+          f = m - i0,
+          ff = f * f * (3 - 2 * f),
+          n = hash(i0) * (1 - ff) + hash(i0 + 1) * ff,
+          seam = Math.pow(Math.abs(Math.sin(m * Math.PI * 0.5 + hash(i0) * 2)), 6),
+          side = Math.min(1, Math.abs(z) / 1.1),
+          v = Math.max(0.22, Math.min(1.3, 0.3 + 0.75 * n + 0.5 * seam - 0.35 * side * side));
+        cc[k * 3] = v;
+        cc[k * 3 + 1] = v * v;
+        cc[k * 3 + 2] = v * v;
+      }
+      chan.setAttribute('color', new BufferAttribute(cc, 3));
+      g.add(chan, LAVA.glow, 0, 0, 0);
+      const wall = (r0, r1, h) => {
+        // (a ring of plate, its four faces each its own lathe so that each is flat: inside, foot, outside, head)
+        for (const pts of [
+          [
+            [r0, h],
+            [r0, -h],
+          ],
+          [
+            [r0, -h],
+            [r1, -h],
+          ],
+          [
+            [r1, -h],
+            [r1, h],
+          ],
+          [
+            [r1, h],
+            [r0, h],
+          ],
+        ])
+          s.add(
+            new LatheGeometry(
+              pts.map((q) => new Vector2(...q)),
+              72,
+            ),
+            IRONW,
+            0,
+            0,
+            0,
+            Math.PI / 2,
+            0,
+            0,
+          );
+      };
+      wall(64.35, 64.7, 1.25);
+      wall(67.3, 67.65, 1.25);
       for (const z of [-5, 5]) {
         s.add(new TorusGeometry(RIM, 1.5, 6, 72), IRONW, 0, 0, z);
         s.add(new TorusGeometry(IN, 1.0, 5, 72), IRON2, 0, 0, z);
@@ -3869,6 +4050,7 @@ function deepsProps() {
           cy = Math.cos(a);
         for (const z of [-5, 5]) s.add(new BoxGeometry(0.7, RIM - IN, 0.7), IRON2, sx * 66, cy * 66, z, 0, 0, a + (i % 2 ? 0.42 : -0.42));
         s.add(new BoxGeometry(0.7, 0.7, 10), IRONW, sx * (i % 2 ? RIM : IN), cy * (i % 2 ? RIM : IN), 0, 0, 0, a);
+        for (const z of [-1.5, 1.5]) s.add(new BoxGeometry(0.5, RIM - IN, 0.5), IRONW, sx * 66, cy * 66, z, 0, 0, a); // (the bars the channel's walls are carried on, rim to rim against their faces)
         // teeth, and a lamp on every other tie
         s.add(new BoxGeometry(3.4, 2.2, 3), i % 2 ? OBS2 : BAS, sx * (RIM + 2.2), cy * (RIM + 2.2), -5, 0, 0, a);
         if (i % 2) g.add(new BoxGeometry(0.9, 0.9, 0.9), GEO5[(i >> 1) % 5], sx * (IN - 1.4), cy * (IN - 1.4), 5.6, 0, 0, a);
@@ -4053,7 +4235,8 @@ function deepsProps() {
           [k * 4.2, -2.3],
           [k * 0.7, -1.6],
         ])
-          for (const z of [-0.47, 0.47]) s.add(new CylinderGeometry(0.09, 0.09, 0.08, 6), 0x2a2430, x, y, z, Math.PI / 2, 0, 0);
+          // (round 14: the bolts, 24 triangles each, are `stud` decals on the plates' faces: 2)
+          for (const z of [-1, 1]) s.decal('stud', 0.22, 0.22, x, y, z * 0.45, { n: [0, 0, z], col: 0x3a3440 });
         // the fire basket: an arm out from the corbel, a chain, a cage of bars and its coals
         s.box(0.14, 0.14, 0.14, k * 7.3, -3.0, 0, IRON);
         s.box(1.6, 0.14, 0.14, k * 6.6, -2.86, 0, IRON);
@@ -4239,18 +4422,20 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
   //  panelled doors, a propped shutter on its ledges and stays, a lamp to each front whose light is baked round it. The tint where
   //  they are placed is the house's paint (a pale wash of the market's colours: `_bazaar`). `lamplit`: the paler colours and the
   //  baked lamplight give back a little light at dusk, as the cliff houses do.)
-  const FO = { glowAnim: 'flicker', reach: 230, lights: true, cell: 150, mat: 'lamplit' };
-  const shutterB = (s, g) => frontShutter(s, g, [TEALG, PINKG]);
+  const FO = { glowAnim: 'flicker', reach: 230, lights: true, cell: TOWN_CELL, mat: 'lamplit' };
+  const shutterB = unseen((s, g) => frontShutter(s, g, [TEALG, PINKG]));
   def('front_arch', frontArch, { ...FO, far: farFrom(frontArch) });
   def('front_shutter', shutterB, { ...FO, far: farFrom(shutterB) });
   def('front_round', frontRound, { ...FO, far: farFrom(frontRound) });
   // (over the fronts: a balcony on corbels; and where the render has come away from a wall, the stone under it. props/fronts.js)
-  def('balcony', balcony, { glowAnim: 'flicker', reach: 240, cell: 150, mat: 'lamplit', far: farFrom(balcony) });
-  for (let k = 0; k < 2; k++) def('wallwear_' + k, (s, g) => wallwear(s, g, 3 + k * 7), { reach: 160, cell: 150 });
+  def('balcony', balcony, { glowAnim: 'flicker', reach: 240, cell: TOWN_CELL, mat: 'lamplit', far: farFrom(balcony) });
+  for (let k = 0; k < 2; k++) def('wallwear_' + k, (s, g) => wallwear(s, g, 3 + k * 7), { reach: 160, cell: TOWN_CELL });
   // ── trim: what breaks a wall up. Each is a few boxes, and there is one of each to a bay ──
   def(
     'pilaster',
-    (s, g) => {
+    // (round 14: `unseen`: its backs in the wall and its foot on the street left out; the downpipe open-ended, its head in the
+    //  hopper and its foot in the gully. 192 -> 150 triangles, a thousand placed)
+    unseen((s, g) => {
       // between one house and the next: a strip of the wall standing proud, a foot and a head to it, a lamp bracket half way up. One unit
       // tall (scale Y to the wall). Tinted. (REBUILT, 12 December: a strip and two slabs. Now a plinth in two steps, the shaft with a
       // sunk panel down it, a capital in two steps over a band, and the lamp on a bracket with its cap. A thousand of these are
@@ -4266,154 +4451,207 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
       s.box(0.2, 0.008, 0.2, 0, 0.592, 0.36, IRON);
       // (round 12, DEEPS-G1: "pipes". The roof's downpipe beside it, the whole height of the wall: a hopper under the cornice, three
       //  brackets holding it 4 cm off the wall, its foot in a gully. Heights are in units of the wall: a bracket is a few cm.)
-      s.add(new CylinderGeometry(0.055, 0.055, 0.88, 6), IRON, 0.47, 0.44, 0.06);
+      s.add(new CylinderGeometry(0.055, 0.055, 0.88, 6, 1, true), IRON, 0.47, 0.44, 0.06);
       s.add(new CylinderGeometry(0.12, 0.06, 0.035, 6), IRON, 0.47, 0.895, 0.06);
       for (const y of [0.22, 0.5, 0.78]) s.box(0.16, 0.008, 0.06, 0.47, y, 0.0, 0x2a2430);
       s.box(0.22, 0.012, 0.22, 0.47, 0, 0.08, 0x2a2430);
       s.surf(null);
       g.box(0.15, 0.03, 0.15, 0, 0.56, 0.36, WING);
+    }),
+    {
+      reach: 160,
+      cell: TOWN_CELL,
+      // (round 14: far, past 120 m: the plinth, the shaft, the capital, the downpipe and the lamp bracket, from the same numbers; no panel, band
+      //  or hopper. 152 -> 54)
+      far: (s) => {
+        s.box(0.72, 0.11, 0.32, 0, 0, 0.02, [0.5, 0.48, 0.5]);
+        s.box(0.5, 0.86, 0.2, 0, 0.1, 0.02, [1, 1, 1]);
+        s.box(0.7, 0.075, 0.32, 0, 0.9, 0.02, [0.68, 0.66, 0.68]);
+        s.surf('iron');
+        // (the lamp's bracket and cap stay: the lamp's light is drawn at every distance, and would hang in the air without them)
+        s.box(0.1, 0.018, 0.4, 0, 0.6, 0.15, IRON);
+        s.box(0.2, 0.008, 0.2, 0, 0.592, 0.36, IRON);
+        s.add(new CylinderGeometry(0.055, 0.055, 0.9, 4, 1, true), IRON, 0.47, 0.45, 0.06, 0, Math.PI / 4, 0);
+        s.surf(null);
+        cullUnseen(s);
+      },
     },
-    { reach: 160, cell: 150 },
   );
   // (cornice and upper window REBUILT, round 12, in props/fronts.js: the corona, beam ends, dentils and bed moulding of a cornice;
   //  a window in an architrave with keystone, hood and sill on corbels, a casement deep in it, louvred shutters folded back)
-  def('cornice', cornice, { reach: 160, cell: 150 });
-  def('upwin', upwin, { glowAnim: 'flicker', reach: 240, cell: 150, mat: 'lamplit', far: farFrom(upwin) });
+  def('cornice', cornice, { reach: 160, cell: TOWN_CELL, far: corniceFar }); // (round 14: a far version, 336 -> 72: props/fronts.js)
+  def('upwin', upwin, { glowAnim: 'flicker', reach: 240, cell: TOWN_CELL, mat: 'lamplit', far: farFrom(upwin) });
   // ── life: what grows on the walls down here, what burns, what hangs ──
-  def(
-    'vine',
-    (s, g) => {
-      // the canyon's own creeper, the colour of the dusk: it roots in the parapets and hangs down the walls in ropes, and it flowers.
-      // Origin at the top of the wall; it hangs below that, against the wall (never further out than a hand's breadth)
-      // (REBUILT, round 12: it was flat cards, a stick of one plane and two planes for leaves at each node, under three boxes; the
-      //  owner's GPU review: "flat pink diamond cards on sticks under flat pink slabs". Cards are paper thin and seen through
-      //  from behind. Now: each rope a stem that wanders as it hangs and thins to its tip; the leaves are leaves, pointed, cupped,
-      //  with a thickness and a midrib's fold, in pairs at the nodes and turned each their own way, darker underneath; where it
-      //  comes over the parapet a mat of it in lumps of leaf; a flower glowing at the end of each rope and on some nodes.)
-      const LEAF = [0x8a48b8, 0xb070e0, 0x6a3496, 0xc88cf0],
-        STEM = [0.18, 0.09, 0.26],
-        R = makeRng(29),
-        // A LEAF (round 13: the round-12 leaf was still a six-point diamond, and the owner's GPU review saw "flat diamond cards on
-        // thin stems". Now a leaf's outline: rounded at the shoulders and drawn out to a point, widest a little below its middle;
-        // a lens in section, thickest along the raised midrib and thinning to its edge, so it is never a card and never seen
-        // through; the tip curled back; the midrib pale, the blade darkening to its margin, the underside dull and dark.)
-        // 0.62 long, 0.34 across, its stalk end at the origin, its face to +Z. Twenty faces, closed.
-        LEAFG = (() => {
-          const L = (x, y, z, k) => ({ p: [x, y, z], k }),
-            B = L(0, 0, 0, 0.8),
-            T = L(0, 0.62, -0.05, 0.95),
-            top = [L(0, 0.22, 0.022, 1.3), L(0, 0.44, 0.012, 1.2)],
-            bot = [L(0, 0.22, -0.016, 0.5), L(0, 0.44, -0.02, 0.5)],
-            E = (sx) => [L(0.15 * sx, 0.16, -0.008, 0.78), L(0.17 * sx, 0.34, -0.014, 0.74), L(0.1 * sx, 0.51, -0.03, 0.8)],
-            P = [],
-            C = [],
-            tri = (a, b, c, under) => {
-              for (const v of [a, b, c]) {
-                P.push(...v.p);
-                const k = under ? Math.min(v.k, 0.55) : v.k;
-                C.push(k, k, k);
-              }
-            };
-          for (const sx of [1, -1]) {
-            const e = E(sx);
-            for (const [M, under] of [
-              [top, false],
-              [bot, true],
-            ]) {
-              const f = sx > 0 !== under; // (which way round, so every face looks out)
-              const T3 = (a, b, c) => (f ? tri(a, b, c, under) : tri(a, c, b, under));
-              T3(B, e[0], M[0]);
-              T3(M[0], e[0], e[1]);
-              T3(M[0], e[1], M[1]);
-              T3(M[1], e[1], e[2]);
-              T3(M[1], e[2], T);
+  // (round 14: its far version, drawn past 120 m, where a leaf is four pixels: the same ropes and mat, half the leaves each a third
+  //  bigger (the mat over the parapet keeps all its leaves), each leaf of eight faces (the lens without its shoulders), the stems
+  //  three-sided. 2276 triangles near, 874 far.)
+  const vineB = (s, g) => {
+    // the canyon's own creeper, the colour of the dusk: it roots in the parapets and hangs down the walls in ropes, and it flowers.
+    // Origin at the top of the wall; it hangs below that, against the wall (never further out than a hand's breadth)
+    // (REBUILT, round 12: it was flat cards, a stick of one plane and two planes for leaves at each node, under three boxes; the
+    //  owner's GPU review: "flat pink diamond cards on sticks under flat pink slabs". Cards are paper thin and seen through
+    //  from behind. Now: each rope a stem that wanders as it hangs and thins to its tip; the leaves are leaves, pointed, cupped,
+    //  with a thickness and a midrib's fold, in pairs at the nodes and turned each their own way, darker underneath; where it
+    //  comes over the parapet a mat of it in lumps of leaf; a flower glowing at the end of each rope and on some nodes.)
+    const LEAF = [0x8a48b8, 0xb070e0, 0x6a3496, 0xc88cf0],
+      STEM = [0.18, 0.09, 0.26],
+      R = makeRng(29),
+      // A LEAF (round 13: the round-12 leaf was still a six-point diamond, and the owner's GPU review saw "flat diamond cards on
+      // thin stems". Now a leaf's outline: rounded at the shoulders and drawn out to a point, widest a little below its middle;
+      // a lens in section, thickest along the raised midrib and thinning to its edge, so it is never a card and never seen
+      // through; the tip curled back; the midrib pale, the blade darkening to its margin, the underside dull and dark.)
+      // 0.62 long, 0.34 across, its stalk end at the origin, its face to +Z. Twenty faces, closed.
+      LEAFG = (() => {
+        const L = (x, y, z, k) => ({ p: [x, y, z], k }),
+          B = L(0, 0, 0, 0.8),
+          T = L(0, 0.62, -0.05, 0.95),
+          top = [L(0, 0.22, 0.022, 1.3), L(0, 0.44, 0.012, 1.2)],
+          bot = [L(0, 0.22, -0.016, 0.5), L(0, 0.44, -0.02, 0.5)],
+          E = (sx) => [L(0.15 * sx, 0.16, -0.008, 0.78), L(0.17 * sx, 0.34, -0.014, 0.74), L(0.1 * sx, 0.51, -0.03, 0.8)],
+          P = [],
+          C = [],
+          tri = (a, b, c, under) => {
+            for (const v of [a, b, c]) {
+              P.push(...v.p);
+              const k = under ? Math.min(v.k, 0.55) : v.k;
+              C.push(k, k, k);
             }
-          }
-          const geo = new BufferGeometry();
-          geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
-          geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
-          geo.computeVertexNormals();
-          return geo;
-        })(),
-        leaf = () => LEAFG.clone(); // (a copy each time: adding a shape moves it where it goes)
-      for (let i = 0; i < 5; i++) {
-        // (all of it from x = 1.0 to 3.2, none of it nearer the middle: the wind (`awn`) moves only what is more than 0.45 m either
-        //  side of x = 0, and a rope or a leaf across that line was torn in two as it moved, the middle rope not moving at all. The
-        //  scenery puts it 2.1 m along to make up for it.)
-        const x0 = 1.2 + i * 0.45 + (i % 2) * 0.06,
-          n = 3 + ((i * 2) % 4),
-          L = n * 0.86 + 0.3,
-          pts = [];
-        for (let k = 0; k <= n * 2; k++) {
-          const y = -0.2 - (k / (n * 2)) * L;
-          pts.push([x0 + Math.sin(k * 0.55 + i) * 0.16, y, 0.08 + 0.025 * Math.sin(k * 1.1 + i)]);
-        }
-        s.surf('foliage');
-        s.add(
-          sweep(
-            pts,
-            4,
-            (k) => {
-              const r = 0.045 * (1 - (k / (n * 2)) * 0.6);
-              return [r, r];
-            },
-            [0, 0, 1],
-            () => STEM,
-          ),
-          [1, 1, 1],
-        );
-        for (let k = 0; k < n * 2; k++) {
-          const p = pts[k + 1];
-          for (const sg of [-1, 1]) {
-            if (k % 2 && sg > 0) continue; // (a pair at every node, one between)
-            const tw = R() - 0.5,
-              sc = 0.62 + R() * 0.3;
-            // (out from the stem either side, its stalk end IN the stem, tipped down and out from the wall, never through it)
-            s.add(
-              leaf(),
-              LEAF[(i + k + (sg > 0 ? 1 : 0)) % 4],
-              p[0],
-              p[1],
-              p[2] + 0.02,
-              -0.35 + tw * 0.3,
-              0,
-              -sg * (1.75 + tw * 0.7) + (k % 2) * 0.9,
-              sc,
-              sc,
-              1,
-            );
+          };
+        for (const sx of [1, -1]) {
+          const e = E(sx);
+          for (const [M, under] of [
+            [top, false],
+            [bot, true],
+          ]) {
+            const f = sx > 0 !== under; // (which way round, so every face looks out)
+            const T3 = (a, b, c) => (f ? tri(a, b, c, under) : tri(a, c, b, under));
+            T3(B, e[0], M[0]);
+            T3(M[0], e[0], e[1]);
+            T3(M[0], e[1], M[1]);
+            T3(M[1], e[1], e[2]);
+            T3(M[1], e[2], T);
           }
         }
-        g.ball(0.11, pts[pts.length - 1][0], pts[pts.length - 1][1] - 0.06, pts[pts.length - 1][2] + 0.02, VIOG, 1, 1.2, 1, 5);
-        if (i % 2) g.ball(0.08, pts[3][0] + 0.16, pts[3][1], pts[3][2] + 0.1, PINKG, 1, 1, 1, 5);
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+        geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
+        geo.computeVertexNormals();
+        return geo;
+      })(),
+      // (the far leaf: the same outline at its widest, the midrib's crest, the same point; eight faces)
+      LEAFF = (() => {
+        const P = [],
+          C = [],
+          tri = (a, b, c, k) => {
+            P.push(...a, ...b, ...c);
+            C.push(k, k, k, k, k, k, k, k, k);
+          };
+        for (const sx of [1, -1]) {
+          const B = [0, 0, 0],
+            E = [0.17 * sx, 0.3, -0.014],
+            M = [0, 0.32, 0.018],
+            Mb = [0, 0.32, -0.018],
+            T = [0, 0.62, -0.05];
+          if (sx > 0) {
+            tri(B, E, M, 1.1);
+            tri(M, E, T, 1.1);
+            tri(B, Mb, E, 0.5);
+            tri(Mb, T, E, 0.5);
+          } else {
+            tri(B, M, E, 1.1);
+            tri(M, T, E, 1.1);
+            tri(B, E, Mb, 0.5);
+            tri(Mb, E, T, 0.5);
+          }
+        }
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+        geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
+        geo.computeVertexNormals();
+        return geo;
+      })(),
+      FAR = !!s.far,
+      LS = FAR ? 1.42 : 1, // (far: a rope's leaf bigger by two fifths, for the one left out beside it)
+      leaf = () => (FAR ? LEAFF : LEAFG).clone(); // (a copy each time: adding a shape moves it where it goes)
+    let nth = 0; // (far: every other leaf is left out)
+    for (let i = 0; i < 5; i++) {
+      // (all of it from x = 1.0 to 3.2, none of it nearer the middle: the wind (`awn`) moves only what is more than 0.45 m either
+      //  side of x = 0, and a rope or a leaf across that line was torn in two as it moved, the middle rope not moving at all. The
+      //  scenery puts it 2.1 m along to make up for it.)
+      const x0 = 1.2 + i * 0.45 + (i % 2) * 0.06,
+        n = 3 + ((i * 2) % 4),
+        L = n * 0.86 + 0.3,
+        pts = [];
+      for (let k = 0; k <= n * 2; k++) {
+        const y = -0.2 - (k / (n * 2)) * L;
+        pts.push([x0 + Math.sin(k * 0.55 + i) * 0.16, y, 0.08 + 0.025 * Math.sin(k * 1.1 + i)]);
       }
-      // the mat where it comes over the parapet: leaves crowded over a dark tangle of stems (it was boxes, then smooth lumps, and
-      // from the road "a slab": round 13, the tangle is a few looping stems under the leaves, and the leaves are many and lie
-      // every way, so no flat face of anything shows)
-      for (let j = 0; j < 4; j++) {
-        const x = 1.15 + j * 0.5;
-        s.add(
-          sweep(
-            Array.from({ length: 6 }, (_, q) => [x + q * 0.1, -0.12 - 0.12 * Math.sin(q * 1.3 + j), 0.07 + 0.03 * Math.cos(q * 1.7 + j)]),
-            4,
-            () => [0.04, 0.04],
-            [0, 0, 1],
-            () => STEM,
-          ),
-          [1, 1, 1],
-        );
+      s.surf('foliage');
+      s.add(
+        sweep(
+          pts,
+          FAR ? 3 : 4,
+          (k) => {
+            const r = 0.045 * (1 - (k / (n * 2)) * 0.6);
+            return [r, r];
+          },
+          [0, 0, 1],
+          () => STEM,
+        ),
+        [1, 1, 1],
+      );
+      for (let k = 0; k < n * 2; k++) {
+        const p = pts[k + 1];
+        for (const sg of [-1, 1]) {
+          if (k % 2 && sg > 0) continue; // (a pair at every node, one between)
+          const tw = R() - 0.5,
+            sc = (0.62 + R() * 0.3) * LS;
+          if (FAR && nth++ % 2) continue;
+          // (out from the stem either side, its stalk end IN the stem, tipped down and out from the wall, never through it)
+          s.add(leaf(), LEAF[(i + k + (sg > 0 ? 1 : 0)) % 4], p[0], p[1], p[2] + 0.02, -0.35 + tw * 0.3, 0, -sg * (1.75 + tw * 0.7) + (k % 2) * 0.9, sc, sc, 1);
+        }
       }
-      for (let j = 0; j < 30; j++) {
-        const x = 1.12 + j * 0.067 + (R() - 0.5) * 0.08,
-          y = -0.02 - R() * 0.4,
-          sc = 0.55 + R() * 0.3;
-        s.add(leaf(), LEAF[j % 4], x, y, 0.1 + R() * 0.08, -0.4 - R() * 0.6, (R() - 0.5) * 0.8, Math.PI + (R() - 0.5) * 2.6, sc, sc, 1);
-      }
-      s.surf(null);
-    },
+      g.ball(0.11, pts[pts.length - 1][0], pts[pts.length - 1][1] - 0.06, pts[pts.length - 1][2] + 0.02, VIOG, 1, 1.2, 1, 5);
+      if (i % 2) g.ball(0.08, pts[3][0] + 0.16, pts[3][1], pts[3][2] + 0.1, PINKG, 1, 1, 1, 5);
+    }
+    // the mat where it comes over the parapet: leaves crowded over a dark tangle of stems (it was boxes, then smooth lumps, and
+    // from the road "a slab": round 13, the tangle is a few looping stems under the leaves, and the leaves are many and lie
+    // every way, so no flat face of anything shows)
+    for (let j = 0; j < 4; j++) {
+      const x = 1.15 + j * 0.5;
+      s.add(
+        sweep(
+          Array.from({ length: 6 }, (_, q) => [x + q * 0.1, -0.12 - 0.12 * Math.sin(q * 1.3 + j), 0.07 + 0.03 * Math.cos(q * 1.7 + j)]),
+          FAR ? 3 : 4,
+          () => [0.04, 0.04],
+          [0, 0, 1],
+          () => STEM,
+        ),
+        [1, 1, 1],
+      );
+    }
+    for (let j = 0; j < 30; j++) {
+      const x = 1.12 + j * 0.067 + (R() - 0.5) * 0.08,
+        y = -0.02 - R() * 0.4,
+        sc = (0.55 + R() * 0.3) * (FAR ? 1.12 : 1);
+      const ax = R(),
+        ay = R(),
+        az = R(),
+        rz = R();
+      s.add(leaf(), LEAF[j % 4], x, y, 0.1 + ax * 0.08, -0.4 - ay * 0.6, (az - 0.5) * 0.8, Math.PI + (rz - 0.5) * 2.6, sc, sc, 1);
+    }
+    s.surf(null);
+  };
+  def('vine', vineB, {
     // (`awn`, not `hang`: it may only be blown OUT from the wall it is on, never into it)
-    { anim: 'awn:0', glowAnim: 'throb', reach: 260 },
-  );
+    anim: 'awn:0',
+    glowAnim: 'throb',
+    reach: 260,
+    far: (s) => {
+      s.far = true;
+      vineB(s, new Geo());
+    },
+  });
   def(
     'planter',
     (s, g) => {
@@ -4615,19 +4853,16 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
       s.surf('cloth').add(geo, [1, 1, 1], 0, 5.6, 1.5);
       // the pale stripes, lying a hand over the cloth (each its own strip, following the sag)
       for (let i = 0; i < 4; i++) {
-        const x0 = -1.72 + i * 1.15,
-          st = new BoxGeometry(0.42, 0.04, 2.9, 1, 1, 3),
-          Q = st.attributes.position;
-        for (let j = 0; j < Q.count; j++) Q.setY(j, Q.getY(j) + sag(x0 + Q.getX(j), Q.getZ(j) + 1.45) + 0.05);
-        st.computeVertexNormals();
-        const su = st.clone(); // (cloned before it is added: add() moves the geometry it is given)
-        s.add(st, 0xf0e2d0, x0, 5.6, 1.5);
         // (and under it: the stripes are woven through, and the underside is what a driver sees. Round 12, DEEPS-G1: from the seat
-        //  the shade was one flat sheet of colour overhead)
-        const U = su.attributes.position;
-        for (let j = 0; j < U.count; j++) U.setY(j, U.getY(j) - 0.1);
-        su.computeVertexNormals();
-        s.add(su, 0xf0e2d0, x0, 5.6, 1.5);
+        //  the shade was one flat sheet of colour overhead. Round 14: the stripe over the cloth and its twin under it were two
+        //  strips of 28 triangles with the cloth between: now one strip as deep as the two and the cloth together (its top and
+        //  underside where theirs were, the same 14 cm edge): 112 triangles fewer, nothing drawn differently)
+        const x0 = -1.72 + i * 1.15,
+          st = new BoxGeometry(0.42, 0.14, 2.9, 1, 1, 3),
+          Q = st.attributes.position;
+        for (let j = 0; j < Q.count; j++) Q.setY(j, Q.getY(j) + sag(x0 + Q.getX(j), Q.getZ(j) + 1.45));
+        st.computeVertexNormals();
+        s.add(st, 0xf0e2d0, x0, 5.6, 1.5);
       }
       // the frame it is laced to: a rail of timber down each side from the batten to the pole, under the cloth
       s.surf('wood');
@@ -4637,6 +4872,14 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
         // (one strip, its lower edge cut in scallops)
         const v = new BoxGeometry(4.7, 0.34, 0.03, 16, 1, 1),
           V = v.attributes.position;
+        {
+          // (round 14: its top is inside the pole: left out, 32 triangles)
+          const ix = Array.from(v.index.array),
+            G = v.groups[2];
+          ix.splice(G.start, G.count);
+          v.setIndex(ix);
+          v.clearGroups();
+        }
         for (let j = 0; j < V.count; j++) if (V.getY(j) < 0) V.setY(j, V.getY(j) + 0.2 * (1 - Math.abs(Math.sin(((V.getX(j) + 2.35) / 4.7) * Math.PI * 8))));
         v.computeVertexNormals();
         s.add(v, [1, 1, 1], 0, 4.72, 2.96);
@@ -4654,7 +4897,30 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
       }
       s.surf(null);
     },
-    { anim: 'awn:5.66', reach: 240, cell: 150 },
+    {
+      anim: 'awn:5.66',
+      reach: 240,
+      cell: TOWN_CELL,
+      // (round 14: its far version, drawn past 120 m: the same cloth on the same sag and the same four stripes, each in fewer
+      //  pieces, the batten, the pole and the valance as a plain strip at its scallops' mean depth; no ropes or eyes. 452 -> 132)
+      far: (s) => {
+        const sag = (x, z) => -0.26 * z - 0.14 * Math.sin(((x + 2.3) / 4.6) * Math.PI) * Math.sin((z / 2.9) * Math.PI * 0.85),
+          bend = (geo, x0) => {
+            const P = geo.attributes.position;
+            for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + sag(x0 + P.getX(i), P.getZ(i) + 1.45));
+            geo.computeVertexNormals();
+            return geo;
+          };
+        s.surf('cloth').add(bend(new BoxGeometry(4.6, 0.06, 2.9, 2, 1, 2), 0), [1, 1, 1], 0, 5.6, 1.5);
+        for (let i = 0; i < 4; i++) s.add(bend(new BoxGeometry(0.42, 0.14, 2.9, 1, 1, 2), -1.72 + i * 1.15), 0xf0e2d0, -1.72 + i * 1.15, 5.6, 1.5);
+        s.add(new BoxGeometry(4.7, 0.24, 0.03), [1, 1, 1], 0, 4.77, 2.96);
+        s.surf('wood');
+        s.add(new CylinderGeometry(0.06, 0.06, 4.8, 6, 1, true), DWOOD, 0, 4.86, 2.92, 0, 0, Math.PI / 2);
+        s.box(4.8, 0.14, 0.12, 0, 5.66, 0.06, DWOOD);
+        s.surf(null);
+        cullUnseen(s);
+      },
+    },
   );
   // ── on the roofs of the right-hand terrace (nobody drives there) ──
   def(
@@ -4788,6 +5054,8 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
         c = Math.sin(a),
         sn = Math.cos(a);
       s.box(0.12, 2.8, 0.14, c * 1.2, 9.35, sn * 1.2, DWOOD, a);
+      // (round 14: tried as a `louvre` decal on the shaft's face (240 -> 16 triangles): from above the slats lost their lean and
+      //  read as a flat grid in the opening. The slats stay)
       for (let i = 0; i < 5; i++) lean(s, new BoxGeometry(1.8, 0.06, 0.34), DWOOD, c * 1.22, 9.75 + i * 0.5, sn * 1.22, 0.55, a, 0);
       for (let i = 0; i < (s.far ? 0 : 4); i++)
         s.box(0.16, 0.16, 0.5, c * 1.5 + (sn ? -0.9 + i * 0.6 : 0), 12.5, sn * 1.5 + (c ? -0.9 + i * 0.6 : 0), DWOOD, a);
@@ -4912,7 +5180,18 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
     s.surf('metal');
     // (far, `s.far`: the drum, its lid and its foot ring ten-sided: the same outline there)
     s.cyl(1.5, 1.5, 2.4, 0, 1.4, 0, [1, 1, 1], s.far ? 10 : 14);
-    for (const y of [1.42, 2.2, 3.0, 3.78]) s.add(new TorusGeometry(1.52, 0.04, s.far ? 3 : 4, s.far ? 10 : 14), [0.7, 0.7, 0.7], 0, y, 0, Math.PI / 2, 0, 0);
+    // (round 14: the bands at its foot and head are the outline and stay, three-sided; the two seams between the courses, 112
+    //  triangles a ring, are a riveted lap joint laid on each of the drum's 14 faces: a `rivets` strip, 2 triangles a face)
+    for (const y of [1.42, 3.78]) s.add(new TorusGeometry(1.52, 0.04, 3, s.far ? 10 : 14), [0.7, 0.7, 0.7], 0, y, 0, Math.PI / 2, 0, 0);
+    if (!s.far)
+      for (const y of [2.2, 3.0])
+        for (let i = 0; i < 14; i++) {
+          // (s.cyl's faces: CylinderGeometry starts its sides at +z, so the middle of face i is at (i + 0.5) / 14 of a turn)
+          const a = ((i + 0.5) / 14) * Math.PI * 2,
+            ap = 1.5 * Math.cos(Math.PI / 14);
+          s.decal('rivets', 0.66, 0.165, Math.sin(a) * ap, y, Math.cos(a) * ap, { n: [Math.sin(a), 0, Math.cos(a)], rep: [4, 1], col: [0.7, 0.7, 0.7] });
+        }
+    else for (const y of [2.2, 3.0]) s.add(new TorusGeometry(1.52, 0.04, 3, 10), [0.7, 0.7, 0.7], 0, y, 0, Math.PI / 2, 0, 0);
     s.add(new ConeGeometry(1.6, 0.6, s.far ? 10 : 14), [0.85, 0.85, 0.85], 0, 4.1, 0);
     s.box(0.6, 0.12, 0.6, 0.5, 4.04, 0.2, [0.6, 0.6, 0.6], 0.3, 0.25, 0);
     s.cyl(0.08, 0.08, 0.5, -0.5, 4.0, -0.2, IRON, 5);
@@ -4970,7 +5249,17 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
     def('wallpipe', wallpipe, { reach: 700, far: farOf(wallpipe) });
     def('pipeclamp', pipeclamp, { reach: 700, glowAnim: 'flicker', far: farOf(pipeclamp) });
     def('pipevalve', pipevalve, { reach: 600, far: farOf(pipevalve) });
-    def('cablestation', cablestation, { reach: 1200, cast: false, far: farOf(cablestation) });
+    // (r14 had it `lod: false`: the automatic far version lost the lit front and the name board. r15: a hand-made far version, the
+    //  builder with `s.far` (props/wallworks.js), which keeps the door, window, lamps, vent and board; it fills no glow of its own,
+    //  so the near version's lights, every one, are drawn with it)
+    def('cablestation', cablestation, {
+      reach: 1200,
+      cast: false,
+      far: (s) => {
+        s.far = true;
+        cablestation(s, new Geo());
+      },
+    });
     def('gondola', gondola, { reach: 1000, far: farOf(gondola) });
     def('cablelamp', cablelamp, { reach: 800 });
   }
@@ -6130,7 +6419,7 @@ export class DeepsScenery extends NarrowsScenery {
   // Every fall of fire in the canyon is one sheet in one mesh (one draw for the lot): it leaves a lip, bellies out as far as it was
   // thrown, tears into ropes on the way down (render/Lava.js, lavaFallMaterial) and goes into the fire at the bottom.
   /** A fall: from the middle of its lip `top`, thrown `out` (a level unit vector) off it, `width` wide, down to height `bot`. Returns its foot. */
-  _fall(top, out, width, bot = 0.3, { reach = 7, seed = 0, into = null, cols = 8, back = 0, roll = 0 } = {}) {
+  _fall(top, out, width, bot = 0.3, { reach = 7, seed = 0, into = null, cols = 8, back = 0, roll = 0, body = 0 } = {}) {
     // (It was a flat sheet: edge on, nothing. Lava is thick: it comes over the lip HEAPED, higher in its middle, and falls as a
     //  body with a rounded front that stands out from its edges by a quarter of its width.)
     // `back`: metres of it that LIE before the lip, in whatever leads it there (a chute), drawn as the same sheet with the same
@@ -6145,12 +6434,19 @@ export class DeepsScenery extends NarrowsScenery {
       tx = -out.z,
       tz = out.x,
       thick = Math.max(1.4, Math.min(4.2, width * 0.24)),
-      heap = Math.max(0.8, Math.min(1.9, width * 0.1));
+      heap = Math.max(0.8, Math.min(1.9, width * 0.1)),
+      // (round 15, the Great Wheel's pours, `body`: seen front-on a pour was one even sheet. A thick fall is not: its ropes run
+      //  down it side by side (`ux`: the material's ropes and plates come closer across it, more than one rope to its width),
+      //  it is crusted dark for a band in from each edge (`edge`: the column next to each edge half way to an edge), and where
+      //  it lands it spreads (`spread`: its last tenth a third wider, as it heaps on what it hits).)
+      ux = body > 0 ? 2.2 : 1,
+      edge = (j) => (j === 0 || j === cols ? 0 : body > 0 && (j === 1 || j === cols - 1) ? 0.45 : 1),
+      spread = (d) => (body > 0 ? 1 + 0.35 * smoothstep((d / Math.max(1, H) - 0.88) / 0.12) : 1);
     for (let i = -lying; i <= rows; i++) {
       const d = i < 0 ? 0 : H * Math.pow(i / rows, 1.7), // (short rows at the lip, where it bends over; long ones below)
         behind = i < 0 ? (back * -i) / lying : 0,
         k = reach * Math.sqrt(d / Math.max(1, H)) - behind,
-        w = (width / 2) * (1 + 0.16 * (d / Math.max(1, H))),
+        w = (width / 2) * (1 + 0.16 * (d / Math.max(1, H))) * spread(d),
         over = smoothstep(d / 5); // (0 on the lip, 1 once it is falling)
       for (let j = 0; j <= cols; j++) {
         const a = (j / cols) * 2 - 1,
@@ -6162,8 +6458,8 @@ export class DeepsScenery extends NarrowsScenery {
           nz = out.z * round + tz * a * 0.9,
           nl = Math.hypot(nx, nz) || 1;
         F.nrm.push((nx / nl) * over, 1 - over, (nz / nl) * over);
-        F.uv.push(a * w, i < 0 ? roll * (1 - behind / back) : roll + d);
-        F.fq.push(j === 0 || j === cols ? 0 : 1, seed);
+        F.uv.push(a * w * ux, i < 0 ? roll * (1 - behind / back) : roll + d);
+        F.fq.push(edge(j), seed);
       }
       if (i > -lying)
         for (let j = 0; j < cols; j++) {
@@ -6173,6 +6469,57 @@ export class DeepsScenery extends NarrowsScenery {
             D = C + 1;
           F.idx.push(A, C, B, B, C, D);
         }
+    }
+    // `body` (round 14, the Great Wheel's two pours, "thin flat ribbon": a fall through the AIR is seen from its side and from
+    //  behind, and the sheet above is a skin bowed out with nothing behind it). Its back: a second skin from the lip down, bowed
+    //  the other way by `body` of the front's depth and drawn in as the fall necks (a pour from a lip gathers into a rope as it
+    //  falls: from its full width at the lip to `1 - body / 2` of it at the foot, both skins together), so that from any side it
+    //  is a body as thick as it is lens-shaped, its two edges meeting in a rounded seam. The same material, its edges (fq.x = 0)
+    //  where the skins meet.
+    if (body > 0) {
+      const b0 = F.pos.length / 3,
+        neck = (d) => 1 - (body / 2) * (d / Math.max(1, H));
+      // (the front skin necks in too: its rows are pulled to the same width as the back's)
+      for (let i = 0; i <= rows; i++) {
+        const d = H * Math.pow(i / rows, 1.7),
+          k = reach * Math.sqrt(d / Math.max(1, H));
+        for (let j = 0; j <= cols; j++) {
+          const v = base + (i + lying) * (cols + 1) + j,
+            cx = top.x + out.x * k,
+            cz = top.z + out.z * k,
+            px = F.pos[v * 3] - cx,
+            pz = F.pos[v * 3 + 2] - cz,
+            along = px * tx + pz * tz; // (across the fall)
+          F.pos[v * 3] -= tx * along * (1 - neck(d));
+          F.pos[v * 3 + 2] -= tz * along * (1 - neck(d));
+        }
+      }
+      for (let i = 0; i <= rows; i++) {
+        const d = H * Math.pow(i / rows, 1.7),
+          k = reach * Math.sqrt(d / Math.max(1, H)),
+          w = (width / 2) * (1 + 0.16 * (d / Math.max(1, H))) * neck(d) * spread(d),
+          over = smoothstep(d / 5);
+        for (let j = 0; j <= cols; j++) {
+          const a = (j / cols) * 2 - 1,
+            round = Math.max(0, Math.cos((a * Math.PI) / 2)),
+            o = k - thick * body * Math.pow(round, 0.85) * over;
+          F.pos.push(top.x + out.x * o + tx * a * w, top.y - d, top.z + out.z * o + tz * a * w);
+          const nx = -out.x * round + tx * a * 0.9,
+            nz = -out.z * round + tz * a * 0.9,
+            nl = Math.hypot(nx, nz) || 1;
+          F.nrm.push((nx / nl) * over, 1 - over, (nz / nl) * over);
+          F.uv.push(-a * w * ux, roll + d);
+          F.fq.push(edge(j), seed + 0.5);
+        }
+        if (i > 0)
+          for (let j = 0; j < cols; j++) {
+            const A = b0 + (i - 1) * (cols + 1) + j,
+              B = A + 1,
+              C = A + cols + 1,
+              D = C + 1;
+            F.idx.push(A, B, C, B, D, C);
+          }
+      }
     }
     const foot = { x: top.x + out.x * reach, y: bot, z: top.z + out.z * reach, w: width, h: H };
     if (!into) (this.fallFeet = this.fallFeet || []).push(foot);
@@ -6452,10 +6799,17 @@ export class DeepsScenery extends NarrowsScenery {
         if (Math.abs(this.track._ix(u) - START_U) < 5) continue; // (the gate stands there)
         // (a post lines the road on the ground beside it: where the road runs out over the drop there is no ground beside it, and
         //  two posts and their fire stood 250 m down on the canyon floor under it, and two more halfway down the cliff)
-        if (this.groundAt(px, pz) < f.p.y - 1.5) continue;
-        const py = Math.min(f.p.y, this.groundAt(px, pz)) - 0.2;
-        sc.add(n % 2 ? 'crystalpost' : 'cinderpost', px, py, pz, n * 1.3 + side);
-        if (!(n % 2)) fire(px, py + 7.25, pz, 0.5);
+        // (round 14, DEEPS-G23 "s 120: a flat stretch with nothing near the road": NOT ONE of these posts was standing. The road
+        //  runs on a bank three to five metres over the ground beside it, and the test meant for the drop (ground more than 1.5 m
+        //  under the road: none) threw out every one. Now a post stands on the ground wherever that is less than nine metres
+        //  down, made as much bigger as it takes for its head, and its fire, to stand as high over the road as they were meant to.)
+        const gy = this.groundAt(px, pz),
+          dn = f.p.y - gy;
+        if (dn > 9) continue;
+        const py = Math.min(f.p.y, gy) - 0.2,
+          k = 1 + Math.max(0, dn) / 7.45;
+        sc.add(n % 2 ? 'crystalpost' : 'cinderpost', px, py, pz, n * 1.3 + side, k);
+        if (!(n % 2)) fire(px, py + 7.25 * k, pz, 0.5 * k);
       }
     }
     if (spent()) yield;
@@ -6592,6 +6946,48 @@ export class DeepsScenery extends NarrowsScenery {
         z = f.p.z - f.r.z * d,
         y = this.groundAt(x, z);
       if (Math.abs(y - f.p.y) < 30 && this.occ.free(x, z, 3, y, y + 22)) sc.add('whirligig', x, y, z, 0, rng.range(1.2, 2.8), rng.pick(CLOTHS));
+    }
+    if (spent()) yield;
+    // THE DECK OVER THE DROP (round 14, DEEPS JOB 2, s 120: "it flies out from the rim with nothing under it"). From the rim to
+    // where it goes down at sixty degrees the deck is carried as the viaducts are (the same piers of black glass and the same
+    // corbelled heads, `viapier` / `viahead`), raked: each pier stands on the shaft's wall below and leans half way from
+    // upright to square under the deck, its head bedded under the deck's own underside, turned with it. Every nine samples
+    // from the first that has room under it (17 m) to the last of the Drop (45 m). (Nothing here is in reach of a car: it is
+    // all under the deck.)
+    {
+      const ups = new Vector3(0, 1, 0),
+        Yb = new Vector3(),
+        Zb = new Vector3(),
+        Zh = new Vector3(),
+        H = new Vector3(),
+        q = new Vector3();
+      for (let u = Math.round(drop.u0) + 6; u <= drop.u1 + 1; u += 9) {
+        if (spent(SL[11])) yield;
+        const f = this.frame(u),
+          w = Math.max(0.6, Math.min(1.3, f.hw / 11));
+        // the head: under the deck, square to it (its top 1.25 under the road: as `_pylonsSteps` sets a head)
+        H.copy(f.p).addScaledVector(f.n, -1.25);
+        // the pier: from the wall up into the head's corbels, leaning half way between upright and the deck's normal
+        Yb.copy(f.n).add(ups).normalize();
+        const top = q
+          .copy(H)
+          .addScaledVector(f.n, -3.4 * w)
+          .clone();
+        let L = 0;
+        for (let s = 2; s < 160; s += 0.5) {
+          q.copy(top).addScaledVector(Yb, -s);
+          if (this.land.heightAt(q.x, q.z) >= q.y) {
+            L = s;
+            break;
+          }
+        }
+        if (L < 8) continue;
+        Zb.crossVectors(f.r, Yb).normalize();
+        Zh.crossVectors(f.r, f.n).normalize();
+        q.copy(top).addScaledVector(Yb, -L);
+        sc.addBasis('viapier', q.x, q.y, q.z, f.r, Yb, Zb, w, L, w);
+        sc.addBasis('viahead', H.x, H.y, H.z, f.r, f.n, Zh, w, w, w);
+      }
     }
     if (spent()) yield;
     yield;
@@ -8350,7 +8746,7 @@ export class DeepsScenery extends NarrowsScenery {
         yaw = Math.atan2(out.x, out.z);
       sc.add('lavamouth', hit.x - X.x * side * 0.5, Y, hit.z - X.z * side * 0.5, yaw, width / 3.2);
       sc.add('chute', top.x, Y - 1.3, top.z, yaw, width * 0.57 + 0.4, null, 1.6, 0, 0, run);
-      this._fall(top, out, width, c.y + 46, { reach: 3, seed: side + 7, back: run - 1, roll: FALL_ROLL });
+      this._fall(top, out, width, c.y + 46, { reach: 3, seed: side + 7, back: run - 1, roll: FALL_ROLL, body: 0.8 });
       // (its pier is the middle tower of the wheel's rollers on this side, carried on up: see above)
       (this.chutes = this.chutes || []).push({ x0: hit.x, z0: hit.z, x1: top.x, z1: top.z, y: Y, w: width });
       this.wheelPours.push({ x: top.x + out.x * 3, y: c.y + 46, z: top.z + out.z * 3 });

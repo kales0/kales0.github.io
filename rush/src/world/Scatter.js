@@ -1,12 +1,28 @@
 // Collects prop placements and turns them into instanced batches: one draw call per
 // (district, prop). Each batch gets a bounding sphere so whole districts cull together.
-import { heavyBatch } from './PropDef.js';
+import { heavyBatch, wantsFar } from './PropDef.js';
 import { spent, slots } from '../core/Slice.js';
 import { kindOf, declashSteps as declashCore } from './Declash.js';
 import { awaitJob, jobsMode } from '../core/Jobs.js';
-import { Box3, Color, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Sphere } from 'three';
+import { decalMesh } from '../render/DecalTex.js';
+import { Box3, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Euler, Vector3, Sphere } from 'three';
 
-const SL = slots(12); // (one count for each loop below that asks whether its time is up: core/Slice.js)
+const SL = slots(12);
+const tris = (g) => (g ? (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3 : 0);
+/**
+ * WHAT ONE DRAW COSTS, IN TRIANGLES, on the owner's card (RTX 3080 Ti, High, Rapids start line, 13 December, `time(40)` ten times
+ * each way with the camera held): 2990 more draws of a 48-triangle shape, +8.21 ms a frame (2.75 microseconds a draw); 15.0
+ * million more triangles in one draw, +5.16 ms (0.34 ms a million). A draw is worth about 8000 triangles.
+ */
+const EXCHANGE = 8000; // (one count for each loop below that asks whether its time is up: core/Slice.js)
+/** Squares are made coarser until they hold this many triangles each on average (see `buildSteps`). */
+const COARSE = 3 * EXCHANGE,
+  COARSE_CAP = 4 * EXCHANGE;
+const COARSE_OFF = typeof location !== 'undefined' && /[#&]coarse=0\b/.test(location.hash || '');
+const MERGE_OFF = typeof location !== 'undefined' && /[#&]merge=0\b/.test(location.hash || '');
+const COARSE_CASTLO_OFF = typeof location !== 'undefined' && /[#&]coarse=1\b/.test(location.hash || '');
+/** A square's swap distance from the size of the biggest thing in it and the number of copies in its batch (see `buildSteps`). */
+const lodAtOf = (size, total) => (size > 30 && total <= 40 ? Math.min(900, Math.max(350, size * 9)) : Math.min(350, Math.max(120, size * 6)));
 
 const m = new Matrix4(),
   q = new Quaternion(),
@@ -45,6 +61,91 @@ function* instanceBoundsSteps(im) {
     B0.copy(g.boundingBox).applyMatrix4(M0);
     im.boundingBox.union(B0);
   }
+}
+
+/**
+ * EACH COPY IN ITS OWN SHAPE. A square's copies are kept in two lists that share nothing: the near shape draws the first `k` of
+ * its own list, the far shape the first `k` of its own, and a copy that crosses its swap distance is moved from the front of one
+ * list to the front of the other by swapping it with the copy at the boundary (two copies' matrices and tints written, never the
+ * whole list). `slot[i]`: where copy i stands in the list; `who[s]`: which copy stands at s. Only the slots that changed are sent
+ * to the card (update ranges); after eight of them it sends the whole list at once.
+ */
+function permOf(attr, col, n, k) {
+  const slot = new Int32Array(n),
+    who = new Int32Array(n);
+  for (let i = 0; i < n; i++) slot[i] = who[i] = i;
+  return { attr, col, a: attr.array, c: col ? col.array : null, slot, who, k, lo: n, hi: -1 };
+}
+function permSwap(P, s1, s2) {
+  if (s1 === s2) return;
+  const a = P.a,
+    o1 = s1 * 16,
+    o2 = s2 * 16;
+  for (let e = 0; e < 16; e++) {
+    const t = a[o1 + e];
+    a[o1 + e] = a[o2 + e];
+    a[o2 + e] = t;
+  }
+  const c = P.c;
+  if (c)
+    for (let e = 0; e < 3; e++) {
+      const t = c[s1 * 3 + e];
+      c[s1 * 3 + e] = c[s2 * 3 + e];
+      c[s2 * 3 + e] = t;
+    }
+  const i1 = P.who[s1],
+    i2 = P.who[s2];
+  P.who[s1] = i2;
+  P.who[s2] = i1;
+  P.slot[i2] = s1;
+  P.slot[i1] = s2;
+  if (s1 < P.lo) P.lo = s1;
+  if (s2 < P.lo) P.lo = s2;
+  if (s1 > P.hi) P.hi = s1;
+  if (s2 > P.hi) P.hi = s2;
+}
+const permAdd = (P, i) => permSwap(P, P.slot[i], P.k++);
+const permRem = (P, i) => permSwap(P, P.slot[i], --P.k);
+function permSend(P) {
+  if (P.hi < 0) return;
+  for (const [at, w] of [
+    [P.attr, 16],
+    [P.col, 3],
+  ]) {
+    if (!at) continue;
+    // (a list not drawn for a while gathers ranges: past eight, the whole list goes, which is what no ranges at all means)
+    if (at.updateRanges.length >= 8) at.clearUpdateRanges();
+    else at.addUpdateRange(P.lo * w, (P.hi - P.lo + 1) * w);
+    at.needsUpdate = true;
+  }
+  P.lo = P.slot.length;
+  P.hi = -1;
+}
+
+/**
+ * The squares of a batch made coarser (see `buildSteps`): twice as wide, and again, while they hold fewer than COARSE triangles
+ * on average, never so wide that one square holds more than COARSE_CAP (a square partly out of view, or partly out of a
+ * shadow cascade, draws all its copies: past that, what a draw saves is lost again in triangles), nor wider than 8 km.
+ */
+function* coarser(cells, cut, M, total, tri) {
+  let C = cut;
+  while (total * tri < COARSE * cells.size && C < 8000) {
+    if (spent(SL[6])) yield;
+    const cc = new Map(),
+      C2 = C * 2;
+    for (let i = 0; i < total; i++) {
+      const k = Math.floor(M[i * 16 + 12] / C2) + ':' + Math.floor(M[i * 16 + 14] / C2);
+      let c = cc.get(k);
+      if (!c) cc.set(k, (c = []));
+      c.push(i);
+    }
+    let most = 0;
+    for (const c of cc.values()) most = Math.max(most, c.length);
+    if (most * tri > COARSE_CAP && cc.size < cells.size) break;
+    cells = cc;
+    C = C2;
+  }
+  return cells;
 }
 
 export class Scatter {
@@ -257,8 +358,9 @@ export class Scatter {
   *buildSteps(parent, fillers = new Set()) {
     let draws = 0;
     // (it yields every few milliseconds: a batch cut into a hundred squares is a hundred objects to make)
-    this.built = [];
-    for (const b of this.batches.values()) {
+    this.built = this._all = [];
+    const work = MERGE_OFF || globalThis.__noChunk ? [...this.batches.values()] : yield* this._mergeDistricts();
+    for (const b of work) {
       if (spent(SL[5])) yield;
       const def = this.props[b.prop],
         total = b.mats.length / 16,
@@ -266,17 +368,23 @@ export class Scatter {
       // which square each placement is in (a batch of a few things, or one that covers little ground, stays whole)
       // (Only a batch heavy enough to be worth it is cut up: sixty thousand triangles or more. A draw call has its own price, and a
       // thousand squares of five flowers each cost far more than they save.)
-      const cells = new Map(),
-        gs = def.solid,
+      let cells = new Map();
+      const gs = def.solid,
         tri = gs ? (gs.index ? gs.index.count : gs.attributes.position ? gs.attributes.position.count : 0) / 3 : 0;
       // (and the very heaviest, the forest giants, into smaller squares, so that the far version below can take over square by square)
       const heavy = (heavyBatch(total, tri) || (def.ownFar && total >= 8 && total * tri >= 12000)) && !globalThis.__noChunk,
-        lodGeo = heavy && !globalThis.__noLod ? def.lod : null,
+        // (a light batch of big things gets its far version too, `wantsFar`, without being cut: each copy swaps at its own distance)
+        // (a batch merged from several districts (`_mergeDistricts`) keeps the far version its parts had or had not: `lodOn`)
+        lodGeo =
+          (b.lodOn !== undefined ? b.lodOn : heavy || (wantsFar(total, tri, b.prop, def.ownFar) && !globalThis.__noChunk && !globalThis.__noLightLod)) &&
+          !globalThis.__noLod
+            ? def.lod
+            : null,
         CELL = lodGeo && total * tri >= 400000 ? 320 : 500;
       // (a prop may ask to be cut finer, `cell`; and a world may ask, `spreadCut`, that ANY batch strung out over more than that many
       //  metres be cut: a few hundred houses along five kilometres of canyon wall are light, but as one object they are never out
       //  of view, and all of them are drawn from everywhere)
-      let cut = heavy ? def.cell || CELL : 0;
+      let cut = heavy ? def.cell || CELL : b.perL ? 500 : 0; // (a batch merged from districts is cut like a heavy one, then made coarser)
       if (!cut && def.cell && total >= 8 && !globalThis.__noChunk) cut = def.cell;
       if (!cut && this.spreadCut && total >= 12 && total * tri >= 6000 && !globalThis.__noChunk) {
         let x0 = Infinity,
@@ -309,6 +417,56 @@ export class Scatter {
       const g0 = def.solid;
       if (g0 && !g0.boundingSphere) g0.computeBoundingSphere();
       const rad = g0 && g0.boundingSphere ? g0.boundingSphere.radius + g0.boundingSphere.center.length() : 10;
+      // COARSER SQUARES WHERE THEY HOLD LITTLE (r15, helper "draws"). A square is a draw for each of its shapes (near, far, glow,
+      // far glow) in the picture and in every cascade it casts into; on the owner's card a draw costs what about EXCHANGE
+      // triangles cost, and what a square saves by being left out of view is at most its own triangles. Solstice's 82 boats
+      // were 42 squares (34 draws a frame at the start line), its 43 floating rocks 34. So where a batch's squares hold fewer
+      // than COARSE triangles each on average, they are made twice as wide, and again, until they do (`coarser`: never past
+      // COARSE_CAP triangles in one square, nor 8 km). What is drawn stays: each copy keeps the swap distance its own square of
+      // the old size gave it (`pc.L`), and only batches whose squares are drawn at any distance (no `reach`, no size cut-off)
+      // are coarsened. (The one thing still decided square by square: whether a far shape casts its shadow, `loShade`; a
+      // coarser square casts it from a little further off.) `#coarse=0` in the address: the old squares, to compare.
+      let perL = b.perL || null; // (merged from districts: each copy's distance as its own district's batch gave it)
+      if (perL && cut && cells.size > 1 && total * tri < COARSE * cells.size) {
+        cells = yield* coarser(cells, cut, M, total, tri);
+      }
+      if (b.part && cells.size >= b.merged) {
+        // (never more squares than the districts it was made of: then one square a district, as before)
+        cells = new Map();
+        for (let i = 0; i < total; i++) {
+          let c = cells.get(b.part[i]);
+          if (!c) cells.set(b.part[i], (c = []));
+          c.push(i);
+        }
+      } else if (
+        !perL &&
+        cut &&
+        cells.size > 1 &&
+        !def.reach &&
+        !(def.cast && lodGeo && COARSE_CASTLO_OFF) &&
+        !COARSE_OFF &&
+        !(this.coarseSkip && this.coarseSkip.has(b.prop)) &&
+        total * tri < COARSE * cells.size
+      ) {
+        perL = new Float32Array(total);
+        for (const idx of cells.values()) {
+          let big = 0;
+          for (const i of idx) {
+            const o = i * 16;
+            big = Math.max(big, Math.hypot(M[o], M[o + 1], M[o + 2]), Math.hypot(M[o + 4], M[o + 5], M[o + 6]), Math.hypot(M[o + 8], M[o + 9], M[o + 10]));
+          }
+          const size = rad * big;
+          if (size < 6 && !def.glow) {
+            perL = null; // (a square of small things has a distance beyond which it is not drawn: left as it is)
+            break;
+          }
+          const L = lodAtOf(size, total);
+          for (const i of idx) perL[i] = L;
+        }
+        if (perL) {
+          cells = yield* coarser(cells, cut, M, total, tri);
+        }
+      }
       // props that are alive (or at least moving) draw with a material whose vertex shader animates them
       const sm = def.anim && this.animMat ? this.animMat(def.anim, false) : def.mat && this.mats && this.mats[def.mat] ? this.mats[def.mat] : this.solidMat, // (`mat`: a world's own material for that kind of prop, where it has one: ice)
         gm = def.glowAnim && this.animMat ? this.animMat(def.glowAnim, true) : def.anim && this.animMat ? this.animMat(def.anim, true) : this.glowMat;
@@ -332,6 +490,7 @@ export class Scatter {
           im.receiveShadow = !!isSolid;
           if (mat.transparent && isSolid) im.renderOrder = 4;
           im.matrixAutoUpdate = false;
+          decalMesh(im); // (decals: the sheet, and no shadow from them: render/DecalTex.js)
           parent.add(im);
           draws++;
           return im;
@@ -350,8 +509,10 @@ export class Scatter {
         let lo = null;
         if (lodGeo) {
           lo = new InstancedMesh(lodGeo, sm, n);
-          lo.instanceMatrix = solid.instanceMatrix;
-          lo.instanceColor = solid.instanceColor;
+          // (its own lists, not the near shape's: each copy is in one shape or the other, see `permOf`)
+          // (left with the default usage: they change only when a copy crosses its line, a few slots at a time)
+          lo.instanceMatrix = new InstancedBufferAttribute(new Float32Array(solid.instanceMatrix.array), 16);
+          lo.instanceColor = solid.instanceColor ? new InstancedBufferAttribute(new Float32Array(solid.instanceColor.array), 3) : null;
           lo.boundingSphere = solid.boundingSphere.clone();
           lo.boundingBox = solid.boundingBox.clone();
           lo.castShadow = solid.castShadow;
@@ -360,7 +521,29 @@ export class Scatter {
           lo.matrixAutoUpdate = false;
           lo.visible = false;
           lo.name = 'far';
+          decalMesh(lo);
           parent.add(lo);
+        }
+        // ITS FAR GLOW, if it has one of its own (PropDef `lodGlow`: every light of the near one, round ones coarser), drawn with
+        // the far solid in place of the near glow; otherwise the near glow goes on being drawn with it, as before
+        let lg = null;
+        const lgGeo = lo && glow ? def.lodGlow : null;
+        if (lgGeo) {
+          lg = new InstancedMesh(lgGeo, gm, n);
+          // (the near glow follows the near shape's lists and the far glow the far shape's: the same copies in the same places)
+          glow.instanceMatrix = solid.instanceMatrix;
+          if (glow.instanceColor) glow.instanceColor = solid.instanceColor;
+          lg.instanceMatrix = lo.instanceMatrix;
+          lg.instanceColor = glow.instanceColor ? lo.instanceColor : null;
+          lg.boundingSphere = glow.boundingSphere.clone();
+          lg.boundingBox = glow.boundingBox.clone();
+          lg.castShadow = false;
+          lg.receiveShadow = false;
+          lg.matrixAutoUpdate = false;
+          lg.visible = false;
+          lg.name = 'farglow';
+          decalMesh(lg);
+          parent.add(lg);
         }
         // how far off this square is still worth drawing: 240 times the size of the biggest thing in it (about eight pixels high on a
         // 1080 screen), and never nearer than 450 m. Anything six metres or more across, or that glows, is drawn at any distance.
@@ -368,17 +551,67 @@ export class Scatter {
         const size = rad * big,
           far = def.reach ? def.reach : size < 6 && !def.glow && !def.far ? Math.max(450, size * 240) : Infinity;
         // (`lodAt`: six times its size, never nearer than 120 m nor further than 350: a forest giant is then about a hundred pixels high on a 1080 screen)
+        // (each copy's place and reach, for `_swap`: where it stands, and the radius of its shape there)
+        let pc = null;
+        if (lo) {
+          const A = solid.instanceMatrix.array,
+            pos = new Float32Array(n * 3),
+            rr = new Float32Array(n),
+            C = solid.boundingSphere.center;
+          let ext = 0;
+          for (let k = 0; k < n; k++) {
+            const o = k * 16;
+            pos[k * 3] = A[o + 12];
+            pos[k * 3 + 1] = A[o + 13];
+            pos[k * 3 + 2] = A[o + 14];
+            rr[k] = rad * Math.max(Math.hypot(A[o], A[o + 1], A[o + 2]), Math.hypot(A[o + 4], A[o + 5], A[o + 6]), Math.hypot(A[o + 8], A[o + 9], A[o + 10]));
+            ext = Math.max(ext, Math.hypot(A[o + 12] - C.x, A[o + 13] - C.y, A[o + 14] - C.z) + rr[k]);
+          }
+          pc = {
+            pos,
+            rr,
+            ext,
+            st: new Uint8Array(n).fill(1), // (the shape each copy is drawn in: 1 near, 2 far, 0 not drawn at all: thinned out, `setDensity`)
+            want: new Uint8Array(n).fill(1), // (the shape its own distance asks for, with its slack)
+            mode: 1, // (1 all near, 2 all far, 3 split; 0 not known)
+            slack: 0, // (metres the camera may move before this square can change: `_swap`)
+            on: undefined,
+            // (the triangles one copy saves in its far shape, its glow's included)
+            dT: tris(def.solid) + (lg ? tris(def.glow) - tris(lgGeo) : 0) - tris(lodGeo),
+            near: permOf(solid.instanceMatrix, solid.instanceColor, n, n),
+            far: permOf(lo.instanceMatrix, lo.instanceColor, n, 0),
+            // (each copy's own swap distance, where its square is coarser than the one that gave it: see COARSE above)
+            L: null,
+            Lmin: 0,
+            Lmax: 0,
+          };
+          if (perL) {
+            const L = (pc.L = new Float32Array(n));
+            let lo0 = Infinity,
+              hi0 = 0;
+            for (let k = 0; k < n; k++) {
+              L[k] = perL[idx[k]];
+              lo0 = Math.min(lo0, L[k]);
+              hi0 = Math.max(hi0, L[k]);
+            }
+            pc.Lmin = lo0;
+            pc.Lmax = hi0;
+            if (lo0 === hi0) pc.L = null; // (one distance for all: the plain rule)
+          }
+        }
         this.built.push({
           prop: b.prop,
           n,
+          pc,
           solid,
           glow,
           lo,
+          lg,
           isLo: false,
           // (A LANDMARK KEEPS ITS OWN SHAPE FOR LONGER. Something big that there are few of, a floating island, a sea stack,
           //  a ship, is still large on the screen at 350 m, and its change of shape is seen (the owner: "it is super
           //  obvious the model swaps"): nine times its size, up to 900 m. There are few of them: it costs little.)
-          lodAt: size > 30 && total <= 40 ? Math.min(900, Math.max(350, size * 9)) : Math.min(350, Math.max(120, size * 6)),
+          lodAt: pc && perL ? pc.Lmin : lodAtOf(size, total),
           // (A FAR VERSION CASTS ITS SHADOW ONLY FROM NEAR BY. A square drawn in its far shape is a long way off, and so is
           //  its shadow; yet every far square within 1200 m was drawn again into the shadow maps, on the Rapids 460 thousand
           //  triangles and 155 draws a frame for shadows nobody could make out (a helper measured it, 12 December). Ten times
@@ -398,16 +631,114 @@ export class Scatter {
     this.draws = draws;
   }
   /**
+   * ONE BATCH OF A PROP, NOT ONE A DISTRICT (r15, helper "draws"). A world places its props district by district (`group`),
+   * and each (district, prop) was a batch of its own: Frostbite's boulders were fourteen batches of 16-90, its drifts fourteen,
+   * each a draw (and one in every cascade it casts into). Here the light batches of one prop (not cut into squares, see
+   * `buildSteps`) are made one, before the squares are cut; where they are heavy together they are cut and made coarser as
+   * any batch is. NOTHING DRAWN CHANGES: each copy keeps the swap distance its own district's batch gave it (`perL`, by that
+   * batch's size and count), the merged batch has a far version exactly where its parts had (`lodOn`: parts with and without
+   * one are not merged together), and only props drawn at any distance (no `reach`, no size cut-off) are merged.
+   * `#merge=0` in the address: one batch a district, as before.
+   */
+  *_mergeDistricts() {
+    const byProp = new Map(),
+      out = [];
+    for (const b of this.batches.values()) {
+      if (spent(SL[5])) yield;
+      let L = byProp.get(b.prop);
+      if (!L) byProp.set(b.prop, (L = []));
+      L.push(b);
+    }
+    for (const [prop, L] of byProp) {
+      if (spent(SL[5])) yield;
+      const def = this.props[prop];
+      if (L.length < 2 || !def || def.reach || (this.coarseSkip && this.coarseSkip.has(prop))) {
+        out.push(...L);
+        continue;
+      }
+      const gs = def.solid,
+        tri = tris(gs);
+      if (gs && !gs.boundingSphere) gs.computeBoundingSphere();
+      const rad = gs && gs.boundingSphere ? gs.boundingSphere.radius + gs.boundingSphere.center.length() : 10,
+        groups = new Map(); // (by whether the part has a far version: true / false)
+      for (const b of L) {
+        const total = b.mats.length / 16,
+          M = b.mats;
+        // (a batch that is cut into squares (heavy, `cell`, or strung out for `spreadCut`) is left as it is)
+        let cutB = heavyBatch(total, tri) || (def.ownFar && total >= 8 && total * tri >= 12000) || (def.cell && total >= 8);
+        let big = 0,
+          x0 = Infinity,
+          x1 = -Infinity,
+          z0 = Infinity,
+          z1 = -Infinity;
+        for (let i = 0; i < total; i++) {
+          const o = i * 16;
+          big = Math.max(big, Math.hypot(M[o], M[o + 1], M[o + 2]), Math.hypot(M[o + 4], M[o + 5], M[o + 6]), Math.hypot(M[o + 8], M[o + 9], M[o + 10]));
+          x0 = Math.min(x0, M[o + 12]);
+          x1 = Math.max(x1, M[o + 12]);
+          z0 = Math.min(z0, M[o + 14]);
+          z1 = Math.max(z1, M[o + 14]);
+        }
+        if (!cutB && this.spreadCut && total >= 12 && total * tri >= 6000 && Math.max(x1 - x0, z1 - z0) > this.spreadCut) cutB = true;
+        const size = rad * big;
+        if (cutB || (size < 6 && !def.glow)) {
+          out.push(b);
+          continue;
+        }
+        const lodOn = !!(wantsFar(total, tri, prop, def.ownFar) && !globalThis.__noLightLod && !globalThis.__noLod && def.lod);
+        let G = groups.get(lodOn);
+        if (!G) groups.set(lodOn, (G = []));
+        G.push([b, lodAtOf(size, total)]);
+      }
+      for (const [lodOn, G] of groups) {
+        if (G.length < 2) {
+          out.push(G[0][0]);
+          continue;
+        }
+        const mats = [],
+          cols = [],
+          perL = [],
+          part = [];
+        let tinted = false;
+        G.forEach(([b, Lb], j) => {
+          for (let i = 0; i < b.mats.length; i++) mats.push(b.mats[i]);
+          for (let i = 0; i < b.cols.length; i++) cols.push(b.cols[i]);
+          for (let i = 0; i < b.mats.length / 16; i++) {
+            perL.push(Lb);
+            part.push(j);
+          }
+          tinted = tinted || b.tinted;
+        });
+        out.push({ prop, mats, cols, tinted, lodOn, perL: new Float32Array(perL), part, merged: G.length });
+      }
+    }
+    return out;
+  }
+  /**
    * Each frame: squares of small things too far off to see are not drawn (see `buildSteps`); and nothing further off than shadows
    * are cast (SHADOW_FAR: the cascades end at 1100 m) is drawn into the shadow maps, whose own boxes are wide enough to take in
-   * things a long way beyond what they shade.
+   * things a long way beyond what they shade. Then every copy of a prop with a far version takes the shape its own distance
+   * asks for (`_swap`).
+   * (`cull` may be replaced by a scenery (Monsoon's `_lazyCull` does, and calls the plain one, `_cull`, for a few squares at a
+   *  time): whatever replaces it, each copy's shape is still settled every frame, after it.)
    */
-  cull(cam) {
+  get cull() {
+    return this._cullOver || this._cull;
+  }
+  set cull(f) {
+    const self = this;
+    this._cullOver = function (cam) {
+      f.call(this, cam);
+      self._swap(cam);
+    };
+  }
+  _cull(cam) {
     if (!this.built || globalThis.__noChunk) return;
     const x = cam.x,
       y = cam.y,
       z = cam.z,
-      SHADOW_FAR = 1200;
+      SHADOW_FAR = 1200,
+      perCopy = !globalThis.__squareLod; // (`__squareLod`: the old rule, a whole square in one shape, to compare on the card)
     for (const b of this.built) {
       const d = Math.hypot(b.c.x - x, b.c.y - y, b.c.z - z) - b.r;
       if (b.cast) {
@@ -419,20 +750,143 @@ export class Scatter {
         }
       }
       const on = b.far === Infinity || d < b.far;
+      b.on = on;
       if (b.lo) {
         // (a little slack between going far and coming back, so a square on the line does not flicker)
         const lo = b.isLo ? d > b.lodAt * 0.9 : d > b.lodAt;
         b.isLo = lo;
+        if (perCopy && b.pc) continue; // (its copies are put in their shapes by `_swap`; `isLo` stays: the whole square is far)
+        if (b.pc && (b.pc.far.k || b.lo.count !== b.pc.near.k)) this._settle(b, 1); // (back to the old rule: every copy in the near list)
+        if (b.pc) b.pc.slack = 0; // (and looked at afresh when the new rule is back)
         if (b.solid.visible !== (on && !lo)) b.solid.visible = on && !lo;
         if (b.lo.visible !== (on && lo)) b.lo.visible = on && lo;
-        if (b.glow && b.glow.visible !== (on || b.lights)) b.glow.visible = on || b.lights;
+        if (b.lg) {
+          const gl = on || b.lights;
+          if (b.glow.visible !== (gl && !lo)) b.glow.visible = gl && !lo;
+          if (b.lg.visible !== (gl && lo)) b.lg.visible = gl && lo;
+        } else if (b.glow && b.glow.visible !== (on || b.lights)) b.glow.visible = on || b.lights;
         continue;
       }
-      if (b.far === Infinity) continue;
+      // (a square drawn at any distance is still put back when something else has switched it off: it used to be skipped here,
+      //  so once hidden it stayed hidden, see Cinder's `_caveCull`)
       if (b.solid.visible !== on) {
         b.solid.visible = on;
         if (b.glow && !b.lights) b.glow.visible = on;
       }
+    }
+    if (this.built === this._all) this._swap(cam);
+  }
+  /**
+   * EACH COPY TAKES ITS FAR SHAPE AT ITS OWN DISTANCE. A square used to be drawn in one shape: near until the whole square was
+   * further off than the prop's `lodAt`, so with squares of 320-500 m and `lodAt` of 120-350 m most copies near the road were
+   * drawn near however far off they stood (on the Rapids 340 thousand triangles a frame of palms and ferns well past their swap
+   * distance). Now a copy goes far when IT is further than `lodAt` (the distance to its own shape, as a whole square's was), and
+   * comes back nearer than 0.9 of it; the swap distance is the one it always was, only every copy keeps it. A square on the line
+   * is two draws (its near copies and its far ones) instead of one; one wholly on either side is one, as before. Its shadow follows
+   * the square, as before. Done by where the camera is, never by time, so the frame rate changes nothing.
+   */
+  _swap(cam) {
+    if (!this.built || globalThis.__noChunk || globalThis.__squareLod) return;
+    const x = cam.x,
+      y = cam.y,
+      z = cam.z,
+      // (how far the camera has come since the last frame: a square wholly on one side of its line, `slack` metres from it, cannot
+      //  change until the camera has come that far, and is not looked at till then; one shown or hidden by `_cull` is looked at now)
+      step = this._sw ? Math.hypot(x - this._sw.x, y - this._sw.y, z - this._sw.z) : Infinity;
+    this._sw = { x, y, z };
+    for (const b of this.built) {
+      const pc = b.pc;
+      if (!pc) continue;
+      if ((pc.slack -= step) > 0 && pc.on === b.on) continue;
+      pc.on = b.on;
+      const L = b.lodAt,
+        LL = pc.L, // (each copy's own distance, or null: all L)
+        Lhi = LL ? pc.Lmax : L,
+        dc = Math.hypot(b.c.x - x, b.c.y - y, b.c.z - z);
+      pc.slack = Math.max(dc - pc.ext - Lhi, L * 0.9 - dc - pc.ext, 0);
+      if (dc - pc.ext > Lhi) {
+        // (every copy further off than its swap distance: the whole square far, one draw)
+        if (pc.mode !== 2) this._settle(b, 2);
+      } else if (dc + pc.ext < L * 0.9) {
+        if (pc.mode !== 1) this._settle(b, 1);
+      } else {
+        // (on the line: what each copy asks for, with its own slack; then whether the square is worth two draws)
+        const P = pc.pos,
+          R = pc.rr,
+          W = pc.want;
+        let wN = 0,
+          wF = 0;
+        for (let i = 0; i < b.n; i++) {
+          const w = W[i];
+          if (!w) continue;
+          const d = Math.hypot(P[i * 3] - x, P[i * 3 + 1] - y, P[i * 3 + 2] - z) - R[i],
+            Li = LL ? LL[i] : L;
+          if (w === 1 ? d > Li : d < Li * 0.9) W[i] = w === 1 ? 2 : 1;
+          if (W[i] === 1) wN++;
+          else wF++;
+        }
+        // (A SECOND DRAW MUST PAY FOR ITSELF. Splitting a square costs one more draw (and one in each shadow cascade the far
+        //  copies are cast into); on the owner's card a draw costs what about EXCHANGE triangles cost (measured, see its
+        //  note). So while the triangles the far copies would save are fewer than that, they stay in the near shape, as the whole
+        //  square did before; a little slack each way so a square does not flip on the line.)
+        const hold = wN > 0 && wF > 0 && wF * pc.dT < EXCHANGE * (b.lg ? 2 : 1) * (pc.mode === 1 ? 1.25 : 0.8); // (with a far glow of its own, two draws more)
+        if (hold) {
+          if (pc.mode !== 1) this._settle(b, 1);
+        } else {
+          for (let i = 0; i < b.n; i++) if (W[i] !== pc.st[i]) this._move(pc, i, W[i]);
+          pc.mode = wN ? (wF ? 3 : 1) : 2;
+        }
+      }
+      permSend(pc.near);
+      permSend(pc.far);
+      const on = b.on !== false,
+        nN = pc.near.k,
+        nF = pc.far.k;
+      this._counts(b, nN, nF);
+      if (b.solid.visible !== (on && nN > 0)) b.solid.visible = on && nN > 0;
+      if (b.lo.visible !== (on && nF > 0)) b.lo.visible = on && nF > 0;
+      if (b.lg) {
+        const gl = on || b.lights;
+        if (b.glow.visible !== (gl && nN > 0)) b.glow.visible = gl && nN > 0;
+        if (b.lg.visible !== (gl && nF > 0)) b.lg.visible = gl && nF > 0;
+      } else if (b.glow && b.glow.visible !== (on || b.lights)) b.glow.visible = on || b.lights;
+    }
+  }
+  /** Copy i of a square into shape `to` (1 near, 2 far). */
+  _move(pc, i, to) {
+    if (pc.st[i] === 1) permRem(pc.near, i);
+    else if (pc.st[i] === 2) permRem(pc.far, i);
+    if (to === 1) permAdd(pc.near, i);
+    else if (to === 2) permAdd(pc.far, i);
+    pc.st[i] = to;
+  }
+  /** Every copy of a square that is drawn at all into shape `to`. */
+  _settle(b, to) {
+    const pc = b.pc;
+    for (let i = 0; i < b.n; i++)
+      if (pc.st[i]) {
+        if (pc.st[i] !== to) this._move(pc, i, to);
+        // (what a copy asks for is left as it is when the square is held near (it is nearer the line than its far copies pay for))
+        if (to === 2 || pc.mode !== 3 || globalThis.__squareLod) pc.want[i] = to;
+      }
+    pc.mode = to;
+    permSend(pc.near);
+    permSend(pc.far);
+    // (under the old rule (`__squareLod`) the far shape draws every copy, as the near one does: its list holds them all)
+    if (globalThis.__squareLod) this._counts(b, pc.near.k, pc.near.k);
+    else this._counts(b, pc.near.k, pc.far.k);
+  }
+  /** How many copies each shape of a square draws. */
+  _counts(b, nN, nF) {
+    if (b.solid.count !== nN) {
+      b.solid.count = nN;
+      // (fittings drawn over the near shape with its lists (SceneryBase `_trimOver`) draw as many copies as it does)
+      for (const ch of b.solid.children) if (ch.isInstancedMesh && ch.instanceMatrix === b.solid.instanceMatrix) ch.count = nN;
+    }
+    if (b.lo.count !== nF) b.lo.count = nF;
+    if (b.lg) {
+      if (b.glow.count !== nN) b.glow.count = nN;
+      if (b.lg.count !== nF) b.lg.count = nF;
     }
   }
 
@@ -444,9 +898,27 @@ export class Scatter {
     for (const b of this.built) {
       if (!b.filler) continue;
       const count = Math.max(1, Math.ceil(b.n * d));
+      if (b.pc) {
+        // (copies kept in two lists: the first `count` as they were placed are drawn, each in the shape it is in; the rest in neither)
+        const pc = b.pc;
+        for (let i = 0; i < b.n; i++) {
+          if (i >= count && pc.st[i]) this._move(pc, i, 0);
+          else if (i < count && !pc.st[i]) this._move(pc, i, 1);
+          pc.want[i] = pc.st[i];
+        }
+        pc.mode = 0; // (looked at afresh next frame)
+        pc.slack = 0;
+        permSend(pc.near);
+        permSend(pc.far);
+        if (globalThis.__squareLod) this._counts(b, pc.near.k, pc.near.k + pc.far.k);
+        else this._counts(b, pc.near.k, pc.far.k);
+        if (b.glow && !b.lg) b.glow.count = count;
+        continue;
+      }
       b.solid.count = count;
       if (b.glow) b.glow.count = count;
       if (b.lo) b.lo.count = count;
+      if (b.lg) b.lg.count = count;
     }
   }
 }

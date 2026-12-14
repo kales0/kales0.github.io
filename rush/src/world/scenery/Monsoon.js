@@ -27,7 +27,8 @@ import {
 } from 'three';
 import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, hipGeo, rgb } from '../Geo.js';
-import { fernNear, palmNear, tuft } from '../props/plants.js';
+import { fernNear, palmNear, fernFar, palmFar, tuft, tuftCards } from '../props/plants.js';
+import { shadowFromFar } from '../ShadowFar.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 
 const SL = slots(23); // (one count for each loop below that asks whether its time is up: core/Slice.js)
@@ -1008,10 +1009,13 @@ function monsoonProps() {
   // THE FERN AND THE PALM A DRIVER PASSES CLOSE (r13 RAP-R2: "a 276-triangle fern, a 652-triangle palm ... fronds with a midrib
   // and leaflets, bark rings, a crown that is not a ball"): props/plants.js. Only those within 15 m of the road's edge are these
   // (Rapids.js `_closeup` moves them); their far versions are the old near ones, on the same numbers, so the swap is of surface.
-  def('fernnear', (s) => fernNear(s, P), { anim: 'sway', cell: 160, far: (s) => fern(s, false) });
-  def('palmnear', (s) => palmNear(s, P, palmPath), { anim: 'sway', cell: 160, far: (s) => palm(s, false) });
+  // (r15: their far versions are the same plants in the same green with fewer, wider leaflets (props/plants.js `fernFar`,
+  //  `palmFar`); they were the old fern and palm, "a cruder plant in a lighter green")
+  def('fernnear', (s) => fernNear(s, P), { anim: 'sway', cell: 160, far: (s) => fernFar(s, P) });
+  def('palmnear', (s) => palmNear(s, P, palmPath), { anim: 'sway', cell: 160, far: (s) => palmFar(s, P, palmPath) });
   // a tuft of grass on the turf near the road (props/plants.js; laid by props/hillskin.js): drawn only within 140 m
-  def('tuft', (s) => tuft(s, P), { anim: 'sway', reach: 140, cell: 300 });
+  def('tuftblades', (s) => tuft(s, P), { anim: 'sway', lod: false }); // (the blade model, kept to compare: placed nowhere)
+  def('tuft', (s) => tuftCards(s, P), { anim: 'sway', reach: 140, cell: 100 }); // (r14: squares of 100 m, not 300: a 300 m square is drawn whole once its near edge is within 140 m, and half the tufts drawn were past 140 m)
   // FLOWERS THE SIZE OF A HUT. Nobody planted these either. (THE REVIEW: a stick, six squashed balls and a light.) A stem that
   // bends as it climbs, two broad leaves clasping its foot, a green cup under the head, and six petals, each cupped and its tip
   // curled back, round a glowing heart with a ring of stamens. The petals take the colour each is given where it stands.
@@ -2267,22 +2271,29 @@ function monsoonProps() {
       s.box(w + 0.3, 0.45, w + 0.3, 0, y, 0, 0x6a2a20);
       s.box(w + 0.3, 0.5, w + 0.3, 0, y + 5.5, 0, 0x6a2a20);
       pagodaRoof(s, w, y, next, P.jade, far);
-      if (far) continue;
       // the brackets under the eave
-      for (const f of [-1, 1])
-        for (const k of [-0.3, 0, 0.3]) {
-          s.box(0.5, 0.5, 1.4, k * w, y + 5.3, f * (w / 2 + 0.6), P.dteak);
-          s.box(1.4, 0.5, 0.5, f * (w / 2 + 0.6), y + 5.3, k * w, P.dteak);
-        }
+      if (!far)
+        for (const f of [-1, 1])
+          for (const k of [-0.3, 0, 0.3]) {
+            s.box(0.5, 0.5, 1.4, k * w, y + 5.3, f * (w / 2 + 0.6), P.dteak);
+            s.box(1.4, 0.5, 0.5, f * (w / 2 + 0.6), y + 5.3, k * w, P.dteak);
+          }
       // the windows, lit, in their frames
       for (const k of [-1, 1])
         for (const f of [-1, 1]) {
-          g.box(w * 0.26, 2.4, 0.2, k * w * 0.24, y + 2, f * (w / 2 + 0.06), G.lantern);
-          g.box(0.2, 2.4, w * 0.26, f * (w / 2 + 0.06), y + 2, k * w * 0.24, G.lantern);
-          for (const yy of [y + 1.75, y + 4.45]) {
-            s.box(w * 0.26 + 0.5, 0.22, 0.34, k * w * 0.24, yy, f * (w / 2 + 0.1), P.dteak);
-            s.box(0.34, 0.22, w * 0.26 + 0.5, f * (w / 2 + 0.1), yy, k * w * 0.24, P.dteak);
-          }
+          // (r14 JOB 1: each pane was a lit glow box 0.2 m thick, 12 triangles; now a framed window laid on the wall and its lit
+          //  panes over it, 4 triangles; the head and sill timbers, which stand off the wall, stay)
+          s.decal('window', w * 0.26, 2.4, k * w * 0.24, y + 3.2, f * (w / 2), { n: [0, 0, f], col: P.dteak });
+          g.decal('windowlit', w * 0.26, 2.4, k * w * 0.24, y + 3.2, f * (w / 2), { n: [0, 0, f], col: G.lantern, lift: 0.03, window: false });
+          s.decal('window', w * 0.26, 2.4, f * (w / 2), y + 3.2, k * w * 0.24, { n: [f, 0, 0], col: P.dteak });
+          g.decal('windowlit', w * 0.26, 2.4, f * (w / 2), y + 3.2, k * w * 0.24, { n: [f, 0, 0], col: G.lantern, lift: 0.03, window: false });
+          // (r15: the far version has the same windows (the decals above; 4 triangles each): without them its walls read pale
+          //  where the near one's are framed and lit (the review of round 14, R1). The timbers over and under them are left out.)
+          if (!far)
+            for (const yy of [y + 1.75, y + 4.45]) {
+              s.box(w * 0.26 + 0.5, 0.22, 0.34, k * w * 0.24, yy, f * (w / 2 + 0.1), P.dteak);
+              s.box(0.34, 0.22, w * 0.26 + 0.5, f * (w / 2 + 0.1), yy, k * w * 0.24, P.dteak);
+            }
         }
     }
     // (on a footing of dressed stone that goes down into whatever it stands on, with steps up to the door)
@@ -2296,9 +2307,9 @@ function monsoonProps() {
     for (let i = 0; i < 5; i++)
       if (far) s.add(new CylinderGeometry(0.85 - i * 0.1, 0.85 - i * 0.1, 0.22, 6, 1, true), P.gold, 0, 35.31 + i * 1.1, 0);
       else s.cyl(0.85 - i * 0.1, 0.85 - i * 0.1, 0.22, 0, 35.2 + i * 1.1, 0, P.gold, 8);
-    if (!far) g.ball(0.9, 0, 42.4, 0, G.jade, 1, 1, 1, 7);
+    g.ball(0.9, 0, 42.4, 0, G.jade, 1, 1, 1, far ? 5 : 7); // (r15: the far one keeps the jade light too: its glow is its own now)
   };
-  def('pagoda', (s, g) => pagoda(s, g, false), { cast: true, far: (s) => pagoda(s, null, true) });
+  def('pagoda', (s, g) => pagoda(s, g, false), { cast: true, far: (s, g) => pagoda(s, g, true) });
   def(
     'guardian',
     (s, g) => {
@@ -3245,6 +3256,7 @@ export class MonsoonScenery extends SceneryBase {
   afterScatter(reg) {
     super.afterScatter(reg);
     this._farShade();
+    shadowFromFar(this);
     this._lazyCull();
   }
   /**

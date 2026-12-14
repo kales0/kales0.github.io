@@ -1,7 +1,7 @@
 // A kit: the props a circuit's routes, gaps and open stretches are dressed with, named in its `meta.theme.extras.kit`. One file, found by the
 // build (tools/registry.mjs); delete the file and the kit is gone, and a circuit that still asks for it gets the bare minimum.
 // Boreas: snow, glacier blue, timber, warm windows
-import { BufferGeometry, BufferAttribute, TorusGeometry, BoxGeometry, ConeGeometry, CylinderGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
+import { Color, BufferGeometry, BufferAttribute, TorusGeometry, BoxGeometry, ConeGeometry, CylinderGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { tubeGeo } from '../ShowTools.js';
 import { crabsSetup } from '../Crabs.js';
 import { CREATURE, creaturesSetup } from '../Creatures.js';
@@ -20,33 +20,135 @@ export function props(def) {
   // THE MAMMOTHS OF MIRROR LAKE, which cross the road as the race goes by: the model is in world/props/mammoth.js (what it was, what
   // it is, the review's words). (They were three balls on six posts, flat boards for ears and five cones on the back.)
   def('x_mammoth', (s, g) => mammoth(s, g, !!s.lod), { cast: true, anim: 'waddle', glowAnim: 'throb' });
-  // A STAND OF ICE come up through the lake. Radius 1. (It was four smooth cones.) Crystals as lake ice grows when it is pushed
-  // up: six-sided prisms narrowing as they rise, each with its point, each turned its own way about its length and leaning out
-  // from the middle; broken plates of the lake's ice heaved up round their feet; the light in the crack they came up through.
+  // A SERAC: a block of glacier ice broken off and standing on the lake's shoulder. Radius 1, about 3.3 tall. (Round 14 and
+  // before: "a stand of ice", six-sided crystals with smooth faces and a flat glowing ring round their feet: "smooth
+  // untextured prisms with a flat glowing ring".) Now broken ice: a tall leaning tower and two lower ones, each in TIERS that
+  // step in and out where the ice sheared (every face its own plane: the ice material draws them flat, frosted, cracked
+  // and clear), deep blue at the foot going pale up the block, a cap of snow on each top that hangs over its lip; a slab
+  // fallen against the tower, broken blocks and a drift of snow round the foot. Drawn in the lake's own ice (`mat: 'ice'`,
+  // render/Ice.js); no light: the seracs stand 35 m off the line, and a lit ring on the ice was what read as a toy.
   def(
     'x_serac',
-    (s, g) => {
-      const crystal = (h, w, x, z, rx, rz, c) => {
-        const q = new Geo(),
-          spin = (x * 7.3 + z * 3.1 + h) % 6.28;
-        q.add(new CylinderGeometry(w * 0.62, w, h * 0.74, 6, 1, true), c, 0, h * 0.37, 0, 0, spin, 0, 1, 1, 1, 0x6ab8dc);
-        q.add(new ConeGeometry(w * 0.62, h * 0.26, 6, 1, true), 0xd8f0f6, 0, h * 0.87, 0, 0, spin, 0);
-        s.add(q.build(), [1, 1, 1], x, -0.08, z, rx, 0, rz);
+    (s) => {
+      let seed = 1;
+      const rnd = () => {
+          const v = Math.sin(seed++ * 12.9898 + 4.1) * 43758.5453;
+          return v - Math.floor(v);
+        },
+        DEEP = 0x2f78b4,
+        PALE = 0x8cc4e0,
+        SNOW = 0xf4f8ff;
+      // one tier: a ring of n corners at the foot (radius r0, each corner its own way out), a ring at the head (r1) on a sloping
+      // plane (y = h + tx x + tz z); sides and top, no bottom (it stands on the tier under it or in the snow). Returns the head
+      // ring, so the next tier or the snow can sit on it.
+      const tier = (n, r0, r1, fx, y0, fz, h, tx, tz, ox, oz, c0, c1, turn) => {
+        const foot = [],
+          head = [];
+        for (let k = 0; k < n; k++) {
+          const a = turn + (k / n) * 6.2832 + (rnd() - 0.5) * (2.6 / n),
+            j0 = 0.7 + rnd() * 0.55,
+            j1 = 0.62 + rnd() * 0.7;
+          foot.push([fx + Math.cos(a) * r0 * j0, y0, fz + Math.sin(a) * r0 * j0]);
+          const hx = ox + Math.cos(a) * r1 * j1,
+            hz = oz + Math.sin(a) * r1 * j1;
+          head.push([hx, y0 + h + tx * (hx - ox) + tz * (hz - oz) + (rnd() - 0.5) * h * 0.08, hz]);
+        }
+        const P = [],
+          C = [],
+          A = new Color(c0),
+          B = new Color(c1),
+          put = (v, c) => {
+            P.push(...v);
+            C.push(c.r, c.g, c.b);
+          };
+        for (let k = 0; k < n; k++) {
+          const k2 = (k + 1) % n;
+          (put(foot[k], A), put(head[k2], B), put(foot[k2], A));
+          (put(foot[k], A), put(head[k], B), put(head[k2], B));
+        }
+        const mid = [head.reduce((q, v) => q + v[0], 0) / n, head.reduce((q, v) => q + v[1], 0) / n, head.reduce((q, v) => q + v[2], 0) / n];
+        for (let k = 0; k < n; k++) (put(mid, B), put(head[(k + 1) % n], B), put(head[k], B));
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+        geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
+        geo.computeVertexNormals();
+        s.add(geo, 0xffffff);
+        return { head, mid };
       };
-      crystal(3.2, 0.36, 0, 0, 0.04, -0.05, 0xbfe8f6);
-      crystal(2.2, 0.27, 0.48, 0.28, 0.12, -0.3, 0x9fd8ee);
-      crystal(1.8, 0.25, -0.5, -0.26, -0.14, 0.28, 0xbfe8f6);
-      crystal(1.35, 0.2, 0.1, -0.6, -0.32, 0.06, 0x9fd8ee);
-      crystal(0.9, 0.16, -0.35, 0.52, 0.3, 0.2, 0xd8f0f6);
-      // plates of lake ice heaved up round them, on edge and aslant
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.26 + 0.4,
-          d = 0.78 + (i % 2) * 0.12;
-        s.add(new BoxGeometry(0.62, 0.07, 0.42), i % 2 ? 0xd8f0f6 : 0x9fd8ee, Math.cos(a) * d, 0.06, Math.sin(a) * d, 0.5 + (i % 3) * 0.25, -a, 0.2);
+      // the snow on a top: a thin slab on the head ring, out over its lip and drooping there, its crown rounded up
+      const snow = (t, d = 0.11) => {
+        const n = t.head.length,
+          P = [],
+          ring = t.head.map((v) => [t.mid[0] + (v[0] - t.mid[0]) * 1.12, v[1] - 0.05, t.mid[2] + (v[2] - t.mid[2]) * 1.12]),
+          top = t.head.map((v) => [t.mid[0] + (v[0] - t.mid[0]) * 0.78, v[1] + d * 0.75, t.mid[2] + (v[2] - t.mid[2]) * 0.78]),
+          crown = [t.mid[0], t.mid[1] + d * 0.85, t.mid[2]];
+        for (let k = 0; k < n; k++) {
+          const k2 = (k + 1) % n;
+          P.push(...ring[k], ...top[k2], ...ring[k2], ...ring[k], ...top[k], ...top[k2], ...crown, ...top[k2], ...top[k]);
+          // (its underside, out past the lip, so the overhang is not seen through from below)
+          P.push(...ring[k], ...ring[k2], ...t.head[k2], ...ring[k], ...t.head[k2], ...t.head[k]);
+        }
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+        geo.computeVertexNormals();
+        s.add(geo, SNOW);
+      };
+      // a tower: two or three tiers stacked, each standing back from the broken head of the one under it, narrower, leaning
+      // on; the top one's head tilted steeply (where it broke) and under its snow
+      const tower = (x, z, h, r, n, lean, turn) => {
+        const tiers = h > 2 ? 3 : 2;
+        let y = -0.1,
+          rr = r,
+          fx = x,
+          fz = z;
+        for (let i = 0; i < tiers; i++) {
+          const last = i === tiers - 1,
+            hh = (h / tiers) * (0.85 + rnd() * 0.3),
+            r1 = rr * (0.76 + rnd() * 0.14),
+            ox = fx + lean[0] * hh,
+            oz = fz + lean[1] * hh,
+            tilt = last ? 1.5 : 0.14,
+            t = tier(
+              n,
+              rr,
+              r1,
+              fx,
+              y,
+              fz,
+              hh,
+              (rnd() - 0.5) * tilt,
+              (rnd() - 0.5) * tilt,
+              ox,
+              oz,
+              i === 0 ? DEEP : PALE,
+              last ? 0xa8d4ea : PALE,
+              turn + i * 0.45,
+            );
+          if (last) snow(t);
+          y = t.mid[1] - 0.03;
+          rr = r1 * (0.86 + rnd() * 0.08);
+          fx = t.mid[0];
+          fz = t.mid[2];
+        }
+      };
+      s.surf(null);
+      tower(0, 0, 3.3, 0.62, 6, [0.07, -0.06], 0.3);
+      tower(0.62, 0.38, 2.2, 0.42, 5, [0.14, -0.03], 1.4);
+      tower(-0.58, -0.3, 1.6, 0.4, 5, [-0.1, 0.08], 2.2);
+      // a slab broken off the tower, fallen against its foot
+      s.add(new BoxGeometry(0.62, 1.5, 0.22), PALE, 0.15, 0.55, -0.66, -0.55, 0.4, 0.12, 1, 1, 1, DEEP);
+      // broken blocks round the foot, and the snow drifted against them
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + 0.5,
+          d = 0.82 + (i % 2) * 0.16,
+          w = 0.2 + rnd() * 0.16;
+        s.add(new BoxGeometry(w * 1.3, w, w), i % 2 ? PALE : DEEP, Math.cos(a) * d, w * 0.3, Math.sin(a) * d, rnd() * 0.8, -a, rnd() * 0.6, 1, 1, 1, PALE);
       }
-      g.torus(1.03, 0.045, 0, 0.07, 0, [0.4, 1.8, 2.6], Math.PI / 2, 0, 6.283, 18);
+      s.surf('snow');
+      s.dome(1.05, 0, -0.06, 0, SNOW, 0.16, 10);
+      s.surf(null);
     },
-    { cast: true, glowAnim: 'throb', surf: 'paint', lod: false }, // (ice: smooth. No far version: five of them)
+    { cast: true, mat: 'ice', lod: false }, // (the lake's ice. No far version: five of them)
   );
   // AN ICE-FISHING HUT on its runners, out on the lake in the way. Radius 1. (It was a box, a slab of snow, a lit square and a
   // pipe.) Two runners turned up at the front, a sill on bearers; the walls boarded, a belt rail and corner boards; the door in

@@ -8,7 +8,8 @@
 // They are laid on by the direction a face looks in the prop's OWN space (so a prop that is drawn a thousand times, turned
 // and scaled each time, has its grain turn with it and stay the size of the real thing), three samples a pixel.
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping, UnsignedByteType } from 'three';
-import { SURF, SURF_COUNT } from '../world/Surface.js';
+import { SURF, SURF_COUNT, DECAL_COUNT } from '../world/Surface.js';
+import { DECAL_U, D_DEPTH, D_METAL, DECAL_N } from './DecalTex.js';
 
 const N = 256;
 // (metres one repeat covers; how deep its relief is, in metres; how strongly it lightens and darkens; roughness and metal it adds)
@@ -409,6 +410,54 @@ let RELIEF = true;
 export const setSurfaceRelief = (on) => (RELIEF = !!on);
 export const surfaceKey = () => (RELIEF ? '' : ':flat');
 
+// ── DECALS (world/Geo.js `decal`, the sheet in render/DecalTex.js): the lines every material that draws props carries ──
+// A vertex is a decal when aDecal.w is 0. Every geometry without decals has no aDecal at all, and an attribute a geometry does
+// not have is read as its constant value, whose w is 1 whatever else has been set there (three.js only ever sets two or three
+// of its numbers): so nothing that exists is a decal, and a geometry without decals costs no memory at all.
+const darr = (a) => `float[${DECAL_COUNT}](${a.map((x) => x.toFixed(4)).join(', ')})`;
+const DECAL_VS_HEAD = `attribute vec4 aDecal;\nvarying vec4 vDecal;\nuniform vec2 uDecalPull;\nuniform float uDecalOff;`;
+// NEVER FIGHTING THE FACE IT LIES ON. A decal's vertex is drawn pulled toward the eye along its own line of sight (so it does
+// not move on the screen) by 4 mm and a part of its distance that suits the depth buffer (render/DecalTex.js `setDecalDepth`):
+// with the old 24-bit buffer (near 0.6 m, far 90 km: a step of depth is about d * d / 10 million metres, ten centimetres at 1 km)
+// four steps, 0.4 m at 1 km and 3.6 m at 3 km; with the REVERSED float buffer 2 cm a kilometre. At 2 m either is 4 mm on top of
+// its 2 cm lift: a rail 5 cm in front still hides it. Only gl_Position: its lighting, fog and shadow are those of where it lies.
+// (Which way round the buffer is does not matter here: the vertex really is moved nearer, and the projection does the rest.)
+const DECAL_PULL = `
+      if (aDecal.w < 0.5 && uDecalOff > 0.5) gl_Position = vec4(4.0, 4.0, 4.0, 1.0); // (the review tools' switch: no decal drawn)
+      else if (aDecal.w < 0.5) {
+        float dd = max(length(mvPosition.xyz), 1e-3);
+        float pull = min(dd * 0.25, 0.004 + dd * (uDecalPull.x + dd * uDecalPull.y));
+        gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - pull / dd), 1.0);
+      }`;
+const DECAL_FS_HEAD = `
+      uniform highp sampler2DArray uDecal;
+      uniform float uDecalMS;
+      varying vec4 vDecal;
+      const float D_DEPTH[${DECAL_COUNT}] = ${darr(D_DEPTH)};
+      const float D_METAL[${DECAL_COUNT}] = ${darr(D_METAL)};
+      vec4 gDec; float gDecal;`;
+// The cell's texel, and CUT-OUT: where coverage is under a half the fragment is not drawn (the batch stays opaque). On a
+// multisampled picture (alpha-to-coverage on the material) the edge is smoothed over the samples, and once a texel is under
+// about a third of a pixel the coverage is the cell's mean there (its mipmap), so a far stencil or lattice is a fine tint and
+// never sparkles. Without multisampling the cut is at a half of that same coverage.
+const DECAL_SAMPLE = `
+        vec2 dUV = vDecal.xy, dUx = dFdx(dUV), dUy = dFdy(dUV);
+        gDecal = vDecal.w < 0.5 ? 1.0 : 0.0;
+        if (gDecal > 0.5) {
+          gDec = textureGrad(uDecal, vec3(dUV, vDecal.z), dUx, dUy);
+          float tx = max(length(dUx), length(dUy)) * ${DECAL_N.toFixed(1)};
+          float cv = gDec.a;
+          float a = mix(clamp((cv - 0.5) / max(fwidth(cv), 1e-3) + 0.5, 0.0, 1.0), cv, smoothstep(1.4, 3.0, tx));
+          #ifdef ALPHA_TO_COVERAGE
+            if (uDecalMS > 0.5) {
+              if (a < 0.02) discard;
+              diffuseColor.a *= a;
+            } else if (a < 0.5) discard;
+          #else
+            if (a < 0.5) discard;
+          #endif
+        }`;
+
 /**
  * Put the grain into a lit material's shader (a MeshStandardMaterial with vertex colours whose geometry has `aSurf`).
  * Called from the material's onBeforeCompile; a material that has been through here must say so in its program key.
@@ -420,7 +469,7 @@ export function applySurface(sh, land = null) {
   sh.vertexShader = sh.vertexShader
     .replace(
       '#include <common>',
-      `#include <common>\n${land ? '' : 'attribute float aSurf;'}\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;`,
+      `#include <common>\n${land ? '' : 'attribute float aSurf;\n' + DECAL_VS_HEAD}\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;`,
     )
     .replace(
       '#include <begin_vertex>',
@@ -433,8 +482,16 @@ export function applySurface(sh, land = null) {
         vSurf = ${land ? '0.0' : 'aSurf'};
         vSurfP = position * sk;
         vSurfN = normal;
+        ${land ? '' : 'vDecal = aDecal;'}
       }`,
-    );
+    )
+    .replace('#include <project_vertex>', '#include <project_vertex>' + (land ? '' : DECAL_PULL));
+  if (!land) {
+    sh.uniforms.uDecal = DECAL_U.uDecal;
+    sh.uniforms.uDecalMS = DECAL_U.uDecalMS;
+    sh.uniforms.uDecalPull = DECAL_U.uDecalPull;
+    sh.uniforms.uDecalOff = DECAL_U.uDecalOff;
+  }
   sh.fragmentShader = sh.fragmentShader
     .replace(
       '#include <common>',
@@ -449,7 +506,7 @@ export function applySurface(sh, land = null) {
       const float S_TONE[${SURF_COUNT}] = ${arr(TONE)};
       const float S_ROUGH[${SURF_COUNT}] = ${arr(ROUGH)};
       const float S_METAL[${SURF_COUNT}] = ${arr(METAL)};
-      vec4 gSurf; float gSurfL; vec2 gSurfD;`,
+      vec4 gSurf; float gSurfL; vec2 gSurfD;${land ? '' : DECAL_FS_HEAD}`,
     )
     .replace(
       '#include <color_fragment>',
@@ -484,13 +541,28 @@ export function applySurface(sh, land = null) {
         gSurfD = clamp(vec2(hx - gSurf.b, hy - gSurf.b) * S_DEPTH[L] / vec2(px, py), -1.6, 1.6) * fade * uSurfGain;`
             : 'gSurfD = vec2(0.0);'
         }
-        diffuseColor.rgb *= 1.0 + (gSurf.r * 2.0 - 1.0) * S_TONE[L] * uSurfGain;
+        ${
+          land
+            ? 'diffuseColor.rgb *= 1.0 + (gSurf.r * 2.0 - 1.0) * S_TONE[L] * uSurfGain;'
+            : `${DECAL_SAMPLE}
+        if (gDecal > 0.5) {
+          // (a decal is lit as the face it lies on, by its own normal, bent by its own relief; the grain of the surface stack
+          //  is not under it: its own cell gives tone, roughness and relief)
+          ${
+            RELIEF
+              ? `float dh = gDec.b, dhx = textureGrad(uDecal, vec3(dUV + dUx, vDecal.z), dUx, dUy).b, dhy = textureGrad(uDecal, vec3(dUV + dUy, vDecal.z), dUx, dUy).b;
+          gSurfD = clamp(vec2(dhx - dh, dhy - dh) * D_DEPTH[int(vDecal.z + 0.5)] / max(vec2(length(dUx), length(dUy)), vec2(1e-6)), -1.6, 1.6) * fade;`
+              : 'gSurfD = vec2(0.0);'
+          }
+          diffuseColor.rgb *= gDec.r * 2.0;
+        } else diffuseColor.rgb *= 1.0 + (gSurf.r * 2.0 - 1.0) * S_TONE[L] * uSurfGain;`
+        }
       }`,
     )
     .replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor + (S_ROUGH[int(gSurfL)] + (gSurf.g - 0.5) * 0.5) * uSurfGain, 0.08, 1.0);
+      roughnessFactor = ${land ? '' : 'gDecal > 0.5 ? clamp(gDec.g, 0.08, 1.0) : '}clamp(roughnessFactor + (S_ROUGH[int(gSurfL)] + (gSurf.g - 0.5) * 0.5) * uSurfGain, 0.08, 1.0);
       // FAR THINGS DO NOT GLINT (the owner, of the convoy's ships a kilometre off: "still seeing that rapid flickering on these
       // distant ships .. seems to have something to do with the shiny highlights on the crates"). A polished face a long way
       // off is a pixel or less; when it catches the sun it is many times brighter than white for one frame and not the next,
@@ -502,7 +574,7 @@ export function applySurface(sh, land = null) {
     .replace(
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-      metalnessFactor = clamp(metalnessFactor + S_METAL[int(gSurfL)] * (0.55 + 0.45 * gSurf.a) * uSurfGain, 0.0, 1.0);`,
+      metalnessFactor = ${land ? '' : 'gDecal > 0.5 ? clamp(metalnessFactor + D_METAL[int(vDecal.z + 0.5)] * smoothstep(0.62, 0.3, gDec.g), 0.0, 1.0) : '}clamp(metalnessFactor + S_METAL[int(gSurfL)] * (0.55 + 0.45 * gSurf.a) * uSurfGain, 0.0, 1.0);`,
     )
     .replace(
       '#include <normal_fragment_maps>',
@@ -526,9 +598,17 @@ export function applySurface(sh, land = null) {
  * its own: most are lit, some bright and some low, one in seven is dark, and a few are the cold light of a screen.
  */
 export function applyWindows(sh) {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float aSurf;\nvarying float vWin;`).replace(
-    '#include <begin_vertex>',
-    `#include <begin_vertex>
+  sh.uniforms.uDecal = DECAL_U.uDecal;
+  sh.uniforms.uDecalMS = DECAL_U.uDecalMS;
+  sh.uniforms.uDecalPull = DECAL_U.uDecalPull;
+  sh.uniforms.uDecalOff = DECAL_U.uDecalOff;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>\nattribute float aSurf;\nvarying float vWin;\n${DECAL_VS_HEAD}`)
+    .replace('#include <project_vertex>', '#include <project_vertex>' + DECAL_PULL)
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vDecal = aDecal;
       {
         float wp = 0.0;
         #ifdef USE_INSTANCING
@@ -536,10 +616,13 @@ export function applyWindows(sh) {
         #endif
         vWin = aSurf < 1.5 ? -1.0 : fract((aSurf - 2.0) / 200.0 + wp);
       }`,
-  );
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWin;`).replace(
+    );
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vWin;${DECAL_FS_HEAD}`).replace(
     '#include <color_fragment>',
     `#include <color_fragment>
+      {${DECAL_SAMPLE}
+        if (gDecal > 0.5) diffuseColor.rgb *= gDec.r * 2.0;
+      }
       if (vWin >= 0.0) {
         float lit = vWin < 0.14 ? 0.05 : mix(0.4, 1.15, fract(vWin * 7.31));
         vec3 tint = mix(vec3(1.0, 0.88, 0.66), vec3(0.72, 0.95, 1.15), step(0.86, fract(vWin * 3.7)));

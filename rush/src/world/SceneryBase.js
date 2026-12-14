@@ -19,6 +19,8 @@ import {
   Euler,
   Group,
   InstancedMesh,
+  InstancedBufferAttribute,
+  DynamicDrawUsage,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -28,6 +30,7 @@ import {
   Quaternion,
   ShaderMaterial,
   Sphere,
+  Frustum,
   UniformsLib,
   UniformsUtils,
   Vector2,
@@ -42,16 +45,35 @@ import { START_U } from '../game/Race.js';
 import { makeRng } from '../core/math.js';
 import { shoreMaterial } from '../render/Water.js';
 import { applySurface, applyWindows, surfaceKey } from '../render/SurfaceTex.js';
+import { decalMesh, setDecalMsaa, setDecalDepth } from '../render/DecalTex.js';
 import { SURF } from './Surface.js';
 import { lavaShoreMaterial } from '../render/Ground.js';
 import { lavaTex } from '../render/Lava.js';
 import { Swell } from '../render/Swell.js';
 import { awaitJob, awaitAll, poolSize, jobsMode } from '../core/Jobs.js';
+import { shadowFromFar } from './ShadowFar.js';
 
 const SL = slots(48); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
 const V_CROWD = new Vector3();
+const ID4 = new Matrix4();
 const TF = new TrackFrame();
+
+/** A geometry object of its own over the same vertex data as `g` (see `_ownGeometry`). */
+function geoView(g) {
+  const v = new BufferGeometry();
+  v.name = g.name;
+  v.index = g.index;
+  v.attributes = g.attributes;
+  v.morphAttributes = g.morphAttributes;
+  v.morphTargetsRelative = g.morphTargetsRelative;
+  v.groups = g.groups;
+  v.drawRange = g.drawRange;
+  v.boundingBox = g.boundingBox;
+  v.boundingSphere = g.boundingSphere;
+  v.userData = g.userData;
+  return v;
+}
 
 export class SceneryBase {
   /** @param ctx { sky, preset } — the baked sky and its art-direction preset, for worlds whose props reflect or glow with it */
@@ -303,7 +325,12 @@ export class SceneryBase {
     this.at = 'begin';
     this.terrainMat = reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }));
     if (spent()) yield;
-    this.propMat = reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, ...this.propLook }));
+    // (`alphaToCoverage`: a decal's cut-out edge is smoothed over the samples of a multisampled picture: render/SurfaceTex.js.
+    //  Everything else is drawn with an alpha of one, as before: full coverage.)
+    this.propMat = reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, alphaToCoverage: true, ...this.propLook }));
+    // (the review tools turn the depth buffer round within one frozen moment (Graphics `setDepthMode`): the decals' pull follows)
+    if (gfx._depthModeHooks && !gfx._depthModeHooks.includes(setDecalDepth)) gfx._depthModeHooks.push(setDecalDepth);
+    setDecalDepth(!!gfx.reversed);
     if (spent()) yield;
     // (every prop has the grain of what it is made of, and the land the grain of ground where it lies flat and of rock
     //  where it is steep: render/SurfaceTex.js. The shadow system puts its own hook on lit materials and takes it off and
@@ -347,6 +374,9 @@ export class SceneryBase {
     this.beamMat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, blending: AdditiveBlending, depthWrite: false });
     if (spent()) yield;
     this.sc = new Scatter(this.props, this.propMat, this.glowMat);
+    // (props switched square by square by where their square's middle is: Cinder's `_caveCull` keeps these in the Crystal
+    //  Cave dark from afar, so their squares are never made coarser (Scatter COARSE), which could put one across the cave's edge)
+    this.sc.coarseSkip = new Set(['geode', 'chandelier_a', 'chandelier_b', 'lavapool']);
     if (spent()) yield;
     this.sc.animMat = (kind, glow) => this._lifeMat(kind, glow);
     if (spent()) yield;
@@ -440,6 +470,8 @@ export class SceneryBase {
     yield 0.85;
     this.at = 'afterScatter';
     this._tolerant('afterScatter', () => this.afterScatter(reg));
+    // (`#noshfar` in the address: no twins at all, for the review tools' A/B of their cost)
+    if (!(typeof location !== 'undefined' && /[#&]noshfar\b/.test(location.hash || ''))) this._tolerant('shadowFar', () => shadowFromFar(this)); // (r14: near squares cast their far shape's shadow in the coarse cascades: world/ShadowFar.js)
     if (spent()) yield;
     yield 0.88;
     this.at = 'crowd';
@@ -469,7 +501,317 @@ export class SceneryBase {
       if (spent(SL[36])) yield;
       if (this.props[k].drop) this.props[k].drop();
     } // (prop shapes a worker sent that nothing asked for)
+    this._mergeLand();
+    this._ownGeometry();
+    this._instanceMovers();
     yield 1;
+  }
+
+  /**
+   * THE LAND IN FEWER PIECES (r15, helper "draws"). A world's land is made in tiles (`_tiles`: 650 m, about 7000 triangles
+   * each), every tile a draw in the picture and in each shadow cascade it falls in: on the Deeps 150 draws a frame, on the
+   * owner's card, where a draw costs what about 8000 triangles cost (Scatter EXCHANGE). Once the world is built, the tiles of
+   * one material that lie in one square of LAND_CELL metres are drawn as ONE mesh: their vertices one after another, each
+   * tile's triangles as they were (nothing is moved, smoothed or recoloured; the same faces in the same places). The tiles
+   * themselves are kept (`isl.mesh`: what `meshGround` and the tools read), only out of the scene.
+   * `__review.feature('landMerge', false)` puts them back, to compare.
+   */
+  _mergeLand() {
+    const LAND_CELL = 1300,
+      MAX_TRIS = 32000;
+    if (typeof location !== 'undefined' && /[#&]landmerge=0\b/.test(location.hash || '')) return;
+    const bins = new Map();
+    for (const isl of this.islands) {
+      const m = isl.mesh;
+      if (!m || m.parent !== this.group || !m.visible || m.isInstancedMesh || Array.isArray(m.material)) continue;
+      const g = m.geometry;
+      if (!g || !g.index || !g.index.count || g.groups.length || Object.keys(g.morphAttributes).length) continue;
+      if (
+        !m.matrix.equals(ID4) ||
+        m.position.lengthSq() ||
+        m.scale.x !== 1 ||
+        m.scale.y !== 1 ||
+        m.scale.z !== 1 ||
+        m.rotation.x ||
+        m.rotation.y ||
+        m.rotation.z
+      )
+        continue; // (land placed by a matrix of its own: left alone)
+      if (m.onBeforeRender !== Mesh.prototype.onBeforeRender || m.customDepthMaterial || m.customDistanceMaterial) continue;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const c = g.boundingBox.getCenter(new Vector3()),
+        attrs = Object.keys(g.attributes)
+          .sort()
+          .map((k) => k + g.attributes[k].itemSize + (g.attributes[k].normalized ? 'n' : '') + g.attributes[k].array.constructor.name)
+          .join(),
+        key = [
+          m.material.uuid,
+          m.castShadow,
+          m.receiveShadow,
+          m.renderOrder,
+          m.layers.mask,
+          m.frustumCulled,
+          attrs,
+          Math.floor(c.x / LAND_CELL),
+          Math.floor(c.z / LAND_CELL),
+        ].join('|');
+      let L = bins.get(key);
+      if (!L) bins.set(key, (L = []));
+      L.push(m);
+    }
+    const out = [];
+    for (const all of bins.values()) {
+      // (a square of very heavy land is cut again, so no one mesh grows past MAX_TRIS)
+      const runs = [];
+      let cur = [],
+        t = 0;
+      for (const m of all) {
+        const n = m.geometry.index.count / 3;
+        if (cur.length && t + n > MAX_TRIS) {
+          runs.push(cur);
+          cur = [];
+          t = 0;
+        }
+        cur.push(m);
+        t += n;
+      }
+      if (cur.length) runs.push(cur);
+      for (const L of runs) {
+        if (L.length < 2) continue;
+        const g0 = L[0].geometry,
+          g = new BufferGeometry();
+        let nv = 0,
+          ni = 0;
+        for (const m of L) {
+          nv += m.geometry.attributes.position.count;
+          ni += m.geometry.index.count;
+        }
+        for (const k in g0.attributes) {
+          const a0 = g0.attributes[k],
+            arr = new a0.array.constructor(nv * a0.itemSize);
+          let o = 0;
+          for (const m of L) {
+            const a = m.geometry.attributes[k];
+            arr.set(a.array.subarray(0, a.count * a.itemSize), o);
+            o += a.count * a.itemSize;
+          }
+          g.setAttribute(k, new BufferAttribute(arr, a0.itemSize, a0.normalized));
+        }
+        const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+        let io = 0,
+          vo = 0;
+        for (const m of L) {
+          const I = m.geometry.index.array,
+            n = m.geometry.index.count;
+          for (let i = 0; i < n; i++) idx[io + i] = I[i] + vo;
+          io += n;
+          vo += m.geometry.attributes.position.count;
+        }
+        g.setIndex(new BufferAttribute(idx, 1));
+        g.computeBoundingBox();
+        g.computeBoundingSphere();
+        const mm = new Mesh(g, L[0].material);
+        mm.name = 'land';
+        mm.userData.land = true;
+        mm.castShadow = L[0].castShadow;
+        mm.receiveShadow = L[0].receiveShadow;
+        mm.renderOrder = L[0].renderOrder;
+        mm.layers.mask = L[0].layers.mask;
+        mm.matrixAutoUpdate = false;
+        for (const m of L) this.group.remove(m);
+        this.group.add(mm);
+        out.push([mm, L]);
+      }
+    }
+    this._landMerged = out; // ([merged mesh, the tiles it draws]: the review tools' switch; disposeSteps frees both)
+    this.stats.landMerged = out.map((e) => e[1].length).join('+') || 0;
+  }
+
+  /**
+   * MOVERS OF ONE KIND IN ONE DRAW (r15, helper "draws"). Each thing that moves (an airship, a balloon, a boat, a bird) is a
+   * group of plain meshes moved by its world's code every frame; each mesh was a draw of its own (26-80 a frame in the picture).
+   * Once the world is built, the meshes of the movers that share a shape and a material (and shadow, order and handedness)
+   * are drawn as ONE instanced mesh: after the world has moved everything in `update`, each one's place in the world is
+   * copied into the instanced mesh's list; one that is hidden (by itself or by a group above it) is left out. The mesh itself
+   * stays where it is, under its group, for the world's code to move, show and hide as before; it is only not drawn itself
+   * (no layers). A mesh whose shape or material is changed later is given back its own draw at once. Only materials that the
+   * prop batches already draw instanced are used (they know instancing); nothing see-through (its order would change).
+   * `__review.feature('moverInst', false)` draws them one by one again, to compare.
+   */
+  _instanceMovers() {
+    this._movInst = [];
+    if (typeof location !== 'undefined' && /[#&]moverinst=0\b/.test(location.hash || '')) return;
+    const safe = new Set();
+    this.group.traverse((o) => {
+      if (o.isInstancedMesh && o.material && !Array.isArray(o.material)) safe.add(o.material);
+    });
+    const groups = new Map(),
+      det = new Matrix4();
+    for (const mv of this.movers) {
+      if (!mv.grp) continue;
+      mv.grp.updateWorldMatrix(true, true);
+      mv.grp.traverse((o) => {
+        if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !safe.has(o.material) || o.material.transparent) return;
+        const g = o.geometry;
+        if (!g || !g.attributes.position || !g.attributes.position.count || Object.keys(g.morphAttributes).length || g.groups.length) return;
+        if (o.onBeforeRender !== Mesh.prototype.onBeforeRender || o.onAfterRender !== Mesh.prototype.onAfterRender || o.customDistanceMaterial) return;
+        if (o.children.length) return; // (something hangs under it: it is left as it is)
+        const neg = det.copy(o.matrixWorld).determinant() < 0;
+        const key = [
+          g.uuid,
+          o.material.uuid,
+          o.castShadow,
+          o.receiveShadow,
+          o.renderOrder,
+          o.layers.mask,
+          o.frustumCulled,
+          neg,
+          o.customDepthMaterial ? o.customDepthMaterial.uuid : '',
+        ].join('|');
+        let G = groups.get(key);
+        if (!G) groups.set(key, (G = { g, mat: o.material, neg, list: [], src: o }));
+        G.list.push(o);
+      });
+    }
+    for (const G of groups.values()) {
+      if (G.list.length < 2) continue;
+      const o = G.src,
+        im = new InstancedMesh(G.g, G.mat, G.list.length);
+      im.instanceMatrix.setUsage(DynamicDrawUsage);
+      im.castShadow = o.castShadow;
+      im.receiveShadow = o.receiveShadow;
+      im.renderOrder = o.renderOrder;
+      im.layers.mask = o.layers.mask;
+      im.frustumCulled = o.frustumCulled;
+      if (o.customDepthMaterial) im.customDepthMaterial = o.customDepthMaterial;
+      im.name = 'movers:' + (o.name || (o.parent && o.parent.name) || '');
+      // (a mirrored mesh's faces wind the other way, and an instanced draw cannot flip that copy by copy: so the whole batch
+      //  is mirrored by its own matrix, which turns the winding for the draw, and each copy is unmirrored by its list's)
+      if (G.neg) im.scale.set(-1, 1, 1);
+      im.updateMatrix();
+      im.matrixAutoUpdate = false;
+      im.boundingSphere = new Sphere();
+      im.count = 0;
+      im.visible = false;
+      this.group.add(im);
+      const masks = G.list.map((m) => m.layers.mask);
+      for (const m of G.list) m.layers.mask = 0; // (not drawn by itself: the instanced mesh draws it)
+      this._movInst.push({ im, g: G.g, mat: G.mat, list: G.list, masks, inv: new Matrix4().copy(im.matrix).invert() });
+    }
+    this.stats.moverInst = this._movInst.map((e) => e.list.length).join('+') || 0;
+    if (this._movInst.length) this._moverSync();
+  }
+  /** Each frame, after everything has moved: every mover mesh's place into its instanced mesh's list (see `_instanceMovers`). */
+  _moverSync() {
+    const S0 = this._movS || (this._movS = new Sphere()),
+      M0 = this._movM || (this._movM = new Matrix4());
+    for (const E of this._movInst) {
+      const { im, list } = E,
+        A = im.instanceMatrix.array;
+      if (E.off) continue;
+      let k = 0;
+      const bs = im.boundingSphere;
+      bs.makeEmpty();
+      if (!E.g.boundingSphere) E.g.computeBoundingSphere();
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (!m) continue;
+        if (m.geometry !== E.g || m.material !== E.mat || m.layers.mask !== 0) {
+          // (changed since: drawn by itself again)
+          if (m.layers.mask === 0) m.layers.mask = E.masks[i];
+          list[i] = null;
+          continue;
+        }
+        // (hidden by itself or by any group above it, up to the world's own group: not drawn)
+        let vis = true,
+          q = m;
+        for (; q && q !== this.group; q = q.parent) if (!q.visible) vis = false;
+        if (!vis || q !== this.group || !this.group.visible) continue;
+        m.updateWorldMatrix(true, false);
+        M0.multiplyMatrices(E.inv, m.matrixWorld);
+        M0.toArray(A, k * 16);
+        S0.copy(E.g.boundingSphere).applyMatrix4(m.matrixWorld);
+        bs.union(S0);
+        k++;
+      }
+      if (bs.isEmpty() === false) bs.applyMatrix4(E.inv); // (the batch's own matrix is put back on it when it is culled)
+      im.count = k;
+      im.visible = k > 0;
+      im.instanceMatrix.clearUpdateRanges();
+      if (k) im.instanceMatrix.addUpdateRange(0, k * 16);
+      im.instanceMatrix.needsUpdate = true;
+    }
+  }
+  /** The review tools' switch: movers one by one (false) or in their instanced meshes (true). */
+  _moverInstOn(on) {
+    for (const E of this._movInst || []) {
+      E.off = !on;
+      E.list.forEach((m, i) => {
+        if (m) m.layers.mask = on ? 0 : E.masks[i];
+      });
+      if (!on) E.im.visible = false;
+    }
+    if (on) this._moverSync();
+  }
+  /** The review tools' switch: the land in its merged pieces (true) or in its tiles (false). */
+  _landMergeOn(on) {
+    for (const [mm, L] of this._landMerged || []) {
+      if (on && !mm.parent) {
+        for (const m of L) this.group.remove(m);
+        this.group.add(mm);
+      } else if (!on && mm.parent) {
+        this.group.remove(mm);
+        for (const m of L) this.group.add(m);
+      }
+    }
+  }
+
+  /**
+   * EVERY BATCH ITS OWN GEOMETRY OBJECT (r14, helper "perf"). three.js keeps one vertex array state for each geometry object and
+   * program, and an instanced batch's own lists (its copies' matrices and tints) are part of that state; so when the batches of
+   * one prop in different squares (or a square's near shape and its shadow twin, or a stand's crowd tiers) share one geometry
+   * object, every one of their draws had the whole state specified again: on Solstice 3,300 attribute calls a frame and over
+   * half a millisecond of script, on a card whose frame is bound by the script that issues the draws. Each batch that shares
+   * its geometry with another is given a VIEW of it: a geometry object of its own over the very same vertex data (same
+   * buffers, same index, same draw range: nothing is copied or uploaded twice), so its state is made once and then only
+   * bound. Nothing drawn changes. Done once the world is built, before it is first drawn.
+   */
+  _ownGeometry() {
+    const uses = new Map();
+    this.group.traverse((o) => {
+      if (o.isInstancedMesh && o.geometry) uses.set(o.geometry, (uses.get(o.geometry) || 0) + 1);
+    });
+    let n = 0;
+    const seen = new Set();
+    this._viewed = []; // ([batch, its shared geometry, its view]: the review tools' switch, `__review.feature('views', false)`)
+    this.group.traverse((o) => {
+      if (!o.isInstancedMesh || !o.geometry || uses.get(o.geometry) < 2) return;
+      const g = o.geometry;
+      // (the first user keeps the geometry itself)
+      if (!seen.has(g)) return void seen.add(g);
+      o.geometry = geoView(g);
+      this._viewed.push([o, g, o.geometry]);
+      n++;
+    });
+    this.stats.views = n;
+    // ALPHA-TO-COVERAGE ONLY WHERE THERE ARE DECALS. The shared prop material smooths a decal's cut-out edge over the samples
+    // (render/SurfaceTex.js); every batch drawn with it had the state switched on, and three.js switches it off and on again
+    // around every other material between them (measured: 0.15 ms of script a frame on Deeps). A batch whose geometry has no
+    // decal is given a twin of the material without it, which draws exactly the same (its alpha is one everywhere).
+    let plain = null,
+      np = 0;
+    this.group.traverse((o) => {
+      if (!o.isMesh || o.material !== this.propMat || !o.geometry || o.geometry.attributes.aDecal) return;
+      if (!plain) {
+        plain = this._propMatPlain = this.gfx.register(this.propMat.clone());
+        plain.alphaToCoverage = false;
+        this._grain(plain, null);
+      }
+      o.material = plain;
+      (this._plainList = this._plainList || []).push(o); // (the review tools' switch, `__review.feature('plainMat', false)`)
+      np++;
+    });
+    this.stats.plainMat = np;
   }
 
   // ── terrain ───────────────────────────────────────────────────────────
@@ -938,9 +1280,9 @@ export class SceneryBase {
     // NOT ALL OF THEM, EVERY FRAME. (They were one batch that was never left out: every spectator on the circuit was
     // drawn in every frame, the stands behind the camera and the stands three kilometres off with the stand in front
     // of it.) The seats are put in squares of ground 450 m across, a batch of each kind for each: a square that is not in
-    // view is not drawn, nor one so far off that a person in it is not a pixel high; and a square more than a hundred
-    // metres off is drawn with each kind's plain shape, a third of the triangles (`_crowdCull`). The seats were shuffled
-    // above, so the first part of each batch is still an even thinning of it (`setDensity`).
+    // view is not drawn, nor one so far off that a person in it is not a pixel high; and each spectator is drawn with the
+    // shape his size on the screen asks for (`_crowdCull`: full figure, plain shape, speck). The seats were shuffled above,
+    // so the first part of each batch is still an even thinning of it (`setDensity`).
     const M = new Matrix4(),
       c = new Color(),
       rng = makeRng(5),
@@ -954,12 +1296,14 @@ export class SceneryBase {
     if (spent()) yield;
     for (let i = 0; i < n; i++) {
       if (spent(SL[7])) yield;
-      const k = Math.floor(this.crowd[i * 3] / CELL) + ',' + Math.floor(this.crowd[i * 3 + 2] / CELL);
+      // (the squares centred on the start, which is at the origin of every circuit: its stands are one square, not four)
+      const k = Math.floor(this.crowd[i * 3] / CELL + 0.5) + ',' + Math.floor(this.crowd[i * 3 + 2] / CELL + 0.5);
       let cell = cells.get(k);
       if (!cell) cells.set(k, (cell = kinds.map(() => [])));
       cell[pickKind()].push(i);
     }
     this.crowdCells = [];
+    const kindN = kinds.map(() => 0);
     for (const lists of cells.values()) {
       if (spent()) yield;
       const lo = [Infinity, Infinity, Infinity],
@@ -969,8 +1313,12 @@ export class SceneryBase {
         const list = lists[q],
           K = kinds[q];
         if (!list.length) continue;
-        const im = new InstancedMesh(K.near, mat, list.length);
-        for (let j = 0; j < list.length; j++) {
+        // every seat's placing and colour, in the shuffled order (`src`); each frame the seats are dealt out from them to the
+        // three shapes by how big their owner is on the screen (`_crowdCull`)
+        const N = list.length,
+          srcM = new Float32Array(N * 16),
+          srcC = new Float32Array(N * 3);
+        for (let j = 0; j < N; j++) {
           if (spent(SL[7])) yield;
           const i = list[j],
             turn = rng() * 6.283,
@@ -979,48 +1327,264 @@ export class SceneryBase {
           M.makeRotationY(yaw[i] === yaw[i] ? yaw[i] : turn)
             .scale(V_CROWD.set(wide, tall, wide))
             .setPosition(this.crowd[i * 3], this.crowd[i * 3 + 1], this.crowd[i * 3 + 2]);
-          im.setMatrixAt(j, M);
-          im.setColorAt(j, c.set(rng.pick(this.crowdColors)).multiplyScalar(this.crowdGain || 0.9));
+          M.toArray(srcM, j * 16);
+          c.set(rng.pick(this.crowdColors)).multiplyScalar(this.crowdGain || 0.9);
+          srcC[j * 3] = c.r;
+          srcC[j * 3 + 1] = c.g;
+          srcC[j * 3 + 2] = c.b;
           for (let a = 0; a < 3; a++) {
             const v = this.crowd[i * 3 + a];
             if (v < lo[a]) lo[a] = v;
             if (v > hi[a]) hi[a] = v;
           }
         }
-        // (the plain shape, standing in the same places in the same colours: the two share their placements)
-        const far = new InstancedMesh(K.far, mat, list.length);
-        far.instanceMatrix = im.instanceMatrix;
-        far.instanceColor = im.instanceColor;
-        far.visible = false;
-        ims.push({ im, far, n: list.length });
+        // (the near shape, the plain one, and the speck: each with room for every seat of the square, drawing only its own)
+        const tiers = [K.near].map((geo) => {
+          const m = new InstancedMesh(geo, mat, N);
+          m.instanceMatrix.setUsage(DynamicDrawUsage);
+          m.instanceColor = new InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(DynamicDrawUsage);
+          m.count = 0;
+          m.visible = false;
+          return m;
+        });
+        ims.push({ im: tiers[0], tiers, n: N, srcM, srcC, q, tier: new Uint8Array(N).fill(9) });
+        kindN[q] += N;
       }
       // (what the square fills, for the camera to be asked about: its seats, and room over them for a jump with arms up)
       const ctr = new Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + 1, (lo[2] + hi[2]) / 2),
         sphere = new Sphere(ctr, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 3);
       for (const k of ims)
-        for (const m of [k.im, k.far]) {
+        for (const m of k.tiers) {
           m.boundingSphere = sphere;
           m.matrixAutoUpdate = false;
           this.group.add(m);
         }
-      this.crowdCells.push({ ims, c: ctr, r: sphere.radius, isFar: false });
+      this.crowdCells.push({ ims, c: ctr, r: sphere, on: false, vis: false, at: new Vector3(Infinity, 0, 0), k: 0 });
     }
+    // THE PLAIN SHAPES AND THE SPECKS of every square in view, one batch a kind each for the whole circuit (a batch of each
+    // kind in each square was nine more draws for every square on the screen; the squares that are not in view are left out
+    // when these are dealt). Only the full figures, near the camera, are batched by square.
+    const glob = (geo, q) => {
+      const N = Math.max(1, kindN[q]),
+        m = new InstancedMesh(geo, mat, N);
+      m.instanceMatrix.setUsage(DynamicDrawUsage);
+      m.instanceColor = new InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(DynamicDrawUsage);
+      m.count = 0;
+      m.visible = false;
+      m.frustumCulled = false;
+      m.matrixAutoUpdate = false;
+      this.group.add(m);
+      return m;
+    };
+    this._crowdG = [null, kinds.map((K, q) => glob(K.far, q)), kinds.map((K, q) => glob(K.tiny, q))];
+    this._crowdFr = new Frustum();
+    this._crowdPV = new Matrix4();
     if (spent()) yield;
     this.crowdMat = mat;
     this.crowdMesh = this.crowdCells[0].ims[0].im; // (one of them, for what only wants a shape: tools/tri-budget.mjs)
+    this._crowdShare = 1;
   }
-  /** Each frame: a square of spectators too far off for a person in it to be a pixel high is not drawn; one some way off is drawn plainly. */
-  _crowdCull(cam) {
-    if (!this.crowdCells) return;
-    for (const k of this.crowdCells) {
-      const d = Math.hypot(k.c.x - cam.x, k.c.y - cam.y, k.c.z - cam.z) - k.r,
+  /**
+   * Each frame: which shape each spectator is drawn with, by how tall he is on the screen. Over about 20 pixels the full
+   * figure (as the owner has looked at it closely); from there down to about 8 the plain shape (same outline and colours,
+   * no badge, visor or pack); under that the speck (masses, colours, arms). A square of seats too far off for a person in it
+   * to be a pixel high is not drawn at all. A seat changes shape only past its line by a margin, so one on the line does not
+   * flicker; a square is dealt out again only when the camera has moved on by a share of its distance from it, or the
+   * field of view has changed by 3 % (the sizes are read from the camera's own view, so a zoomed camera sees full figures further).
+   */
+  _crowdCull(camera) {
+    if (!this.crowdCells || (globalThis.__perf && globalThis.__perf.crowdFreeze)) return;
+    const cam = camera.position,
+      el = this.gfx && this.gfx.renderer && this.gfx.renderer.domElement,
+      H = (el && el.height) || 1300,
+      // pixels tall a 1.35 m figure is at one metre; it is so many pixels at d metres over d
+      k = (H * 1.35) / (2 * Math.tan(((camera.fov || 70) * Math.PI) / 360)),
+      R1 = k / 20,
+      R2 = k / 8,
+      fr = this._crowdFr;
+    camera.updateMatrixWorld();
+    fr.setFromProjectionMatrix(this._crowdPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (!this._crowdLists) this._crowdListsMake();
+    // (`setDensity`: every list emptied, every seat dealt again)
+    let all = false;
+    if (this._crowdReset) {
+      this._crowdReset = false;
+      for (const cell of this.crowdCells)
+        for (const m of cell.ims) {
+          m.slot.fill(-1);
+          m.L0.c = 0;
+          m.tiers[0].count = 0;
+          m.tiers[0].visible = false;
+        }
+      all = true;
+    }
+    // (ONE STEP FOR ALL SQUARES, AND A LONGER ONE: the squares are dealt only on a frame when the camera has come STEP metres or
+    //  the view has changed, so that the lists shared by every square are sent to the card once for all of them, not once for
+    //  each square on a frame of its own; a square further off still waits for 4 % of its distance. Every sending of the lists
+    //  costs the card a fixed price, about 0.2 ms a frame at Frostbite's start when it was every 2 m (measured on the owner's
+    //  card: 2 m 3.33 ms, 8 m 3.11, never 3.09). At 6 m a spectator about 60 m off (20 pixels tall) takes his plain shape or
+    //  his full figure up to 6 m later than his line says: the line is 55-62 m, the change now happens between 50 and 68 m.)
+    const A = this._crowdAt || (this._crowdAt = cam.clone().setX(Infinity));
+    const STEP = (globalThis.__perf && globalThis.__perf.crowdStep) || 6; // (the review tools may try another step)
+    if (!this._crowdReset && A.distanceTo(cam) < STEP && Math.abs((this._crowdK || 0) - k) < 0.03 * k) {
+      // (a square coming into or out of view is seen at once)
+      let same = true;
+      for (const cell of this.crowdCells) if ((cell.d < 1200 && fr.intersectsSphere(cell.r)) !== cell.vis) same = false;
+      if (same) return;
+    }
+    A.copy(cam);
+    this._crowdK = k;
+    // (which squares are in view first: a square coming into or out of view has the far lists written whole, below)
+    for (const cell of this.crowdCells) {
+      const d = cell.c.distanceTo(cam) - cell.r.radius,
         on = d < 1200,
-        far = k.isFar ? d > 100 : d > 112; // (a little slack, so a square on the line does not flicker)
-      k.isFar = far;
-      for (const m of k.ims) {
-        if (m.im.visible !== (on && !far)) m.im.visible = on && !far;
-        if (m.far.visible !== (on && far)) m.far.visible = on && far;
+        vis = on && fr.intersectsSphere(cell.r);
+      if (vis !== cell.vis) all = true;
+      cell.vis = vis;
+      cell.d = d;
+    }
+    for (const cell of this.crowdCells) {
+      const d = cell.d;
+      if (d >= 1200) {
+        if (cell.on) for (const m of cell.ims) for (const t of m.tiers) t.visible = false;
+        cell.on = false;
+        cell.at.set(Infinity, 0, 0);
+        continue;
       }
+      const moved = cell.at.distanceTo(cam);
+      if (cell.on && Math.abs(cell.k - k) < 0.03 * k && moved < Math.max(STEP, 0.04 * Math.max(0, d))) continue;
+      if (!cell.on) for (const m of cell.ims) m.tiers[0].visible = m.L0.c > 0;
+      cell.on = true;
+      cell.at.copy(cam);
+      cell.k = k;
+      for (const m of cell.ims) this._crowdDeal(m, cam, R1, R2, cell.vis && !all);
+    }
+    // the plain shapes and the specks: when a square came into or out of view, every seat of a square in view that is one now
+    if (all) {
+      for (const t of [1, 2])
+        for (const L of this._crowdLists[t]) {
+          L.c = 0;
+          L.lo = 0;
+          L.hi = L.ownJ.length - 1;
+          this._crowdDirty.add(L);
+        }
+      for (const cell of this.crowdCells)
+        for (const m of cell.ims) {
+          const tier = m.tier;
+          for (let j = 0; j < m.n; j++) {
+            const t = tier[j];
+            if (t !== 1 && t !== 2) continue;
+            if (cell.vis) this._crowdAdd(this._crowdLists[t][m.q], m, j);
+            else m.slot[j] = -1;
+          }
+        }
+    }
+    // (each list sends the card only the slots that changed)
+    for (const L of this._crowdDirty) {
+      const im = L.im,
+        c = L.c;
+      im.count = c;
+      im.visible = c > 0;
+      const lo = L.lo,
+        hi = Math.min(L.hi, c - 1);
+      L.lo = Infinity;
+      L.hi = -1;
+      if (hi < lo) continue;
+      im.instanceMatrix.clearUpdateRanges();
+      im.instanceMatrix.addUpdateRange(lo * 16, (hi - lo + 1) * 16);
+      im.instanceMatrix.needsUpdate = true;
+      im.instanceColor.clearUpdateRanges();
+      im.instanceColor.addUpdateRange(lo * 3, (hi - lo + 1) * 3);
+      im.instanceColor.needsUpdate = true;
+    }
+    this._crowdDirty.clear();
+  }
+  /**
+   * THE CROWD'S LISTS ARE KEPT, NOT WRITTEN AGAIN (r14, helper "perf"). Every list of seats (each square's full figures, and the
+   * plain shapes and the specks of each kind for the whole circuit) keeps each seat in a slot of its own: a seat that leaves
+   * a list gives its slot to the list's last seat, one that joins takes the slot after the last, and only the slots that
+   * changed are sent to the card. (Before, every list was written whole and sent whole each time one seat changed shape:
+   * driving past the stands that was every frame, on Frostbite's start 29 buffers a frame and 0.2 ms of the card's time.)
+   * Which shape each seat is drawn in, and when, is exactly as before; only the order of the seats in a list differs.
+   */
+  _crowdListsMake() {
+    const mk = (im) => ({ im, own: [], ownJ: new Int32Array(im.instanceMatrix.count), c: 0, lo: Infinity, hi: -1 });
+    this._crowdLists = [null, this._crowdG[1].map(mk), this._crowdG[2].map(mk)];
+    this._crowdDirty = new Set();
+    for (const cell of this.crowdCells)
+      for (const m of cell.ims) {
+        m.slot = new Int32Array(m.n).fill(-1);
+        m.L0 = mk(m.tiers[0]);
+      }
+  }
+  _crowdAdd(L, m, j) {
+    const s = L.c++,
+      D = L.im.instanceMatrix.array,
+      DC = L.im.instanceColor.array,
+      S = m.srcM,
+      SC = m.srcC;
+    for (let e = 0; e < 16; e++) D[s * 16 + e] = S[j * 16 + e];
+    DC[s * 3] = SC[j * 3];
+    DC[s * 3 + 1] = SC[j * 3 + 1];
+    DC[s * 3 + 2] = SC[j * 3 + 2];
+    L.own[s] = m;
+    L.ownJ[s] = j;
+    m.slot[j] = s;
+    if (s < L.lo) L.lo = s;
+    if (s > L.hi) L.hi = s;
+    this._crowdDirty.add(L);
+  }
+  _crowdRem(L, m, j) {
+    const s = m.slot[j],
+      last = --L.c;
+    m.slot[j] = -1;
+    if (s !== last) {
+      const D = L.im.instanceMatrix.array,
+        DC = L.im.instanceColor.array;
+      for (let e = 0; e < 16; e++) D[s * 16 + e] = D[last * 16 + e];
+      DC[s * 3] = DC[last * 3];
+      DC[s * 3 + 1] = DC[last * 3 + 1];
+      DC[s * 3 + 2] = DC[last * 3 + 2];
+      const mm = L.own[last],
+        jj = L.ownJ[last];
+      L.own[s] = mm;
+      L.ownJ[s] = jj;
+      mm.slot[jj] = s;
+      if (s < L.lo) L.lo = s;
+      if (s > L.hi) L.hi = s;
+    }
+    L.own[last] = null;
+    this._crowdDirty.add(L);
+  }
+  /** Deal one batch's seats out to its three shapes (see `_crowdCull`), moving only the seats that change between lists. */
+  _crowdDeal(m, cam, R1, R2, inG) {
+    const n = Math.max(1, Math.ceil(m.n * (this._crowdShare ?? 1))),
+      S = m.srcM,
+      tier = m.tier,
+      G = this._crowdLists;
+    for (let j = 0; j < m.n; j++) {
+      let t = 9;
+      if (j < n) {
+        const dx = S[j * 16 + 12] - cam.x,
+          dy = S[j * 16 + 13] - cam.y,
+          dz = S[j * 16 + 14] - cam.z,
+          d = Math.sqrt(dx * dx + dy * dy + dz * dz),
+          was = tier[j];
+        // (the margin: a seat goes out past its line by 6 %, and comes back in 6 % inside it)
+        const r1 = R1 * (was === 0 ? 1.06 : 0.94),
+          r2 = R2 * (was <= 1 ? 1.06 : 0.94);
+        t = d < r1 ? 0 : d < r2 ? 1 : 2;
+      }
+      const was = tier[j];
+      if (t === was) continue;
+      // (out of the list it was in: its square's full figures, or its kind's far list if its square is in view)
+      if (m.slot[j] >= 0) {
+        if (was === 0) this._crowdRem(m.L0, m, j);
+        else if ((was === 1 || was === 2) && inG) this._crowdRem(G[was][m.q], m, j);
+      }
+      if (t === 0) this._crowdAdd(m.L0, m, j);
+      else if ((t === 1 || t === 2) && inG) this._crowdAdd(G[t][m.q], m, j);
+      tier[j] = t;
     }
   }
 
@@ -1028,7 +1592,15 @@ export class SceneryBase {
   setDensity(props, crowd) {
     if (this._lifeInstalls) for (const f of this._lifeInstalls) f();
     this.sc.setDensity(props);
-    if (this.crowdCells) for (const k of this.crowdCells) for (const m of k.ims) m.im.count = m.far.count = Math.max(1, Math.ceil(m.n * crowd));
+    if (this.crowdCells) {
+      // (the first share of every batch, an even thinning of it: the seats were shuffled; dealt out again next frame)
+      this._crowdShare = crowd;
+      for (const k of this.crowdCells) {
+        k.at.set(Infinity, 0, 0);
+        for (const m of k.ims) m.tier.fill(9);
+      }
+      this._crowdReset = true; // (and every list emptied: `_crowdCull`)
+    }
     if (this.weather) for (const w of this.weather) w.geometry.setDrawRange(0, Math.max(1, Math.ceil(w.userData.total * props)));
   }
 
@@ -1041,11 +1613,11 @@ export class SceneryBase {
       console.warn(`[scenery] there is no prop '${prop}': the thing that moves is left out`);
       return grp;
     } // (an empty group, never moved: whoever asked can still place it)
-    const m = new Mesh(P.solid, mat);
+    const m = decalMesh(new Mesh(P.solid, mat));
     m.name = prop; // (so that tools can tell what a moving thing is: a kit's obstacle, x_…, is in the road on purpose)
     m.castShadow = false;
     grp.add(m);
-    if (P.glow) grp.add(new Mesh(P.glow, this.glowMat));
+    if (P.glow) grp.add(decalMesh(new Mesh(P.glow, this.glowMat)));
     this.group.add(grp);
     this.movers.push({ grp, fn });
     return grp;
@@ -2599,7 +3171,7 @@ export class SceneryBase {
 
   update(dt, time, camera, focus) {
     if (camera && this.sc) this.sc.cull(camera.position);
-    if (camera) this._crowdCull(camera.position);
+    if (camera) this._crowdCull(camera);
     if (camera && this._swell) this._swell.tick(dt, camera.position);
     this.time = time;
     if (this.camVel && dt > 0) {
@@ -2633,11 +3205,14 @@ export class SceneryBase {
       }
     }
     for (const u of this.timeUniforms) u.value = time;
+    setDecalMsaa(this.gfx.post ? this.gfx.post.msaa : 0); // (decal edges: smoothed by the samples, or cut at a half)
+    setDecalDepth(!!this.gfx.reversed); // (and how far a decal is pulled toward the eye: by the depth buffer's way round)
     if (this.crowdTime) this.crowdTime.value = time;
     this.tick(dt, time, camera, focus);
     if (this._show) showTick(this, dt, camera, focus);
     if (this._crabRig) crabsTick(this, dt, time, camera);
     if (this._beastRigs) creaturesTick(this, dt, time, camera);
+    if (this._movInst && this._movInst.length) this._moverSync(); // (after everything has moved: see `_instanceMovers`)
   }
 
   /**
@@ -2728,6 +3303,7 @@ export class SceneryBase {
     for (const _ of this.disposeSteps()) void _;
   }
   *disposeSteps() {
+    this.disposed = true; // (world/ShadowFar.js forgets it)
     if (spent()) yield;
     const mats = new Set([this.terrainMat, this.propMat, this.glowMat, this.beamMat]),
       geos = new Set();
@@ -2737,6 +3313,10 @@ export class SceneryBase {
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
       if (o.isInstancedMesh) o.dispose();
     });
+    for (const [mm, L] of this._landMerged || []) {
+      geos.add(mm.geometry); // (the land's tiles and its merged pieces: whichever is out of the scene now)
+      for (const m of L) geos.add(m.geometry);
+    }
     if (spent()) yield;
     for (const k in this.props) {
       if (spent(SL[28])) yield;

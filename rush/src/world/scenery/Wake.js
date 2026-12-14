@@ -25,6 +25,7 @@ import { airPlan, easeRing, ringAt, sweepGeo, tipGeo, lumpGeo, rockFar, rockFarG
 import { propKit } from '../SceneryBase.js';
 import { Geo } from '../Geo.js';
 import { Sparks } from '../../render/Particles.js';
+import { decalMesh } from '../../render/DecalTex.js';
 import { buildStalwart, buildStalwartSteps, HB, STERN, STEM } from '../Stalwart.js';
 import { buildColossus } from '../Colossus.js';
 import { leviathan, LEVI } from '../Beasts.js';
@@ -86,6 +87,7 @@ function wakeProps() {
     const lite = mode === 1 || mode === 3,
       far = mode >= 2,
       n = far ? 4 : 6,
+      archN = far ? 4 : 8,
       v = new Geo(),
       prof = [
         [0.001, -2.72],
@@ -120,7 +122,7 @@ function wakeProps() {
           (t) => 2.7 - t * 0.4,
           0.78,
           [0, 0, 1],
-          n,
+          archN,
         );
       limb(
         v,
@@ -132,9 +134,11 @@ function wakeProps() {
         2.4,
         0.85,
         [0, 0, 1],
-        n,
+        archN,
       );
-      v.box(1.02, 1.0, 2.0, 0, 1.62, 0.15, 0x3a3229);
+      // (round 15: the canal was a dark BOX, its square black end the first thing seen of every bone in the heaps; it is round, as
+      //  the canal is, and the arch round it is eight-sided in the heaps' bone too, where it was six: it read as blocks)
+      v.add(new CylinderGeometry(0.56, 0.56, 2.04, 8), 0x3a3229, 0, 1.66, 0.15, Math.PI / 2, 0, 0, 1, 1, 0.92);
     }
     // the neural spine, raked back, and its rounded crest
     const spine = [
@@ -329,7 +333,15 @@ function wakeProps() {
         s.torus(0.026, 0.0035, x, y + 0.006, 0, TAR, 0, a, 6.2832, 10);
         // (thirteen links, down to the lantern's cap: six stopped short of it, and the lantern hung in the air five metres under the
         //  last link, the arch being sixty-odd metres across)
-        for (let i = 0; i < 13; i++) s.add(new TorusGeometry(0.0065, 0.0016, 4, 6), TAR, x, y - 0.025 - i * 0.0115, 0, 0, (i % 2) * 1.571, Math.PI / 2);
+        // (round 14, JOB 1: the thirteen links were tori of 48 triangles, 624 a chain; now the `chain` decal (DECALS v2), two
+        //  cut-out quads crossed, each drawn both ways, six links down the same line to the lantern's cap, as wide as the tori were: 8 triangles)
+        for (const n of [
+          [1, 0, 0],
+          [-1, 0, 0],
+          [0, 0, 1],
+          [0, 0, -1],
+        ])
+          s.decal('chain', 0.0095, 0.1495, x, y - 0.0935, 0, { n, rep: [1, 3], col: TAR, lift: 0.0002 });
       }
       // the lantern: a cap, a cage of four wires round the light, a foot
       const ly = y - 0.21;
@@ -664,17 +676,30 @@ function wakeProps() {
   //  thickens toward the edge and white at the rim; brash ice afloat in it; the wash white round the head where it breaks
   //  the surface; its lights under the skin of the water, flattened, not standing out of it as beads.)
   // (the colours lighter than deep water is seen from above: from the road it is seen at a low angle, giving back the sky)
+  // (round 14, HANDOFF 4bg 'NOT DONE': "blowhole dark". Seen on the card from 16 m off: a black pit with a pale lip, the head lost
+  //  in it, the swell rings and the slush gone: these are vertex colours given in sRGB and drawn in linear light, where
+  //  0x1a3a46 is all but black; and the slush rings lay past r 4.4, under the slabs and the snow round the hole. Now the water
+  //  gives back the lilac sky as open water does at the angles it is seen at, slate-teal, darker to the middle, the bands of
+  //  swell and slush brought inside the slabs where they show, white only at the very lip. (Flat and matte, under a sun this
+  //  low, a colour reads at about a third of itself: hence colours that look pale here.))
+  // (round 15, "still on the dark side": the water is in its own WET material now (glossy, the sky in it at a low angle:
+  //  Leviathan.js `wet`), so its body is DARK again, as open water is from above, deep blue-black in the middle with the swell
+  //  in bands; grey slush thickening outward; then the WET RIM, darker and glossy where the slush meets the ice, catching the
+  //  sun; and white only at the lip.)
   const WR = [
-    [0, 0x1a3a46],
-    [2.2, 0x1e404c],
-    [3.5, 0x28505c],
-    [3.9, 0x4a7480],
-    [4.3, 0x2e5864],
-    [4.75, 0x557e8a],
-    [5.15, 0x34606c],
-    [5.55, 0x7c9aa4],
-    [6.0, 0xa8bec6],
-    [6.65, 0xd4e4ea],
+    [0, 0x203a48],
+    [1.6, 0x26424f],
+    [2.5, 0x2e4c5a],
+    [3.0, 0x40626f],
+    [3.35, 0x32525f],
+    [3.7, 0x58788a],
+    [4.0, 0x48687a],
+    [4.3, 0xa4bcc6],
+    [4.75, 0xbccfd6],
+    [5.15, 0x96aeb8],
+    [5.55, 0x506c7a],
+    [6.0, 0x62808c],
+    [6.65, 0xdce8ec],
   ];
   const waterGeo = (far) => {
     const N = far ? 12 : 28,
@@ -716,7 +741,11 @@ function wakeProps() {
     s.surf('paint');
     s.add(waterGeo(far), [1, 1, 1], 0, 0.04, 0);
     s.surf('snow'); // (the wash round the head, and the brash ice afloat)
-    s.add(new TorusGeometry(3.28, 0.13, 3, far ? 10 : 22), 0xdcebef, 0.6, 0.04, 0.2, Math.PI / 2, 0, 0, 1, 1.35, 0.6);
+    // (round 15: the head was a dome 6.6 by 8.9 m at the waterline in a hole 13 m across: from anywhere but overhead the pool was
+    //  ALL head, dark hide in a white lip, and the water, the swell and the slush were under the slabs. Now it is four fifths the
+    //  size and lies lower, the crown and the guard breaking the surface: open water shows all round it. Everything on it
+    //  follows: the wash at its waterline, the guard, the slits, the barnacles, the lights along its flanks.)
+    s.add(new TorusGeometry(3.28, 0.13, 3, far ? 10 : 22), 0xdcebef, 0.6, 0.04, 0.2, Math.PI / 2, 0, 0, 0.62, 0.84, 0.6);
     if (!far)
       for (let i = 0; i < 14; i++) {
         const a = i * 2.39 + 0.4,
@@ -724,20 +753,21 @@ function wakeProps() {
         s.rock(0.28 + (i % 3) * 0.14, Math.cos(a) * r, 0.03, Math.sin(a) * r, i % 2 ? ICE : SNOW, 1.3, 0.22, 1, 120 + i, 0, 0.3, DICE);
       }
     s.surf('paint');
-    s.add(headGeo(far ? 8 : 12), LEVI.hide, 0.6, -0.25, 0.2, 0, 0, 0, 1, 1, 1.35, LEVI.dark);
+    s.add(headGeo(far ? 8 : 12), LEVI.hide, 0.6, -0.6, 0.2, 0, 0, 0, 0.8, 0.8, 1.08, LEVI.dark);
     // the guard round the blowholes, and the two slits in it
-    s.add(new CylinderGeometry(0.75, 1.05, 0.42, far ? 7 : 10), LEVI.dark, 0.6, 1.02, -0.6, 0, 0, 0, 1, 1, 1.25);
-    if (!far) for (const k of [-1, 1]) s.add(new CylinderGeometry(0.16, 0.16, 0.06, 6), 0x06090f, 0.6 + k * 0.28, 1.24, -0.6, 0, k * 0.35, 0, 1, 1, 3.2);
+    s.add(new CylinderGeometry(0.75, 1.05, 0.42, far ? 7 : 10), LEVI.dark, 0.6, 0.4, -0.6, 0, 0, 0, 0.9, 1, 1.12);
+    if (!far) for (const k of [-1, 1]) s.add(new CylinderGeometry(0.16, 0.16, 0.06, 6), 0x06090f, 0.6 + k * 0.25, 0.62, -0.6, 0, k * 0.35, 0, 1, 1, 2.9);
     s.surf(null);
     if (far) return;
     for (let i = 0; i < 5; i++) {
       const a = i * 2.2,
-        r = 1.4 + (i % 3) * 0.4;
-      s.rock(0.24 + (i % 2) * 0.1, 0.6 + Math.cos(a) * r, 0.86 - r * 0.12, 0.6 + Math.sin(a) * r * 1.2, LEVI.belly, 1, 0.5, 1, 80 + i, 0, 0.4, 0xffffff);
+        r = 1.1 + (i % 3) * 0.3;
+      s.rock(0.2 + (i % 2) * 0.08, 0.6 + Math.cos(a) * r, 0.3 - r * 0.12, 0.2 + Math.sin(a) * r * 1.1, LEVI.belly, 1, 0.5, 1, 80 + i, 0, 0.4, 0xffffff);
     }
-    for (const k of [-1, 1]) for (let i = 0; i < 3; i++) g.ball(0.2, 0.6 + k * 2.95, 0.06, 1.6 - i * 1.5, i % 2 ? LEVI.glow2 : LEVI.glow, 1.3, 0.3, 1.3, 6);
+    for (const k of [-1, 1]) for (let i = 0; i < 3; i++) g.ball(0.18, 0.6 + k * 2.3, 0.06, 1.4 - i * 1.25, i % 2 ? LEVI.glow2 : LEVI.glow, 1.3, 0.3, 1.3, 6);
   };
   def('blowhole', (s, g) => blowhole(s, g, false), {
+    mat: 'wet', // (round 15: Leviathan.js: glossy, the sky in it; the water, the wet head and the slush are all wet)
     far: (s) => blowhole(s, null, true),
     reach: 1500,
     cell: 1000, // (big squares: each is a draw)
@@ -1163,7 +1193,7 @@ export class WakeScenery extends LeviathanScenery {
       geo.applyMatrix4(M);
       geo.computeBoundingSphere();
       geo.computeBoundingBox();
-      const me = new Mesh(geo, mat);
+      const me = decalMesh(new Mesh(geo, mat)); // (her containers carry decals: the sheet made, no shadow from them)
       me.castShadow = cast;
       me.receiveShadow = solid;
       me.matrixAutoUpdate = false;
@@ -1958,6 +1988,76 @@ export class WakeScenery extends LeviathanScenery {
           }
         }
     }
+    // 3d · (round 14, HANDOFF 4bg 'NOT DONE': "s 1200-1250 sparse (place what belongs, intentionally)". Measured on the card: from
+    //     the landing (s 1150) the road comes down a ramp twenty to thirty metres over an OPEN LEAD, water out to thirty metres
+    //     either side, the floe beyond, and reaches the floe at s 1230; the road's corridor in Occupancy keeps any berg seventy
+    //     metres off, and the two that 3c placed (97 and 125 m out) stand on the floe twenty-five metres under the deck, below the
+    //     seat's eye. What belongs at an open lead in the Sound, and is seen from a ramp looking down on it: a WHALE surfacing in
+    //     the lead beside the ramp (the circuit's own creature; the spout comes with it, `_smoke` takes every whaleback), and the
+    //     two great bergs aground at the lead's edge, tall enough to stand over the deck.)
+    {
+      const at3d = (s, side, o) => {
+        const f = this.frame(s / ds);
+        return { f, x: f.p.x + f.r.x * side * (f.hw + o), z: f.p.z + f.r.z * side * (f.hw + o), yaw: Math.atan2(f.t.x, f.t.z) };
+      };
+      // the whale: in the lead left of the ramp, swimming with it toward the floe, only where the water is deep all round
+      for (const [s, o] of [
+        [1196, 17],
+        [1190, 20],
+        [1204, 15],
+      ]) {
+        const { x, z, yaw } = at3d(s, -1, o);
+        let deep = this.meshGround(x, z, -1e9) < -5;
+        for (let j = 0; deep && j < 10; j++) {
+          const a = (j / 10) * 6.2832;
+          if (this.meshGround(x + Math.cos(a) * 9, z + Math.sin(a) * 9, -1e9) > -4) deep = false;
+        }
+        if (!deep || !this.occ.free(x, z, 9, -4, 4) || this.roadNear(x, -4, 6, z, 6)) continue;
+        sc.add('whaleback', x, 0.4, z, yaw - 0.25, 0.72);
+        break;
+      }
+      // two GREAT BERGS framing the ramp's foot, one each side, aground at the lead's edge: from the seat the deck is thirty metres
+      // wide and hides everything under its own level, so what dresses this stretch must stand well over the deck, as the Great
+      // Wave ahead does: blocks of fifty metres (k 3.4-3.8), as near as the road's corridor lets them (seventy to a hundred
+      // metres out), on the floe or adrift in the lead
+      // (measured on the card: the seat looks down the ramp toward the Great Wave, which fills the right of the frame; what stands
+      //  beside the ramp is out of the frame by the time the car is on it. So the left one stands AHEAD, along the ramp's line
+      //  from s 1230, 240-320 m on and a hundred-odd metres left, in the frame the whole way down; the right one beside the foot
+      //  of the ramp, seen from the jump and the landing)
+      const fr = this.frame(1230 / ds),
+        cands = [];
+      for (const L of [280, 240, 320])
+        for (const D of [110, 140, 80]) cands.push([-1, 3.6, fr.p.x + fr.t.x * L - fr.r.x * (fr.hw + D), fr.p.z + fr.t.z * L - fr.r.z * (fr.hw + D)]);
+      for (const o of [30, 38, 46, 54, 62, 70, 78]) {
+        const { x, z } = at3d(1262, 1, 9.5 * 3.4 + o);
+        cands.push([1, 3.4, x, z]);
+      }
+      const done3d = { [-1]: false, [1]: false };
+      for (const [side, k, x, z] of cands) {
+        if (done3d[side]) continue;
+        const y = this.meshGround(x, z, -1e9);
+        let yb = null;
+        if (y > 0.9 && y < 7 && this._bergFits(x, y, z, k)) yb = y;
+        else if (y < -3) {
+          // (adrift, or aground at the lead's edge: its foot at the waterline, and no floe round it higher than its foot is sunk)
+          let ok = true;
+          for (let j = 0; ok && j < 10; j++) ok = this.meshGround(x + Math.cos(j * 0.628) * 9.5 * k, z + Math.sin(j * 0.628) * 9.5 * k, -1e9) < 0.1 + 2 * k;
+          if (ok) yb = 0.1;
+        }
+        if (
+          yb === null ||
+          !this.occ.free(x, z, 9.5 * k, yb, yb + 14 * k) ||
+          this.roadNear(x, yb - 2, yb + 14 * k + 30, z, 9.5 * k + 6) ||
+          sc.anyNear(x, z, 9.5 * k)
+        )
+          continue;
+        sc.group('sea');
+        sc.add('floeberg', x, yb, z, side * 1.3 + x * 0.01, k);
+        sc.group('verge');
+        bergs++;
+        done3d[side] = true;
+      }
+    }
     // 4 · the ice marks: a pole with a pennant every 70 m or so each side, 38-60 m out from the road's edge (where the bank has
     //     come down to the floe), staggered
     let marks = 0;
@@ -2205,7 +2305,7 @@ export class WakeScenery extends LeviathanScenery {
     this._weather({ count: 700, box: 200, color: [3.0, 2.0, 2.2], size: 0.2, vel: [1.2, -0.8, 0.6], sway: 3, additive: true, twinkle: 0.9, seed: 5 });
     // breath: off every blowhole, off every back in the open water, and the Stalwart's two funnels
     if (spent()) yield;
-    this.vents = this._emitters('blowhole', [0.6, 1.4, -0.6]);
+    this.vents = this._emitters('blowhole', [0.6, 0.9, -0.6]); // (round 15: the head lies lower, its guard's top at 0.65)
     if (spent()) yield;
     this._smoke(this.vents, {
       per: 4,

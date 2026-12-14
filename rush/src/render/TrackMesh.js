@@ -448,10 +448,47 @@ function shellPlating(mat, ctx) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 aPan;\nvarying vec3 vPan;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPan = aPan;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPan;').replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-      if (vPan.z > 0.5) {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPan;')
+      // (a rail's inner face is painted steel, dull: in a shell of polished metal (Starfall) it threw the whole sky back and
+      //  was one pale slab beside the car down the lattice straight, STARFALL-H11)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (vPan.z > 2.5) metalnessFactor = min(metalnessFactor, 0.2);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vPan.z > 2.5) roughnessFactor = max(roughnessFactor, 0.62);')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      if (vPan.z > 2.5) {
+        // A RAIL'S INNER FACE (RAPIDS, the vertical climb at Skyfall: 0.9 m of plain tan at eye height, run flat to the horizon).
+        // It is built as a crash rail is: a rolled cap along the top with its shadow line under it, a dark kick strip at the
+        // road with the grime of the spray above it, panels 2.4 m long with their joints, and a post every 4.8 m with two
+        // bolts. The bands run along the view and last out to the horizon; the joints and posts fade before they can shimmer.
+        float rh = vPan.z - 3.0, y = vPan.x, al = vPan.y;
+        if (rh > 0.2) {
+          float fy = max(fwidth(y), 0.002), fa = max(fwidth(al), 0.002);
+          float cap = smoothstep(rh - 0.075 - fy, rh - 0.075 + fy, y);
+          float capShade = smoothstep(rh - 0.115 - fy, rh - 0.115 + fy, y) * (1.0 - cap);
+          float kick = 1.0 - smoothstep(0.15 - fy, 0.15 + fy, y);
+          float kickLip = (1.0 - smoothstep(0.0, 0.012 + fy, abs(y - 0.158))) * (1.0 - kick);
+          float grime = (1.0 - smoothstep(0.16, 0.42, y)) * (1.0 - kick);
+          float pid = fract(sin(floor(al / 2.4) * 12.9898) * 43758.5453);
+          float fJ = 1.0 - smoothstep(0.03, 0.16, fa);
+          float dj = min(fract(al / 2.4), 1.0 - fract(al / 2.4)) * 2.4;
+          float joint = (1.0 - smoothstep(0.01 + fa * 0.5, 0.018 + fa, dj)) * fJ * (1.0 - cap);
+          float fP = 1.0 - smoothstep(0.06, 0.3, fa);
+          float dp = abs(fract(al / 4.8 + 0.25) - 0.5) * 4.8;               // metres from the post's middle
+          float post = (1.0 - smoothstep(0.09, 0.09 + fa, dp)) * fP * (1.0 - cap) * (1.0 - kick);
+          float postEdge = (1.0 - smoothstep(0.0, 0.012 + fa * 0.5, abs(dp - 0.09))) * fP * (1.0 - cap);
+          vec2 bq = vec2(dp, min(abs(y - 0.26), abs(y - (rh - 0.2))));
+          float bolt = (1.0 - smoothstep(0.016, 0.026, length(bq))) * fP;
+          float k = (0.95 + 0.1 * pid) * (1.0 - 0.2 * grime);
+          k *= mix(1.0, 1.3, cap) * (1.0 - 0.5 * capShade) * mix(1.0, 0.36, kick) * (1.0 + 0.3 * kickLip);
+          k *= (1.0 - 0.55 * joint) * mix(1.0, 0.82, post) * (1.0 - 0.45 * postEdge) * (1.0 + 0.45 * bolt);
+          // (the space circuits' polished shells, Starfall and the Dreadnought: a pale face in full sun against black space was
+          //  the brightest thing in view, STARFALL-H11. Their rails' faces are a darker paint.)
+          if (metalness > 0.4) k *= 0.42;
+          diffuseColor.rgb *= k;
+        }
+      } else if (vPan.z > 0.5) {
         vec2 q = vec2(vPan.x / 1.5, vPan.y / 2.4);
         vec2 f = fract(q), fw = fwidth(q);
         // (gone before a panel is thirty pixels long: seen from the turn below, the seams of a corkscrew's underside came
@@ -464,8 +501,27 @@ function shellPlating(mat, ctx) {
         vec2 rq = vec2((fract(vPan.x / 0.2) - 0.5) * 0.2, d.y - 0.06);
         float rivet = 1.0 - smoothstep(0.008, 0.016, length(rq));
         diffuseColor.rgb *= mix(1.0, (0.9 + 0.16 * id) * (1.0 - 0.45 * seam) * (1.0 + 0.5 * rivet), fade);
+        if (vPan.z > 1.5) {
+          // AN UNDERSIDE SHOWN TO THE WORLD (TrackMesh: the belly of a loop, a corkscrew, a wall): the deck's BAYS as well, 8 m
+          // along between the frames (the ribs below stand every 8 m) and 2.6 m across, each plate a little its own tone, and in one
+          // bay in two a lighter access cover with its seam. (No soot along the frames and only a faint tone from bay to bay:
+          // seen from the turn below a corkscrew, anything that follows the frames is a fan of stripes, WAKE-H13.) These are large enough to last out to a
+          // loop seen from the road ahead, where the fine seams above have long gone (STARFALL-H7).
+          vec2 qb = vec2((vPan.x + 0.95) / 2.6 + 0.5, vPan.y / 8.0);
+          vec2 fb = fract(qb), fwb = fwidth(qb);
+          float fadeB = clamp(1.0 - max(fwb.x, fwb.y) * 14.0, 0.0, 1.0);
+          float bid = fract(sin(dot(floor(qb), vec2(41.31, 17.77))) * 23421.631);
+          vec2 hp = (fb - 0.5) * vec2(2.6, 8.0);                            // metres from the bay's middle
+          vec2 dh = abs(hp) - vec2(0.55, 0.8);
+          float box = max(dh.x, dh.y);                                       // (below 0: on the cover)
+          float hw = max(max(fwb.x * 2.6, fwb.y * 8.0) * 0.8, 0.02);
+          float hatch = step(0.5, fract(bid * 7.13 + 0.37));
+          float hSeam = hatch * (1.0 - smoothstep(hw * 0.5, hw, abs(box)));
+          float hFace = hatch * (1.0 - smoothstep(-hw, 0.0, box));
+          diffuseColor.rgb *= mix(1.0, (0.92 + 0.16 * bid) * (1.0 + 0.8 * hFace) * (1.0 - 0.65 * hSeam), fadeB);
+        }
       }`,
-    );
+      );
   };
   const install = () => {
     const d = Object.getOwnPropertyDescriptor(mat, 'onBeforeCompile');
@@ -768,10 +824,12 @@ export class TrackMesh {
       n = t.count;
     // the distance version keeps every third cross-section (always including both ends, so chunks still meet)
     const idx = [];
-    for (let i = i0; i < i1; i += lod ? 3 : 1) {
-      if (spent(SL[31])) yield;
-      idx.push(i);
-    }
+    if (lod)
+      for (let i = i0; i < i1; i += 3) {
+        if (spent(SL[31])) yield;
+        idx.push(i);
+      }
+    else yield* this._nearRows(i0, i1, idx);
     idx.push(i1);
     const rows = idx.length,
       made = [];
@@ -1000,7 +1058,11 @@ export class TrackMesh {
     const colA = new Color(),
       colB = new Color();
     // (a build step itself: one call of it is a whole strip of a chunk of road, and that was a frame gone)
-    const pushQuadStrip = function* (rowPts, shade) {
+    // (`kind`, if given, a number for each row put in the plating's third channel: 1 plain plating, 2 an underside shown to the
+    //  world, which is drawn with its bays and hatches too: see shellPlating)
+    // (`segKind`, if given, a number for each SEGMENT that overrides `kind`: 3 marks a rail's inner face, which carries
+    //  metres up the face in the first channel and 3 + the rail's height in the third: see shellPlating)
+    const pushQuadStrip = function* (rowPts, shade, kind = null, segKind = null) {
       if (spent()) yield;
       // rowPts: for each row an array of [a, o, phiRef]; emits faceted segments
       const segs = rowPts[0].length - 1;
@@ -1051,7 +1113,9 @@ export class TrackMesh {
             sn.push((-dO * Rx + da * Nx) / l, (-dO * Ry + da * Ny) / l, (-dO * Rz + da * Nz) / l);
             const sh = shade[s];
             sc.push(sh[0], sh[1], sh[2]);
-            su.push(P[0] + P[1], idx[r] * t.ds, 1);
+            const sk = segKind ? segKind[s] : 0;
+            if (sk === 3) su.push(P[1], idx[r] * t.ds, 3 + Math.max(B[1], A[1]));
+            else su.push(P[0] + P[1], idx[r] * t.ds, kind ? kind[r] : 1);
           }
         }
         for (let r = 0; r < rows - 1; r++) {
@@ -1162,7 +1226,8 @@ export class TrackMesh {
         ];
         rowsPts.push(e > 0 ? pts : pts.slice().reverse());
       }
-      yield* pushQuadStrip(rowsPts, e > 0 ? [cream, orange, cream, dark] : [dark, cream, orange, cream]);
+      // (the inner face, the one the driver has beside him at eye height, carries the rail's own parts: RAPIDS, Skyfall)
+      yield* pushQuadStrip(rowsPts, e > 0 ? [cream, orange, cream, dark] : [dark, cream, orange, cream], null, e > 0 ? [3, 0, 0, 0] : [0, 0, 0, 3]);
     }
     // belly (skipped where the pipe is glass)
     {
@@ -1189,6 +1254,25 @@ export class TrackMesh {
           }
         rowsPts.push(pts);
       }
+      // where the belly is an underside the world is shown (a loop, a corkscrew, a wall, past a landing: the same rows that are
+      // framed with stringers and ribs below), its plating carries the deck's bays and hatches as well (STARFALL-H7: from the
+      // road, the underside of a loop ahead was plain bands once the fine seams had faded with distance)
+      const kind = new Uint8Array(rows).fill(1);
+      if (!lod)
+        for (let r = 0; r < rows; r++) {
+          const i = idx[r] % n;
+          let gap = false;
+          for (let k = 1; k <= 30 && !gap; k++) if (!(t.flags[t._ix(i - k)] & FLAG.SURFACE)) gap = true;
+          const sh = (j) => t.nrm[t._ix(j) * 3 + 1] < 0.7;
+          if (
+            ((t.flags[i] & FLAG.MAGNET && (sh(i) || sh(i - 10) || sh(i + 10))) || gap) &&
+            !(t.kc[i] > 1e-4) &&
+            !this._isLake(i) &&
+            !(flatRiver[r] > 0.5) &&
+            !this._pipeRun[i]
+          )
+            kind[r] = 2;
+        }
       const shade = [];
       if (Kb <= 2) shade.push(belly, orange, belly);
       else
@@ -1196,7 +1280,7 @@ export class TrackMesh {
           if (spent(SL[33])) yield;
           shade.push(k === Math.floor(Kb / 2) ? orange : belly);
         }
-      yield* pushQuadStrip(rowsPts, shade);
+      yield* pushQuadStrip(rowsPts, shade, kind);
     }
     // WHERE THE UNDERSIDE IS SHOWN TO THE WORLD (a loop, a corkscrew, a wall: the mag-line), the deck is framed under its belly as
     // a steel deck is: two box stringers along it and a rib across every eight metres, so the outside of a loop is a made
@@ -1529,7 +1613,11 @@ export class TrackMesh {
       if (f & FLAG.MAGNET) return out.copy(this.pal.magnet);
       return out.copy(this.pal.base);
     };
-    const strip = (a0f, a1f, o0f, o1f) => {
+    // (ONE FACE A STRIP, the one it is seen from: a crown faces up off its rail, the keel light down off the belly. Every strip
+    //  used to be laid both ways round, and the back face of each was never seen: the crown's is against the rail's top, the
+    //  keel's against the belly. Triangle (A, A+1, A+2) faces along the section's normal where a1 > a0: the road's frame is
+    //  right-handed, right x along = up, on every circuit and route. `up`: true where that triangle is the face wanted.)
+    const strip = (a0f, a1f, o0f, o1f, up) => {
       const base = gp.length / 3;
       for (let r = 0; r < rows; r++) {
         const i = idx[r] % n;
@@ -1544,8 +1632,8 @@ export class TrackMesh {
       }
       for (let r = 0; r < rows - 1; r++) {
         const A = base + r * 2;
-        gi.push(A, A + 1, A + 2, A + 1, A + 3, A + 2);
-        gi.push(A, A + 2, A + 1, A + 1, A + 2, A + 3);
+        if (up) gi.push(A, A + 1, A + 2, A + 1, A + 3, A + 2);
+        else gi.push(A, A + 2, A + 1, A + 1, A + 2, A + 3);
       }
     };
     for (const e of [1, -1]) {
@@ -1555,6 +1643,7 @@ export class TrackMesh {
         (r, i) => e * (t.halfWidth[i] + 0.52 * openness[r] * (e > 0 ? rimR : rimL)[r]),
         (r) => (e > 0 ? railR : railL)[r] + 0.012,
         (r) => (e > 0 ? railR : railL)[r] + 0.012,
+        e > 0, // (a1 beyond a0 on the right, short of it on the left; the crown faces up)
       );
     }
     strip(
@@ -1562,6 +1651,7 @@ export class TrackMesh {
       () => 0.35,
       () => -0.965,
       () => -0.965,
+      false, // (a1 > a0, the keel faces down)
     );
     void anyPipe;
     void colB;
@@ -1576,6 +1666,70 @@ export class TrackMesh {
     this.group.add(gm);
     made.push(gm);
     return made;
+  }
+
+  /**
+   * The cross-sections a chunk's full-detail version is built on: every sample, except where the road runs so straight and even
+   * that a sample lies on the line between its neighbours (every point of its surface, rails and belly within 4 mm of it, its
+   * normal within a third of a degree), up to four samples at a stretch. Such a row was two more triangles in every strip of the
+   * road, its rails, belly and lights, and drew nothing the rows either side did not. Never left out: anything that changes
+   * from row to row (flags, width, a rail that ramps, a handover, a curl), and the stretches whose own parts are built row by
+   * row: a framed underside (mag-line, past a landing), a flyover's girders, ice, lake and river. Leaves out about one row in
+   * six. (`out` gets the rows from i0 up to, not including, i1.)
+   */
+  *_nearRows(i0, i1, out) {
+    const t = this.track,
+      n = t.count,
+      A = new Vector3(),
+      B = new Vector3(),
+      P = new Vector3(),
+      KEEP = FLAG.MAGNET | FLAG.RIVER | FLAG.ICE;
+    const fixed = (ii) => {
+      const k = ii % n;
+      if (t.open && (ii < 6 || ii >= n - 6)) return true;
+      for (let d = -5; d <= 5; d++) {
+        const j = t._ix(ii + d);
+        if (t.flags[j] !== t.flags[k] || t.halfWidth[j] !== t.halfWidth[k] || t.kc[j] > 1e-4) return true;
+        if (t.handover && t.handover.get(j)) return true;
+      }
+      if (t.flags[k] & KEEP || this._isLake(k) || this._overRoad(k)) return true;
+      for (let d = 1; d <= 31; d++) if (!(t.flags[t._ix(ii - d)] & FLAG.SURFACE)) return true; // (past a landing: framed)
+      return false;
+    };
+    const lies = (a, b) => {
+      for (let ii = a + 1; ii < b; ii++) {
+        const i = ii % n,
+          w = t.halfWidth[i],
+          f = (ii - a) / (b - a);
+        const ia = a % n,
+          ib = b % n;
+        if (t.nrm[ia * 3] * t.nrm[i * 3] + t.nrm[ia * 3 + 1] * t.nrm[i * 3 + 1] + t.nrm[ia * 3 + 2] * t.nrm[i * 3 + 2] < 0.99998) return false;
+        for (const [x, o] of [
+          [-w, 0],
+          [0, 0],
+          [w, 0],
+          [-(w + 0.58), 0.9],
+          [w + 0.58, 0.9],
+          [-(w + 0.86), -0.25],
+          [w + 0.86, -0.25],
+          [0, -0.95],
+        ]) {
+          sectionPoint(t, ia, x, o, A, null);
+          sectionPoint(t, ib, x, o, B, null);
+          sectionPoint(t, i, x, o, P, null);
+          if (A.lerp(B, f).distanceToSquared(P) > 0.004 * 0.004) return false;
+        }
+      }
+      return true;
+    };
+    let a = i0;
+    while (a < i1) {
+      if (spent(SL[31])) yield;
+      out.push(a);
+      let b = a + 1;
+      if (!fixed(a)) while (b < i1 && b + 1 - a <= 4 && !fixed(b) && lies(a, b + 1)) b++;
+      a = b;
+    }
   }
 
   /**

@@ -712,17 +712,117 @@ function cart(far) {
  * The kinds: the share of the seats each takes, its near shape and its plain far one, how broad and how tall it is made (from, to). The near shapes are made
  * when asked for; `skater` is the human with its arms held out and its legs in a stride, for a shader that swings nothing.
  */
+// ── the speck: what a spectator is when he is a few pixels high ────────────────
+// Past the distance where a figure is under about eight pixels tall (about a hundred and sixty metres from the seat at the start's
+// field of view) nothing of a figure shows but its masses and their colours, and its arms going up. So each kind has a TINY
+// shape on the same frame: what stands under the hips in its lower colour, the trunk in its main colour, the head in the
+// colour its head is, and its arms (two, or four) as parts the same shader throws up. 31-43 triangles, from 56-116.
+function tiny({ low, body, head, arms, four = false, hy = 1.2, hr = 0.13, bw = 0.2, legs = 0.5 }) {
+  const F = fig();
+  if (low) {
+    const l = tube(bw * 0.7, bw * 0.75, legs);
+    F.add(l, low, 0, legs / 2, 0, 0, 0, 0, 1, 1, 0.7);
+  }
+  F.add(
+    lat(
+      [
+        [bw * 0.8, legs - 0.02],
+        [bw, 0.96],
+        [0, 1.07],
+      ],
+      3,
+    ),
+    body,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0.7,
+  );
+  F.add(knob(hr), head, 0, hy, 0, 0, 0, 0, 1, 1.15, 1);
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.44, 0.05, 0.04, arms, 0, null);
+  if (four) for (const k of [-1, 1]) F.arm(k > 0 ? 3 : 4, k, 0.76, 0.4, 0.05, 0.04, arms, 0, null);
+  return F.done();
+}
+
 export function crowdKinds() {
   return [
-    { share: 0.28, near: human(false), far: human(true), wide: [0.96, 1.1], tall: [0.94, 1.08] },
-    { share: 0.1, near: grey(false), far: grey(true), wide: [0.82, 0.92], tall: [1.16, 1.34] },
-    { share: 0.1, near: brute(false), far: brute(true), wide: [1.12, 1.3], tall: [1.0, 1.14] },
-    { share: 0.11, near: robed(false), far: robed(true), wide: [0.95, 1.1], tall: [0.98, 1.14] },
-    { share: 0.1, near: machine(false), far: machine(true), wide: [0.9, 1.1], tall: [0.9, 1.12] },
-    { share: 0.09, near: slug(false), far: slug(true), wide: [0.95, 1.2], tall: [0.7, 0.95] },
-    { share: 0.09, near: snout(false), far: snout(true), wide: [0.8, 0.98], tall: [0.52, 0.66] },
-    { share: 0.07, near: bird(false), far: bird(true), wide: [0.72, 0.9], tall: [0.56, 0.72] },
-    { share: 0.06, near: cart(false), far: cart(true), wide: [0.8, 1.0], tall: [0.5, 0.64] },
+    {
+      share: 0.28,
+      near: human(false),
+      far: human(true),
+      tiny: tiny({ low: CLOTH2, body: CLOTH, head: SKIN, arms: CLOTH }),
+      wide: [0.96, 1.1],
+      tall: [0.94, 1.08],
+    },
+    {
+      share: 0.1,
+      near: grey(false),
+      far: grey(true),
+      tiny: tiny({ low: CLOTH2, body: CLOTH, head: HIDE, arms: CLOTH, hy: 1.3, hr: 0.17, bw: 0.15 }),
+      wide: [0.82, 0.92],
+      tall: [1.16, 1.34],
+    },
+    {
+      share: 0.1,
+      near: brute(false),
+      far: brute(true),
+      tiny: tiny({ low: CLOTH2, body: HIDE, head: HIDE, arms: HIDE, four: true, bw: 0.26 }),
+      wide: [1.12, 1.3],
+      tall: [1.0, 1.14],
+    },
+    {
+      share: 0.11,
+      near: robed(false),
+      far: robed(true),
+      tiny: tiny({ low: CLOTH, body: CLOTH, head: HIDE, arms: CLOTH, hy: 1.25, hr: 0.15, bw: 0.24 }),
+      wide: [0.95, 1.1],
+      tall: [0.98, 1.14],
+    },
+    {
+      share: 0.1,
+      near: machine(false),
+      far: machine(true),
+      tiny: tiny({ low: GEAR, body: CLOTH, head: METAL, arms: METAL, bw: 0.22 }),
+      wide: [0.9, 1.1],
+      tall: [0.9, 1.12],
+    },
+    {
+      share: 0.09,
+      near: slug(false),
+      far: slug(true),
+      tiny: tiny({ low: HIDE, body: HIDE, head: HIDE, arms: HIDE, hy: 1.25, hr: 0.12, bw: 0.3 }),
+      wide: [0.95, 1.2],
+      tall: [0.7, 0.95],
+    },
+    {
+      share: 0.09,
+      near: snout(false),
+      far: snout(true),
+      tiny: tiny({ low: CLOTH2, body: CLOTH, head: HIDE, arms: HIDE, hy: 1.22, hr: 0.2, bw: 0.24 }),
+      wide: [0.8, 0.98],
+      tall: [0.52, 0.66],
+    },
+    {
+      share: 0.07,
+      near: bird(false),
+      far: bird(true),
+      tiny: tiny({ low: HIDE, body: CLOTH, head: HIDE, arms: HIDE, hy: 1.2, hr: 0.15, bw: 0.25 }),
+      wide: [0.72, 0.9],
+      tall: [0.56, 0.72],
+    },
+    {
+      share: 0.06,
+      near: cart(false),
+      far: cart(true),
+      tiny: tiny({ low: GEAR, body: CLOTH, head: METAL, arms: METAL, bw: 0.26, legs: 0.4 }),
+      wide: [0.8, 1.0],
+      tall: [0.5, 0.64],
+    },
   ];
 }
 export const skater = () => human(false, { arms: 1.15, stride: 0.42 });

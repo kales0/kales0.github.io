@@ -1011,40 +1011,21 @@ export function* buildStalwartSteps(floor, yw) {
       RUST = 0x6a3a26,
       CW = 2.44,
       CH = 2.59,
-      CL = 12.19,
-      DEP = 0.07;
-    // (one side of corrugated sheet in the plane x = 0, facing +x, along z, from y 0 to h)
-    const corr = (len, h, pitch) => {
-      const P = [],
-        n = Math.round(len / pitch),
-        pz = len / n,
-        prof = [];
-      for (let i = 0; i < n; i++) {
-        const z0 = -len / 2 + i * pz;
-        prof.push([z0, DEP], [z0 + pz * 0.38, DEP], [z0 + pz * 0.5, 0], [z0 + pz * 0.88, 0]);
-      }
-      prof.push([len / 2, DEP]);
-      for (let i = 0; i + 1 < prof.length; i++) {
-        const [za, xa] = prof[i],
-          [zb, xb] = prof[i + 1];
-        P.push(xa, 0, za, xb, h, zb, xb, 0, zb, xa, 0, za, xa, h, za, xb, h, zb);
-      }
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
-      g.computeVertexNormals();
-      return g;
-    };
-    const SIDE = corr(CL - 0.36, CH - 0.32, 0.36),
-      END = corr(CW - 0.3, CH - 0.32, 0.36);
+      CL = 12.19;
     const container = (bx, by, bz, ci, top) => {
       const col = BOX[ci],
         hx = CW / 2,
         hz = CL / 2;
       // the shell (shadow), a few centimetres inside the sheet
       s.box(CW - 0.12, CH - 0.06, CL - 0.12, bx, by + 0.03, bz, col);
-      // the sheet: two sides, the front; the roof dished a little under the rails
-      for (const k of [-1, 1]) d.add(SIDE.clone(), col, bx + k * (hx - 0.075), by + 0.16, bz, 0, 0, 0, k, 1, 1);
-      d.add(END.clone(), col, bx, by + 0.16, bz - hz + 0.075, 0, Math.PI / 2, 0, 1, 1, 1);
+      // the sheet: two sides and the after end. (Round 14, JOB 1: each side was a trapezoid every 0.36 m in real faces, 264
+      //  triangles a side; seen from the road and the grid the pressing reads as faint stripes either way. Now a `ribs` decal on
+      //  the shell's face between the posts, 4 triangles a side, its pitch 0.39 m: the light still falls in stripes.)
+      const SW = CL - 0.36,
+        SH = CH - 0.32,
+        sx = hx - 0.06; // (the shell's face)
+      for (const k of [-1, 1]) d.decal('ribs', SW, SH, bx + k * sx, by + 0.16 + SH / 2, bz, { n: [k, 0, 0], rep: [Math.round(SW / SH), 1], col });
+      d.decal('ribs', CW - 0.3, SH, bx, by + 0.16 + SH / 2, bz - (hz - 0.06), { n: [0, 0, -1], rep: [1, 1], col });
       // the frame: four corner posts, the top and bottom rails along the sides, the rails across the ends
       for (const kx of [-1, 1])
         for (const kz of [-1, 1]) {
@@ -1056,11 +1037,13 @@ export function* buildStalwartSteps(floor, yw) {
         d.box(0.14, 0.16, CL - 0.3, bx + kx * (hx - 0.07), by, bz, col);
         d.box(0.14, 0.12, CL - 0.3, bx + kx * (hx - 0.07), by + CH - 0.12, bz, col);
         // rust bleeding down from the top rail, in three runs
-        for (const q of [-3.7, 0.9, 4.2]) d.box(0.02, 0.5 + Math.abs(q) * 0.06, 0.16, bx + kx * (hx + 0.0), by + CH - 0.62 - Math.abs(q) * 0.06, bz + q, RUST); // (proud of the sheet by a centimetre and a half)
+        for (const q of [-3.7, 0.9, 4.2]) d.box(0.02, 0.5 + Math.abs(q) * 0.06, 0.16, bx + kx * (hx - 0.05), by + CH - 0.62 - Math.abs(q) * 0.06, bz + q, RUST); // (proud of the shell's face by a centimetre)
         // the owner's mark: a white panel near the top at the door end, the letters on it
         // (the box's code, four letters and six figures, narrow and close as painted, not squares: squares read as windows)
-        d.box(0.06, 0.46, 2.9, bx + kx * (hx - 0.01), by + CH - 0.8, bz + hz - 1.85, 0xeceae4);
-        for (let i = 0; i < 10; i++) d.box(0.02, 0.3, 0.13, bx + kx * (hx + 0.025), by + CH - 0.72, bz + hz - 0.62 - i * 0.215 - (i > 3 ? 0.22 : 0), 0x22252c);
+        // (round 14: the ten letters were ten dark boxes, 120 triangles, and read as a row of little windows; now a `stencil4` decal,
+        //  two lines of figures painted on the panel, 4 triangles)
+        d.box(0.06, 0.46, 2.9, bx + kx * (hx - 0.04), by + CH - 0.8, bz + hz - 1.85, 0xeceae4);
+        d.decal('stencil4', 2.56, 0.32, bx + kx * (hx - 0.01), by + CH - 0.57, bz + hz - 1.85, { n: [kx, 0, 0], rep: [2, 1], col: 0x22252c });
       }
       for (const kz of [-1, 1]) {
         d.box(CW - 0.3, 0.16, 0.14, bx, by, bz + kz * (hz - 0.07), col);

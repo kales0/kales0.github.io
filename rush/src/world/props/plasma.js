@@ -99,6 +99,7 @@ export function plasmaJets(list, uTime) {
     X = new Vector3(),
     Y = new Vector3(),
     Z = new Vector3();
+  const local = [];
   list.forEach((e, i) => {
     Z.copy(e.d).normalize();
     X.set(1, 0, 0);
@@ -109,12 +110,24 @@ export function plasmaJets(list, uTime) {
     M.setPosition(e.p);
     mesh.setMatrixAt(i, M);
     par[i * 2] = e.len / e.r;
-    par[i * 2 + 1] = (i * 0.618034) % 1;
+    par[i * 2 + 1] = e.seed !== undefined ? e.seed : (i * 0.618034) % 1;
+    local.push(M.clone());
   });
   geo.setAttribute('par', new InstancedBufferAttribute(par, 2));
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.userData.local = local; // (each jet's matrix in its own ship's frame: `plasmaPlace` puts it on the ship that carries it)
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
   mesh.name = 'plasma';
   return mesh;
+}
+
+// ONE DRAW FOR A WHOLE FLEET'S JETS (r14: nine flying freighters each carried their own plasma mesh, never culled: eighteen
+// draws a frame wherever the camera was). Build one `plasmaJets` with every ship's jets in that ship's own frame (`seed` keeps
+// each jet's own phase as it was), then each frame `plasmaPlace(mesh, k, shipMatrix, ship)` for each ship, k its first jet.
+const _m = new Matrix4();
+export function plasmaPlace(mesh, i, n, M) {
+  const L = mesh.userData.local;
+  for (let j = 0; j < n; j++) mesh.setMatrixAt(i + j, _m.multiplyMatrices(M, L[i + j]));
+  mesh.instanceMatrix.needsUpdate = true;
 }

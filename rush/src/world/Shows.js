@@ -82,13 +82,13 @@ import {
   POWDER,
   PUFF,
   Q,
-  RING,
   ROWS,
   S1,
   SHEET_FRAG,
   SHEET_VERT,
   SNOW,
   STREAK,
+  softRing,
   TMP_C,
   UP,
   V,
@@ -188,8 +188,10 @@ function hoopTick(sh, S, cam) {
       X = h.X,
       R = h.R,
       row = h.kit === 'ember' || h.kit === 'fire' ? EMBER : h.kit === 'warp' ? WARP : GLINT; // (h.kit: the kit's hoop style, see world/Extras.js)
-    fx.emit(row, RING, h.p.x, h.p.y, h.p.z, T.x, T.y, T.z, 0.7, R * 1.8, R * 3.4);
-    fx.emit(h.kit === 'warp' ? FLASH : row, RING, h.p.x, h.p.y, h.p.z, T.x, T.y, T.z, 0.45, R * 1.9, R * 2.4);
+    // (the wave that goes out from the ring and its flash: soft puffs round the circle, as the other shows' rings. They were
+    //  RINGs, thin hard-edged hoops.)
+    softRing(fx, row, h.p, T, R * 0.95, R * 1.6, 0.7, R * 0.16, R * 0.42);
+    softRing(fx, h.kit === 'warp' ? FLASH : row, h.p, T, R, R * 0.9, 0.45, R * 0.1, R * 0.24);
     for (let i = 0; i < 80; i++) {
       const a = Math.random() * 6.2832,
         c = Math.cos(a),

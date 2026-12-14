@@ -16,6 +16,7 @@ import {
   LatheGeometry,
   Matrix4,
   Mesh,
+  PlaneGeometry,
   Quaternion,
   RingGeometry,
   SphereGeometry,
@@ -119,7 +120,7 @@ export class DreadnoughtScenery extends BroadsideScenery {
         tx = s.t.x / tl,
         tz = s.t.z / tl,
         sg = tx < 0 ? 1 : -1, // (south: the side the land rises on, toward the crater's massif)
-        q = { x: ax, z: az, tx, tz, nx: -tz * sg, nz: tx * sg, a0: 50, a1: 340, d0: 58, d1: 150, HB: 12, Y0: s.p.y - 41, ramp: [175, 275] };
+        q = { x: ax, z: az, tx, tz, nx: -tz * sg, nz: tx * sg, a0: 50, a1: 340, d0: 58, d1: 150, HB: 10, Y0: s.p.y - 41, ramp: [175, 275] };
       if (q.nz > 0) {
         q.nx = -q.nx;
         q.nz = -q.nz;
@@ -378,7 +379,24 @@ export class DreadnoughtScenery extends BroadsideScenery {
         // aboard.
         // (A prop of its own, laid on the carrier's deck by the scenery with the same placing: paint 3 cm thick and studs cast no
         //  shadow worth drawing, and in the carrier they were drawn again into every shadow map: 30 thousand triangles a frame.)
-        const paint = (w, d, x, z, col, ry = 0) => s.add(new BoxGeometry(w, 0.05, d), col, x, 0.005, z, 0, ry, 0);
+        // (r14, JOB 1: each piece of paint was a box, twelve triangles of which only the top is ever seen (its sides are 5 cm, its
+        //  bottom in the deck): now that top alone, two triangles at the same height. The same for the figures, and the dark
+        //  housing of each stud is its top face; the lit lens stays a box (it is passed close beside the road).)
+        const flat = (w, d) => {
+            const p = new PlaneGeometry(w, d);
+            p.rotateX(-Math.PI / 2);
+            p.translate(0, 0.025, 0);
+            return p;
+          },
+          paint = (w, d, x, z, col, ry = 0) => s.add(flat(w, d), col, x, 0.005, z, 0, ry, 0),
+          glyph = (n, x, z, h, col) => {
+            for (const [x0, y0, x1, y1] of GLYPH[n % 10]) {
+              const dx = -(x1 - x0) * h,
+                dz = (y1 - y0) * h,
+                L = Math.hypot(dx, dz) + h * 0.11;
+              s.add(flat(L, h * 0.11), col, x - ((x0 + x1) / 2 - 0.3) * h, 0.005, z + ((y0 + y1) / 2) * h, 0, -Math.atan2(dz, dx), 0);
+            }
+          };
         const shade = (col, h) => (h < 0.22 ? (col === YELLOW ? 0xb39a4a : col === C.black ? 0x2a2c30 : 0xa9aba8) : col);
         s.surf('paint');
         for (const k of [-1, 1]) {
@@ -394,17 +412,17 @@ export class DreadnoughtScenery extends BroadsideScenery {
             if (Math.round(z) % 24 === 0) for (const e of [-1, 1]) paint(0.36, 2.6, k * 29 + e * 0.8, z + 1.6, shade(YELLOW, h), e * 0.62);
           }
           // the ship's number (her hull number in the fleet's figures: seven, four), astern
-          deckGlyph(s, 7, k * 31.2, Z0 + 4, 10, shade(0xe6e6e0, 0.5));
-          deckGlyph(s, 4, k * 23.8, Z0 + 4, 10, shade(0xe6e6e0, 0.5));
+          glyph(7, k * 31.2, Z0 + 4, 10, shade(0xe6e6e0, 0.5));
+          glyph(4, k * 23.8, Z0 + 4, 10, shade(0xe6e6e0, 0.5));
         }
         s.surf('metal');
         for (const k of [-1, 1]) {
           for (let z = Z0 + 9; z < Z1 - 6; z += 6) {
-            s.box(0.66, 0.1, 0.66, k * 38.3, -0.04, z, C.black); // (square studs: round ones were 13 thousand triangles)
+            s.add(flat(0.66, 0.66), C.black, k * 38.3, 0.035, z); // (square studs: round ones were 13 thousand triangles)
             g.box(0.4, 0.08, 0.4, k * 38.3, 0.0, z, L.amber);
           }
           for (let z = Z0 + 17; z < Z1 - 6; z += 12) {
-            s.box(0.6, 0.1, 0.6, k * 17.0, -0.04, z, C.black);
+            s.add(flat(0.6, 0.6), C.black, k * 17.0, 0.035, z);
             g.box(0.36, 0.08, 0.36, k * 17.0, 0.0, z, [2.6, 2.7, 3.0]);
           }
         }
@@ -657,11 +675,20 @@ export class DreadnoughtScenery extends BroadsideScenery {
         for (const k of [-1, 1])
           for (const z of [-170, -60, 50, 160]) {
             s.surf('paint');
-            for (const e of [-1, 1]) for (let j = 0; j < 4; j++) s.box(0.08, 1.1, 1.0, k * 40.69, -23.4 + j * 2.2, z + e * 16.4, j % 2 ? C.black : 0xf2c230);
+            // (r14, JOB 1: the hazard bands down each jamb were eight painted blocks: now one `hazard` decal on the jamb's face)
+            for (const e of [-1, 1]) s.decal('hazard', 1.0, 8.4, k * 40.73, -19.0, z + e * 16.4, { n: [k, 0, 0], rep: [2.5, 21], col: 0xf2c230, lift: 0.02 });
             s.surf('metal');
             g.box(0.2, 0.25, 30, k * 40.62, -22.95, z, [1.6, 1.4, 1.1]); // (the bay's floor lights, seen through the mouth)
             g.box(0.06, 8.2, 31.6, k * 40.9, -23.1, z, [0.035, 0.08, 0.14]); // the field across the mouth (faint: the lit bay shows through it)
           }
+        // (r14, JOB 1: paint laid on the deck and on the coil housings' caps was boxes 5 cm thick, of which only the top is seen: now
+        //  that top alone, at the height it had, two triangles for twelve)
+        const paintTop = (w, d) => {
+          const q = new PlaneGeometry(w, d);
+          q.rotateX(-Math.PI / 2);
+          q.translate(0, 0.025, 0);
+          return q;
+        };
         // THE LIFTS: two platforms in the deck, each in a dark seam, its plate a shade apart and a few centimetres proud, hazard
         // chevrons along its edges and a lamp at each corner (one forward to port beyond the stands, one aft to starboard by
         // the island; the parked air group and the stands keep clear of them)
@@ -675,8 +702,8 @@ export class DreadnoughtScenery extends BroadsideScenery {
           s.box(17.8, 0.05, 19.8, x, -0.015, z, C.black);
           s.surf('paint');
           s.box(16, 0.16, 18, x, -0.02, z, C.navy);
-          for (let j = -3; j <= 3; j++) for (const e of [-1, 1]) s.add(new BoxGeometry(0.7, 0.05, 2.0), YELLOW, x + e * 6.9, 0.16, z + j * 2.4, 0, 0.6 * e, 0);
-          for (let j = -2; j <= 2; j++) for (const e of [-1, 1]) s.add(new BoxGeometry(2.0, 0.05, 0.7), YELLOW, x + j * 2.6, 0.16, z + e * 7.9, 0, 0.6 * e, 0);
+          for (let j = -3; j <= 3; j++) for (const e of [-1, 1]) s.add(paintTop(0.7, 2.0), YELLOW, x + e * 6.9, 0.16, z + j * 2.4, 0, 0.6 * e, 0);
+          for (let j = -2; j <= 2; j++) for (const e of [-1, 1]) s.add(paintTop(2.0, 0.7), YELLOW, x + j * 2.6, 0.16, z + e * 7.9, 0, 0.6 * e, 0);
           deckGlyph(s, x < 0 ? 5 : 9, x, z - 4.5, 7, 0xe6e6e0, 0.14); // (two-stroke figures: one bar across a spine reads as a cross)
           s.surf('metal');
           for (let q = -8; q <= 8; q += 3)
@@ -700,7 +727,7 @@ export class DreadnoughtScenery extends BroadsideScenery {
             s.box(3.6, 2.1, 10, k * 16.6, 0, z, C.dhull);
             s.box(4.0, 0.3, 10.4, k * 16.6, 2.1, z, C.plate);
             s.surf('paint');
-            for (let j = -2; j <= 2; j++) s.add(new BoxGeometry(1.0, 0.05, 2.2), j % 2 ? C.black : YELLOW, k * 16.6, 2.42, z + j * 2.0, 0, 0.5 * k, 0);
+            for (let j = -2; j <= 2; j++) s.add(paintTop(1.0, 2.2), j % 2 ? C.black : YELLOW, k * 16.6, 2.42, z + j * 2.0, 0, 0.5 * k, 0);
             s.surf('metal');
             for (let j = -2; j <= 2; j++) {
               s.box(0.3, 1.6, 0.5, k * 14.75, 0.2, z + j * 2 + 1, C.plate);
@@ -724,7 +751,7 @@ export class DreadnoughtScenery extends BroadsideScenery {
             g.add(new BoxGeometry(0.12, 0.9, 1.3), [0.6, 1.6, 3.4], k * 14.5, 3.05, z, 0, 0, k * 0.35);
             g.box(2.7, 0.2, 2.3, k * 16.4, 2.2, z, [0.6, 1.6, 3.4]);
             s.surf('paint');
-            for (let x = 18.6; x < 38; x += 2.5) s.add(new BoxGeometry(2.3, 0.05, 0.9), wear(x, z) < 0.15 ? 0x6a7a90 : 0x9cb4d8, k * x, 0.005, z, 0, 0, 0);
+            for (let x = 18.6; x < 38; x += 2.5) s.add(paintTop(2.3, 0.9), wear(x, z) < 0.15 ? 0x6a7a90 : 0x9cb4d8, k * x, 0.005, z, 0, 0, 0);
             s.surf('metal');
           }
         // THE DECK EDGE: armour plates along her coaming with their seams, and the edge lights in housings between them
@@ -1009,7 +1036,8 @@ export class DreadnoughtScenery extends BroadsideScenery {
       for (let x = -6.25; x <= 6.3; x += 2.5) for (const k of [-1, 1]) s.box(0.22, 1.0, 1.25, x, -3.1, k * 0.86, C.dhull); // (far too: the web's ribs are what the girder looks like from the side)
       for (const k of [-1, 1]) {
         s.box(1.8, 0.4, 4.4, k * 6.6, -2.2, 0, C.dhull);
-        if (!far) for (const dx of [-0.5, 0.5]) for (const z of [-1.8, 1.8]) s.box(0.24, 0.18, 0.24, k * 6.6 + dx, -2.38, z, C.black);
+        if (!far)
+          for (const dx of [-0.5, 0.5]) for (const z of [-1.8, 1.8]) s.decal('stud', 0.24, 0.24, k * 6.6 + dx, -2.2, z, { n: [0, -1, 0], col: C.black }); // (r15: the shoe's bolt heads as `stud` decals on its underside: 4 boxes were 48 triangles)
       }
       // the thrusters
       for (const k of [-1, 1]) {
@@ -1316,7 +1344,7 @@ export class DreadnoughtScenery extends BroadsideScenery {
     def('convtail', (s, g) => conveyorEnd(s, g, false, false), { cast: true, lod: false });
     def('spoil', (s, g) => spoilHeap(s, g), { cast: true, lod: false });
     // the mine's machines (props/quarry.js: r13, DRE-R1 / DRE-H9): on the quarry's benches, at the drill site, along the road
-    def('haultruck', (s, g) => haulTruck(s, g, false), { far: (s) => haulTruck(s, NOGLOW(), true) });
+    def('haultruck', (s, g) => haulTruck(s, g, false), { far: (s) => haulTruck(s, NOGLOW(), true) }); // (r15: the far version keeps the grille and the load: r14 had it `lod: false` for losing them)
     def('faceshovel', (s, g) => faceShovel(s, g, false), { far: (s) => faceShovel(s, NOGLOW(), true) });
     def('lighttower', (s, g) => lightTower(s, g, false), { far: (s) => lightTower(s, NOGLOW(), true) });
     def('derrick', (s, g) => drillDerrick(s, g, false), { cast: true, far: (s) => drillDerrick(s, NOGLOW(), true) });
@@ -1549,7 +1577,54 @@ export class DreadnoughtScenery extends BroadsideScenery {
       if (craters.some((c) => Math.hypot(c.x - x, c.z - z) < (c.R + R) * 1.6)) continue;
       craters.push({ x, z, R, fresh: rng() < 0.35, seed: rng() * 50 });
     }
-    yield* lay(this, { craters, quarry: q });
+    // FRACTURE SCARPS (r14: the r13 pass wrote `scarpSkin` and never laid one): long low cliffs across the rock top where the
+    // rubble pile cracked, each on open rock well clear of the roads, the craters and the quarry, on ground that is not steep.
+    const scarps = [],
+      clearOf = (x, z) => {
+        if (this.meshGround(x, z, -1e9) < -1e8 || gap(x, z) < 45 || this.occ.skyGap(x, z, 60) < 45) return false;
+        if (craters.some((c) => Math.hypot(c.x - x, c.z - z) < c.R * 1.9 + 24)) return false;
+        if (q) {
+          const al = (x - q.x) * q.tx + (z - q.z) * q.tz,
+            ac = (x - q.x) * q.nx + (z - q.z) * q.nz;
+          if (al > q.a0 - 60 && al < q.a1 + 60 && ac > q.d0 - 60 && ac < q.d1 + 60) return false;
+        }
+        return !scarps.some((s) => s.pts.some((p) => Math.hypot(p[0] - x, p[1] - z) < 90));
+      };
+    for (let k = 0; k < 700 && scarps.length < 14; k++) {
+      if (spent(SL[4])) yield;
+      const b = L[(rng() * L.length) | 0],
+        a0 = rng() * 6.283,
+        off = rng.range(80, 420),
+        x0 = b[0] + Math.cos(a0) * off,
+        z0 = b[1] + Math.sin(a0) * off,
+        len = rng.range(140, 300),
+        dir = rng() * 6.283,
+        bend = rng.range(-0.0025, 0.0025),
+        pts = [];
+      let ok = true;
+      for (let d = 0, h = dir; d <= len; d += 8, h += bend * 8) {
+        const x = x0 + Math.cos(h) * d - Math.cos(dir) * len * 0.5,
+          z = z0 + Math.sin(h) * d - Math.sin(dir) * len * 0.5;
+        if (!clearOf(x, z)) {
+          ok = false;
+          break;
+        }
+        pts.push([x, z]);
+      }
+      if (!ok || pts.length < 12) continue;
+      // (not on a steep flank: the face would stand on its side)
+      const e = pts.map((p) => this.meshGround(p[0], p[1], -1e9));
+      if (Math.max(...e) - Math.min(...e) > 30) continue;
+      scarps.push({ pts, H: rng.range(8, 15), side: rng() < 0.5 ? 1 : -1, seed: rng() * 50 });
+    }
+    yield* lay(this, { craters, scarps, quarry: q });
+    // nothing strewn by the rock's dice lies in the quarry's cut (a twenty-metre boulder sat on its benches) or on a scarp's face
+    if (q)
+      for (let al = q.a0; al <= q.a1 + 1; al += 30) {
+        const ac = (q.d0 + q.d1) / 2;
+        this.sc.removeNear(/^(boulder|rig|beacon)$/, q.x + q.tx * al + q.nx * ac, q.z + q.tz * al + q.nz * ac, (q.d1 - q.d0) / 2 + 14);
+      }
+    for (const s of scarps) for (let i = 0; i < s.pts.length; i += 2) this.sc.removeNear(/^(boulder|rig)$/, s.pts[i][0], s.pts[i][1], 14);
     const sc = this.sc.group('face');
     for (const c of craters) {
       if (spent(SL[4])) yield;
@@ -1603,6 +1678,93 @@ export class DreadnoughtScenery extends BroadsideScenery {
     put('lighttower', 90, ry + 2.4);
     put('lighttower', 200, ry - 2.2);
     put('lighttower', 310, ry + 2.0);
+    yield* this._roadsideWorks(rng);
+  }
+  // THE MINE ALONG THE ROAD (r14, DRE-H9: "s 6480-7500, one kilometre of the same picture from the seat: nothing stands within
+  // ~60 m of the road"). The drill rigs and survey masts were defined in r13 and never placed. Now, beside the Rollers and the
+  // Ejecta Field, on the banks the road runs between: two drill sites (a derrick, its light tower, a truck waiting by it),
+  // survey masts on the rises between them, and light towers at the bends, each on ground near the road's own height so the
+  // driver sees it over the bank, clear of the road, the conveyor and each other.
+  *_roadsideWorks(rng) {
+    const a = featureOf(this.track, 'Regolith Rollers'),
+      b = featureOf(this.track, 'Ejecta Field');
+    if (!a || !b) return;
+    const ds = this.track.ds,
+      sc = this.sc.group('works'),
+      took = [],
+      spot = (s, side, d0, d1, r, hmax) => {
+        for (let d = d0; d <= d1; d += 3) {
+          const fr = this.frame(s / ds),
+            x = fr.p.x + fr.r.x * d * side,
+            z = fr.p.z + fr.r.z * d * side,
+            y = this.groundAt(x, z, -1e9);
+          if (y < -1e8 || y - fr.p.y > hmax || y - fr.p.y < -8) continue;
+          if (took.some((t) => Math.hypot(t[0] - x, t[1] - z) < r + t[2])) continue;
+          if (!this.occ.free(x, z, r, y, y + 30) || this.occ.skyGap(x, z, 40) < r + 4 || this.sc.anyNear(x, z, r, /^(boulder|beacon|rig)$/)) continue;
+          const sl = Math.abs(this.groundAt(x + 4, z, y) - y) + Math.abs(this.groundAt(x, z + 4, y) - y);
+          if (sl > 3) continue;
+          took.push([x, z, r]);
+          const yaw = Math.atan2(fr.t.x, fr.t.z);
+          return { x, y, z, yaw };
+        }
+        return null;
+      },
+      s0 = a.u0 * ds + 140,
+      s1 = b.u1 * ds - 40;
+    // (the conveyor runs on the left at -68 m; the land on the right rises in a bank that hides what stands behind it, so the
+    //  drill sites stand beyond the conveyor on the open plain, the light towers and masts close on either side)
+    let k = 0;
+    for (let s = s0; s <= s1; s += 85, k++) {
+      if (spent(SL[4])) yield;
+      const what = k % 4 === 1 ? 'derrick' : k % 4 === 3 ? 'surveymast' : 'lighttower';
+      if (what === 'derrick') {
+        const p = spot(s, -1, 90, 130, 14, 12) || spot(s, 1, 44, 70, 14, 10); // (beyond the conveyor on the open side, its mast over the bank)
+        if (!p) continue;
+        sc.add('derrick', p.x, p.y, p.z, p.yaw + rng.range(-0.4, 0.4), 0.8);
+        const t = spot(s + 20, 1, 38, 60, 7, 10);
+        if (t) sc.add('haultruck', t.x, t.y + 0.2, t.z, t.yaw + Math.PI, 0.75);
+      } else {
+        const p =
+          spot(s + rng.range(-20, 20), k % 2 ? 1 : -1, 36, 56, what === 'surveymast' ? 6 : 4, 8) ||
+          spot(s, k % 2 ? -1 : 1, 36, 56, 4, 8) ||
+          spot(s, -1, 84, 120, 6, 12);
+        if (p) sc.add(what, p.x, p.y, p.z, p.yaw + (k % 2 ? 2.2 : -2.2), 1);
+      }
+    }
+    // THE HIGH WALL ON THE RIGHT (r15: "the right bank hides what the last helper placed: what belongs there that stands above the
+    // bank?"). Along the Rollers the land on the right climbs 60-80 m within a hundred metres of the road, a slope in its own shadow
+    // with the sun behind it: from the seat it is a black wall, and its foot is refused by the occupancy (no sky). A mine keeps
+    // watch on such a wall: survey masts staked along its crest (their prisms and lamps are the slope monitors) and light towers
+    // looking down over its edge onto the road, standing against the sky where the driver sees them. Each on the flat top a few
+    // metres back from the edge, at the crest as the driver's eye finds it (the highest angle seen from the road).
+    for (let s = a.u0 * ds + 100, j = 0; s <= b.u0 * ds + 60; s += 95, j++) {
+      if (spent(SL[4])) yield;
+      const fr = this.frame(s / ds);
+      let best = null;
+      for (let d = 60; d <= 150; d += 3) {
+        const x = fr.p.x + fr.r.x * d,
+          z = fr.p.z + fr.r.z * d,
+          y = this.groundAt(x, z, -1e9);
+        if (y < -1e8) continue;
+        const ang = (y - fr.p.y - 1.2) / d;
+        if (!best || ang > best.ang) best = { d, y, ang };
+      }
+      if (!best || best.y - fr.p.y < 15) continue; // (only where there is a wall)
+      const d = best.d + 5,
+        x = fr.p.x + fr.r.x * d,
+        z = fr.p.z + fr.r.z * d,
+        y = this.groundAt(x, z, -1e9),
+        r = j % 2 ? 5 : 4;
+      if (y < -1e8 || Math.abs(y - best.y) > 3) continue;
+      const sl = Math.abs(this.groundAt(x + 4, z, y) - y) + Math.abs(this.groundAt(x, z + 4, y) - y);
+      if (sl > 3 || took.some((q) => Math.hypot(q[0] - x, q[1] - z) < r + q[2])) continue;
+      if (!this.occ.free(x, z, r, y, y + 30) || this.occ.skyGap(x, z, 40) < r + 4) continue;
+      took.push([x, z, r]);
+      const toRoad = Math.atan2(-fr.r.x, -fr.r.z); // (+Z of the prop turned to look back at the road)
+      // (the wall's own masts are the tall kind (24 m) and its towers the big trailer (15 m): at 1.0 they were ticks on the crest)
+      if (j % 2) sc.add('surveymast', x, y, z, toRoad + 0.6, 1.5);
+      else sc.add('lighttower', x, y, z, toRoad, 1.4);
+    }
   }
   *_spoilLine() {
     if (spent()) yield;

@@ -62,7 +62,7 @@ const tyre = (s, x, y, z, r, w, far) => {
       s.beam(w * 0.42, 0.12, 0.34, x + (i % 2 ? 0.22 : -0.22) * w, y + Math.cos(a) * (r + 0.03), z + Math.sin(a) * (r + 0.03), RUB, a);
     }
   s.surf('metal');
-  s.cyl(r * 0.52, r * 0.52, w + 0.2, x, y, z, YEL, far ? 8 : 14, 0, Math.PI / 2);
+  s.cyl(r * 0.52, r * 0.52, w + 0.2, x, y, z, YEL, far ? 10 : 14, 0, Math.PI / 2);
   s.cyl(r * 0.22, r * 0.22, w + 0.36, x, y, z, DARK, far ? 6 : 10, 0, Math.PI / 2);
   s.surf(null);
 };
@@ -85,7 +85,7 @@ export function haulTruck(s, g, far) {
   s.box(2.6, 1.9, 2.2, 0, 1.75, 5.6, YEL);
   s.surf('metal');
   s.box(2.4, 1.6, 0.1, 0, 1.9, 6.72, BLACK);
-  if (!far) for (let i = 0; i < 7; i++) s.box(2.3, 0.07, 0.12, 0, 2.0 + i * 0.21, 6.8, STEEL);
+  for (let i = 0; i < 7; i++) s.box(2.3, 0.07, 0.12, 0, 2.0 + i * 0.21, 6.8, STEEL); // (kept far too: the grille is the truck's face from the road, r15)
   s.box(3.4, 0.5, 0.5, 0, 1.0, 6.55, DARK);
   // the cab, on the left of the deck, with its glass and a lit dash; a door; the handrail along the deck
   s.surf('paint');
@@ -119,7 +119,7 @@ export function haulTruck(s, g, far) {
   for (const x of [-3.55, 3.55]) {
     s.add(new BoxGeometry(0.16, 2.6, 9.2), YEL, x, 4.05, -1.6, -0.06, 0, 0);
     s.box(0.34, 0.3, 9.3, x, 5.2, -1.85, DYEL); // (its top rail)
-    if (!far) for (let i = 0; i < 6; i++) s.box(0.34, 2.4, 0.22, x + Math.sign(x) * 0.1, 2.9 + i * 0.05, -5.2 + i * 1.5, DYEL);
+    for (let i = 0; i < 6; i++) s.box(0.34, 2.4, 0.22, x + Math.sign(x) * 0.1, 2.9 + i * 0.05, -5.2 + i * 1.5, DYEL);
   }
   s.box(7.4, 3.0, 0.2, 0, 2.9, 2.9, YEL); // (its front wall)
   s.box(7.6, 0.24, 3.4, 0, 5.95, 4.4, YEL); // (the canopy)
@@ -129,7 +129,8 @@ export function haulTruck(s, g, far) {
   for (const x of [-1.6, 1.6]) tube(s, STEEL, [x, 1.9, -0.6], [x, 2.75, -2.2], 0.18, 8);
   s.surf('rock');
   s.add(new BoxGeometry(6.6, 1.4, 7.6), 0x6a5a4c, 0, 4.0, -1.8, -0.06, 0, 0);
-  if (!far) for (let i = 0; i < 5; i++) s.rock(0.8 + (i % 2) * 0.3, -2.4 + i * 1.2, 4.9, -4.5 + (i % 3) * 2.2, 0x5d4c3e, 1, 0.7, 1, i + 3, 0);
+  // (far too, a coarser stone each: the heaped load is what is seen of the body from above and afar, r15)
+  for (let i = 0; i < 5; i++) s.rock(0.8 + (i % 2) * 0.3, -2.4 + i * 1.2, 4.9, -4.5 + (i % 3) * 2.2, 0x5d4c3e, 1, 0.7, 1, i + 3, far ? 0 : 1);
   s.surf(null);
   // the amber beacon on the canopy
   s.cyl(0.18, 0.18, 0.1, -3.1, 6.19, 5.6, DARK, 8);

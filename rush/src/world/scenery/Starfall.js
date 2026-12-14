@@ -12,8 +12,12 @@ import {
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
+  DynamicDrawUsage,
   Euler,
   Float32BufferAttribute,
+  Frustum,
+  InstancedMesh,
+  Sphere,
   Color,
   Group,
   IcosahedronGeometry,
@@ -35,9 +39,10 @@ import { spindle, spindleWash, SPINDLE_STOREYS } from '../props/spindle.js';
 import { plumes } from '../../render/Plume.js';
 import { cometTail } from '../props/comet.js';
 import { standField, standDome } from '../props/standfield.js';
-import { shipLights } from '../props/shiplights.js';
-import { plasmaJets } from '../props/plasma.js';
+import { shipLights, lightsPlace } from '../props/shiplights.js';
+import { plasmaJets, plasmaPlace } from '../props/plasma.js';
 import { decalGeo, decalMaterial } from '../props/decals.js';
+import { decalMesh } from '../../render/DecalTex.js';
 
 const ferrySec = (t) => {
   const sm = (x) => {
@@ -158,6 +163,27 @@ const G = {
 const CARGO = [0xe03050, 0x1fd0b8, 0xd9a520, 0x7a3cff, 0xe8ecf4, 0x2a6fe0];
 const FILLERS = new Set(['asteroid', 'beacon', 'astronaut', 'debris', 'tank', 'girder', 'sat', 'holo', 'dome', 'solar', 'module', 'dish']);
 const UP = new Vector3(0, 1, 0);
+// MOVERS DRAWN AS BATCHES (r15). Each kind of thing that flies or slides here (the hoops in the jump gaps, the haulers, the
+// astronauts, the convoy, the turning dishes and satellites) was a mesh and a glow EACH, drawn near from anywhere: on the
+// owner's card a frame is bound by the draws the script issues. Now each kind is one batch of its near shape, one of its far
+// shape and one of its glow; each copy goes into one of them every frame (where its group is: the mover still moves its own
+// group, which holds no drawn mesh any more), and a copy behind the camera is put in none. `far` is the distance at which a
+// copy takes its far shape (null: never; a kind without a far version is always near); the glow is the near one at any
+// distance (as `_lodMover` left it). Kinds not listed are drawn as before.
+const BATCHED = { x_hoop: null, x_hoop2: null, x_hauler: null, astronaut: 120, freighter: 1400, sat: 'auto', dish: 'auto' };
+/** A geometry object of its own over the same vertex data (as SceneryBase's views: one vertex array state a batch). */
+function geoView(g) {
+  const v = new BufferGeometry();
+  v.index = g.index;
+  v.attributes = g.attributes;
+  v.groups = g.groups;
+  v.drawRange = g.drawRange;
+  v.userData = g.userData;
+  return v;
+}
+const FR = new Frustum(),
+  FM = new Matrix4(),
+  FS = new Sphere();
 // WHAT A THING ADRIFT MUST HAVE CLEAR IN FRONT OF IT (its own frame, scale 1: origin, direction, length): the relay's dish looks
 // along its boresight; a module waiting to be berthed is approached along the axis of each docking port; the satellite's dish
 // looks out of its face. See StarfallScenery._cloud.
@@ -625,6 +651,7 @@ function starProps() {
   };
   // THE SPINDLE, one structure (world/props/spindle.js; r12 STA-4: it was nine `module`s stood on end, each driven 25-50 m into the next)
   def('spindle', (s, g) => spindle(s, g), { lod: false });
+  def('spindlefar', (s) => spindle(s, NOGLOW(), true), { lod: false }); // (r14: drawn in its place beyond 1400 m: `_spindle`, `tick`)
   def('module', (s, g) => moduleB(s, g, false), { far: (s) => moduleB(s, NOGLOW(), true) }); // (no shadow: it floats in open space and its shadow falls on nothing: the frame check of 12 December found the shadow passes drew it for nobody)
   // a FIELD OF CELLS laid on a backing: nx by nz quads facing +Y in the XZ plane, the backing showing between them (as the grid
   // of a real array), centred on the origin; `pick` says which of two colours each cell is
@@ -683,6 +710,9 @@ function starProps() {
         s.surf('paint');
         s.box(51, 0.16, 29, xc, 0.1, z, P.panel);
         // (its back, r11: the stiffeners under the backing, seen from the road where a wing is turned away: three along, four across)
+        // (r15: geometry again. Round 14 had made them a 'panel' decal, which from the road read as bare dark boards (the review
+        //  of round 14, F4): a conversion that loses is undone. The cells stay geometry too: a 'solarcells' decal lost the pale
+        //  gaps and the two-tone grid)
         for (const dz of [-9.5, 0, 9.5]) s.box(50.4, 0.42, 0.3, xc, -0.3, z + dz, P.grey);
         for (const dx of [-18, -6, 6, 18]) s.box(0.34, 0.36, 28.4, xc + dx, -0.24, z, P.grey);
         const [c0, c1] = cells(6, 4, 50, 28, 0.5, (a, b) => (a + b + i) % 3 === 0);
@@ -1103,7 +1133,8 @@ function starProps() {
     for (const k of [-1, 1])
       for (const y of [-1.45, 1.45]) {
         s.box(0.1, 1.9, 6.4, k * 2.55, y - 0.95, -0.6, P.hull);
-        if (!far) for (let z = -3.4; z <= 2.3; z += 0.7) s.box(0.16, 1.8, 0.08, k * 2.58, y - 0.9, z, P.panel);
+        // (r14 decals: its nine shallow ribs, 6 cm proud, are a 'ribs' decal on the plate's face: 108 triangles a plate became 2)
+        if (!far) s.decal('ribs', 6.3, 1.8, k * 2.6, y, -0.6, { n: [k, 0, 0], rep: [1.5, 0.43], col: P.hull });
       }
     if (!far) {
       for (const x of [-2.5, 2.5]) for (const y of [-2.5, 2.5]) s.box(0.3, 0.3, 8.2, x, y - 0.15, 0, P.grey);
@@ -1193,8 +1224,16 @@ function starProps() {
         r = rAt(y),
         c = Math.cos(a),
         n = Math.sin(a);
-      if (!far) s.add(new BoxGeometry(0.4, 1.1, 1.3), P.dark, c * r, y, n * r, 0, -a, tilt);
-      g.add(new BoxGeometry(0.2, 0.7, 0.9), i % 3 ? G.warm : G.teal, c * (r + 0.14), y - 0.1, n * (r + 0.14), 0, -a, tilt);
+      // (r14 decals: the frame box and the lit pane box are a 'window' decal and a 'windowlit' over it, laid in the plane of the
+      //  wall's face they sit on (the drum has 18 faces: each port is put where its ray meets that face, square to it))
+      const N = R(18),
+        th = Math.PI / 2 - a,
+        tm = (Math.floor((((th % 6.2832) + 6.2832) % 6.2832) / (6.2832 / N)) + 0.5) * (6.2832 / N),
+        rf = (r * Math.cos(Math.PI / N)) / Math.cos(th - tm),
+        nh = Math.cos(tilt),
+        nn = [Math.sin(tm) * nh, Math.sin(tilt), Math.cos(tm) * nh];
+      s.decal('window', 1.3, 1.1, c * rf, y, n * rf, { n: nn, col: P.dark });
+      g.decal('windowlit', 1.3, 1.1, c * rf, y, n * rf, { n: nn, col: i % 3 ? G.warm : G.teal, lift: 0.03, window: false });
     }
     // the radiator fins round its waist
     for (let i = 0; i < 18; i++) {
@@ -1684,7 +1723,8 @@ function starProps() {
       bar(s, P.grey, [x - k * 0.45, -3.4, 0], [x - k * 2.4, -5.7, 0], 0.26, 0.26); // (the knee brace)
       // the emitter head: its housing, the fins on its back, the lens barrel and lens, the lamp
       cham(1.9, 1.4, x - 0.95, x + 0.95, 6.6, 0, P.grey, 0.18);
-      if (!far) for (let i = 0; i < 3; i++) s.box(1.6, 0.12, 0.3, x, 6.2 + i * 0.4, -1.08, P.dark);
+      // (r14 decals: the three cooling fins on its back are a 'louvre' decal on the housing's back face: 36 triangles became 2)
+      if (!far) s.decal('louvre', 1.6, 1.0, x, 6.66, -0.95, { n: [0, 0, -1], col: P.dark });
       s.add(new CylinderGeometry(0.42, 0.5, 0.8, n8), P.dark, x - k * 1.25, 6.75, 0, 0, 0, (k * Math.PI) / 2);
       if (!far) s.add(new TorusGeometry(0.44, 0.06, 3, 8), P.grey, x - k * 1.66, 6.75, 0, 0, Math.PI / 2, 0);
       g.add(new CircleGeometry(0.4, 8), [3.4, 3.4, 3.4], x - k * 1.67, 6.75, 0, 0, (-k * Math.PI) / 2, 0);
@@ -2125,82 +2165,87 @@ function starProps() {
     },
     { cast: true },
   );
-  def(
-    'ringpanel',
-    (s, g) => {
-      // ONE PLATE OF THE RING'S DRUM: X along the rim, Y up the wall, +Z towards the hub. (Forty metres wide exactly, so that
-      // one meets the next edge to edge.) Its plate between a rim girder top and bottom, each in its blanket; on the inside the
-      // windows of the habitat in their frames, two light strips along it and the frame at its middle; on the outside the
-      // structure: the middle frame and two more, stiffeners across every fifteen metres, rows of ports, and two service
-      // pipes along it in their clamps. An edge frame at each end, where it is bolted to the next.
-      s.surf('metal');
-      // (no two faces of it flush and overlapping: each part either sunk into the next or standing proud of it)
-      s.box(39.9, 92, 3, 0, -46, -4.6, P.hull);
-      s.surf('cloth');
-      s.box(39.8, 5, 5, 0, 45.95, -4.2, P.foil);
-      s.box(39.8, 5, 5, 0, -50.95, -4.2, P.foil);
-      s.surf('metal');
-      for (const y of [46, -46]) s.box(39.7, 0.8, 5.6, 0, y - 0.4, -4.2, P.grey);
-      s.box(3, 91.8, 5, 0, -45.9, -4.4, P.grey);
-      for (const x of [-19.8, 19.8]) s.box(0.5, 91.8, 3.8, x, -45.9, -4.6, P.grey); // (the edge frames, the proudest at each end)
-      // the inside: windows in their frames, the light strips
-      // (THE INSIDE, as the road sees it, 12 December: it was a white plate with four columns of lit squares. Now the habitat's
-      //  structure shows through its skin: the ring frames round the drum at every deck, between the rows of windows, and the
-      //  stringers up it, standing 0.4 proud, a marker lamp where they cross; each window under its hood and on its sill, split
-      //  by a mullion, some of them dark; a service conduit under each frame in its clips; and each deck's number painted
-      //  beside the middle frame in this fleet's own figures (stroke glyphs: see `glyph`), with its lamp.)
-      for (const x of [-14, -7, 7, 14])
-        for (let y = -37; y <= 35; y += 9) {
-          s.box(4.0, 2.6, 0.3, x, y - 1.3, -3.0, P.dark);
+  // (FAR, r14: twenty of them, 115,000 triangles, is a heavy batch after all (twelve or more and 60,000 triangles), so the
+  //  engine draws a far version beyond 900 m when there is one. The same plate, blankets, rims, frames, stringers, stiffeners
+  //  and dark panes; the lit ones are the glow's, drawn as before. Left out: hoods, sills, mullions, window frames, conduits,
+  //  deck figures, the service pipes and their clamps; the ports in six sides.)
+  const ringPanelB = (s, g, far) => {
+    // ONE PLATE OF THE RING'S DRUM: X along the rim, Y up the wall, +Z towards the hub. (Forty metres wide exactly, so that
+    // one meets the next edge to edge.) Its plate between a rim girder top and bottom, each in its blanket; on the inside the
+    // windows of the habitat in their frames, two light strips along it and the frame at its middle; on the outside the
+    // structure: the middle frame and two more, stiffeners across every fifteen metres, rows of ports, and two service
+    // pipes along it in their clamps. An edge frame at each end, where it is bolted to the next.
+    s.surf('metal');
+    // (no two faces of it flush and overlapping: each part either sunk into the next or standing proud of it)
+    s.box(39.9, 92, 3, 0, -46, -4.6, P.hull);
+    s.surf('cloth');
+    s.box(39.8, 5, 5, 0, 45.95, -4.2, P.foil);
+    s.box(39.8, 5, 5, 0, -50.95, -4.2, P.foil);
+    s.surf('metal');
+    for (const y of [46, -46]) s.box(39.7, 0.8, 5.6, 0, y - 0.4, -4.2, P.grey);
+    s.box(3, 91.8, 5, 0, -45.9, -4.4, P.grey);
+    for (const x of [-19.8, 19.8]) s.box(0.5, 91.8, 3.8, x, -45.9, -4.6, P.grey); // (the edge frames, the proudest at each end)
+    // the inside: windows in their frames, the light strips
+    // (THE INSIDE, as the road sees it, 12 December: it was a white plate with four columns of lit squares. Now the habitat's
+    //  structure shows through its skin: the ring frames round the drum at every deck, between the rows of windows, and the
+    //  stringers up it, standing 0.4 proud, a marker lamp where they cross; each window under its hood and on its sill, split
+    //  by a mullion, some of them dark; a service conduit under each frame in its clips; and each deck's number painted
+    //  beside the middle frame in this fleet's own figures (stroke glyphs: see `glyph`), with its lamp.)
+    for (const x of [-14, -7, 7, 14])
+      for (let y = -37; y <= 35; y += 9) {
+        if (!far) {
           s.box(4.6, 0.3, 0.9, x, y + 1.3, -3.0, P.grey); // (the hood)
           s.box(4.4, 0.22, 0.6, x, y - 1.52, -3.0, P.grey); // (the sill)
-          s.box(0.16, 2.3, 0.3, x, y - 1.15, -2.75, P.grey); // (the mullion, through the glass and proud of it)
-          if ((x + y) % 4) g.box(3.4, 2, 0.3, x, y - 1.0, -2.88, (x * y) % 5 ? G.warm : G.teal);
-          else s.box(3.4, 2, 0.12, x, y - 1.0, -2.84, 0x2c3048); // (a dark one: glass with nobody home)
         }
-      for (let y = -41.5; y <= 40; y += 9) {
-        s.box(39.4, 0.7, 0.42, 0, y - 0.35, -2.96, P.panel); // (the ring frame)
-        s.add(new CylinderGeometry(0.16, 0.16, 39.2, 6), P.grey, 0, y - 0.5, -2.62, 0, 0, Math.PI / 2); // (the conduit under it, hard up against it)
-        for (const x of [-17, -10.5, -3.5, 3.5, 10.5, 17]) g.box(0.24, 0.24, 0.12, x, y - 0.12, -2.72, (y * 3 + x) % 2 ? G.teal : G.gold);
+        // (r14: the window's frame, mullion, transom and glass are a decal on the plate's face, its lit panes a glow decal over
+        //  it: 4 triangles for 36; the hood and sill stand proud and stay)
+        s.decal('window', 3.9, 2.5, x, y, -3.1, { col: P.dark });
+        if ((x + y) % 4) g.decal('windowlit', 3.9, 2.5, x, y, -3.1, { col: (x * y) % 5 ? G.warm : G.teal, lift: 0.03, window: false });
       }
-      for (const x of [-17.25, -10.5, -3.5, 3.5, 10.5, 17.25]) s.box(0.6, 89.8, 0.34, x, -44.9, -2.98, P.panel); // (the stringers)
-      s.surf('paint');
-      for (let i = 0; i < 9; i++) glyph(s, i + 1, 2.25, -37 + i * 9 - 1.1, -3.08, 2.0, 0xd8dcea);
-      s.surf('metal');
-      for (let i = 0; i < 9; i++) g.box(0.3, 0.3, 0.2, 2.25, -37 + i * 9 + 1.25, -3.0, G.white);
-      g.box(39.6, 0.6, 0.4, 0, 43, -2.9, G.violet);
-      g.box(39.6, 0.6, 0.4, 0, -45.5, -2.9, G.violet);
-      // the outside: frames, stiffeners, ports, pipes
-      for (const x of [-13.5, 13.5]) s.box(1.6, 91.6, 1.5, x, -45.8, -6.7, P.grey);
-      for (let y = -30; y <= 30; y += 15) s.box(39.4, 0.8, 1.06, 0, y - 0.4, -6.53, P.panel);
-      for (const y of [-22, -7, 8, 23])
-        for (const x of [-17, -9, -4.5, 4.5, 9, 17]) {
-          s.add(new CylinderGeometry(0.9, 0.9, 0.5, 8), P.dark, x, y, -6.2, Math.PI / 2, 0, 0);
-          g.add(new CircleGeometry(0.62, 8), (x * y) % 3 ? G.warm : G.teal, x, y, -6.47, 0, Math.PI, 0);
-        }
-      // (r12, STA-5, looked at again from the seat and from above: from the road inside the drum its outside is hardly seen; from
-      //  the climb out of the Ring and the Zero-G Tube it is, a dark wall with a few dots of light, the plate in its own
-      //  shadow. Now the habitat shows on the outside too: four rows of cabin windows between the stiffeners, each a dark
-      //  frame and its pane, one in four unlit; a light strip along the plate under each rim; and at the ends of every
-      //  stiffener a marker lamp, red and green as the ring turns, so the drum reads as a lived-in wheel from a distance.)
-      [-26.5, -11.5, 3.5, 18.5].forEach((y, j) =>
-        [-15.5, -11, -6.5, 6.5, 11, 15.5].forEach((x, i) => {
-          s.box(2.6, 1.8, 0.3, x, y - 0.9, -6.2, P.dark);
-          if ((i * 5 + j * 3) % 4 === 1) s.box(2.2, 1.4, 0.1, x, y - 0.7, -6.38, 0x2c3048);
-          else g.box(2.2, 1.4, 0.1, x, y - 0.7, -6.38, (i + j) % 3 ? G.warm : G.teal);
-        }),
-      );
-      g.box(39.4, 0.5, 0.3, 0, 41.8, -6.28, G.teal);
-      g.box(39.4, 0.5, 0.3, 0, -44.3, -6.28, G.teal);
-      for (let y = -30; y <= 30; y += 15) for (const k of [-1, 1]) g.box(0.5, 0.5, 0.3, k * 18.6, y - 0.25, -7.15, k > 0 ? G.green : G.red);
-      for (const y of [33, 36]) {
-        s.add(new CylinderGeometry(0.55, 0.55, 40, 8), P.panel, 0, y, -7.0, 0, 0, Math.PI / 2);
-        for (const x of [-16, -6, 6, 16]) s.box(0.6, 1.6, 1.2, x, y - 0.8, -6.6, P.dark);
+    for (let y = -41.5; y <= 40; y += 9) {
+      s.box(39.4, 0.7, 0.42, 0, y - 0.35, -2.96, P.panel); // (the ring frame)
+      if (far) continue;
+      s.add(new CylinderGeometry(0.16, 0.16, 39.2, 6), P.grey, 0, y - 0.5, -2.62, 0, 0, Math.PI / 2); // (the conduit under it, hard up against it)
+      for (const x of [-17, -10.5, -3.5, 3.5, 10.5, 17]) g.box(0.24, 0.24, 0.12, x, y - 0.12, -2.72, (y * 3 + x) % 2 ? G.teal : G.gold);
+    }
+    for (const x of [-17.25, -10.5, -3.5, 3.5, 10.5, 17.25]) s.box(0.6, 89.8, 0.34, x, -44.9, -2.98, P.panel); // (the stringers)
+    s.surf('paint');
+    if (!far) for (let i = 0; i < 9; i++) glyph(s, i + 1, 2.25, -37 + i * 9 - 1.1, -3.08, 2.0, 0xd8dcea);
+    s.surf('metal');
+    for (let i = 0; i < 9; i++) g.box(0.3, 0.3, 0.2, 2.25, -37 + i * 9 + 1.25, -3.0, G.white);
+    g.box(39.6, 0.6, 0.4, 0, 43, -2.9, G.violet);
+    g.box(39.6, 0.6, 0.4, 0, -45.5, -2.9, G.violet);
+    // the outside: frames, stiffeners, ports, pipes
+    for (const x of [-13.5, 13.5]) s.box(1.6, 91.6, 1.5, x, -45.8, -6.7, P.grey);
+    for (let y = -30; y <= 30; y += 15) s.box(39.4, 0.8, 1.06, 0, y - 0.4, -6.53, P.panel);
+    for (const y of [-22, -7, 8, 23])
+      for (const x of [-17, -9, -4.5, 4.5, 9, 17]) {
+        s.add(new CylinderGeometry(0.9, 0.9, 0.5, far ? 6 : 8), P.dark, x, y, -6.2, Math.PI / 2, 0, 0);
+        g.add(new CircleGeometry(0.62, 8), (x * y) % 3 ? G.warm : G.teal, x, y, -6.47, 0, Math.PI, 0);
       }
-      s.surf(null);
-    },
-    { cast: true, lod: false }, // (no far version: no batch of it is ever heavy enough for the engine to draw one (Scatter.buildSteps), and a far one that is never drawn only drifts from the near one)
-  );
+    // (r12, STA-5, looked at again from the seat and from above: from the road inside the drum its outside is hardly seen; from
+    //  the climb out of the Ring and the Zero-G Tube it is, a dark wall with a few dots of light, the plate in its own
+    //  shadow. Now the habitat shows on the outside too: four rows of cabin windows between the stiffeners, each a dark
+    //  frame and its pane, one in four unlit; a light strip along the plate under each rim; and at the ends of every
+    //  stiffener a marker lamp, red and green as the ring turns, so the drum reads as a lived-in wheel from a distance.)
+    [-26.5, -11.5, 3.5, 18.5].forEach((y, j) =>
+      [-15.5, -11, -6.5, 6.5, 11, 15.5].forEach((x, i) => {
+        // (r14: frame and pane as decals on the outer face, 4 triangles for 24)
+        s.decal('window', 2.6, 1.8, x, y, -6.1, { n: [0, 0, -1], col: P.dark });
+        if ((i * 5 + j * 3) % 4 !== 1)
+          g.decal('windowlit', 2.6, 1.8, x, y, -6.1, { n: [0, 0, -1], col: (i + j) % 3 ? G.warm : G.teal, lift: 0.03, window: false });
+      }),
+    );
+    g.box(39.4, 0.5, 0.3, 0, 41.8, -6.28, G.teal);
+    g.box(39.4, 0.5, 0.3, 0, -44.3, -6.28, G.teal);
+    for (let y = -30; y <= 30; y += 15) for (const k of [-1, 1]) g.box(0.5, 0.5, 0.3, k * 18.6, y - 0.25, -7.15, k > 0 ? G.green : G.red);
+    for (const y of far ? [] : [33, 36]) {
+      s.add(new CylinderGeometry(0.55, 0.55, 40, 8), P.panel, 0, y, -7.0, 0, 0, Math.PI / 2);
+      for (const x of [-16, -6, 6, 16]) s.box(0.6, 1.6, 1.2, x, y - 0.8, -6.6, P.dark);
+    }
+    s.surf(null);
+  };
+  def('ringpanel', (s, g) => ringPanelB(s, g, false), { cast: true, far: (s) => ringPanelB(s, NOGLOW(), true) });
   def(
     'ringend',
     (s, g) => {
@@ -2340,6 +2385,8 @@ function starProps() {
           //  apart (near plane 0.6 m, far 90 km: about 10 cm at 1 km, 40 cm at 2 km), so the two took turns. The dark frame is a
           //  collar round the container's end now, 10 cm short of it: nothing lies in front of the end face.)
           for (const e of [-1, 1]) s.box(9.2, 7.2, 0.4, x, y - 0.1, z + e * 4.7, P.dark);
+          // (r15: the three posts down its outer side are geometry again. Round 14 had made them a 'ribs' decal, the side finely
+          //  corrugated, which is not seen past about 30 m: from the road the sides read plain (the review of round 14, F4))
           for (const q of [-2.5, 0, 2.5]) s.box(0.25, 6.6, 0.3, x + k * 4.55, y + 0.2, z + q, col);
         }
     for (let z = -36; z <= 30; z += 11) {
@@ -2496,8 +2543,10 @@ function starProps() {
         g.box(0.3, 0.5, 9.6, k * 60.4, -0.25, 181, G.teal);
         for (let z = 166; z < 202; z += 4.5) {
           if (z > 174 && z < 188) continue;
-          if (!far) s.box(0.5, 1.8, 2.6, k * 60.18, 4.2, z, P.dark); // (on the plane of the skin that faces square out to each side: it reaches 11.9 m up and down)
-          g.box(0.3, 1.2, 1.8, k * 60.4, 4.5, z, G.warm);
+          // (on the plane of the skin that faces square out to each side, 60.02 out: it reaches 11.9 m up and down. r14 decals: the
+          //  frame box and the lit pane box are a 'window' decal and a 'windowlit' over it)
+          s.decal('window', 2.4, 1.6, k * 60.02, 5.1, z, { n: [k, 0, 0], col: P.dark });
+          g.decal('windowlit', 2.4, 1.6, k * 60.02, 5.1, z, { n: [k, 0, 0], col: G.warm, lift: 0.03, window: false });
         }
       }
       s.add(new TorusGeometry(61.6, 1.4, far ? 3 : 4, 16), P.grey, 0, 0, 204, 0, 0, Math.PI / 16); // (the bow ring)
@@ -3047,19 +3096,11 @@ function starProps() {
     geo.computeVertexNormals();
     return geo;
   };
-  // A STATION FERRY, nose to +z. (The owner, of the one before, a slab-sided hull with stub wings, round nacelles and two thick
-  // radiators standing up like fins: "too.. simple, blocky, childish.. not sleek .. the back fins would do nothing in space but
-  // also are too thick .. the shape has no elegant curves (I do like edges but they are all straight on this design) and the
-  // engines .. are not scifi enough, and not emitting good light or trails.. round engines suggest chemical engines but these
-  // people are more advanced".) So: ONE HULL, a lifting body drawn in curves and kept in edges. Ten chine lines run her whole
-  // length, every one a curve: a needle nose swelling into the body, the body's flanks flowing out into a thin leaf of a wing
-  // that sweeps to its widest two thirds of the way back, droops a little at the tip, and curves in again to the stern. Along
-  // each strip between two chines the plating is smooth; across a chine it breaks hard. Nothing stands up from her: no fin, no
-  // radiator slab, no nacelle. A dark canopy band wrapped over the nose with a line of light under it; a dorsal spine and the
-  // docking collar; a paint line and a light-line following the wing's edge; lit ports under the shoulder. HER DRIVE is not a
-  // nozzle: a wide slot across the stern, a row of emitter vanes over a white-teal field, and a seam of the same field let
-  // into the trailing third of each wing's edge; in flight a flat ribbon of light streams from the slot (render/Plume.js, put
-  // on by whoever flies her). Parked (`gear`) she stands on three legs, their pads 3.2 m under her origin; flying, they are up.
+  // A STATION FERRY, nose to +z: the small FREIGHTER (the owner's design, honed line by line: see the notes below and HANDOFF,
+  // "THE FERRY AGAIN" and after). An earlier lifting-body dart with leaf wings stood here and is GONE; the hull is a thick
+  // bevelled slab built of `FERRYSEC` stations (FERRY_S of them along her length), her engines blocks of the hull, her
+  // markings decals (`ferryDecals`), her drive's light plasma jets and a ribbon from the transom (put on by whoever flies her).
+  // Parked (`gear`) she stands on six legs, her pads 5 m under her origin; flying, they are up.
   const FERRY_S = 30;
   // (THE OWNER, of the thin dart with fittings on it that came between: "that is not similar to my example images in the
   //  slightest, you just glued shit to your design". His examples are small freighters whose BODY is the design: thick and
@@ -3160,7 +3201,36 @@ function starProps() {
       s.add(ferrySkin([9, 0, 8, 1, 7], 0, FERRY_S), LIGHT);
       s.add(ferrySkin([2, 6, 3, 5, 4], 0, FERRY_S, 0, true), DK);
       s.add(ferrySkin([0, 8], Math.round(0.07 * FERRY_S), Math.round(0.2 * FERRY_S), 0.03), [0.045, 0.045, 0.05]);
-      for (const e of [-1, 1]) s.beam(2.2, 2.2, 13.6, e * 5.25, -0.25, -5.2, LIGHT);
+      for (const e of [-1, 1])
+        if (gear) {
+          // (r15, parked: her engine blocks with the bay amidships left open, as the near one has them, its machinery a dark
+          //  core: seen beside the road at 450 m, a plain block in its place was the one big step the far one lost)
+          const oc = (a) =>
+              [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [a * Math.cos(((k + 0.5) * Math.PI) / 4) * 1.0824, a * Math.sin(((k + 0.5) * Math.PI) / 4) * 1.0824]),
+            blk = (rings, col) => s.add(loft(rings.map(([z, a]) => ({ pts: oc(a), z }))), col, e * 5.25, -0.25, 0);
+          blk(
+            [
+              [1.9, 0.25],
+              [0.4, 1.1],
+              [-4.5, 1.1],
+            ],
+            LIGHT,
+          );
+          blk(
+            [
+              [-7.5, 1.1],
+              [-12.1, 1.1],
+            ],
+            LIGHT,
+          );
+          blk(
+            [
+              [-4.5, 0.8],
+              [-7.5, 0.8],
+            ],
+            DK,
+          );
+        } else s.beam(2.2, 2.2, 13.6, e * 5.25, -0.25, -5.2, LIGHT);
       for (let i = 0; i < FERRY_S; i += 3) {
         const a = FERRYSEC[i],
           b = FERRYSEC[Math.min(FERRY_S, i + 3)];
@@ -3172,6 +3242,20 @@ function starProps() {
       geo.computeVertexNormals();
       s.surf('paint');
       s.add(geo, WHITE);
+      // (r14: PARKED and far, `gear`: each of her six legs as one strut from her belly to its foot, and the foot; beyond 450 m
+      //  in place of the near one: scenery `_parkShip`)
+      if (gear) {
+        s.surf('metal');
+        for (const e of [-1, 1])
+          for (const tt of [0.3, 0.52, 0.74]) {
+            const c = ferryAt(tt);
+            bar(s, [0.4, 0.41, 0.43], [e * 2.1, c.bot + 0.1, c.z], [e * 2.75, -4.85, c.z], 0.34, 0.34);
+            s.cyl(0.52, 0.62, 0.2, e * 2.75, -5.0, c.z, DK, 8);
+          }
+        // (and her ramp, down, as the near one lays it: a plank from the doorway to the deck)
+        const r1 = ferryAt(0.47);
+        bar(s, [0.4, 0.41, 0.43], [0, r1.bot - 0.05, r1.z + 0.2], [0, -4.94, r1.z + 7.4], 2.2, 0.1);
+      }
       s.surf(null);
       return;
     }
@@ -3632,7 +3716,10 @@ function starProps() {
         }
     s.surf(null);
   };
-  def('shuttle', (s, g) => ferryB(s, g, true), { lod: false, cast: true }); // (parked in the bay: on its gear. Few: no far version)
+  // (parked in the bay: on its gear. r15: with her far version on her gear (struts, feet, ramp plank) INSIDE the batch: the engine
+  //  draws each of the four in it beyond her own swap distance (a light batch of a big built thing, PropDef `wantsFar`); her near
+  //  lamps go on being drawn with it)
+  def('shuttle', (s, g) => ferryB(s, g, true), { cast: true, far: (s, g) => ferryB(s, g, true, true) });
   def('shuttlefly', (s, g) => ferryB(s, g, false), { lod: false });
   def('shuttlefar', (s, g) => ferryB(s, g, false, true), { lod: false }); // (the same boat in flight, its gear up: the traffic pattern)
   // (THE COMET'S NUCLEUS only: two lobes of dark, dirty ice joined at a neck. Its coma and its two tails are gas, a volume drawn
@@ -4154,6 +4241,8 @@ export class StarfallScenery extends SceneryBase {
     this.fillers = FILLERS;
     this.seats = { gallery: [8, 44, 1.2, 1.2, 0, -2.2], saucer: [4, 28, 1.1, 1.1, -1, -2] };
     this.hoverProp = 'saucer';
+    // (r15: the parked freighters cast their near shape's shadow on the deck at any distance, as before their far version came)
+    this.shadowFarSkip = ['shuttle'];
     // IN ORBIT: there is no ground here and nothing falls. What is not part of the station says what it is.
     this.space = true;
     this.airWhy = {
@@ -4209,6 +4298,9 @@ export class StarfallScenery extends SceneryBase {
       );
   }
   afterScatter() {
+    // (r15: the parked freighters take their far shape at 450 m, the distance the flying ones take theirs; the engine's rule for
+    //  a thing their size would have it at 120 m, where her engines and gear are still plain to see)
+    for (const b of this.sc._all || []) if (b.prop === 'shuttle' && b.lo) b.lodAt = 450;
     if ((this._fields && this._fields.length) || (this._domes && this._domes.length)) {
       const uT = { value: 0 };
       this.timeUniforms.push(uT);
@@ -4410,7 +4502,7 @@ export class StarfallScenery extends SceneryBase {
         a = this.frame(rf.u0 + (rf.u1 - rf.u0) * 0.15).p,
         b = this.frame((rf.u0 + rf.u1) / 2).p,
         c = this.frame(rf.u0 + (rf.u1 - rf.u0) * 0.85).p;
-      this._ringGuess = circumcentre(a, b, c);
+      this._ringGuess = circumcentre(a, b, c); // (only its x and z are read: the modules below keep 215 m off the ring's axis)
     }
     if (spent()) yield;
     this._gantry();
@@ -4453,7 +4545,7 @@ export class StarfallScenery extends SceneryBase {
         dx = -f.t.x * Math.cos(a) - f.r.x * side * Math.sin(a),
         dz = -f.t.z * Math.cos(a) - f.r.z * side * Math.sin(a),
         yaw = Math.atan2(dx, dz);
-      sc.add('shuttle', px, deckY + 5.5, pz, yaw, 1.1);
+      this._parkShip(px, deckY + 5.5, pz, yaw, 1.1);
       const marks = new Mesh(ferryDecals(), decalMaterial());
       marks.position.set(px, deckY + 5.5, pz);
       marks.rotation.y = yaw;
@@ -4542,7 +4634,7 @@ export class StarfallScenery extends SceneryBase {
           if (portalAt.some((q) => Math.abs((x - q.x) * Z.x + (z - q.z) * Z.z) < 17)) continue;
           if (!this._roomFree(x, deckY + 4, z, 12.5, 1)) continue;
           if (this.occ.roadOver(x, z, 14, deckY + 14)) continue;
-          sc.add('shuttle', x, deckY + 5.5, z, yaw, 1.1); // (pads 5 m under her origin at full size)
+          this._parkShip(x, deckY + 5.5, z, yaw, 1.1); // (pads 5 m under her origin at full size)
           {
             const marks = new Mesh(ferryDecals(), decalMaterial());
             marks.position.set(x, deckY + 5.5, z);
@@ -4718,6 +4810,22 @@ export class StarfallScenery extends SceneryBase {
     this._cloud('module', f.u0, f.u1 + 80, 12, 90, 260, { rng, sc: [1, 2], r: 26, spin: false, lines: MODULE_WAYS });
     if (spent()) yield;
     yield;
+    // (r14, 4bg NOT DONE: s 2400-2460 still read open on the planet side, from the seat and from the drone. Placed on
+    //  purpose, not by dice: a construction arm at work beside the road at its own level, building out a spar towards the
+    //  Sunfields ahead (its spar along the road, the torch at its far end throwing sparks). The arms of the yard are out
+    //  past the Lattice; this one is the field being extended.)
+    {
+      const fc = this.frame(1213),
+        d = fc.hw + 44,
+        x = fc.p.x + fc.r.x * d,
+        y = fc.p.y + 4,
+        z = fc.p.z + fc.r.z * d,
+        ry = Math.atan2(fc.t.x, fc.t.z);
+      if (this._fits('crane', x, y, z, ry, 1, 0, 0, 50)) {
+        this.sc.add('crane', x, y, z, ry, 1, null, 1, 0, 0);
+        this._armClear = [x, y, z];
+      } else console.warn('[starfall] no room for the arm at s 2426');
+    }
     // (r13, GPU2-A5: s 2220-2460, between the tube's exit and the Sunfields, read empty from the seat. The gardens run on to
     //  the arrays: domes and their water tanks beside the road at its own level, and a few rocks the station has not cleared)
     const rh = makeRng(373);
@@ -4725,6 +4833,10 @@ export class StarfallScenery extends SceneryBase {
     if (spent()) yield;
     this._cloud('tank', f.u1 + 90, f.u1 + 260, 12, 40, 110, { rng: rh, sc: [0.8, 1.6], r: 13, flank: true });
     if (spent()) yield;
+    // (r15: the work round the arm is kept clear of loose rock: two of these floated just under its boom and spar, 19 and 39 m
+    //  below it. A ball of room 42 m round it, claimed for the rocks only (the domes and tanks above are placed already; a rock
+    //  turned away here draws its numbers all the same, so every other rock stays where it was).)
+    if (this._armClear) this._claimBall(...this._armClear, 42);
     this._cloud('asteroid', f.u1 + 90, f.u1 + 260, 14, 32, 100, { rng: rh, sc: [0.5, 1.8], r: 13, flank: true });
     if (spent()) yield;
     yield;
@@ -4907,7 +5019,22 @@ export class StarfallScenery extends SceneryBase {
     if (this.occ.free(x, z, 30, m.p.y - 200, m.p.y + 200)) {
       // (r12, STA-4: one structure now, `spindle`, the same storeys, radii and room as the nine modules it replaces; its room is
       //  claimed storey by storey, the plant cans' radiator wings with it, the mast and the drive at the ends)
-      sc.add('spindle', x, m.p.y, z, 0, 1);
+      // (r14: its own meshes, not a batch of one, so that `tick` can draw its far shape beyond 1400 m)
+      {
+        const P = this.props.spindle,
+          sm = new Mesh(P.solid, this.propMat);
+        sm.name = 'spindle';
+        sm.position.set(x, m.p.y, z);
+        sm.castShadow = false;
+        this.group.add(sm);
+        if (P.glow) {
+          const gm = new Mesh(P.glow, this.glowMat);
+          gm.position.copy(sm.position);
+          this.group.add(gm);
+        }
+        const F = this.props.spindlefar;
+        if (F) (this._lods || (this._lods = [])).push({ g: sm, m: sm, near: P.solid, far: F.solid, on: false, d2: 1400 * 1400 });
+      }
       // (and the planet's light on its shadow side, drawn additively over its plate: props/spindle.js `spindleWash`)
       const wash = new Mesh(spindleWash(this.sunDir), this.beamMat);
       wash.position.set(x, m.p.y, z);
@@ -5179,6 +5306,11 @@ export class StarfallScenery extends SceneryBase {
       if (spent(SL[15])) yield;
       const f = this.frame(u);
       if (f.n.y < 0.86 || f.kc > 1e-3 || this.occ.roadAbove(f.p.x, f.p.z, 12) < f.p.y - 9) continue;
+      // (r14, 4bg NOT DONE: in the Sunfields' three jump gaps (s 2888-3038, 3338-3490, 3790-3940) a keel was hung from the road
+      //  that is not there: u 1466/1510, 1686, 1906 sat in the gaps, in the air dead ahead of the driver at the lip, and the
+      //  headlamp lit them pale. A keel is what the road is bolted to: none where there is no road, nor within 24 m of a lip
+      //  (its spine runs 15 m each way along the road))
+      if (this._inGap(u, 12)) continue;
       // hung square to the road, not to the horizon: on a banked or climbing stretch an upright one put its cross-beam through the surface
       sc.addBasis('keel', f.p.x, f.p.y, f.p.z, f.r, f.n, f.t);
       this._claimBasis(f.p.x, f.p.y, f.p.z, f.r, f.n, f.t, [0, -16.9, 0], [13.8, 14.1, 15]);
@@ -5345,6 +5477,7 @@ export class StarfallScenery extends SceneryBase {
     }
     // shuttles on the traffic pattern
     if (spent()) yield;
+    const fleet = { ships: [], jets: [], lamps: [] };
     for (let i = 0; i < 9; i++) {
       if (spent(SL[20])) yield;
       const R = 500 + i * 190,
@@ -5360,45 +5493,42 @@ export class StarfallScenery extends SceneryBase {
       const marks = new Mesh(ferryDecals(), decalMaterial());
       marks.renderOrder = 2;
       g.add(marks);
-      const near = g.children.slice(),
-        farM = new Mesh(this.props.shuttlefar.solid, this.propMat);
-      farM.visible = false;
-      farM.castShadow = false;
-      g.add(farM);
+      const near = g.children.slice(); // (her far shape is drawn with the fleet's, `tick`)
       // (her drive's light in flight: a flat ribbon from the slot in her stern, and a short one off each wing's seam)
       // (her light in flight: a jet of PLASMA out of each engine's well (props/plasma.js: a beam, not exhaust), and a flat
       //  ribbon from the slot in her transom)
       this._ferryTime = this._ferryTime || { value: 0 };
-      g.add(
-        plasmaJets(
-          [
-            { p: new Vector3(5.25, -0.25, -11.75), d: new Vector3(0, 0, -1), r: 1.1, len: 26 },
-            { p: new Vector3(-5.25, -0.25, -11.75), d: new Vector3(0, 0, -1), r: 1.1, len: 26 },
-          ],
-          this._ferryTime,
-        ),
+      // (r14: every ship's jets and blinking lamps are drawn together, two draws for the fleet in place of two a ship: they are
+      //  gathered here in the ship's own frame and put on her each frame by `tick`. `seed` keeps each jet's phase as it was.)
+      const sca = 2.2 + (i % 3) * 0.8;
+      fleet.ships.push(g);
+      fleet.jets.push(
+        { p: new Vector3(5.25, -0.25, -11.75), d: new Vector3(0, 0, -1), r: 1.1, len: 26, seed: 0 },
+        { p: new Vector3(-5.25, -0.25, -11.75), d: new Vector3(0, 0, -1), r: 1.1, len: 26, seed: 0.618034 },
       );
       const ribbon = plumes(
         [{ p: new Vector3(0, -0.05, -11.3), d: new Vector3(0, 0, -1), r: 1.9, r2: 0.14, len: 9, x: new Vector3(1, 0, 0), tint: [0.45, 0.85, 1.3] }],
         this._ferryTime,
       );
       g.add(ribbon);
-      (this._ferries || (this._ferries = [])).push({ g, near, farM, ribbon, far: false });
+      (this._ferries || (this._ferries = [])).push({ g, near, ribbon, far: false });
       // (her lights that blink, each very slowly: an anti-collision beacon on her back and one under her belly, out of step;
       //  a red one at her nose; the power bays' blue, breathing)
-      g.add(
-        shipLights(
-          [
-            { p: [0, 2.98, -4.2], c: [1.5, 1.5, 1.7], size: 0.5, period: 5.5, phase: i * 0.37 },
-            { p: [0, -2.12, 1.5], c: [1.5, 1.5, 1.7], size: 0.5, period: 5.5, phase: i * 0.37 + 0.5 },
-            { p: [0, 0.85, 11.08], c: [1.8, 0.25, 0.2], size: 0.4, period: 7, phase: i * 0.21 },
-            { p: [6.4, -0.25, -9.1], c: [0.25, 0.7, 2.2], size: 0.9, period: 9, phase: i * 0.13 },
-            { p: [-6.4, -0.25, -9.1], c: [0.25, 0.7, 2.2], size: 0.9, period: 9, phase: i * 0.13 + 0.5 },
-          ],
-          this._ferryTime,
-        ),
+      fleet.lamps.push(
+        { p: [0, 2.98, -4.2], c: [1.5, 1.5, 1.7], size: 0.5, period: 5.5, phase: i * 0.37, scale: sca },
+        { p: [0, -2.12, 1.5], c: [1.5, 1.5, 1.7], size: 0.5, period: 5.5, phase: i * 0.37 + 0.5, scale: sca },
+        { p: [0, 0.85, 11.08], c: [1.8, 0.25, 0.2], size: 0.4, period: 7, phase: i * 0.21, scale: sca },
+        { p: [6.4, -0.25, -9.1], c: [0.25, 0.7, 2.2], size: 0.9, period: 9, phase: i * 0.13, scale: sca },
+        { p: [-6.4, -0.25, -9.1], c: [0.25, 0.7, 2.2], size: 0.9, period: 9, phase: i * 0.13 + 0.5, scale: sca },
       );
-      g.scale.setScalar(2.2 + (i % 3) * 0.8); // (a small freighter: 53 to 91 m long)
+      g.scale.setScalar(sca); // (a small freighter: 53 to 91 m long)
+    }
+    if (fleet.ships.length) {
+      fleet.jet = plasmaJets(fleet.jets, this._ferryTime);
+      fleet.lamp = shipLights(fleet.lamps, this._ferryTime);
+      this.group.add(fleet.jet, fleet.lamp);
+      this._fleet = fleet;
+      this._fleetPlace();
     }
     if (this._ferryTime) this.timeUniforms.push(this._ferryTime);
     // a convoy, in no hurry. (High over the ferries' traffic pattern, which takes the air from 130 to about 500 m over the highest
@@ -5415,6 +5545,9 @@ export class StarfallScenery extends SceneryBase {
         o.rotation.y = Math.atan2(1, 0.2);
       });
       g.scale.setScalar(2.4);
+      // (r14: a mover is drawn in its near shape wherever it is; these three never come within 700 m of a road. Beyond 1400 m
+      //  (her far version's own distance, 900 m at the bay's size 1.6, taken to her size here) she is drawn in her far shape)
+      this._lodMover(g, 'freighter', 1400);
     }
     // comets
     // astronauts on tethers, drifting round the work in front of each crane. (The motion audit of 12 December: they drifted
@@ -5432,6 +5565,7 @@ export class StarfallScenery extends SceneryBase {
         o.rotation.set(t * 0.2 + ph, t * 0.13, 0);
       });
       g.scale.setScalar(0.55); // (the height of a person in a hardsuit: see astroB)
+      this._lodMover(g, 'astronaut', 120); // (r14: as the engine draws a placed one: far beyond 120 m. Ten of them, 2,500 triangles each, were drawn in full from anywhere on the lap)
     }
     if (spent()) yield;
     // ONE COMET, AND ROUND THE EDGE. (The owner: "comets fly in a direction that does not put their tail behind their
@@ -5465,19 +5599,178 @@ export class StarfallScenery extends SceneryBase {
     if (this._cometTime) this.timeUniforms.push(this._cometTime);
   }
 
+  // put every flying ship's jets and blinking lamps where she is now (her group's matrix in the scenery's group, as the two
+  // fleet draws are children of that group too: the same frame they rode in when each ship carried her own)
+  _fleetPlace() {
+    const F = this._fleet;
+    F.ships.forEach((g, k) => {
+      g.updateMatrix();
+      plasmaPlace(F.jet, k * 2, 2, g.matrix);
+      lightsPlace(F.lamp, k * 5, 5, g.matrix);
+    });
+  }
+
+  // A PARKED FREIGHTER. (r14: tried as her own meshes with a far shape on her gear: four ships as eight meshes put 26-40 draws
+  //  on the start line. r15: one batch, whose far version (def 'shuttle', `far`) the engine swaps in copy by copy.)
+  _parkShip(x, y, z, yaw, k) {
+    this.sc.add('shuttle', x, y, z, yaw, k);
+  }
+
+  // A MOVER OF A BATCHED KIND (see BATCHED): its group, moved by its own function as before, holds only a hidden mesh that
+  // names it (tools find a mover by its first child's name); what is drawn is the kind's batch, filled in `_batchPlace`.
+  _mover(prop, fn, mat = this.propMat) {
+    if (!(prop in BATCHED) || mat !== this.propMat || !this.props[prop]) return super._mover(prop, fn, mat);
+    const grp = new Group(),
+      m = new Mesh(this.props[prop].solid, mat);
+    m.name = prop;
+    m.visible = false;
+    grp.add(m);
+    grp.userData.batched = prop;
+    this.group.add(grp);
+    this.movers.push({ grp, fn });
+    const B = this._batches || (this._batches = {});
+    (B[prop] || (B[prop] = { prop, ships: [] })).ships.push(grp);
+    return grp;
+  }
+
+  // the batches, made at the first frame (when every mover of every kind is known): near solid, near glow, far solid
+  _batchMake() {
+    for (const k in this._batches) {
+      const b = this._batches[k],
+        P = this.props[k],
+        n = b.ships.length,
+        mk = (geo, mat) => {
+          if (!geo || !geo.attributes.position.count) return null;
+          const im = new InstancedMesh(geoView(geo), mat, n);
+          im.instanceMatrix.setUsage(DynamicDrawUsage);
+          im.count = 0;
+          im.frustumCulled = false; // (each copy is culled here, by itself)
+          im.castShadow = false;
+          im.matrixAutoUpdate = false;
+          im.name = k;
+          decalMesh(im);
+          this.group.add(im);
+          return im;
+        };
+      if (!P.solid.boundingSphere) P.solid.computeBoundingSphere();
+      const bs = P.solid.boundingSphere;
+      b.c = bs.center.clone();
+      b.r = bs.radius;
+      b.near = mk(P.solid, this.propMat);
+      b.glow = mk(P.glow, this.glowMat);
+      let d = BATCHED[k];
+      if (d === 'auto') {
+        // (the engine's own rule for a placed copy (Scatter `lodAt`), by its size at the scale it flies at)
+        const size = 2 * b.r * b.ships[0].scale.x;
+        d = size > 30 ? Math.min(900, Math.max(350, size * 9)) : Math.min(350, Math.max(120, size * 6));
+      }
+      b.far = d && P.lod ? mk(P.lod, this.propMat) : null;
+      b.d2 = b.far ? d * d : Infinity;
+    }
+  }
+
+  _batchPlace(camera) {
+    if (!this._batchMade) {
+      this._batchMade = true;
+      this._batchMake();
+    }
+    camera.updateMatrixWorld();
+    FR.setFromProjectionMatrix(FM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cp = camera.position,
+      W = this.group.matrixWorld;
+    for (const k in this._batches) {
+      const b = this._batches[k];
+      let nn = 0,
+        nf = 0;
+      for (const g of b.ships) {
+        if (!g.visible) continue;
+        g.updateMatrix();
+        FS.center.copy(b.c).applyMatrix4(g.matrix).applyMatrix4(W);
+        FS.radius = b.r * Math.max(g.scale.x, g.scale.y, g.scale.z) * 1.05;
+        if (!FR.intersectsSphere(FS)) continue;
+        const far = b.far && cp.distanceToSquared(FS.center) > b.d2;
+        if (far) b.far.setMatrixAt(nf++, g.matrix);
+        else b.near.setMatrixAt(nn++, g.matrix);
+        if (b.glow) b.glow.setMatrixAt(nn + nf - 1, g.matrix);
+      }
+      b.near.count = nn;
+      b.near.instanceMatrix.needsUpdate = nn > 0;
+      if (b.far) {
+        b.far.count = nf;
+        b.far.instanceMatrix.needsUpdate = nf > 0;
+      }
+      if (b.glow) {
+        b.glow.count = nn + nf;
+        b.glow.instanceMatrix.needsUpdate = nn + nf > 0;
+      }
+      b.near.visible = nn > 0;
+      if (b.far) b.far.visible = nf > 0;
+      if (b.glow) b.glow.visible = nn + nf > 0;
+    }
+  }
+
+  // A MOVER IN ITS FAR SHAPE when the camera is further off than `d` (a mover is otherwise drawn in its near shape from
+  // anywhere: only placed batches get the engine's far versions). Its glow is left as it is. (A batched kind has its own.)
+  _lodMover(g, prop, d) {
+    if (g.userData.batched) return;
+    const P = this.props[prop],
+      far = P && P.lod;
+    if (far && g.children[0]) (this._lods || (this._lods = [])).push({ g, m: g.children[0], near: P.solid, far, on: false, d2: d * d });
+  }
+
   tick(dt, time, camera) {
+    if (this._fleet) this._fleetPlace();
+    if (this._batches) this._batchPlace(camera);
+    if (this._lods)
+      for (const c of this._lods) {
+        const far = camera.position.distanceToSquared(c.g.position) > c.d2;
+        if (far !== c.on) {
+          c.on = far;
+          c.m.geometry = far ? c.far : c.near;
+        }
+      }
     // (the freighters: beyond 700 m each is her far version, 800 triangles for 28,000, and neither her lamps' geometry nor the
     //  ribbon from her transom is drawn: three draws a ship for five)
-    if (this._ferries)
+    if (this._ferries) {
+      // (r15: the far ones are ONE batch of her far shape for the fleet, each copy put in it where she is, none behind the
+      //  camera: it was a mesh a ship)
+      let F = this._ferryFar;
+      if (!F) {
+        F = this._ferryFar = new InstancedMesh(geoView(this.props.shuttlefar.solid), this.propMat, this._ferries.length);
+        F.instanceMatrix.setUsage(DynamicDrawUsage);
+        F.frustumCulled = false;
+        F.castShadow = false;
+        F.matrixAutoUpdate = false;
+        F.name = 'shuttlefar';
+        this.group.add(F);
+        const g0 = this.props.shuttlefar.solid;
+        if (!g0.boundingSphere) g0.computeBoundingSphere();
+        F.userData.c = g0.boundingSphere.center.clone();
+        F.userData.r = g0.boundingSphere.radius;
+      }
+      if (!this._batches) {
+        camera.updateMatrixWorld();
+        FR.setFromProjectionMatrix(FM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      }
+      let n = 0;
       for (const f of this._ferries) {
         const far = camera.position.distanceToSquared(f.g.position) > 450 * 450; // (450 m, not 700: her courses of plate stand 4 cm proud, which the depth buffer cannot hold apart much beyond that)
         if (far !== f.far) {
           f.far = far;
           for (const m of f.near) m.visible = !far;
-          f.farM.visible = far;
           f.ribbon.visible = !far;
         }
+        if (far) {
+          f.g.updateMatrix();
+          FS.center.copy(F.userData.c).applyMatrix4(f.g.matrix).applyMatrix4(this.group.matrixWorld);
+          FS.radius = F.userData.r * f.g.scale.x * 1.05;
+          if (FR.intersectsSphere(FS)) F.setMatrixAt(n++, f.g.matrix);
+        }
       }
+      F.count = n;
+      F.visible = n > 0;
+      if (n) F.instanceMatrix.needsUpdate = true;
+    }
     if (!this.sparks) return;
     this._weldT = (this._weldT || 0) - dt;
     if (this._weldT <= 0 && this.welds.length) {

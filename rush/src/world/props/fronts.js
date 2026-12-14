@@ -28,6 +28,7 @@ import {
   IcosahedronGeometry,
   LatheGeometry,
   PlaneGeometry,
+  RingGeometry,
   TorusGeometry,
   Vector2,
 } from 'three';
@@ -209,6 +210,58 @@ const wallLamp = (s, g, x, y, out = 0.3) => {
   g.add(new CylinderGeometry(0.085, 0.075, 0.28, 6), LAMP, x, y - 0.15, out + 0.02);
 };
 
+/**
+ * FACES NO CAMERA CAN SEE (round 14, decals pass, "(c) leave it out where it cannot be seen"): every triangle that looks
+ * straight INTO the wall (its face toward -z, all of it within `back` of the wall plane z = 0) or straight DOWN at the street
+ * (toward -y, all of it at or under `floor`). A camera is always in the street, in front of the wall and above the cobbles, so
+ * the GPU culled these every frame anyway: dropping them changes nothing that is drawn and saves their vertices. The backs of
+ * the stones, boards, plates and plinths hung on the wall, the feet of the plinths. Call it last (after `bake`). Decals kept.
+ */
+export function cullUnseen(s, { back = 0.3, floor = 0.005 } = {}) {
+  const P = s.p,
+    I = s.i,
+    D = s.d,
+    out = [],
+    map = new Int32Array(I.length + 1);
+  for (let k = 0; k < I.length; k += 3) {
+    map[k] = map[k + 1] = map[k + 2] = out.length;
+    const a = I[k] * 3,
+      b = I[k + 1] * 3,
+      c = I[k + 2] * 3;
+    let drop = false;
+    if (!(D && D[I[k] * 4 + 3] === 0)) {
+      const ux = P[b] - P[a],
+        uy = P[b + 1] - P[a + 1],
+        uz = P[b + 2] - P[a + 2],
+        vx = P[c] - P[a],
+        vy = P[c + 1] - P[a + 1],
+        vz = P[c + 2] - P[a + 2],
+        nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx,
+        L = Math.hypot(nx, ny, nz);
+      if (L > 1e-12) {
+        if (nz / L < -0.97 && Math.max(P[a + 2], P[b + 2], P[c + 2]) <= back) drop = true;
+        else if (ny / L < -0.97 && Math.max(P[a + 1], P[b + 1], P[c + 1]) <= floor) drop = true;
+      }
+    }
+    if (!drop) out.push(I[k], I[k + 1], I[k + 2]);
+  }
+  map[I.length] = out.length;
+  for (const part of s.parts) {
+    part[3] = map[part[3]];
+    part[4] = map[part[4]];
+  }
+  s.i = out;
+}
+/** a builder with its unseen faces left out (`cullUnseen`) */
+export const unseen =
+  (fn, o) =>
+  (s, g, ...a) => {
+    fn(s, g, ...a);
+    cullUnseen(s, o);
+  };
+
 /** `front_arch`: a round-headed doorway in rusticated stone, a fanlight over the doors, a lamp by it, jars at the step */
 export function frontArch(s, g) {
   const SPR = 2.86, // (where the arch springs)
@@ -268,7 +321,8 @@ export function frontArch(s, g) {
     ])
       s.box(0.72, hh, 0.05, x, y, 0.145, PAINT);
     s.surf('iron');
-    for (const y of [1.07]) for (const dx of [-0.24, 0, 0.24]) s.box(0.045, 0.045, 0.03, x + dx, y - 0.0225 + 0.0, 0.18, IRONC);
+    // (round 14: the three studs on the middle rail, boxes of 12 triangles, are `stud` decals: a hex head on its washer, 2 each)
+    for (const dx of [-0.24, 0, 0.24]) s.decal('stud', 0.06, 0.06, x + dx, 1.07, 0.195, { col: IRONC });
     for (const y of [0.45, 2.3]) s.box(0.5, 0.06, 0.016, x + k * 0.22, y, 0.178, IRONC);
     s.add(new TorusGeometry(0.075, 0.014, 3, 6), IRONC, x - k * 0.33, 1.42, 0.19);
   }
@@ -333,7 +387,8 @@ export function frontShutter(s, g, signCols) {
   // lit panel the size of the opening: from the seat, a flat yellow wall)
   s.surf('wood');
   s.box(3.24, 2.0, 0.04, 0, 1.06, 0.06, DWOODC);
-  for (let i = 0; i < 6; i++) s.box(0.03, 2.0, 0.02, -1.35 + i * 0.54, 1.06, 0.09, [0.12, 0.07, 0.05]);
+  // (round 14, decals: the six joint strips over the boards (72 triangles) are a `planks` decal on the back wall: 2)
+  s.decal('planks', 3.24, 2.0, 0, 2.06, 0.08, { rep: [4, 3], col: DWOODC });
   s.surf(null);
   g.box(0.72, 1.62, 0.03, 1.05, 1.08, 0.09, ROOM);
   s.box(0.06, 0.25, 0.03, -0.5, 2.97, 0.25, IRONC);
@@ -447,10 +502,10 @@ export function frontRound(s, g) {
     [1.24, 0.98, 0.44, 0.6, [0.2, 0.5, 0.56], [0.92, 0.82, 0.3], -0.05, 0.088],
     [0.82, 1.3, 0.34, 0.22, [0.82, 0.74, 0.66], [0.25, 0.2, 0.22], 0.12, 0.108],
   ]) {
-    s.add(new BoxGeometry(bw, bh, 0.008), c, x, y + bh / 2, z, 0, 0, rz);
-    s.add(new BoxGeometry(bw * 0.8, bh * 0.16, 0.006), c2, x, y + bh * 0.74, z + 0.006, 0, 0, rz);
-    s.add(new BoxGeometry(bw * 0.7, bh * 0.05, 0.006), c2, x - bw * 0.05, y + bh * 0.4, z + 0.006, 0, 0, rz);
-    s.add(new BoxGeometry(bw * 0.5, bh * 0.05, 0.006), c2, x - bw * 0.1, y + bh * 0.3, z + 0.006, 0, 0, rz);
+    // (round 14: a bill was four boxes of 8 mm paper, 48 triangles: now the sheet's face (its 8 mm edges never read) and its print
+    //  laid on it as a decal: a heading box, a line of figures and a bar, in the bill's ink. 4 triangles)
+    s.add(new PlaneGeometry(bw, bh), c, x, y + bh / 2, z + 0.004, 0, 0, rz);
+    s.decal('stencil3', bw * 0.86, bh * 0.86, x, y + bh / 2, z + 0.004, { rot: rz, col: c2, lift: 0.012 });
   }
   s.surf(null);
   // the round window: twelve voussoirs round it and a keystone, lit glass deep in it, a grille of a ring and four bars
@@ -556,7 +611,8 @@ export function upwin(s, g) {
     const x = k * 1.34;
     for (const dx of [-0.33, 0.33]) s.box(0.06, 1.98, 0.05, x + dx, -0.02, 0.05, PAINT);
     for (const y of [-0.02, 1.82]) s.box(0.6, 0.14, 0.05, x, y, 0.05, PAINT);
-    for (let i = 0; i < 10; i++) s.add(new BoxGeometry(0.6, 0.15, 0.018), PAINT, x, 0.22 + i * 0.158, 0.05, -0.6, 0, 0);
+    // (round 14, decals: the ten slats (120 triangles a leaf) are a `louvre` decal in the frame, three panels of it up the leaf: 2)
+    s.decal('louvre', 0.6, 1.7, x, 0.97, 0.04, { rep: [1, 3], col: PAINT });
     s.surf('iron');
     s.box(0.04, 0.12, 0.06, x + k * 0.38, 0.3, 0.04, IRONC);
     s.surf('wood');
@@ -571,6 +627,13 @@ export function upwin(s, g) {
   g.box(0.1, 0.1, 0.1, 0.56, 0.5, 0.26, [1.5, 3.0, 0.5]);
 }
 
+/** a round tube out of a wall (z = 0) to z = len at (x, y), six-sided: its side, its end face a rim of `col` round a heart of `endCol` (radius r2) */
+const tubeEnd = (s, r, r2, len, col, endCol, x, y) => {
+  s.add(new CylinderGeometry(r, r, len, 6, 1, true), col, x, y, len / 2, Math.PI / 2, 0, 0);
+  // (turned a quarter so their corners meet the tube's: the tube's first corner is straight down)
+  s.add(new RingGeometry(r2, r, 6, 1), col, x, y, len, 0, 0, Math.PI / 2);
+  s.add(new CircleGeometry(r2, 6), endCol, x, y, len, 0, 0, Math.PI / 2);
+};
 /** `cornice`: under the parapet of every bay, five metres of it, origin at the wall's head: a corona under the parapet's oversail,
  * the round ends of the roof beams with their checked ends and dentils between them, a bed moulding in two steps, a clay spout */
 export function cornice(s) {
@@ -583,16 +646,30 @@ export function cornice(s) {
     if (Math.abs(x + 1.8) < 0.2 || Math.abs(x) < 0.2 || Math.abs(x - 1.8) < 0.2) continue;
     s.add(block(0.11, 0.12, 0.16, 0.015), STONE, x, -0.56, 0.0);
   }
+  // (round 14: a beam end and the spout are an open tube with their end face painted IN it: a pale rim and the checked dark heart,
+  //  no end inside the wall, no dark disc standing 2 cm proud of the end (it fought the end from far off). 48 triangles each: 30.)
   s.surf('wood');
-  for (let i = 0; i < 3; i++) {
-    s.add(new CylinderGeometry(0.12, 0.12, 0.68, 6), DWOODC, -1.8 + i * 1.8, -0.5, 0.34, Math.PI / 2, 0, 0);
-    s.add(new CylinderGeometry(0.1, 0.1, 0.03, 6), [0.1, 0.06, 0.04], -1.8 + i * 1.8, -0.5, 0.69, Math.PI / 2, 0, 0); // (its end, checked dark)
-  }
+  for (let i = 0; i < 3; i++) tubeEnd(s, 0.12, 0.1, 0.68, DWOODC, [0.1, 0.06, 0.04], -1.8 + i * 1.8, -0.5);
   // (the spout that throws the roof's water clear: a clay pipe out of the parapet, a dark mouth at its end)
   s.surf('plaster');
-  s.add(new CylinderGeometry(0.08, 0.08, 0.6, 6), CLAY, 0.9, -0.18, 0.3, Math.PI / 2, 0, 0);
-  s.add(new CylinderGeometry(0.055, 0.055, 0.03, 6), DARK, 0.9, -0.18, 0.6, Math.PI / 2, 0, 0);
+  tubeEnd(s, 0.08, 0.055, 0.6, CLAY, DARK, 0.9, -0.18);
   s.surf(null);
+}
+
+/** `cornice`'s far version (round 14), drawn past 120 m where a dentil is a pixel: the corona, the bed moulding and the fillet
+ * from the same numbers, the dentils one band as deep as they are, the beam ends and the spout square; backs left out */
+export function corniceFar(s) {
+  s.surf('plaster');
+  s.add(block(5.0, 0.1, 0.44, 0.03), STONE, 0, -0.33, 0.0);
+  s.add(block(5.0, 0.08, 0.22, 0.02), STONE2, 0, -0.66, 0.0);
+  s.add(block(5.0, 0.06, 0.13, 0.015), PANEL, 0, -0.73, 0.0);
+  s.add(block(4.7, 0.12, 0.16, 0.015), STONE, 0, -0.56, 0.0);
+  s.surf('wood');
+  for (let i = 0; i < 3; i++) s.add(new BoxGeometry(0.22, 0.22, 0.68), DWOODC, -1.8 + i * 1.8, -0.5, 0.34);
+  s.surf('plaster');
+  s.add(new BoxGeometry(0.15, 0.15, 0.6), CLAY, 0.9, -0.18, 0.3);
+  s.surf(null);
+  cullUnseen(s, { floor: -Infinity });
 }
 
 /** `balcony`: origin at its floor, five and a half metres up: a slab on three stepped corbels, an iron railing, a door in an

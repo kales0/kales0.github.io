@@ -2,7 +2,7 @@
 # what each helper copy changed against the baseline (the tree as it was when the copies were made), overlaps, and (apply) the merge into main
 import os, sys, filecmp, shutil
 BASE='/mnt/user-data/outputs/pc/tree/src'; MAIN='/home/claude/solstice-rush/src'
-copies=sys.argv[2:] if len(sys.argv)>2 else 'solstice deeps cinder frostbite rapids wake starfall dreadnought main fx shows'.split()
+copies=sys.argv[2:] if len(sys.argv)>2 else 'draws render road cinder solstice frostbite wake dreadnought deeps starfall'.split()
 apply=len(sys.argv)>1 and sys.argv[1]=='apply'
 SKIP={'game/Remote.js'}
 changed={}

@@ -21,7 +21,7 @@
 //   - navigation lights at the corners in place of the amber strip.
 // The crowd sits where it always did: tier i's top at y = 1.1 (i + 1), its middle at z = -1 - 2i (scenery `seats.hoverstand`).
 // Front (the road) is +z.
-import { BoxGeometry, CylinderGeometry } from 'three';
+import { BoxGeometry, CircleGeometry, CylinderGeometry, PlaneGeometry } from 'three';
 import { liftDrive } from './liftdrive.js';
 
 export function hoverstand(s, g, far, { P, G, loft, bar, pipe }) {
@@ -135,6 +135,7 @@ export function hoverstand(s, g, far, { P, G, loft, bar, pipe }) {
   s.add(new BoxGeometry(31, 0.28, 11.6), 0x66707c, 0, 9.12, -2.85, -0.052, 0, 0);
   // (the sheeting in runs, a standing seam every 1.6 m, and a cream band along its front edge: from above, where the road looks
   //  down on a stand, it read as a pale board)
+  // (r14: tried as 'seam' decals: from above the strips' lit tops read as lines and the decals hardly at all: kept as strips)
   if (!far) for (let x = -14.4; x <= 14.41; x += 3.2) s.add(new BoxGeometry(0.1, 0.12, 11.5), P.steel, x, 9.3, -2.85, -0.052, 0, 0);
   s.add(new BoxGeometry(31, 0.1, 1.0), P.cream, 0, 9.55, 2.4, -0.052, 0, 0);
   // (r13 round 2, issues/solstice-r13.md SOL-R2: "hoverstands seen from directly above at The Plunge are mostly plain roof": the
@@ -142,7 +143,7 @@ export function hoverstand(s, g, far, { P, G, loft, bar, pipe }) {
   //  twelve rays; a skylight each side of it, lit from the stand below; four mushroom vents along the back; a gutter hung under
   //  the back edge; amber marker lamps along the front band. Each part placed in the sheeting's own tilted frame, `onRoof`:
   //  `h` above its top face.)
-  if (!far) {
+  {
     const A = -0.052,
       c = Math.cos(A),
       sn = Math.sin(A),
@@ -151,25 +152,31 @@ export function hoverstand(s, g, far, { P, G, loft, bar, pipe }) {
         G2.add(geo, col, x, 9.12 + yl * c - zl * sn, -2.85 + yl * sn + zl * c, A, ry, 0);
       };
     s.surf('paint');
-    onRoof(new CylinderGeometry(3.9, 3.9, 0.04, 24), P.cream, 0, 0, 0.01);
-    onRoof(new CylinderGeometry(1.9, 1.9, 0.04, 20), P.gold, 0, 0, 0.05);
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2,
-        r = 2.85;
-      onRoof(new BoxGeometry(0.42, 0.04, 1.5), i % 2 ? 0xe8a92a : P.gold, Math.sin(a) * r, Math.cos(a) * r, 0.05, a);
-    }
+    // (r14: the paint as paint: the discs and rays their top faces only, where the boards 4 cm thick were: no rims, no undersides)
+    // (THE FAR VERSION KEEPS THE SUN'S TWO DISCS: without them the roof lost its sun at the swap, a cream and gold patch
+    //  eight metres across going plain grey: seen on the card, near beside far. Its rays and the roof's fittings are near only.)
+    onRoof(new CircleGeometry(3.9, far ? 14 : 24).rotateX(-Math.PI / 2), P.cream, 0, 0, 0.03);
+    onRoof(new CircleGeometry(1.9, far ? 12 : 20).rotateX(-Math.PI / 2), P.gold, 0, 0, 0.07);
+    if (!far)
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2,
+          r = 2.85;
+        onRoof(new PlaneGeometry(0.42, 1.5).rotateX(-Math.PI / 2), i % 2 ? 0xe8a92a : P.gold, Math.sin(a) * r, Math.cos(a) * r, 0.07, a);
+      }
     s.surf('metal');
-    for (const x of [-6.4, 6.4]) {
-      onRoof(new BoxGeometry(2.6, 0.16, 3.4), P.dsteel, x, 0.4, 0.06);
-      onRoof(new BoxGeometry(2.2, 0.06, 3.0), 0x1f2a3a, x, 0.4, 0.16);
-      if (g) onRoof(new BoxGeometry(2.0, 0.02, 2.8), [0.9, 0.75, 0.5], x, 0.4, 0.2, 0, g);
-    }
-    for (const x of [-10, -3.2, 3.2, 10]) {
-      onRoof(new CylinderGeometry(0.32, 0.32, 0.55, 8), P.steel, x, -4.2, 0.26);
-      onRoof(new CylinderGeometry(0.62, 0.5, 0.18, 8), P.steel, x, -4.2, 0.6);
-    }
-    onRoof(new BoxGeometry(31, 0.28, 0.32), P.dsteel, 0, -5.9, -0.3);
-    if (g) for (let x = -14.4; x <= 14.41; x += 3.2) onRoof(new BoxGeometry(0.3, 0.1, 0.3), G.amber, x + 1.6, 5.3, 0.05, 0, g);
+    if (!far)
+      for (const x of [-6.4, 6.4]) {
+        onRoof(new BoxGeometry(2.6, 0.16, 3.4), P.dsteel, x, 0.4, 0.06);
+        onRoof(new BoxGeometry(2.2, 0.06, 3.0), 0x1f2a3a, x, 0.4, 0.16);
+        if (g) onRoof(new BoxGeometry(2.0, 0.02, 2.8), [0.9, 0.75, 0.5], x, 0.4, 0.2, 0, g);
+      }
+    if (!far)
+      for (const x of [-10, -3.2, 3.2, 10]) {
+        onRoof(new CylinderGeometry(0.32, 0.32, 0.55, 8), P.steel, x, -4.2, 0.26);
+        onRoof(new CylinderGeometry(0.62, 0.5, 0.18, 8), P.steel, x, -4.2, 0.6);
+      }
+    if (!far) onRoof(new BoxGeometry(31, 0.28, 0.32), P.dsteel, 0, -5.9, -0.3);
+    if (g && !far) for (let x = -14.4; x <= 14.41; x += 3.2) onRoof(new BoxGeometry(0.3, 0.1, 0.3), G.amber, x + 1.6, 5.3, 0.05, 0, g);
   }
   s.box(31.2, 0.9, 0.3, 0, 8.45, 2.8, P.dsteel);
   for (let x = -12; x <= 12; x += 6) {

@@ -14,6 +14,7 @@ import {
   SphereGeometry,
   Vector3,
   LatheGeometry,
+  PlaneGeometry,
   Vector2,
 } from 'three';
 import { tubeGeo } from '../ShowTools.js';
@@ -80,13 +81,16 @@ export function props(def) {
       s.surf('metal');
       for (let i = 0; i < 16; i++) {
         const a = ((i + 0.5) / 16) * 6.2832;
-        s.add(new BoxGeometry(0.01, 0.008, 0.01), STEEL, Math.cos(a) * 0.944, 0.036, Math.sin(a) * 0.944, 0, -a, 0);
+        s.decal('stud', 0.012, 0.012, Math.cos(a) * 0.944, 0.034, Math.sin(a) * 0.944, { n: [0, 1, 0], col: STEEL, lift: 0.0015 }); // (r15: the collar's bolts, heads on its top)
       }
       g.add(new TorusGeometry(1.004, 0.01, 3, 40), AMB, 0, 0.007, 0, Math.PI / 2, 0, 0);
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * 6.2832,
           L = i % 4 ? 0.03 : 0.06;
-        s.add(new BoxGeometry(L, 0.006, 0.012), i % 4 ? STEEL : BRASS, Math.cos(a) * (1.03 + L / 2), 0.003, Math.sin(a) * (1.03 + L / 2), 0, -a, 0);
+        // (r15: an index mark is paint on the deck: its top face alone, at the height the 6 mm box had: two triangles for twelve)
+        const q = new PlaneGeometry(L, 0.012);
+        q.rotateX(-Math.PI / 2);
+        s.add(q, i % 4 ? STEEL : BRASS, Math.cos(a) * (1.03 + L / 2), 0.006, Math.sin(a) * (1.03 + L / 2), 0, -a, 0);
       }
       for (let i = 0; i < 4; i++) {
         const a = i * 1.5708 + 0.3927,

@@ -2,11 +2,26 @@
 // Hollowtown (a town of lit windows built into both walls of a canyon with a river of fire in the bottom), the Lamplight
 // Wall and the Overhang, the kilns, the Slot, the old aqueduct, and the Updraft that takes you back out.
 // Violet slate, rose plaster, copper gone green, amber light.
-import { glider, gliderwing } from '../props/glider.js';
+import { gliderset } from '../props/glider.js';
 import { registerPalette } from '../Surface.js';
 import { featureOf, isFeature } from '../../track/Track.js';
 import { spent, slots } from '../../core/Slice.js';
-import { BoxGeometry, BufferAttribute, CircleGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import {
+  BoxGeometry,
+  BufferAttribute,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DynamicDrawUsage,
+  Group,
+  InstancedMesh,
+  Object3D,
+  SphereGeometry,
+  TorusGeometry,
+  Vector3,
+} from 'three';
+import { decalMesh } from '../../render/DecalTex.js';
 import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, withLod } from '../Geo.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
@@ -292,10 +307,13 @@ function narrowsProps() {
       sn = Math.sin(ry),
       at = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c];
     // (far, `s.far`: the lit pane and its shutters; the reveal round the pane, the lintel and the sill are a pixel or less there)
-    let q = at(0, -0.12);
-    if (!s.far) s.add(new BoxGeometry(w + 0.16, h + 0.16, 0.3), 0x1a1218, q[0], y + h / 2, q[1], 0, ry, 0);
-    q = at(0, -0.02);
-    g.add(new BoxGeometry(w, h, 0.2), lit, q[0], y + h / 2, q[1], 0, ry, 0);
+    // (round 14, decals: the dark reveal box and the glowing pane box (24 triangles, the pane standing 8 cm proud) are now the
+    //  `window` decal, its frame, mullion and transom in the house's dark timber, and the lit panes over it: 4 triangles, and
+    //  every far version keeps the frame)
+    const n = [Math.sin(ry), 0, Math.cos(ry)];
+    s.decal('window', w + 0.16, h + 0.16, x, y + h / 2, z, { n, col: P.dwood });
+    g.decal('windowlit', w + 0.16, h + 0.16, x, y + h / 2, z, { n, col: lit, lift: 0.03 });
+    let q;
     s.surf('wood');
     q = at(0, 0.06);
     if (!s.far) s.add(new BoxGeometry(w + 0.7, 0.24, 0.34), P.dwood, q[0], y + h + 0.2, q[1], 0, ry, 0);
@@ -389,6 +407,17 @@ function narrowsProps() {
       C3[i] = C3[i] * (1 + 1.25 * k) + 0.3 * k;
       C3[i + 1] = C3[i + 1] * (1 + 0.85 * k) + 0.16 * k;
       C3[i + 2] = C3[i + 2] * (1 + 0.35 * k) + 0.05 * k;
+    }
+  };
+  // THREE COURSES OF PALE DRESSED STONE along the foot of a battered wall (its face at z0 at its foot, leaning back `bat` over `h`),
+  // `w` wide about x, a course every `step`, `tall` high, each `shrink` narrower than the one under it. (Round 14, decals: each
+  // course was a plain plate 4 cm proud, 12 triangles, that fought the wall far off; now an `ashlar` decal of dressed blocks with
+  // sunk joints lying on the face itself, every other course laid from the far end so that the joints break.)
+  const ashlar = (s, x, w, z0, bat, h, step, tall, shrink) => {
+    for (let i = 0; i < 3; i++) {
+      const yc = i * step + tall / 2,
+        wd = w - i * shrink;
+      s.decal('ashlar', wd, tall, x, yc, z0 - (bat * yc) / h, { n: [0, bat / h, 1], rep: [wd / 1.2, 1], rot: i % 2 ? Math.PI : 0, col: STONE[i % 2] });
     }
   };
   // A BAND OF LIME WASH or a course of light stone across the face of a battered wall (its foot at z0, leaning back `bat` over
@@ -593,7 +622,7 @@ function narrowsProps() {
       [-3.08, 4.84],
       [3.28, 4.44],
     ])
-      for (let i = 0; i < 3; i++) band(s, STONE[i % 2], x, i * 0.42, 0.4, w - i * 0.06, -1.5, 0.14, 7);
+      ashlar(s, x, w, -1.5, 0.14, 7, 0.42, 0.4, 0.06);
     s.surf('plaster');
     band(s, LIME, 0, 6.12, 0.72, 10.5, -1.5, 0.14, 7);
     // the buttresses: a broad foot and a narrower shaft on it, each with a sloped top (far: the same shapes)
@@ -732,7 +761,7 @@ function narrowsProps() {
       [-2.0, 2.6],
       [2.25, 2.3],
     ])
-      for (let i = 0; i < 3; i++) band(s, STONE[i % 2], x, i * 0.4, 0.38, w, -0.9, 0.2, 22);
+      ashlar(s, x, w, -0.9, 0.2, 22, 0.4, 0.38, 0);
     s.surf('plaster');
     s.box(7.3, 0.35, 7.3, 0, 21.3, -4.4, LIME);
     s.box(7.6, 0.35, 7.6, 0, 21.65, -4.4, [1.12, 1.1, 1.08]);
@@ -819,7 +848,7 @@ function narrowsProps() {
       [-6.55, 10.7],
       [6.55, 10.7],
     ])
-      for (let i = 0; i < 3; i++) band(s, STONE[i % 2], x, i * 0.42, 0.4, w, -1.5, 0.1, 8);
+      ashlar(s, x, w, -1.5, 0.1, 8, 0.42, 0.4, 0);
     s.surf('plaster');
     s.box(25, 0.5, 10, 0, 8, -6, P.dplaster);
     s.box(25.4, 0.3, 10.4, 0, 8.5, -6, P.dplaster);
@@ -1027,7 +1056,8 @@ function narrowsProps() {
         s.box(0.14, 1, 0.14, x, -10, z, P.dwood);
       }
       s.box(4, 0.4, 4, 0, -10.4, 10.4, P.wood);
-      for (let i = 0; i < 4; i++) s.box(0.06, 0.03, 4.0, -1.5 + i, -10.0, 10.4, P.dwood);
+      // (round 14: the four joint strips on the stage, 48 triangles, are a `planks` decal on its deck: 2)
+      s.decal('planks', 4, 4, 0, -9.99, 10.4, { n: [0, 1, 0], rep: [5, 5], col: P.wood });
       for (const z of [8.5, 12.3]) s.box(3.9, 0.1, 0.1, 0, -9.1, z, P.dwood);
       for (const x of [-1.9, 1.9]) s.box(0.1, 0.1, 3.9, x, -9.1, 10.4, P.dwood);
       s.box(1.6, 1.6, 1.6, 0.4, -10, 10.4, P.amber);
@@ -1302,8 +1332,7 @@ function narrowsProps() {
   );
   // THE GLIDERS (deeps G21: "orange squares in the air after the big ramp" were a box body and two flat orange boards): now
   // sailplanes, world/props/glider.js, which says what they are.
-  def('glider', glider, { lod: false });
-  def('gliderwing', gliderwing, { lod: false });
+  def('gliderset', gliderset, { lod: false }); // (round 15: body and both wings in one, all nine one batch: `skyLife`)
   return K;
 }
 
@@ -2069,23 +2098,45 @@ export class NarrowsScenery extends SceneryBase {
     const f = this.feature('The Updraft'),
       c = this.frame(f.u0).p;
     if (spent()) yield;
-    for (let i = 0; i < 9; i++) {
-      if (spent(SL[20])) yield;
-      const R = 70 + i * 26,
-        sp = 0.26 - i * 0.016,
-        ph = i * 2.1,
-        y0 = c.y + 150 + i * 26;
-      const g = this._flyer(
-        'glider',
-        'gliderwing',
-        (o, t) => {
-          const a = t * sp + ph;
-          o.position.set(c.x + Math.cos(a) * R, y0 + Math.sin(t * 0.3 + ph) * 26, c.z + Math.sin(a) * R);
-          o.rotation.set(0, -a, -0.45);
+    // (round 15: the nine were each a body and two wings with their lights, six draws a glider, 54 a frame wherever the Updraft
+    //  is in view. Now one instanced batch of `gliderset` (props/glider.js) and its lights: two draws for the nine, each copy's
+    //  place written every frame by one mover. The same circles, heights, bank and size as before.)
+    {
+      const P = this.props.gliderset,
+        N = 9,
+        fleet = new Group(),
+        body = decalMesh(new InstancedMesh(P.solid, this.propMat, N)),
+        lamps = P.glow ? decalMesh(new InstancedMesh(P.glow, this.glowMat, N)) : null,
+        o = new Object3D();
+      body.name = 'gliderset';
+      for (const m of [body, lamps]) {
+        if (!m) continue;
+        m.frustumCulled = false; // (they circle a kilometre round: their bounds change every frame)
+        m.castShadow = false;
+        m.matrixAutoUpdate = false;
+        m.instanceMatrix.setUsage(DynamicDrawUsage);
+        fleet.add(m);
+      }
+      this.group.add(fleet);
+      const fly = [];
+      for (let i = 0; i < N; i++) fly.push({ R: 70 + i * 26, sp: 0.26 - i * 0.016, ph: i * 2.1, y0: c.y + 150 + i * 26 });
+      o.scale.setScalar(1.3);
+      this.movers.push({
+        grp: fleet,
+        fn: (g, t) => {
+          for (let i = 0; i < N; i++) {
+            const { R, sp, ph, y0 } = fly[i],
+              a = t * sp + ph;
+            o.position.set(c.x + Math.cos(a) * R, y0 + Math.sin(t * 0.3 + ph) * 26, c.z + Math.sin(a) * R);
+            o.rotation.set(0, -a, -0.45);
+            o.updateMatrix();
+            body.setMatrixAt(i, o.matrix);
+            if (lamps) lamps.setMatrixAt(i, o.matrix);
+          }
+          body.instanceMatrix.needsUpdate = true;
+          if (lamps) lamps.instanceMatrix.needsUpdate = true;
         },
-        { flap: 0.6, amp: 0.04, hinge: [0.2, 0.2, 0] },
-      );
-      g.scale.setScalar(1.3);
+      });
     }
   }
 }

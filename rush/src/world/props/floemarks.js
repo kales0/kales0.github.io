@@ -324,12 +324,20 @@ export function lookout(s, g, far) {
   // the deck on its joists
   const D = H + 0.2;
   for (const x of [-1.1, 0, 1.1]) s.add(new BoxGeometry(0.16, 0.22, 3.6), W.dwood, x, D - 0.11, 0);
-  for (let i = 0; i < (far ? 4 : 11); i++) {
-    const w = far ? 0.95 : 0.345,
-      z = -1.9 + w / 2 + i * w;
-    if (Math.abs(z - 1.5) < 0.3 && !far) continue; // (the hatch over the ladder)
-    s.add(new BoxGeometry(3.8, 0.07, w - 0.02), W.wood, 0, D + 0.035, z);
-  }
+  // (round 15, decals: the deck was eleven boards of their own (132 triangles); it is two slabs, either side of the hatch over
+  //  the ladder, with the boards, their gaps and nails a `planks` decal on top (the cell's five boards made 34.5 cm wide, as the
+  //  boards were). From below, the slab's underside on its joists, as before but for the hairline gaps.)
+  if (far) for (let i = 0; i < 4; i++) s.add(new BoxGeometry(3.8, 0.07, 0.93), W.wood, 0, D + 0.035, -1.9 + 0.475 + i * 0.95);
+  else
+    for (const [z0, z1] of [
+      [-1.9, 1.205],
+      [1.55, 1.895],
+    ]) {
+      const zc = (z0 + z1) / 2,
+        dz = z1 - z0;
+      s.add(new BoxGeometry(3.8, 0.07, dz), W.wood, 0, D + 0.035, zc);
+      s.decal('planks', dz, 3.8, 0, D + 0.07, zc, { n: [0, 1, 0], up: [1, 0, 0], rep: [dz / 1.725, 3.8 / 1.725], col: W.wood });
+    }
   // the rail: posts at the corners and between, a top rail and a mid rail (a gap over the ladder)
   const R = 1.85;
   for (const [kx, kz] of C) s.add(new BoxGeometry(0.1, 1.15, 0.1), W.dwood, kx * R, D + 0.6, kz * R);

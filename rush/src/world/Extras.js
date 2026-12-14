@@ -338,7 +338,8 @@ export function extraProps(x) {
     s.box(0.9, 0.14, 0.9, 0, yb, 0, ST);
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
-        s.cyl(0.04, 0.04, 0.1, sx * 0.34, yb + 0.12, sz * 0.34, BOLT, 6);
+        // (each bolt a `stud` decal on the plate: a hex head on its washer, 2 triangles where a six-sided drum was 24)
+        s.decal('stud', 0.1, 0.1, sx * 0.34, yb + 0.14, sz * 0.34, { n: [0, 1, 0], col: BOLT });
       }
     lattice(s, yb + 0.14, top, Math.max(2, Math.round((top - yb) / 0.7)), 1, band);
   };
@@ -353,7 +354,8 @@ export function extraProps(x) {
         s.box(2.0, 0.32, 0.18, -0.85, -1.26, z, DK); // (top at −0.94: in contact with the belly, which is at −0.95)
         s.box(0.7, 0.04, 0.3, -1.55, -0.95, z, ST); // (the bolting plate, pressed against the belly)
         strut(s, -0.21, -1.35, -0.05, -0.2, z * 0.75, 0.12, 0.12, DK);
-        for (const x of [-1.75, -1.35]) s.cyl(0.04, 0.04, 0.08, x, -0.92, z, BOLT, 6);
+        // (its bolts were drums standing up inside the deck, where nothing sees them; the nuts are on the plate's face now)
+        for (const x of [-1.75, -1.35]) s.decal('stud', 0.09, 0.09, x, -0.95, z, { n: [0, -1, 0], up: [1, 0, 0], col: BOLT });
       }
       s.box(0.26, 0.5, 0.34, 0.38, 0.5, 0.05, ST);
       g.box(0.04, 0.08, 0.08, 0.52, 0.86, 0.05, [0.4, 2.6, 0.8]);
@@ -386,7 +388,8 @@ export function extraProps(x) {
         s.box(4.7, 0.1, 0.9, 0, 2.17, 0, DK); // (the hood)
         for (const z of [-0.2, 0.2]) {
           for (const y of [-1.25, 0.15]) for (const sg of [-1, 1]) g.beam(1.9, 0.42, 0.12, sg * 0.62, y + 0.55, z, col, 0, 0, -sg * 0.75);
-          for (let i = -3; i <= 3; i++) g.box(0.16, 0.1, 0.06, i * 0.55, -1.98, z * 1.02, [2.6, 2.4, 2.0]);
+          // (the lamps along its foot: round `lamp` decals on the face, lens and rim, where each was a lit box of 12 triangles)
+          for (let i = -3; i <= 3; i++) g.decal('lamp', 0.14, 0.14, i * 0.55, -1.94, z * 0.75, { n: [0, 0, Math.sign(z)], col: [2.6, 2.4, 2.0] });
         }
       },
       { glowAnim: 'sign' },
@@ -406,7 +409,7 @@ export function extraProps(x) {
       // the shoe: a flange across both top chords, stiffened, bolted
       s.box(1.5, 0.1, 0.78, 0, B - 0.1, 0.06, ST);
       for (const x of [-0.42, 0.42]) s.box(0.08, 0.34, 0.6, x, B, 0.06, DK);
-      for (const x of [-0.62, 0.62]) for (const z of [-0.24, 0.36]) s.cyl(0.04, 0.04, 0.06, x, B, z, BOLT, 6);
+      for (const x of [-0.62, 0.62]) for (const z of [-0.24, 0.36]) s.decal('stud', 0.1, 0.1, x, B, z, { n: [0, 1, 0], col: BOLT });
       // the mast
       for (const x of [-0.3, 0.3]) {
         s.box(0.2, -B - 0.25, 0.2, x, B, Z, DK);
@@ -771,36 +774,113 @@ export function* routesStep(S) {
           dz = f.p.z - m.p.z;
         if (Math.abs(dx * m.r.x + dy * m.r.y + dz * m.r.z) < m.hw + 4 && Math.abs(dx * m.t.x + dy * m.t.y + dz * m.t.z) < 30) continue;
       } // the circuit is right underneath
-      // (a world may have piers of its own: `extras.pier = { shaft, head }`, props of its kit; the head is not stretched)
-      const ry = Math.atan2(f.t.x, f.t.z),
-        w = Math.max(0.6, f.hw / 11);
-      if (x.pier) {
-        S.sc.add(x.pier.shaft, f.p.x, g, f.p.z, ry, w, null, gap);
-        if (x.pier.head) S.sc.add(x.pier.head, f.p.x, top, f.p.z, ry, w);
-      } else {
-        // (a tall pier is a stouter one: an 80 m shaft as thick as a 10 m one was a needle. The shaft stops in the head's
-        //  capital, which is as wide as the deck asks; the foot is the shaft's size.)
-        const ws = Math.min(1.45 * w, Math.max(w, gap / 45));
-        // (the shaft in lifts of about 12 m, each narrower than the last: a fifth narrower at the head of a tall one, less on a short)
-        const H = gap - 2.0 * w,
-          N = Math.max(1, Math.round(H / 12)),
-          h = H / N,
-          T = 0.2 * Math.min(1, H / 50),
-          lad = nPier++ % 2 === 0 ? 'x_pierlad' : 'x_pier';
-        for (let i = 0; i < N; i++) S.sc.add(lad, f.p.x, g + i * h, f.p.z, ry, ws * (1 - (T * i) / N), null, h);
-        // (what it stands in: the sea where there is water over the ground (the foot at the surface), ice on a frozen world's low
-        //  ground, rock or earth anywhere else)
-        let wl = null;
-        for (const L of liq) if (!L.where || L.where(f.p.x, f.p.z)) wl = L.level;
-        if (wl !== null && wl > g + 0.6) S.sc.add('x_pierfootsea', f.p.x, wl, f.p.z, ry, ws);
-        else if (icy && g < (S.ctx.theme.floor ?? 0) + 6) S.sc.add('x_pierfootice', f.p.x, g, f.p.z, ry, ws);
-        else S.sc.add('x_pierfoot', f.p.x, g, f.p.z, ry, ws);
-        S.sc.add('x_pierhead', f.p.x, top, f.p.z, ry, w);
+      pier(f, top, g, gap);
+    }
+  }
+  // UNDER EVERY LANDING (the shared NOT DONE of round 14: "landing trusses do not reach their supports"). A landing's deck end is
+  // carried by two trussed girders, deepest at the nose (render/TrackMesh.js, `_buildNoses`), and the scenery's columns stand
+  // well back from a gap or not at all (SceneryBase `_pylonsSteps` leaves 14 samples clear of it: Leviathan Wake's landing at
+  // s 1152 stood on nothing). Now a pier stands under the girders' second panel point, four metres in from the nose, its head's
+  // bearings under the cross strut there, wherever the landing is high over open ground and right way up.
+  for (const T of [S.track, ...S.track.routes]) {
+    if (spent(SL[0])) yield;
+    if (x.noPiers || T.under) continue;
+    const n = T.count,
+      surf = (i) => (T.open && (i < 0 || i >= n) ? false : !!(T.flags[T._ix(i)] & 1)),
+      kc = (i) => T.kc[T._ix(i)] > 1e-4;
+    for (let i = 0; i < n; i++) {
+      if (spent(SL[1])) yield;
+      if (!surf(i) || surf(i - 1) || (T.open && i === 0) || kc(i)) continue;
+      // (the same reading of the landing as TrackMesh's: its length in flat rows, at most fifteen, and from it the girder's depth)
+      let len = 15;
+      for (let r = 1; r <= 15; r++)
+        if (!surf(i + r) || kc(i + r)) {
+          len = r - 1;
+          break;
+        }
+      if (len < 4) continue;
+      const rp = Math.min(4, len - 1),
+        span = Math.min(len, 14),
+        rr = 2,
+        dep = rr <= rp ? 0.46 + (1.9 - 0.46) * Math.pow(rr / rp, 0.7) : 0.95,
+        depth = 0.25 + 2.75 * Math.pow(Math.max(0, 1 - rr / span), 0.85),
+        f = frameOn(T, i + rr);
+      if (f.n.y < 0.75) continue;
+      const w = Math.max(0.6, f.hw / 11),
+        // (the strut's underside, on the lower side of a banked deck under the outer bearings)
+        top = f.p.y - f.n.y * (dep + depth + 0.11) - Math.abs(f.r.y) * 7.4 * w,
+        g = S.groundAt(f.p.x, f.p.z, S.ctx.theme.floor ?? 0),
+        gap = top - g;
+      if (gap < 9 || gap > 400) continue;
+      if (S.occ.roadAbove(f.p.x, f.p.z, 8) < f.p.y - 9) continue;
+      if (T !== S.track) {
+        const m = frameOn(S.track, T.toMain(i + rr)),
+          dx = f.p.x - m.p.x,
+          dy = f.p.y - m.p.y,
+          dz = f.p.z - m.p.z;
+        if (Math.abs(dx * m.r.x + dy * m.r.y + dz * m.r.z) < m.hw + 4 && Math.abs(dx * m.t.x + dy * m.t.y + dz * m.t.z) < 30) continue;
       }
+      if (held(f.p.x, f.p.z, top, w)) continue;
+      pier(f, top, g, gap);
     }
   }
   if (spent()) yield;
   yield;
+
+  // (is something of the scenery already standing under that deck end, up near its underside: a ship it lands on (Solstice's
+  //  carrier at s 6840), a tower, a trestle? Then that carries it, and a pier would stand through it.)
+  function held(px, pz, top, w) {
+    const r0 = 9.6 * w + 2;
+    for (const [key, b] of S.sc.batches) {
+      if (key.startsWith('routes/') || /tree|palm|pine|bush|grass|fern|reed|moss|flower|crowd|cloud|bird|balloon/.test(b.prop)) continue;
+      const d = S.sc.props[b.prop],
+        bb = d && d.solid && (d.solid.boundingBox || (d.solid.computeBoundingBox(), d.solid.boundingBox));
+      if (!bb) continue;
+      const M = b.mats,
+        rx = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z);
+      for (let k = 0; k < M.length; k += 16) {
+        const sx = Math.hypot(M[k], M[k + 1], M[k + 2]),
+          sy = Math.hypot(M[k + 4], M[k + 5], M[k + 6]),
+          dx = M[k + 12] - px,
+          dz = M[k + 14] - pz,
+          R = rx * sx + r0;
+        if (dx * dx + dz * dz > R * R) continue;
+        const y0 = M[k + 13] + bb.min.y * sy,
+          y1 = M[k + 13] + bb.max.y * sy;
+        if (y1 > top - 20 && y0 < top + 2) return true;
+      }
+    }
+    return false;
+  }
+
+  function pier(f, top, g, gap) {
+    // (a world may have piers of its own: `extras.pier = { shaft, head }`, props of its kit; the head is not stretched)
+    const ry = Math.atan2(f.t.x, f.t.z),
+      w = Math.max(0.6, f.hw / 11);
+    if (x.pier) {
+      S.sc.add(x.pier.shaft, f.p.x, g, f.p.z, ry, w, null, gap);
+      if (x.pier.head) S.sc.add(x.pier.head, f.p.x, top, f.p.z, ry, w);
+    } else {
+      // (a tall pier is a stouter one: an 80 m shaft as thick as a 10 m one was a needle. The shaft stops in the head's
+      //  capital, which is as wide as the deck asks; the foot is the shaft's size.)
+      const ws = Math.min(1.45 * w, Math.max(w, gap / 45));
+      // (the shaft in lifts of about 12 m, each narrower than the last: a fifth narrower at the head of a tall one, less on a short)
+      const H = gap - 2.0 * w,
+        N = Math.max(1, Math.round(H / 12)),
+        h = H / N,
+        T = 0.2 * Math.min(1, H / 50),
+        lad = nPier++ % 2 === 0 ? 'x_pierlad' : 'x_pier';
+      for (let i = 0; i < N; i++) S.sc.add(lad, f.p.x, g + i * h, f.p.z, ry, ws * (1 - (T * i) / N), null, h);
+      // (what it stands in: the sea where there is water over the ground (the foot at the surface), ice on a frozen world's low
+      //  ground, rock or earth anywhere else)
+      let wl = null;
+      for (const L of liq) if (!L.where || L.where(f.p.x, f.p.z)) wl = L.level;
+      if (wl !== null && wl > g + 0.6) S.sc.add('x_pierfootsea', f.p.x, wl, f.p.z, ry, ws);
+      else if (icy && g < (S.ctx.theme.floor ?? 0) + 6) S.sc.add('x_pierfootice', f.p.x, g, f.p.z, ry, ws);
+      else S.sc.add('x_pierfoot', f.p.x, g, f.p.z, ry, ws);
+      S.sc.add('x_pierhead', f.p.x, top, f.p.z, ry, w);
+    }
+  }
 }
 
 /** Over the start of every announced fork: a gantry across both roads, an arrow for each. Seen from a long way back. */

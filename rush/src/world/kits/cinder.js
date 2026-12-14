@@ -20,14 +20,15 @@ export function props(def) {
     'x_stalag',
     (s, g) => {
       s.cone(1, 2.6, 0, 0, 0, 0x2a2630, 6, 0x4a3a52);
-      g.torus(1.06, 0.07, 0, 0.07, 0, [3.6, 0.9, 0.12], Math.PI / 2, 0, 6.283, 14);
-      g.cone(0.3, 0.5, 0, 2.3, 0, [3.8, 2.2, 0.5], 5);
+      // (r14: "a cone with a glowing ring": the lit hoop on the ground round its foot is gone (nothing makes such a ring), and
+      //  its tip is a dull ember, not a white-hot lamp; its crystals take the cave's warm, smoky colours, not pastel blue and pink)
+      g.cone(0.22, 0.36, 0, 2.38, 0, [2.6, 0.7, 0.1], 5);
       for (let i = 0; i < 4; i++) {
         const a = i * 1.7;
         lean(
           g,
           new ConeGeometry(0.2, 1.1, 4),
-          i % 2 ? [0.5, 2.8, 2.4] : [2.0, 0.6, 3.2],
+          i % 2 ? [1.9, 1.1, 0.42] : [1.5, 0.62, 0.34],
           Math.cos(a) * 0.55,
           0.9 + i * 0.3,
           Math.sin(a) * 0.55,
@@ -44,8 +45,7 @@ export function props(def) {
       // a magma crab the size of a truck: slow, armoured, lit from inside. Radius 1, eyes at +Z
       const SHELL = 0x2a2228,
         EDGE = 0x5a2e24,
-        HOT = [3.6, 0.9, 0.12],
-        HOT2 = [3.8, 2.4, 0.5];
+        HOT = [3.6, 0.9, 0.12];
       s.add(new Geo().ball(1, 0, 0, 0, SHELL, 1, 0.52, 0.86, 9, EDGE).build(), [1, 1, 1], 0, 0.72, 0);
       for (let i = 0; i < 5; i++) {
         const a = (i - 2) * 0.5;
@@ -58,13 +58,14 @@ export function props(def) {
         }
         lean(s, new BoxGeometry(0.2, 0.2, 0.7), SHELL, k * 0.72, 0.8, 0.95, 0, 0, k * 0.4);
         s.ball(0.34, k * 0.9, 0.86, 1.36, EDGE, 0.8, 0.7, 1.2, 6, SHELL);
-        g.ball(0.1, k * 0.9, 0.86, 1.72, HOT2, 1, 1, 1, 4);
-        g.ball(0.1, k * 0.26, 1.12, 0.74, HOT2, 1, 1, 1, 4);
+        // (r14: "round white cartoon eyes": a crab's eyes are small dark beads on stalks; the heat shows in them as a dull glint)
+        g.ball(0.055, k * 0.9, 0.86, 1.7, [1.4, 0.2, 0.05], 1, 1, 1, 4);
+        g.ball(0.06, k * 0.26, 1.13, 0.74, [1.6, 0.3, 0.06], 1, 0.7, 1, 4);
       }
       g.add(new BoxGeometry(1.2, 0.04, 0.07), HOT, 0, 1.235, 0.1);
       g.add(new BoxGeometry(0.07, 0.04, 1.0), HOT, 0.28, 1.2, 0, 0, 0.4, 0);
       g.add(new BoxGeometry(0.07, 0.04, 0.8), HOT, -0.34, 1.19, -0.1, 0, -0.5, 0);
-      g.torus(1.05, 0.04, 0, 0.05, 0, HOT, Math.PI / 2, 0, 6.283, 16);
+      // (r14: the lit ring on the ground round it, a game marker and not a thing, is gone)
     },
     { cast: true, anim: 'waddle', glowAnim: 'flicker' },
   );
@@ -177,8 +178,10 @@ export function props(def) {
     (s, g) => {
       s.add(new Geo().ball(1, 0, 0, 0, 0x2a2228, 0.6, 0.55, 1.1, 8, 0x4a2a22).build(), [1, 1, 1], 0, 0, 0.5);
       s.cyl(0.42, 0.5, 2.6, 0, -2.6, 0, 0x2a2228, 8);
-      for (const k of [-1, 1]) g.ball(0.14, k * 0.36, 0.26, 1.1, [3.8, 2.4, 0.4], 1, 1, 1, 5);
-      g.add(new BoxGeometry(0.5, 0.06, 0.5), [3.6, 0.9, 0.12], 0, -0.2, 1.3);
+      // (r14: "two white cartoon eyes": narrow slits of dull fire set in the head, and the mouth a seam of heat along the jaw,
+      //  not a lit plate under it)
+      for (const k of [-1, 1]) g.ball(0.1, k * 0.36, 0.24, 1.2, [2.4, 0.5, 0.08], 1, 0.35, 0.8, 5);
+      g.add(new BoxGeometry(0.4, 0.035, 0.14), [3.0, 0.7, 0.1], 0, -0.16, 1.5);
     },
     { anim: 'swing', glowAnim: 'flicker', surf: 'rock' },
   );

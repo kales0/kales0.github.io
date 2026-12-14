@@ -1,0 +1,42 @@
+TAB: 535457188
+# perf (round 14): frame time
+- Start: my files are identical to main (main is the merged tree). Other tabs (131/148/153) rest on idle.html.
+- Step 1 (measure): new src/game/Prof.js (`__review.prof(n)`: script ms by pass, card ms by pass via EXT_disjoint_timer_query_webgl2 (Chrome gives it), calls/tris by pass) and `__review.feature(name,on)` in Remote.js (shadowFar, decals, squareLod, crowd, farGlow, zrev, a2c). Prof.js minified is pasted into index.html to measure the published game the same way (/tmp/inj.js).
+- FINDING: the frame is CPU-bound: card time (query) ~= script time, wall ~= script + 0.2. The picture pass's script time (issuing ~800 draws, ~4-6 us each) is ~3.5-4 ms of ~5.5. Triangles barely matter on this card; draws and per-draw script cost do.
+- First feature A/B at Solstice s0 (one load, 5 alternations, prof 60): shadowFar -0.04, decals ~0, squareLod ~0, farGlow -0.02, zrev -0.09 (rev faster?), a2c ~0, CROWD dealing +0.25 ms (wall), most of it in upd and in pic (instance uploads).
+- Bisect (Solstice, alternated loads, prof 60 x3-4 at s0 and s6000): published s0 4.9-5.4 / s6000 5.2-5.6; w-test s0 5.3-6.0 / s6000 5.6-6.1. Noise between loads +-0.3: only in-page A/B is trustworthy. Picture resolution changes nothing (scale 0.25: same ms); cutting 0.55 M triangles changes nothing: the frame is SCRIPT bound. GL call counts per frame equal in both builds (~9.8k); GL calls are ~40 % of script time.
+- ROOT CAUSE FOUND: three.js keeps one vertex-array state per (geometry object, program); instanced batches of one prop in different squares share one geometry object but have their own instance lists, so each such draw re-specifies every attribute (3,300 vertexAttribPointer a frame on Solstice). In-page A/B on w-test (each shared batch given a geometry VIEW over the same buffers): s0 5.82 -> 5.23, s6000 5.84 -> 5.28 ms (picture script 3.78 -> 3.21). FIX: SceneryBase `_ownGeometry()` at the end of build (geoView: same attributes/index/drawRange objects, nothing copied). Switch: `__review.feature('views', on)`.
+- ShadowFar v2: no callbacks on meshes, one draw per square per cascade (castShadow swapped per cascade via a wrapped `shadow.updateMatrices`; twins visible only during the shadow pass); twins only where the far shape saves >= 3000 tris. `#noshfar` = no twins (A/B by load).
+- After views + ShadowFar v2 (w-perf, Solstice, in-page A/B 6 alternations): views on/off s0 5.08/5.57, s6000 5.41/5.99; GL calls a frame 9,787 -> 4,405 (vertexAttribPointer 3,281 -> 1). ShadowFar v2 on/off: s0 equal, s6000 +-0.1 (noise; shadow script +0.03, 140k shadow tris saved). Crowd dealing ~0.09-0.12 ms of update at s0 (none when still).
+- Crowd: seats copied a number at a time (no subarray per seat); pure plain<->speck changes wait until the camera has come 4 % of R2 (~6 m) (a seat joining/leaving the far lists or a square changing view: at once).
+- Heavy places (scan of 16 points on w-perf, prof 30): solstice 6000, frostbite 8020, cinder 8760, starfall 10090, rapids 1130, wake 1940, deeps 7830, dreadnought 5050.
+- Crowd lists kept, not rewritten (SceneryBase `_crowdListsMake/_crowdAdd/_crowdRem`): each seat has a slot; leaving gives the slot to the list's last seat; only changed slots are uploaded. Which shape a seat has and when is exactly the round-14 rule (the earlier deferral experiments were taken out again). Frostbite s0: crowd update script 0.209 vs frozen 0.18 (was +0.12); the card still pays ~0.1-0.15 ms for ~19 small buffer updates a frame while driving past the stands (NOT fixed).
+- Frostbite's start line is CARD bound (wall 3.3 vs script 2.1): reversed depth costs 0.05-0.1 ms of card there (kept: the owner's flicker fix), a2c 0, decals 0.
+- LOOKED (owner's card, noon): Solstice drone sheet s 0/150/6000/1000/3000/8000 w-test vs w-perf: identical incl. every shadow; stands from a fixed camera at s 40 both sides: crowd identical.
+- JOB 2 TABLE (w-perf with views+ShadowFar v2+kept crowd lists; in-page A/B, 4 alternations, prof 60; on minus off, ms: wall/script/card; places start and heavy; noise ~+-0.1):
+  solstice [0,6000]: views -0.37/-0.37/-0.37 -0.32/-0.32/-0.29; shadowFar +0.08/+0.12/+0.10 -0.01/-0.03/+0.01; decals +0.08 -0.01; squareLod -0.03 -0.05; crowd +0.20/+0.16/+0.24 -0.03; farGlow -0.10 +0.16; zrev -0.03 -0.13; a2c +0.01 +0.08
+  frostbite [0,8020]: views -0.04 -0.12/-0.25/-0.13; shadowFar 0.00 +0.06; decals +0.02 -0.01; squareLod +0.01 0.00; crowd +0.25/+0.13/+0.26 +0.03; farGlow -0.01 +0.03; zrev +0.02 -0.09; a2c +0.02 -0.04
+  cinder [0,8760]: views -0.25 -0.37; shadowFar +0.08 +0.09; decals -0.02 -0.03; squareLod -0.03 0.00; crowd +0.08 +0.11; farGlow -0.05 +0.02; zrev -0.08 -0.15; a2c +0.12 -0.03
+  starfall [0,10090]: views -0.33 -0.29; shadowFar -0.07 -0.10; decals -0.08 -0.03; squareLod -0.02 +0.07; crowd +0.08 -0.03; farGlow -0.04 +0.06; zrev +0.06 +0.02; a2c -0.12 +0.02
+  rapids [0,1130]: views -0.10 -0.36; shadowFar +0.07 -0.05; decals +0.05 -0.17; squareLod +0.02 -0.12; crowd +0.14 0.00; farGlow +0.06 -0.07; zrev +0.10 +0.11
+  wake [0,1940]: views -0.06 -0.18; shadowFar +0.13 +0.01; decals +0.07 -0.04; squareLod +0.07 +0.08; crowd +0.04 -0.03; farGlow -0.04 -0.02; zrev -0.08 +0.04; a2c +0.05 -0.04
+  deeps [0,7830]: views -0.35 -0.22; shadowFar +0.03 +0.18; decals +0.04 -0.04; squareLod -0.02 +0.10; crowd -0.02 -0.16; farGlow -0.11 -0.15; zrev -0.03 +0.02; a2c +0.17/+0.15/+0.15 +0.16/+0.16/+0.16
+  dreadnought [0,5050]: views +0.01 -0.25; shadowFar +0.01 -0.04; decals -0.06 -0.01; squareLod +0.06 -0.08; crowd +0.22/+0.03/+0.21 -0.07; farGlow +0.01 0.00; zrev -0.02 +0.02
+  (crowd "off" = dealing frozen; a2c "off" = alpha-to-coverage off on the prop material, decals then cut at a half)
+  READING: views pays everywhere; decals/zrev/farGlow/squareLod/shadowFar within noise (frame is script bound: triangles do not show); crowd costs 0.1-0.25 at start lines (mostly card: buffer updates); a2c costs 0.15 on Deeps (script: state switches) and 0.12 at Cinder's start.
+- a2c: material variant per batch (`_propMatPlain`, no alpha-to-coverage) for every prop batch whose geometry has no aDecal (500 batches on Deeps). A/B on Deeps (`feature('plainMat')`): s0 equal, s7830 -0.08. Kept.
+- Crowd card cost: it is the NUMBER of list sendings, not their size (Frostbite s0, in-page: step 2 m 3.33, 8 m 3.11, never 3.10, frozen 3.09; two buffers in turn: -0.04 only, taken out). Now all squares dealt on one step of 6 m (was each square on its own 2 m): a spectator ~60 m off changes full<->plain up to 6 m later (line 55-62 m -> 50-68 m). The only behaviour change of my work.
+- Final comparison so far (alternated loads, prof 60 x3 per load; wall ms): Solstice s0 mine 5.15/5.01 vs pub 5.21/5.14, s6000 5.16/5.16 vs 5.39/5.47; Frostbite (before the 6 m step) s0 3.29/3.27 vs 3.05/3.03, s8020 3.32/3.33 vs 3.42/3.44.
+- (after the server restart, same tab 535457188) FINAL TABLE, wall ms (prof 60, median of 3 a load), mine vs published, alternated loads [start | heavy]:
+  solstice  0: 5.15 5.01 vs 5.21 5.14 | 6000: 5.16 5.16 vs 5.39 5.47
+  frostbite 0: 3.19 (6 m step; 3.29 3.27 before) 3.12 in-page vs 3.05 3.03 3.05 | 8020: 3.34 3.32 3.33 vs 3.42 3.44 3.45
+  cinder    0: 3.99 4.21 vs 4.14 4.06 | 8760: 4.29 4.29 vs 4.66 4.69
+  starfall  0: 3.43 vs 3.54 | 10090: 3.92 vs 4.04
+  rapids    0: 3.47 3.33 vs 3.25 3.43 | 1130: 4.87 4.84 vs 5.02 5.15
+  wake      0: 2.82 vs 2.80 | 1940: 3.67 vs 3.60
+  deeps     0: 4.33 vs 4.28 | 7830: 4.46 vs 4.56
+  dreadnought 0: 2.55 vs 2.51 | 5050: 3.28 vs 3.38
+  Frostbite start in-page: crowd 6 m step 3.12 vs frozen 3.07 vs reversed depth off 3.19 (reversed is the cheaper there). Remaining gap at Frostbite start is card time (wall-script 1.0 ms); Wake/Deeps/Dreadnought starts within 1-2 % (noise +-0.1).
+- Stills (owner's card): Rapids drone 5000/5800/2710 w-test vs w-perf: same shadows; an intermittent grey wash over the gorge drone view at 5800-5810 appears in BOTH builds (pre-existing, not mine). Frostbite drone 0/8020/2670 and seat s -60/-30/10 (stands while driving, 6 m crowd step): identical. Chase camera while driving: not taken.
+- up() errs empty on all eight at High (all runs), Medium and Low. Tab rested. Next: locked cloud chain, then close tab.
+- Cloud chain (locked): check quick all clear 8 circuits; lap-test solstice boost PASS (geometries 815->815, heap 157->157 MB); lap-test rapids boost PASS (501->501, 212->212 MB). Tab 535457188 closed. DONE.

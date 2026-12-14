@@ -32,7 +32,7 @@ import {
 } from 'three';
 import { Geo } from '../Geo.js';
 import { lavaFallMaterial } from '../../render/Lava.js';
-import { CORE, DISC, EMBER, FIRE, HEAT, PUFF, RING, STREAK, UP, due, rnd, smooth } from '../ShowTools.js';
+import { CORE, DISC, EMBER, FIRE, HEAT, PUFF, STREAK, UP, due, rnd, smooth } from '../ShowTools.js';
 // (No FLASH here: that row is blue-white, a gun's. The owner: "when lava explodes upward in the map I am seeing blue flashes which
 //  seem kinda out of place from our reddish coloring of the lava". What a burst of lava lights is CORE: white-yellow to red.)
 import { fbm3 } from '../../core/math.js';
@@ -234,7 +234,7 @@ export function erupting(st, fx, dt, lob) {
       if (!st.cam || (st.cam.x - e.x) ** 2 + (st.cam.z - e.z) ** 2 > (40 + 30 * k) ** 2)
         fx.emit(CORE, PUFF, e.x, e.y0 + 3, e.z, 0, 8, 0, 0.28 + 0.1 * k, 8 * k, (e.kind === 2 ? 38 : 26) * k, 0, 0); // (never round the watcher's head)
       for (let j = 0; j < 3; j++)
-        fx.emit(EMBER, RING, e.x, (st.ringY ?? 0) + 0.5, e.z, 0, 1, 0, 0.9 + j * 0.5 + k * 0.3, 2 + j * 3, (16 + j * 14) * (0.6 + k * 0.5)); // (`ringY`: a lake that is not at 0: Cinder's crater)
+        softRing(fx, EMBER, e.x, (st.ringY ?? 0) + 0.5, e.z, 0.9 + j * 0.5 + k * 0.3, 2 + j * 3, (16 + j * 14) * (0.6 + k * 0.5), j * 0.12); // (`ringY`: a lake that is not at 0: Cinder's crater)
       // the spray: all at once, with the blast (a burst is nearly all spray, on long tails)
       for (let j = 0; j < (e.kind === 2 ? 150 : 46) * k; j++) {
         const an = rnd(0, 6.283),
@@ -346,10 +346,32 @@ export function erupting(st, fx, dt, lob) {
     if (e.t > e.life) st.erupts.splice(i, 1);
   }
 }
+/**
+ * A soft shock front lying on the lake (round 14: these were RINGs, thin hard-edged hoops of light, the last ones left in the
+ * game's shows). Glowing puffs round a circle at y, starting where the ring started (s0 across) and thrown outward, slowed by drag,
+ * to where it ended (s1 across) in `life`: as many as it takes to overlap by half all the way round, each thrown a little faster or
+ * slower than the next, so it is one ragged soft ring of light with no edge to it, never a string of beads.
+ */
+function softRing(fx, row, x, y, z, life, s0, s1, delay = 0) {
+  const D = 2.2,
+    r0 = s0 * 0.42,
+    r1 = s1 * 0.42,
+    v = ((r1 - r0) * D) / (1 - Math.exp(-D * life)),
+    ps = Math.max(1.2, s1 * 0.14),
+    n = Math.min(36, Math.max(8, Math.round((6.283 * r1) / (0.55 * ps))));
+  for (let k = 0; k < n; k++) {
+    const a = ((k + rnd(-0.4, 0.4)) / n) * 6.283,
+      c = Math.cos(a),
+      sn = Math.sin(a),
+      vv = v * rnd(0.75, 1.15),
+      r = r0 * rnd(0.6, 1.1);
+    fx.emit(row, PUFF, x + c * r, y + ps * 0.2, z + sn * r, c * vv, rnd(0, 0.6), sn * vv, life * rnd(0.85, 1.1), ps * 0.45, ps * rnd(0.8, 1.2), 0, D, 0, delay);
+  }
+}
 // a shock over the lake from where something went in or came out: rings of light on the surface, nothing that stands up
 function wave(st, x, z, size) {
   if (!st.fx) return;
-  for (let j = 0; j < 2; j++) st.fx.emit(EMBER, RING, x, 0.5, z, 0, 1, 0, 1 + j * 0.6 + size * 0.3, 2 + j * 3, (14 + j * 12) * (0.6 + size * 0.5));
+  for (let j = 0; j < 2; j++) softRing(st.fx, EMBER, x, 0.5, z, 1 + j * 0.6 + size * 0.3, 2 + j * 3, (14 + j * 12) * (0.6 + size * 0.5), j * 0.12);
 }
 function bigSplash(st, fx, x, z, size, S, top = 0) {
   erupt(st, x, z, size, top, size > 1.3 ? 2 : 0);
@@ -846,7 +868,7 @@ export const show = {
               0.04,
             );
           }
-          fx.emit(EMBER, RING, s.p.x, 0.6, s.p.z, 0, 1, 0, 1, 3, 20 * mag);
+          softRing(fx, EMBER, s.p.x, 0.6, s.p.z, 1, 3, 20 * mag);
           fx.emit(CORE, PUFF, s.p.x, 3, s.p.z, 0, 8, 0, 0.35, 9 * mag, 26 * mag, 0, 0);
           S.booms.push({ x: s.p.x, y: 2, z: s.p.z, erupt: 0.7 + 0.8 * mag });
           // (every one throws something: rock, and slabs of the crust it came up through)
@@ -990,7 +1012,7 @@ export const show = {
                 sp = rnd(10, 46) * k;
               fx.emit(EMBER, STREAK, x, y, z, Math.cos(an) * sp, rnd(8, 52) * k, Math.sin(an) * sp, rnd(1, 2.6), rnd(0.18, 0.4), 0.05, 22, 0.3, 0.035);
             }
-            fx.emit(EMBER, RING, x, y, z, 0, 1, 0, 0.6, 2, 34 * k);
+            softRing(fx, EMBER, x, y, z, 0.6, 2, 34 * k);
             // …and it is an ERUPTION: what comes out of it is the volcano's own stuff. Gobs of magma on arcs, and rock
             for (let i = 0; i < 22 * k; i++) {
               const an = rnd(0, 6.283),
@@ -1413,7 +1435,7 @@ export const show = {
             0.03,
           );
         }
-        fx.emit(EMBER, RING, b.p.x, 0.5, b.p.z, 0, 1, 0, 0.7, 1 + b.s * 0.5, 5 + b.s * 4);
+        softRing(fx, EMBER, b.p.x, 0.5, b.p.z, 0.7, 1 + b.s * 0.5, 5 + b.s * 4);
         continue;
       }
       Q.setFromAxisAngle(b.ax, b.t * b.w);

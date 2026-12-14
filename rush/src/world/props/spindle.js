@@ -23,7 +23,11 @@
 //   THE TOP: a cap, the mast with its two yards, a relay dish and the red beacon. THE FOOT: the drive block holding the tower
 //   on station, six bells with their throats alight (what keeps it where it is: it floats, and says why).
 // Origin at the middle of the middle can; y from about -234 to +240; nothing further than about 27 m from the axis.
-// Placed once (scenery/Starfall.js `_spindle`), so it has no far version (`lod: false`): the near shape at every distance.
+// Placed once (scenery/Starfall.js `_spindle`). FAR (r14, `far`): the same tower, every can, frame, plate run, shoulder,
+// thruster block, window, wing and rib; left out only what is under a pixel or two from 1400 m: the thrusters' nozzles and
+// side jets, the hoods behind the running lights and the frames behind the small ports (their lit panes are the glow's,
+// drawn as near). Starfall draws it in place of the near one beyond 1400 m (its own tick: one placed thing is never a batch
+// the engine gives a far version).
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, TorusGeometry } from 'three';
 
 // (the same colours as scenery/Starfall.js's palette P and glow G, so the surfaces registered for them there apply)
@@ -49,7 +53,7 @@ const HALF = 16, // half the length of a can's straight run
   SH = 3.5, // a shoulder's length
   RN = 5.4; // the collar's radius, where a shoulder ends
 
-export function spindle(s, g) {
+export function spindle(s, g, far = false) {
   // a box whose depth runs out from the axis at angle a (round Y), its centre r out, at height y
   const radial = (G, w, h, d, r, a, y, col) => G.add(new BoxGeometry(w, h, d), col, Math.cos(a) * r, y, Math.sin(a) * r, 0, Math.PI / 2 - a, 0);
   // a cylinder along the radius at angle a, from r0 to r1, at height y
@@ -84,6 +88,7 @@ export function spindle(s, g) {
         const a = turn + 0.785 + q * 1.5708,
           r = (R + RN) / 2 + 0.6;
         radial(s, 1.5, 1.2, 1.5, r, a, y, GREY);
+        if (far) continue;
         for (const t of [-0.35, 0.35]) {
           const ca = Math.cos(a),
             sa = Math.sin(a),
@@ -102,7 +107,7 @@ export function spindle(s, g) {
     for (const e of [-1, 1])
       for (let q = 0; q < 8; q++) {
         const a = turn + (q / 8) * 6.2832 + 0.2;
-        radial(s, 0.9, 0.7, 0.3, R + 0.4 + 0.12, a, yc + e * HALF, DARK);
+        if (!far) radial(s, 0.9, 0.7, 0.3, R + 0.4 + 0.12, a, yc + e * HALF, DARK);
         radial(g, 0.6, 0.4, 0.12, R + 0.4 + 0.3, a, yc + e * HALF, q % 2 ? WARM : TEAL);
       }
     for (const k of [0, 2]) {
@@ -110,7 +115,7 @@ export function spindle(s, g) {
       for (let w = 0; w < 16; w++) {
         const a = turn + (w / 16) * 6.2832 + 0.1,
           h = (w * 5 + i * 7 + k) % 8;
-        radial(s, 0.9, 0.9, 0.24, R + 0.08 + 0.1, a, yy, DARK);
+        if (!far) radial(s, 0.9, 0.9, 0.24, R + 0.08 + 0.1, a, yy, DARK);
         if (h < 2) continue;
         radial(g, 0.6, 0.6, 0.06, R + 0.08 + 0.25, a, yy, h < 5 ? WARM : TEAL);
       }

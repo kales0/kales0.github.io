@@ -146,11 +146,11 @@ export function frondNear(
   W,
   rise,
   droop,
-  { pairs = 14, hang = 0.3, fw = 0.55, lw = 0.16, tone = 1, brown = 0, rib = 0.05, seed = 1, curl = 0 } = {},
+  { pairs = 14, hang = 0.3, fw = 0.55, lw = 0.16, tone = 1, brown = 0, rib = 0.05, seed = 1, curl = 0, ribN = 9 } = {},
 ) {
   const rng = makeRng(seed),
     at = (t) => new Vector3(o[0] + dir[0] * L * t, o[1] + L * (rise * Math.sin(t * 2.4) - droop * t * t), o[2] + dir[2] * L * t),
-    N = 9,
+    N = ribN,
     Q = [];
   for (let i = 0; i <= N; i++) Q.push(at(i / N));
   // the rachis: thick at its foot, a thread at the tip; paler underneath the green
@@ -257,6 +257,136 @@ export function fernNear(s, P) {
     );
   }
   s.add(F.geo(), P.lime);
+  s.surf(null);
+}
+
+/**
+ * THE FERN, from 120 m (r15: its far version was the old 276-triangle fern, "a cruder plant in a lighter green", which is why the
+ * close ferns were kept near at any distance). The same eight fronds on the same numbers, each the same rachis (in four lengths)
+ * with leaflets of the same shades, but six or seven pairs of them, each twice as wide as the near one's: the same green,
+ * the same spread and arch, a third of the triangles. The browned frond on the ground and the fiddleheads are left out.
+ */
+export function fernFar(s, P) {
+  s.rock(0.45, 0, 0.1, 0, P.dteak, 1, 0.6, 1, 3, 0, 0.3, P.moss);
+  const T = new Tris();
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.785 + (i % 2) * 0.3,
+      d = [Math.cos(a), 0, Math.sin(a)],
+      inner = i % 3 === 0;
+    frondNear(T, [d[0] * 0.15, 0.25, d[2] * 0.15], d, inner ? 2.8 : 3.8, 0.95, inner ? 0.75 : 0.42, inner ? 0.3 : 0.42, {
+      pairs: inner ? 6 : 7,
+      hang: inner ? 0.15 : 0.3,
+      fw: 0.62,
+      lw: 0.4,
+      tone: i % 2 ? 1.1 : 0.92,
+      brown: inner ? 0 : 0.12,
+      rib: 0.035,
+      seed: 31 + i,
+      ribN: 4,
+    });
+  }
+  s.surf('foliage');
+  s.add(T.geo(), P.leaf);
+  s.surf(null);
+}
+
+/**
+ * THE COCONUT PALM, from 120 m (r15, as the fern above: it was the old palm, lighter and cruder). The same trunk curve and flare in
+ * twelve rings of seven sides, in the near one's bark at the shade of its rings; the crown shaft and the nine boots; a few
+ * coconuts; the same nine fronds with nine pairs of leaflets each (wider) and the two dead ones hanging. A quarter of the triangles.
+ */
+export function palmFar(s, P, palmPath) {
+  const T = new Tris(),
+    path = palmPath(12).map((p) => new Vector3(p[0], p[1] - 0.3, p[2]));
+  tube(
+    T,
+    path,
+    (t) => 0.42 - t * 0.15 + Math.max(0, 0.12 - t) * 3.2,
+    7,
+    (t) => shade(0.9 * (0.88 + 0.22 * t), 1, 0.98, 0.94),
+  );
+  s.surf('plaster');
+  s.add(T.geo(), PALMBARK2);
+  const top = new Vector3(4.4, 14.0, 0);
+  const C = new Tris();
+  tube(
+    C,
+    [new Vector3(top.x - 0.05, top.y - 1.4, 0), new Vector3(top.x, top.y - 0.6, 0), new Vector3(top.x, top.y + 0.3, 0)],
+    (t) => 0.36 - t * 0.08,
+    6,
+    (t) => shade(0.9 + 0.2 * t),
+  );
+  s.surf('foliage');
+  s.add(C.geo(), 0x6b7a3a);
+  const B = new Tris();
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.698 + 0.3,
+      ca = Math.cos(a),
+      sa = Math.sin(a),
+      y = top.y - 1.2 + (i % 3) * 0.3,
+      p0 = new Vector3(top.x + ca * 0.32, y, sa * 0.32),
+      p1 = new Vector3(top.x + ca * 0.55, y + 0.75, sa * 0.55),
+      sd = new Vector3(-sa, 0, ca),
+      o = new Vector3(ca, 0.1, sa).normalize(),
+      cb = shade(0.85 + (i % 2) * 0.25, 1.05, 0.95, 0.8),
+      A1 = p0.clone().addScaledVector(sd, 0.26),
+      A2 = p0.clone().addScaledVector(sd, -0.26),
+      A3 = p1.clone().addScaledVector(sd, 0.1),
+      A4 = p1.clone().addScaledVector(sd, -0.1),
+      Ai = p0.clone().addScaledVector(o, -0.1),
+      Ao = p1.clone().addScaledVector(o, 0.08);
+    B.tri(A1, A3, Ao, cb);
+    B.tri(A1, Ao, A2, cb);
+    B.tri(A2, Ao, A4, cb);
+    B.tri(A3, A4, Ao, cb);
+    B.tri(A1, A2, Ai, cb);
+    B.tri(A3, A1, Ai, cb);
+    B.tri(A2, A4, Ai, cb);
+    B.tri(A4, A3, Ai, cb);
+  }
+  s.add(B.geo(), 0x5a4a30);
+  s.surf('paint');
+  for (let i = 0; i < 12; i += 3) {
+    const a = i * 0.52 + 0.15,
+      r = 0.38 + (i % 3) * 0.08,
+      y = top.y - 0.35 - (i % 4) * 0.16;
+    s.add(sphereLite(0.24), i % 2 ? 0x6a7a2a : 0x7a6a2a, top.x + Math.cos(a) * r, y, Math.sin(a) * r, 0, a, 0.3, 1, 1.15, 1);
+  }
+  const Fr = new Tris();
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.698 + (i % 2) * 0.2,
+      d = [Math.cos(a), 0, Math.sin(a)];
+    frondNear(Fr, [top.x + d[0] * 0.3, top.y + 0.35, d[2] * 0.3], d, 6.8 - (i % 3) * 0.6, 1.25, 0.32 + (i % 3) * 0.14, 0.42 + (i % 2) * 0.12, {
+      pairs: 9,
+      hang: 0.8,
+      fw: 0.42,
+      lw: 0.3,
+      tone: i % 3 ? 1.05 : 0.85,
+      brown: i % 3 === 2 ? 0.15 : 0.04,
+      rib: 0.07,
+      seed: 50 + i,
+      ribN: 5,
+    });
+  }
+  for (const [a, L] of [
+    [2.6, 4.2],
+    [4.3, 3.6],
+  ]) {
+    const d = [Math.cos(a), 0, Math.sin(a)];
+    frondNear(Fr, [top.x + d[0] * 0.35, top.y - 0.9, d[2] * 0.35], d, L, 0.9, -0.15, 1.6, {
+      pairs: 5,
+      hang: 1.1,
+      fw: 0.3,
+      lw: 0.16,
+      tone: 0.8,
+      brown: 1,
+      rib: 0.06,
+      seed: 90 + L,
+      ribN: 4,
+    });
+  }
+  s.surf('foliage');
+  s.add(Fr.geo(), P.leaf);
   s.surf(null);
 }
 
@@ -455,4 +585,19 @@ export function tuft(s, P) {
   s.surf('foliage');
   s.add(T.geo(), P.moss);
   s.surf(null);
+}
+
+/**
+ * THE TUFT AS CARDS (r14, JOB 1: "decals and textures to keep our models performance good"). The same clump, a metre across and
+ * 0.9 m tall, drawn as three upright cards crossed through the root at sixty degrees, each a `grasstuft` decal on both sides (the
+ * decal is one-sided): 12 triangles for the blade model's 128. A tuft is never nearer than about thirty metres from the seat
+ * (hillskin lays them from the cleared edge out), where it is twenty pixels high. Its foot is a few centimetres in the ground.
+ */
+export function tuftCards(s, P) {
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI) / 3 + 0.2,
+      nx = Math.sin(a),
+      nz = Math.cos(a);
+    for (const k of [-1, 1]) s.decal('grasstuft', 1.0, 0.9, 0, 0.42, 0, { n: [k * nx, 0, k * nz], col: P.moss, lift: 0.01 });
+  }
 }

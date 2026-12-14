@@ -20,3 +20,14 @@ build commands and the list of headless test tools.
 - In HANDOFF.md and NEXT.md, a task is something the owner asked for. The assistant's own ideas are written as suggestions,
   marked as its own, and never listed as "next" or "first thing" until he has agreed to them.
 
+
+
+## What a frame costs here (round 14, measured on the owner's card)
+
+The frame is bound by SCRIPT: the draws the script issues (about a thousand a frame; one draw ≈ 8000 triangles), not by
+triangles or pixels. Before calling anything a performance gain, measure it with `__review.prof(n)` and
+`__review.feature(name, on)` in ONE loaded page (HANDOFF.md 4bh); two loads differ by ±0.3 ms and other live tabs ruin a
+timing. Fewer triangles is not faster on his card; fewer draws is.
+
+Decals: `s.decal(…)` / `g.decal(…)`; read agents/DECALS-READY.md first. A conversion is kept only if it looks the same or
+better from where the thing is seen, in a before/after pair on his card.

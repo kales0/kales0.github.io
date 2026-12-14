@@ -10,6 +10,7 @@ import {
   BufferGeometry,
   ClampToEdgeWrapping,
   DepthTexture,
+  FloatType,
   HalfFloatType,
   LinearFilter,
   Matrix4,
@@ -40,29 +41,89 @@ in vec2 vUv;
 out vec4 outColor;
 `;
 
+// METRES FROM THE EYE of a depth texel (-1: the player's own car). Both ways round: the old buffer (the world in C..1, 1 far) and
+// the reversed one (the world in 0..1-C, 0 far), each read in its own form so that the reversed one keeps its precision.
+const LIN = /* glsl */ `
+uniform vec3 uCam;           // near, far, and the size of the depth slice kept for the player's own car
+uniform float uRev;
+float linD(float d) {
+  if (uRev > 0.5) {
+    if (d >= 1.0 - uCam.z) return -1.0;
+    float zr = d / (1.0 - uCam.z);
+    return uCam.x * uCam.y / (zr * (uCam.y - uCam.x) + uCam.x);
+  }
+  if (d <= uCam.z) return -1.0;
+  float z = (d - uCam.z) / (1.0 - uCam.z);
+  return uCam.x * uCam.y / (uCam.y - z * (uCam.y - uCam.x));
+}
+`;
+
 // Camera motion blur by depth reprojection. The cockpit lives in a reserved slice of the
 // depth range and is excluded both as a target and as a source, so the dash stays sharp
 // while the world streaks past.
+//
+// THE FAR RESOLVE (round 15; the owner: "stuff in the distance is flickering bad .. how could we improve clarity of the stuff at
+// distance?"). Far off, lit detail smaller than a pixel (a town's lamps and windows at 300-900 m, a station's lights) is hit by
+// a sample one frame and missed the next, and blinks. The world there moves slowly across the picture, so each far pixel is
+// blended with what the same point showed last frame (found by the camera's motion and the depth: the world is taken as
+// standing still), which averages the blinking into a steady light. ONLY FAR PIXELS (from 150 m, fully from 300 m: never
+// the car, the cockpit or anything near, so nothing near can leave a ghost), and the last frame is NOT used where the depth
+// there does not match (the point was hidden, or it is sky: the horizon when turning), where the picture moves fast, or where
+// it falls outside the bounds of this pixel's neighbourhood (widened by uHistK of its range). The same pass as the motion
+// blur (it costs no draw when the blur is drawn); its alpha carries each pixel's depth for the next frame.
 const BLUR_FRAG =
   HEAD +
+  LIN +
   /* glsl */ `
 uniform sampler2D tColor;
 uniform sampler2D tDepth;
+uniform sampler2D tHist;
 uniform mat4 uReproject;
+uniform mat4 uViewToPrev;    // (this frame's view space to last frame's clip space)
+uniform vec2 uProjXY;        // (the projection's x and y scale)
 uniform float uStrength;
 uniform float uCockpit;
 uniform float uSamples;
+uniform float uHist;         // 0: no far resolve; else the weight of last frame far off (0.8)
+uniform vec2 uHistD;         // the far resolve fades in from x metres, whole from y
+uniform float uHistK;        // how far outside this pixel's neighbourhood last frame may lie, a part of its range
+float std(float d) { return uRev > 0.5 ? 1.0 - d : d; }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
   vec3 col = texture(tColor, vUv).rgb;
-  float d = texture(tDepth, vUv).x;
-  if (d < uCockpit || uStrength <= 0.0) { outColor = vec4(col, 1.0); return; }
+  float raw = texture(tDepth, vUv).x;
+  float z = linD(raw);
+  if (uHist > 0.0 && z > uHistD.x && z < min(uCam.y * 0.8, 60000.0)) {
+    vec2 ndc = vUv * 2.0 - 1.0;
+    vec4 pc = uViewToPrev * vec4(ndc.x * z / uProjXY.x, ndc.y * z / uProjXY.y, -z, 1.0);
+    vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
+    vec2 res = vec2(textureSize(tColor, 0));
+    float mv = length((puv - vUv) * res); // (pixels moved since last frame)
+    if (pc.w > 0.0 && puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0 && mv < 12.0) {
+      vec4 h = texture(tHist, puv);
+      float ok = 1.0 - smoothstep(0.01, 0.03, abs(h.a - pc.w) / pc.w);
+      ivec2 pc0 = ivec2(vUv * res);
+      vec3 mn = col, mx = col;
+      for (int j = -1; j <= 1; j++)
+        for (int i = -1; i <= 1; i++) {
+          vec3 c = texelFetch(tColor, clamp(pc0 + ivec2(i, j), ivec2(0), ivec2(res) - 1), 0).rgb;
+          mn = min(mn, c);
+          mx = max(mx, c);
+        }
+      vec3 e = (mx - mn) * uHistK + 0.002;
+      vec3 hc = clamp(h.rgb, mn - e, mx + e);
+      float w = uHist * smoothstep(uHistD.x, uHistD.y, z) * ok * (1.0 - smoothstep(3.0, 12.0, mv));
+      if (h.r >= 0.0 && h.r < 60000.0) col = mix(col, hc, w);
+    }
+  }
+  float d = std(raw);
+  if (d < uCockpit || uStrength <= 0.0) { outColor = vec4(col, z); return; }
   float dw = (d - uCockpit) / (1.0 - uCockpit);
-  vec4 ndc = vec4(vUv * 2.0 - 1.0, dw * 2.0 - 1.0, 1.0);
-  vec4 prev = uReproject * ndc;
-  vec2 vel = (ndc.xy - prev.xy / prev.w) * 0.5 * uStrength;
+  vec4 ndc4 = vec4(vUv * 2.0 - 1.0, dw * 2.0 - 1.0, 1.0);
+  vec4 prev = uReproject * ndc4;
+  vec2 vel = (ndc4.xy - prev.xy / prev.w) * 0.5 * uStrength;
   float len = length(vel);
-  if (len < 0.0006) { outColor = vec4(col, 1.0); return; }
+  if (len < 0.0006) { outColor = vec4(col, z); return; }
   vel *= min(1.0, 0.085 / len);
   float j = ign(gl_FragCoord.xy) - 0.5;
   vec3 acc = col; float w = 1.0;
@@ -70,11 +131,11 @@ void main() {
     if (i >= uSamples) break;
     float t = (i + 0.5 + j) / uSamples - 0.5;
     vec2 uv = vUv + vel * t;
-    float sd = texture(tDepth, uv).x;
+    float sd = std(texture(tDepth, uv).x);
     float k = step(uCockpit, sd) * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
     acc += texture(tColor, uv).rgb * k; w += k;
   }
-  outColor = vec4(acc / w, 1.0);
+  outColor = vec4(acc / w, z);
 }
 `;
 
@@ -123,6 +184,21 @@ void main() {
 }
 `;
 
+// (for the review tools: the distance of every pixel, as a byte, log2(m + 1) * 15: 0 the car, 255 beyond 130 km)
+const DIST_FRAG =
+  HEAD +
+  LIN +
+  /* glsl */ `
+uniform sampler2D tDepth;
+uniform float uRaw;
+void main() {
+  float raw = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).x;
+  if (uRaw > 0.5) { outColor = vec4(raw, fract(raw * 255.0), fract(raw * 65025.0), 1.0); return; }
+  float m = linD(raw);
+  outColor = vec4(m < 0.0 ? 0.0 : clamp(log2(m + 1.0) * 15.0 / 255.0, 0.0, 1.0), 0.0, 0.0, 1.0);
+}
+`;
+
 const COMPOSITE_FRAG =
   HEAD +
   /* glsl */ `
@@ -144,8 +220,8 @@ uniform vec2 uRoarAt;        // where it is on the screen (uv)
 uniform float uVignette;
 uniform sampler2D tDepth;
 uniform float uAO;           // 0: none. How dark the corners where things meet are made
-uniform vec3 uCam;           // near, far, and the depth below which a pixel is the player's own car
 uniform float uProjY;
+${LIN}
 
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -174,11 +250,6 @@ vec3 aces(vec3 c) {
 //  mirror images, the pair did not cancel, and the error came round again every ten rows or every four: dark lines across
 //  the sea, and a grid on every wall that was not square to the eye, at the distances where a texel is a big step in depth.
 //  The owner: "a weird grid pattern in shadows .. not visible when close or very far", "and the water".)
-float linD(float d) {
-  if (d <= uCam.z) return -1.0;
-  float z = (d - uCam.z) / (1.0 - uCam.z);
-  return uCam.x * uCam.y / (uCam.y - z * (uCam.y - uCam.x));
-}
 float corners(vec2 p, float aspect) {
   ivec2 sz = textureSize(tDepth, 0), pc = clamp(ivec2(p * vec2(sz)), ivec2(0), sz - 1);
   float dc = linD(texelFetch(tDepth, pc, 0).x);
@@ -303,8 +374,10 @@ function makeMaterial(frag, uniforms, blending = NoBlending) {
 export const COCKPIT_DEPTH = 0.02; // slice of the depth range reserved for the cockpit pass
 
 export class PostFX {
-  constructor(renderer, { msaa = 4, bloomLevels = 6, motionBlur = true } = {}) {
+  constructor(renderer, { msaa = 4, bloomLevels = 6, motionBlur = true, reversed = false, floatDepth = false } = {}) {
     this.renderer = renderer;
+    this.reversed = reversed; // (the depth buffer: Graphics.js)
+    this.floatDepth = floatDepth;
     this.msaa = msaa;
     this.bloomLevels = bloomLevels;
     this.motionBlur = motionBlur;
@@ -328,7 +401,21 @@ export class PostFX {
       uStrength: { value: 1 },
       uCockpit: { value: COCKPIT_DEPTH },
       uSamples: { value: 10 },
+      uRev: { value: reversed ? 1 : 0 },
+      uCam: { value: new Vector3(0.5, 9000, 0) },
+      tHist: { value: null },
+      uViewToPrev: { value: new Matrix4() },
+      uProjXY: { value: new Vector2(1, 1) },
+      uHist: { value: 0 },
+      uHistK: { value: 0.5 },
+      uHistD: { value: new Vector2(150, 300) },
     });
+    // the far resolve (BLUR_FRAG): on, the weight of last frame far off, how far outside the neighbourhood it may lie
+    this.farAA = { on: true, w: 0.8, k: 0.5, d0: 150, d1: 300 };
+    this._histRT = [null, null];
+    this._histI = 0;
+    this._histOk = false;
+    this._prevVPh = new Matrix4();
     this.downMat = makeMaterial(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 }, uThreshold: { value: 1.35 } });
     this.upMat = makeMaterial(UP_FRAG, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uWeight: { value: 1 } }, AdditiveBlending);
     this.compositeMat = makeMaterial(COMPOSITE_FRAG, {
@@ -351,6 +438,7 @@ export class PostFX {
       tDepth: { value: null },
       uAO: { value: 0 },
       uCam: { value: new Vector3(0.5, 9000, 0) },
+      uRev: { value: reversed ? 1 : 0 },
       uProjY: { value: 1.5 },
     });
 
@@ -371,7 +459,7 @@ export class PostFX {
     this.width = w;
     this.height = h;
     this.dispose();
-    const depth = new DepthTexture(w, h, UnsignedIntType);
+    const depth = new DepthTexture(w, h, this.floatDepth ? FloatType : UnsignedIntType); // (reversed: a 32-bit float buffer, the point of reversing it)
     depth.minFilter = depth.magFilter = NearestFilter;
     this.sceneRT = new WebGLRenderTarget(w, h, {
       type: HalfFloatType,
@@ -425,6 +513,9 @@ export class PostFX {
       this.sceneRT.dispose();
     }
     if (this.blurRT) this.blurRT.dispose();
+    for (const t of this._histRT || []) if (t) t.dispose();
+    if (this._histRT) this._histRT = [null, null];
+    this._histOk = false;
     for (const m of this.mips) m.dispose();
     this.mips.length = 0;
     this.sceneRT = null;
@@ -449,20 +540,44 @@ export class PostFX {
     r.autoClear = false;
     let color = this.sceneRT.texture;
 
-    // camera motion blur
+    // camera motion blur, and the far resolve in the same pass (BLUR_FRAG)
     this._vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (this.motionBlur && this._hasPrev && blurAmount > 0.001) {
-      if (!this.blurRT) this.blurRT = new WebGLRenderTarget(this.width, this.height, this._targetOpts());
-      this._inv.copy(this._vp).invert();
+    const blurOn = this.motionBlur && this._hasPrev && blurAmount > 0.001,
+      aa = this.farAA.on && this.farAA.w > 0;
+    if (blurOn || aa) {
       const u = this.blurMat.uniforms;
-      u.uReproject.value.multiplyMatrices(this._prevVP, this._inv);
+      if (blurOn) {
+        this._inv.copy(this._vp).invert();
+        u.uReproject.value.multiplyMatrices(this._prevVP, this._inv);
+      }
       u.tColor.value = color;
       u.tDepth.value = this.sceneRT.depthTexture;
+      u.uCam.value.copy(this.compositeMat.uniforms.uCam.value);
       // constant shutter time regardless of frame rate
-      u.uStrength.value = Math.min(2.5, 1 / 75 / Math.max(dt, 1 / 400)) * blurAmount;
-      this._pass(this.blurMat, this.blurRT);
-      color = this.blurRT.texture;
-    }
+      u.uStrength.value = blurOn ? Math.min(2.5, 1 / 75 / Math.max(dt, 1 / 400)) * blurAmount : 0;
+      let target;
+      if (aa) {
+        for (let i = 0; i < 2; i++) if (!this._histRT[i]) this._histRT[i] = new WebGLRenderTarget(this.width, this.height, this._targetOpts());
+        target = this._histRT[this._histI];
+        u.tHist.value = this._histRT[1 - this._histI].texture;
+        u.uHist.value = this._histOk ? this.farAA.w : 0;
+        u.uHistK.value = this.farAA.k;
+        u.uHistD.value.set(this.farAA.d0, this.farAA.d1);
+        u.uViewToPrev.value.multiplyMatrices(this._prevVPh, camera.matrixWorld);
+        const pe = camera.projectionMatrix.elements;
+        u.uProjXY.value.set(pe[0], pe[5]);
+        this._histI = 1 - this._histI;
+        this._histOk = true;
+        this._prevVPh.copy(this._vp);
+      } else {
+        if (!this.blurRT) this.blurRT = new WebGLRenderTarget(this.width, this.height, this._targetOpts());
+        target = this.blurRT;
+        u.uHist.value = 0;
+        this._histOk = false;
+      }
+      this._pass(this.blurMat, target);
+      color = target.texture;
+    } else this._histOk = false;
     this._prevVP.copy(this._vp);
     this._hasPrev = true;
 
@@ -507,6 +622,42 @@ export class PostFX {
     if (!bloomOn || !this.raysEnabled) cu.uSunScreen.value.z = 0; // sun rays and lens ghosts read the bloom pyramid
     this._pass(this.compositeMat, null);
     r.autoClear = autoClear;
+  }
+
+  /** The depth buffer's direction (Graphics.setDepthMode: review tools only). */
+  setReversed(v) {
+    this.reversed = v;
+    this.blurMat.uniforms.uRev.value = this.compositeMat.uniforms.uRev.value = v ? 1 : 0;
+    this._histOk = false;
+  }
+
+  /**
+   * For the review tools: metres from the eye of every pixel of the last frame, one byte each (log2(m + 1) * 15), bottom row
+   * first, at the size the world is drawn. Not used by the game.
+   */
+  distances(raw = false) {
+    const r = this.renderer,
+      w = this.width,
+      h = this.height;
+    if (!this._distMat) {
+      this._distMat = makeMaterial(DIST_FRAG, { tDepth: { value: null }, uCam: { value: new Vector3() }, uRev: { value: 0 }, uRaw: { value: 0 } });
+      this._distRT = new WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
+    }
+    if (this._distRT.width !== w || this._distRT.height !== h) this._distRT.setSize(w, h);
+    const u = this._distMat.uniforms;
+    u.tDepth.value = this.sceneRT.depthTexture;
+    u.uCam.value.copy(this.compositeMat.uniforms.uCam.value);
+    u.uRev.value = this.reversed ? 1 : 0;
+    u.uRaw.value = raw ? 1 : 0;
+    const prev = r.getRenderTarget();
+    this._pass(this._distMat, this._distRT);
+    const px = new Uint8Array(w * h * 4),
+      out = new Uint8Array(w * h);
+    r.readRenderTargetPixels(this._distRT, 0, 0, w, h, px);
+    r.setRenderTarget(prev);
+    if (raw) return { w, h, px };
+    for (let i = 0; i < out.length; i++) out[i] = px[i * 4];
+    return { w, h, data: out };
   }
 
   /** Project the sun into screen space for god rays; z carries an on-screen fade. */

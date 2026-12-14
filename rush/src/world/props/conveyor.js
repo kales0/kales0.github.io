@@ -17,7 +17,6 @@
 // the scenery builds to the rock), the plated drive house with its roof, the motor and its finned casing, the drum; at the HEAD the
 // chute down to the heap; at the TAIL the hopper the ore is tipped into. `spoilHeap(s, g)`: the heap under the head chute.
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, Vector3 } from 'three';
-import { plates } from '../scenery/Broadside.js';
 
 const STEEL = 0x7c858f,
   DARK = 0x343a42,
@@ -185,11 +184,22 @@ export function conveyorEnd(s, g, far, head) {
   // the platform (its two trestles, at z = 0.6 and 6.4, are built to the rock by the scenery)
   s.add(new BoxGeometry(6.6, 0.3, 7.6), DARK, 0, -1.3, 3.5);
   // the drive house over the drum: plated walls, a roof with its overhang, a door, a window lit
+  // (r14: the walls' plating is the hull surface's courses and fasteners on the house's own faces: eighteen raised plates were
+  //  216 triangles of the same thing; corner posts and a sill band give the house its frame)
+  s.surf('hull');
   s.add(new BoxGeometry(3.8, 3.2, 4.6), HULL, 0, 0.45, 3.6);
+  s.surf('metal');
   if (!far) {
-    plates(s, HULL, [1.9, -1.15, 1.3], [1.9, -1.15, 5.9], [1.9, 2.05, 5.9], [1.9, 2.05, 1.3], [1, 0, 0], 3, 2, 0.12, 0.06);
-    plates(s, HULL, [-1.9, -1.15, 5.9], [-1.9, -1.15, 1.3], [-1.9, 2.05, 1.3], [-1.9, 2.05, 5.9], [-1, 0, 0], 3, 2, 0.12, 0.06);
-    plates(s, HULL, [1.9, -1.15, 5.9], [-1.9, -1.15, 5.9], [-1.9, 2.05, 5.9], [1.9, 2.05, 5.9], [0, 0, 1], 2, 2, 0.12, 0.06);
+    for (const x of [-1.95, 1.95]) for (const z of [1.25, 5.95]) s.add(new BoxGeometry(0.2, 3.2, 0.2), DARK, x, 0.45, z);
+    s.add(new BoxGeometry(4.0, 0.25, 4.8), DARK, 0, -1.02, 3.6);
+    // the platform's handrail along its open side and its far end (posts, top and knee rails), a roof ventilator on its curb
+    for (const z of [0.1, 2.0, 3.9, 5.6, 7.15]) s.add(new BoxGeometry(0.07, 1.05, 0.07), STEEL, 3.2, -0.62, z);
+    for (const y of [-0.12, -0.62]) s.add(new BoxGeometry(0.06, 0.06, 7.1), STEEL, 3.2, y, 3.62);
+    for (const x of [-2.6, -0.9, 0.9, 2.6]) s.add(new BoxGeometry(0.07, 1.05, 0.07), STEEL, x, -0.62, 7.15);
+    for (const y of [-0.12, -0.62]) s.add(new BoxGeometry(6.4, 0.06, 0.06), STEEL, 0, y, 7.15);
+    s.add(new BoxGeometry(6.6, 0.12, 0.06), YELLOW, 0, -1.09, 7.31); // (the toe board's hazard edge)
+    s.add(new CylinderGeometry(0.34, 0.38, 0.55, 8), DARK, -0.8, 2.95, 4.6);
+    s.add(new CylinderGeometry(0.5, 0.42, 0.12, 8), STEEL, -0.8, 3.27, 4.6);
   }
   s.add(new BoxGeometry(4.4, 0.3, 5.3), DARK, 0, 2.2, 3.6);
   s.add(new BoxGeometry(3.6, 0.35, 4.4), DARK, 0, 2.5, 3.6);

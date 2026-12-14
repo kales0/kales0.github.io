@@ -342,6 +342,12 @@ export class Fx {
     this.until = 0.6;
     this.lo = max;
     this.hi = -1;
+    // (ONLY THE LIVE RANGE IS DRAWN: it drew all `max` quads (10240 on every circuit, 20k triangles) whenever one was alive.
+    //  `endAt` is when each slot dies; `tail` the oldest slot that may still live. Slots are filled in turn, so the live ones are
+    //  tail..next-1; when none is left the ring starts again at 0, and only while it is wrapped round is the whole buffer drawn.)
+    this.endAt = new Float32Array(max);
+    this.tail = 0;
+    this.live = 0;
     const d = (this.d = new Float32Array(max * 16));
     for (let i = 0; i < max; i++) {
       d[i * 16 + 3] = -1e6;
@@ -352,7 +358,8 @@ export class Fx {
     g.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     ['iA', 'iB', 'iC', 'iD'].forEach((n, k) => g.setAttribute(n, new InterleavedBufferAttribute(ib, 4, k * 4)));
-    g.instanceCount = max;
+    g.instanceCount = 0;
+    this.geo = g;
     this.mat = new ShaderMaterial({
       vertexShader: FX_VERT,
       fragmentShader: FX_FRAG,
@@ -395,6 +402,9 @@ export class Fx {
     d[o + 13] = streak;
     d[o + 14] = shape;
     d[o + 15] = Math.random();
+    this.endAt[i] = this.time + delay + life;
+    if (this.live === this.max) this.tail = this.next;
+    else this.live++;
     if (i < this.lo) this.lo = i;
     if (i > this.hi) this.hi = i;
     if (this.time + delay + life > this.until) this.until = this.time + delay + life;
@@ -403,6 +413,13 @@ export class Fx {
     this.time += dt;
     this.mat.uniforms.uTime.value = this.time;
     this.mesh.visible = this.time < this.until;
+    const end = this.endAt;
+    while (this.live > 0 && end[this.tail] <= this.time) {
+      this.tail = (this.tail + 1) % this.max;
+      this.live--;
+    }
+    if (this.live === 0) this.tail = this.next = 0; // (nothing alive)
+    this.geo.instanceCount = Math.min(this.max, this.tail + this.live);
     if (this.hi >= this.lo) {
       const ib = this.ib;
       if (ib.addUpdateRange) ib.addUpdateRange(this.lo * 16, (this.hi - this.lo + 1) * 16);
@@ -410,6 +427,32 @@ export class Fx {
       this.lo = this.max;
       this.hi = -1;
     }
+  }
+}
+
+/**
+ * A soft wave of light round a circle across the axis t through b: glowing puffs started r0 from the axis and thrown outward at
+ * v (slowed by drag, so they spread and stop), growing from s0 to s1 over `life`. In place of a RING, which is a thin
+ * hard-edged hoop. Enough puffs to overlap by half all the way round at the end, each a little faster or slower than the
+ * next, so it is one ragged soft torus, never a string of beads. (As shows/convoy.js `softRing`, for the jump-gap hoops.)
+ */
+export function softRing(fx, row, b, t, r0, v, life, s0, s1) {
+  const ux = Math.abs(t.y) > 0.9 ? 1 : 0,
+    u = new Vector3(ux, 1 - ux, 0).cross(t).normalize(),
+    w = new Vector3().crossVectors(t, u),
+    D = 1.4,
+    R = r0 + (v * (1 - Math.exp(-D * life))) / D,
+    n = Math.min(44, Math.max(10, Math.round((6.283 * R) / (0.5 * s1))));
+  for (let k = 0; k < n; k++) {
+    const a = ((k + rnd(-0.4, 0.4)) / n) * 6.283,
+      c = Math.cos(a),
+      sn = Math.sin(a),
+      rx = u.x * c + w.x * sn,
+      ry = u.y * c + w.y * sn,
+      rz = u.z * c + w.z * sn,
+      vv = v * rnd(0.7, 1.2),
+      r = r0 * rnd(0.9, 1.05);
+    fx.emit(row, PUFF, b.x + rx * r, b.y + ry * r, b.z + rz * r, rx * vv, ry * vv, rz * vv, life * rnd(0.85, 1.1), s0, s1 * rnd(0.8, 1.2), 0, D);
   }
 }
 

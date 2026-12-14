@@ -15,6 +15,19 @@ export class World {
     const q = gfx.q;
     this.sky = new Sky(gfx.renderer, { sunDir: SUN_DIR, size: q.skySize, steps: q.skySteps });
     this.sky.mesh.renderOrder = 1000;
+    // (the sky is pinned to the far plane, z = w: with the depth buffer reversed (Graphics.js) the far plane is depth 0, and z = w
+    //  would put the sky in front of everything)
+    if (gfx.reversed) {
+      const m = this.sky.mesh.material,
+        vs = m.vertexShader
+          .replace('void main() {', 'uniform float uSkyRev;\nvoid main() {')
+          .replace('gl_Position = p.xyww;', 'gl_Position = vec4(p.xy, uSkyRev > 0.5 ? 0.0 : p.w, p.w);');
+      if (!vs.includes('uSkyRev > 0.5')) console.error('World: the sky is not pinned to the far plane as expected');
+      m.vertexShader = vs;
+      m.uniforms.uSkyRev = { value: 1 };
+      m.needsUpdate = true;
+      gfx._depthModeHooks.push((v) => (m.uniforms.uSkyRev.value = v ? 1 : 0));
+    }
     this.sky.setCloudSlices(q.cloudSlices);
     gfx.scene.add(this.sky.mesh);
     this.ground = null;

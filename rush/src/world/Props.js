@@ -27,7 +27,7 @@ import {
 } from 'three';
 import { Geo, archGeo, hipGeo, flameGeo, rgb } from './Geo.js';
 import { fbm3, makeRng } from '../core/math.js';
-import { registerPalette } from './Surface.js';
+import { registerPalette, DECAL } from './Surface.js';
 import { launcher } from './Launcher.js';
 import { interceptor } from './Interceptor.js';
 import { liftCrystals } from './props/liftcrystal.js';
@@ -277,8 +277,32 @@ export function buildProps() {
     tg.ball(0.16, 3.4, 7.05, 3.2, G.red, 1, 1, 1, 4);
     t.surf(null);
   };
+  // A ROUND PART WITH ONLY THE ENDS THAT CAN BE SEEN (r14 JOB 1, hidden faces): a CylinderGeometry centred on its origin, its top
+  // cap kept if `top`, its bottom if `bot`. For an end that sits on the ground or inside the part above or below it.
+  const cylEnds = (r1, r2, h, seg, top, bot) => {
+    const c = new CylinderGeometry(r1, r2, h, seg, 1, false),
+      a = c.index.array,
+      keep = [];
+    for (const gr of c.groups)
+      if (gr.materialIndex === 0 || (gr.materialIndex === 1 && top) || (gr.materialIndex === 2 && bot))
+        for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(a[i]);
+    c.setIndex(keep);
+    c.clearGroups();
+    return c;
+  };
   // A TUBE along a path of points: a limb, a branch, a tentacle, a hose. `rad(t)` its radius from 0 at the first point to 1 at the
   // last; closed at the ends `caps` says (1 the first, 2 the last, 3 both: an end buried in something else needs none). Smooth round the tube, its normals out from the line.
+  // A BOX WITH THE FACES LEFT OUT THAT NOTHING SEES (r15, hidden faces): `drop` lists them, 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z
+  // (a foot on the ground, a top under a roof). Centred, as BoxGeometry is.
+  const boxOpen = (w, h, d, drop) => {
+    const b = new BoxGeometry(w, h, d),
+      ix = b.index.array,
+      keep = [];
+    for (let f = 0; f < 6; f++) if (!drop.includes(f)) for (let i = 0; i < 6; i++) keep.push(ix[f * 6 + i]);
+    b.setIndex(keep);
+    b.clearGroups();
+    return b;
+  };
   const tube = (s, col, pts, rad, sides = 6, col2 = null, caps = 3, colFn = null) => {
     const n = pts.length,
       P = pts.map((p) => new Vector3(p[0], p[1], p[2])),
@@ -505,6 +529,8 @@ export function buildProps() {
   // and 350 m): shorter than `min` pixels there, or thinner than `thin` (half that, if it is long: a mast, a pile). Nothing is
   // drawn again by hand, so nothing can drift from the near one: every deck, storey, pile and turret stays where it is, in its
   // colour. Its light is the near version's own at every distance (world/Scatter.js). A builder may ask `s.far` to choose.
+  // (r15: a part whose geometry carries `userData.keepFar` is kept whatever its size: paint laid on a deck, which is flat and cheap
+  //  and is what tells a carrier's deck from a slab of grey from afar.)
   const farFrom =
     (fn, { min = 3, thin = 0.8, long = 0.15 } = {}) =>
     (s) => {
@@ -536,7 +562,7 @@ export function buildProps() {
         const b = geo.boundingBox,
           d = [(b.max.x - b.min.x) * Math.abs(sx), (b.max.y - b.min.y) * Math.abs(sy), (b.max.z - b.min.z) * Math.abs(sz)].sort((a, c) => c - a);
         if (geo.type === 'TorusGeometry') d[1] = Math.min(d[1], 2 * geo.parameters.tube * Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)));
-        if (d[0] < min * px || d[1] < thin * px * 0.5 || (d[1] < thin * px && d[0] < long * R)) {
+        if (!geo.userData.keepFar && (d[0] < min * px || d[1] < thin * px * 0.5 || (d[1] < thin * px && d[0] < long * R))) {
           geo.dispose();
           return this;
         }
@@ -786,6 +812,29 @@ export function buildProps() {
   // (THE FAR VERSIONS OF THE PLANTS are the same plants: one builder with a `far` flag, the same numbers, fewer sides round each
   //  limb and only what is too fine to see left out. The owner: "they need to keep similar shapes so the swapping of models is
   //  not super obvious".)
+  // LEAF CARDS ON A CROWN'S EDGE (r15, H15: the trees "read as blobs and cones because their outlines are smooth"). Cut-out cards
+  // of leaf (`leafcard`, 1.2 m clumps) stood in the crown with their outer half out of it: a ragged edge of sprays where the
+  // outline was one smooth line. Each card holds the line from the crown's middle out (`a` round, `r` out, at height `y`,
+  // leaning out by `tilt`), so it is seen face-on exactly where it breaks the outline; a decal each way (decals are one-sided),
+  // 4 triangles a card, both lit as the crown is lit (normals out from its middle and up, not flat across the card: one side of a
+  // card was black against the sun). They sway with the tree (the sway is by height).
+  const leafCards = (s, col, cx, cz, cards) => {
+    for (const [a, r, y, w, h, tilt = 0, ra = 1, rb = 1] of cards) {
+      const dx = Math.cos(a),
+        dz = Math.sin(a),
+        up = [dx * Math.sin(tilt), Math.cos(tilt), dz * Math.sin(tilt)],
+        L = Math.hypot(dx * 0.75, 0.66, dz * 0.75);
+      for (const k of [-1, 1]) {
+        s.decal('leafcard', w, h, cx + dx * r, y, cz + dz * r, { n: [-dz * k, 0, dx * k], up, col, rep: [ra, rb], lift: 0 });
+        const N = s.n;
+        for (let v = N.length - 12; v < N.length; v += 3) {
+          N[v] = (dx * 0.75) / L;
+          N[v + 1] = 0.66 / L;
+          N[v + 2] = (dz * 0.75) / L;
+        }
+      }
+    }
+  };
   const cypress = (s, far) => {
     // AN ITALIAN CYPRESS. (It was three cylinders and a cone.) A trunk that flares into its roots; the column of leaf, a flame
     // of fluted sprays that twist as they rise, darker at the foot and in the grooves; sprays standing proud of it, the more
@@ -817,7 +866,11 @@ export function buildProps() {
       [0.0001, 12.4],
     ];
     s.surf('foliage');
-    s.add(lathe(prof, 9, { rough: 0.2, flute: 0.15, nf: 5, twist: 0.55, seed: 3 }), P.dleaf, 0, 0, 0, 0, 0, 0, 1, 1, 1, P.leaf);
+    // (far, r14: the column through seven of its ten rings, the same nine sides, flutes and twist: every ring it keeps is one of
+    //  the near column's, and the three it drops lie within 8 cm of the line between their neighbours. 108 triangles for 162;
+    //  1100 of the 1300 cypresses are drawn far from the start line.)
+    const colProf = far ? [prof[0], prof[1], prof[2], prof[3], prof[5], prof[7], prof[9]] : prof;
+    s.add(lathe(colProf, 9, { rough: 0.2, flute: 0.15, nf: 5, twist: 0.55, seed: 3 }), P.dleaf, 0, 0, 0, 0, 0, 0, 1, 1, 1, P.leaf);
     s.surf(null);
     const rAt = (y) => {
       for (let i = 1; i < prof.length; i++)
@@ -830,6 +883,22 @@ export function buildProps() {
         r = rAt(y),
         k = 0.62 - i * 0.04;
       leaves(s, i % 2 ? P.leaf : P.dleaf, Math.cos(a) * r * 0.88, y, Math.sin(a) * r * 0.88, k, 0.9, 1.5, 0.9, 7 + i, 0, P.dleaf, 0.3);
+    }
+    // (r15: the column's flanks broken by leaf cards, smaller as the flame narrows. Near: sixteen in a spiral up it, 64 triangles.
+    //  Far: two strips crossed at its widest, 8 triangles.)
+    if (far)
+      leafCards(s, P.leaf, 0, 0, [
+        [0.4, 0, 3.4, 4.1, 1.35, 0, 3, 1],
+        [1.97, 0, 3.4, 4.1, 1.35, 0, 3, 1],
+      ]);
+    else {
+      const C = [];
+      for (let i = 0; i < 16; i++) {
+        const y = 1.7 + i * 0.62,
+          w = Math.max(0.6, 1.45 - i * 0.055);
+        C.push([i * 2.4 + 0.9, rAt(y) + 0.22, y, w, w, 0.12]);
+      }
+      leafCards(s, P.leaf, 0, 0, C);
     }
   };
   def('cypress', (s) => cypress(s, false), { far: (s) => cypress(s, true) });
@@ -875,6 +944,21 @@ export function buildProps() {
       tube(s, W, [m, [m[0] + Math.cos(a + 1.2) * 0.8, 4.6, m[2] + Math.sin(a + 1.2) * 0.8]], (t) => 0.07 - t * 0.04, 3, null, 0);
     }
     (far ? crownFar : crown)(s, P.white, P.cream, 0.15, 5.25, 0.05, 2.35, 1.7, 2.35, 13, 1.0, 11);
+    // (r15: the crown's edge broken by leaf cards. Near: twelve round the waist at two heights, seven leaning out round the
+    //  shoulder, three crossed on the crown; 88 triangles. Far: two strips crossed through the crown, their ends standing out of it,
+    //  8 triangles.)
+    if (far)
+      leafCards(s, P.white, 0.15, 0.05, [
+        [0.3, 0, 5.3, 7.4, 1.25, 0, 6, 1],
+        [1.87, 0, 5.3, 7.4, 1.25, 0, 6, 1],
+      ]);
+    else {
+      const C = [];
+      for (let i = 0; i < 12; i++) C.push([i * 0.5236 + 0.2, 2.95 + (i % 3) * 0.12, 5.2 + (i % 2 ? 0.55 : -0.4), 1.5, 1.45, 0.15]);
+      for (let i = 0; i < 7; i++) C.push([i * 0.8976 + 0.45, 2.15, 6.5, 1.45, 1.4, 0.75]);
+      C.push([0.4, 0.3, 7.05, 1.5, 1.4, 0], [1.45, 0.3, 7.05, 1.5, 1.4, 0], [2.5, 0.3, 7.05, 1.5, 1.4, 0]);
+      leafCards(s, P.white, 0.15, 0.05, C);
+    }
   };
   def('tree', (s) => tree(s, false), { far: (s) => tree(s, true) });
   const palm = (s, far) => {
@@ -1073,7 +1157,11 @@ export function buildProps() {
       leaves(s, i % 2 ? P.leaf : P.dleaf, Math.cos(a) * r, H - 1.6 - (i % 2) * 0.8, Math.sin(a) * r, 2.2, 1.2, 0.8, 1.2, 40 + i, 0, P.dleaf, 0.4);
     }
   };
-  def('seastack', (s) => seastack(s, false), { far: (s) => seastack(s, true), cast: true });
+  def('seastack', (s) => seastack(s, false), {
+    far: (s) => seastack(s, true),
+    cast: true,
+    cell: 2000 /* r15: big squares: they were a few copies a square, each square its own draws; each copy still swaps far at its own distance */,
+  });
   // (r12) THE STACKS ON THE HORIZON. From the road (the GPU review, SOL-G3) the forty-six stacks out on the open sea read as
   // "plain grey cylinders with flat tops, the same shape again and again": they were all `seastack`, nearly as wide at the top
   // as at the foot, scaled up to 400 m. Three more shapes of the same sandstone, so the skyline is not one drum repeated: a
@@ -1130,7 +1218,9 @@ export function buildProps() {
       s.rock(r, x, 1.2, z, 0x6a6058, 1.2, 0.7, 1, sd + kind.length, 0, 0.4, 0xa89482);
     s.surf(null);
     if (top) {
-      leaves(s, P.dleaf, top[0], top[1], top[2], top[3], 1, 0.2, 1, 3, far ? 0 : 1, P.olive, 0.25);
+      // (r15, review S2: the far mat, twenty faces where the near has eighty, sank into the far column's coarser head and the
+      //  taller peak of `seatwin` went white from afar: the far one keeps the near one's eighty faces, a little higher and wider)
+      leaves(s, P.dleaf, top[0], top[1] + (far ? 0.3 : 0), top[2], top[3] * (far ? 1.05 : 1), 1, 0.2, 1, 3, 1, P.olive, 0.25);
       if (!far)
         for (let i = 0; i < 4; i++) {
           const a = i * 1.57 + 0.5;
@@ -1268,6 +1358,7 @@ export function buildProps() {
     // (lit from beneath by its own crystals after dark: scenery/Solstice.js `begin`)
     mat: 'crystallit',
     air: 'the crystals in its underside hold it up',
+    cell: 2000, // (r15: big squares: a few rocks a square was a few draws a square)
   });
   def(
     'arch',
@@ -1366,6 +1457,19 @@ export function buildProps() {
     s.surf(null);
   };
   def('sunring', (s, g) => sunring(s, g, false), { cast: true, far: (s) => sunring(s, null, true) });
+  // (the sky lantern's paper and its lit mouth, near and far: the flame stands inside the bag, above the mouth that hides it)
+  const LANTERN = [
+    [0.82, 0],
+    [1.04, 0.7],
+    [1.13, 1.5],
+    [1.0, 2.15],
+    [0.55, 2.5],
+    [0.0001, 2.58],
+  ];
+  const lanternGlow = (g) => {
+    g.add(lathe(LANTERN, 8), [3.6, 1.85, 0.6], 0, 0, 0, 0, 0, 0, 1, 1, 1, [1.5, 0.55, 0.14]);
+    g.add(new CircleGeometry(0.8, 7).rotateX(Math.PI / 2), [3.0, 1.2, 0.35], 0, 0.055, 0);
+  };
   def(
     'skylantern',
     (s, g) => {
@@ -1374,17 +1478,8 @@ export function buildProps() {
       // wires across it, and the flame. (There are hundreds: it is kept light.)
       // (the paper is lit from the flame at its mouth: brightest low down, dimming to a warm glow at the crown, where the
       //  paper is folded over: the bag reads round, not as a flat shape of light; eight gores)
-      const prof = [
-        [0.82, 0],
-        [1.04, 0.7],
-        [1.13, 1.5],
-        [1.0, 2.15],
-        [0.55, 2.5],
-        [0.0001, 2.58],
-      ];
-      g.add(lathe(prof, 8), [3.6, 1.85, 0.6], 0, 0, 0, 0, 0, 0, 1, 1, 1, [1.5, 0.55, 0.14]);
-      const mouth = new CylinderGeometry(0.8, 0.8, 0.01, 7, 1, false);
-      g.add(mouth, [3.0, 1.2, 0.35], 0, 0.06, 0);
+      const prof = LANTERN;
+      lanternGlow(g);
       s.surf('wood');
       for (let i = 0; i < 4; i++) {
         // (on a seam of the gores, where the paper's corners are: the rib lies on it, not in the air off a flat gore)
@@ -1402,11 +1497,27 @@ export function buildProps() {
       s.add(new TorusGeometry(0.84, 0.05, 3, 8), 0x8a6a3a, 0, 0, 0, Math.PI / 2, 0, 0);
       s.surf('metal');
       for (const r of [0, Math.PI / 2]) s.box(1.66, 0.025, 0.025, 0, -0.02, 0, P.dsteel, r);
-      s.cyl(0.18, 0.15, 0.16, 0, -0.14, 0, P.dsteel, 5);
+      s.add(cylEnds(0.18, 0.15, 0.16, 5, false, true), P.dsteel, 0, -0.06, 0);
       s.surf(null);
       g.add(flameGeo(0.45, 0.12, 0.1, 0.8, 4, true), [3.4, 1.6, 0.35], 0, 0.02, 0);
     },
-    { air: 'a paper lantern: the flame in it lifts it' },
+    {
+      air: 'a paper lantern: the flame in it lifts it',
+      // (in big squares: with a far version the batch is cut into 500 m squares, each its own draws (+16 at the start line))
+      cell: 2000,
+      // (r14: a far version, from the same numbers. Past 120 m a lantern is its light (the glow, which is the near one's at every
+      //  distance: world/Scatter.js); the 3 cm ribs and wires are under a pixel there. Kept: the hoop round the mouth, which rims
+      //  the lit mouth seen from below, in fewer sides, and the burner in it.)
+      // (its glow: the paper and the mouth as near; the flame, 3.5 cm of which shows below the mouth, left out)
+      far: (s, g) => {
+        lanternGlow(g);
+        s.surf('wood');
+        s.add(new TorusGeometry(0.84, 0.05, 3, 7), 0x8a6a3a, 0, 0, 0, Math.PI / 2, 0, 0);
+        s.surf('metal');
+        s.add(cylEnds(0.18, 0.15, 0.16, 5, false, true), P.dsteel, 0, -0.06, 0);
+        s.surf(null);
+      },
+    },
   );
   const mushroom = (s, g, far) => {
     // A GIANT MUSHROOM. (It was a cylinder, a half ball and a plate.) A stem that swells into a bulb at its foot, with the torn
@@ -1426,7 +1537,7 @@ export function buildProps() {
           [1.18, 12],
           [1.45, 13.8],
           [2.4, 14.55],
-        ].filter((q, i) => !far || (i !== 0 && i !== 5)), // (far: the straight of the stem in one length; its foot, in the ground, open)
+        ].filter((q, i) => i !== 0 && (!far || i !== 5)), // (far: the straight of the stem in one length; r15: its foot, in the ground, open near too)
         far ? 5 : 10,
         { rough: 0.06, flute: 0.035, nf: 10, twist: 0.08, seed: 2 },
       ),
@@ -1477,7 +1588,7 @@ export function buildProps() {
     // gills (far: under the cap, not seen)
     for (let i = 0; i < (far ? 0 : 12); i++) {
       const a = (i / 12) * 6.283 + 0.13,
-        b = new BoxGeometry(5.0, 0.42, 0.07);
+        b = boxOpen(5.0, 0.42, 0.07, [2]); // (r15: its top is in the cap)
       b.rotateZ(-0.11);
       b.translate(4.8, 14.12, 0);
       b.rotateY(-a);
@@ -1485,13 +1596,14 @@ export function buildProps() {
     }
     s.surf(null);
     // the light between the gills: an annulus facing down, just above their lower edges, so the gills stand dark against it
+    // (far: in the far cap's 7 sides, corner under corner: 14 of them poked out past the far cap's flats)
     g.add(
       lathe(
         [
           [2.4, 14.3],
           [7.5, 13.75],
         ],
-        14,
+        far ? 7 : 14,
       ),
       [0.5, 1.6, 2.0],
     );
@@ -1515,7 +1627,7 @@ export function buildProps() {
           [0.42, 1.0],
           [0.38, 2.2],
           [0.5, 2.5],
-        ].filter((q, i) => !far || i === 1 || i === 4),
+        ].filter((q, i) => (far ? i === 1 || i === 4 : i !== 0)), // (r15: its foot, in the ground, open)
         far ? 4 : 6,
       ),
       P.cream,
@@ -1548,7 +1660,7 @@ export function buildProps() {
     );
     s.surf(null);
   };
-  def('mushroom', (s, g) => mushroom(s, g, false), { cast: true, far: (s) => mushroom(s, new Geo(), true) });
+  def('mushroom', (s, g) => mushroom(s, g, false), { cast: true, far: (s, g) => mushroom(s, g, true) });
   const coral = (s, g, far) => {
     // A TREE OF CORAL, growing on land. (It was seven pipes stuck end to end in two colours.) Branches that curve and climb
     // and thin as they fork, grown out of each other with no seams, on a crusted foot; a polyp of light at the end of every
@@ -1684,7 +1796,26 @@ export function buildProps() {
           2,
         );
     }
-    g.add(new SphereGeometry(1.38, 7, 4), G.green, 0.05, 8.15, 0, 0, 0, 0, 1, 1.22, 1);
+    // (r14, the GPU review SOL-H12: "the green glowing shrubs are plain glowing spheres/blobs". The bulb was one ball of even
+    //  light. Now it is lit as a lantern fruit is: five lobes between the sepals, a darker vein down each sepal's line where the
+    //  skin is thick, brightest low in its belly round the light, dimming up under the curled sepals and down at its stalk.
+    //  Ten sides so the veins fall under the sepals (every other column); far: the same in fewer rings.)
+    {
+      const B = new SphereGeometry(1.38, 10, far ? 4 : 6),
+        bp = B.attributes.position,
+        bc = [];
+      for (let k = 0; k < bp.count; k++) {
+        const x = bp.getX(k),
+          y = bp.getY(k) / 1.38,
+          z = bp.getZ(k),
+          a = Math.atan2(z, x),
+          vein = Math.hypot(x, z) > 0.05 ? 0.5 + 0.5 * Math.cos(5 * a) : 0.5, // (1 on a sepal's line)
+          v = (1 - 0.42 * vein) * (y > -0.2 ? 1 - 0.55 * (y + 0.2) : 1 - 0.6 * (-0.2 - y));
+        bc.push(v, v * (0.92 + 0.08 * vein), v);
+      }
+      B.setAttribute('color', new BufferAttribute(new Float32Array(bc), 3));
+      g.add(B, G.green, 0.05, 8.15, 0, 0, 0, 0, 1, 1.22, 1);
+    }
     s.add(new ConeGeometry(0.3, 0.5, far ? 4 : 5, 1, far), P.olive, 0.05, 9.95, 0);
     tube(
       s,
@@ -1695,14 +1826,34 @@ export function buildProps() {
             [1.5, 4.3, 0.6],
           ]
         : curve([0.2, 2.5, 0.05], [1.4, 3.4, 0.5], [1.5, 4.3, 0.6], 2),
-      (t) => 0.12 - t * 0.05,
+      (t) => 0.2 - t * 0.07, // (r15, review S5: the bud's stalk was a hair under a flat chip of light; a stalk now)
       far ? 3 : 4,
       null,
       0,
     );
-    g.add(new SphereGeometry(0.42, 5, 3), G.green, 1.5, 4.6, 0.6, 0, 0, 0, 1, 1.25, 1);
+    // the bud: a cup of three sepals round its foot, the light swelling out of it, a sepal tip over its top (it was a five-sided
+    // ball, which read as a flat hexagon from the front)
+    s.add(new ConeGeometry(0.5, 0.55, far ? 4 : 6, 1, true), P.olive, 1.5, 4.5, 0.6, Math.PI, 0, 0, 1, 1, 1, P.dleaf);
+    if (!far)
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.094 + 0.3;
+        tube(
+          s,
+          P.dleaf,
+          [
+            [1.5 + Math.cos(a) * 0.38, 4.5, 0.6 + Math.sin(a) * 0.38],
+            [1.5 + Math.cos(a) * 0.5, 4.95, 0.6 + Math.sin(a) * 0.5],
+            [1.5 + Math.cos(a) * 0.22, 5.3, 0.6 + Math.sin(a) * 0.22],
+          ],
+          (q) => 0.1 - q * 0.08,
+          3,
+          P.leaf,
+          0,
+        );
+      }
+    g.add(new SphereGeometry(0.42, far ? 6 : 8, far ? 4 : 5), G.green, 1.5, 4.85, 0.6, 0, 0, 0, 1, 1.3, 1);
   };
-  def('pod', (s, g) => pod(s, g, false), { far: (s) => pod(s, new Geo(), true) });
+  def('pod', (s, g) => pod(s, g, false), { far: (s, g) => pod(s, g, true) });
   const tentacle = (s, g, far) => {
     // A TENTACLE out of the ground, curling over. (It was nine cylinders stacked at angles, each a different purple.) One
     // limb that thickens at its root and runs to a curled tip, darker over its back, pale underneath, with a double row
@@ -1763,7 +1914,7 @@ export function buildProps() {
     }
     g.ball(0.42, pts[n - 1][0], pts[n - 1][1], 0, G.pink, 1, 1, 1, 5);
   };
-  def('tentacle', (s, g) => tentacle(s, g, false), { far: (s) => tentacle(s, new Geo(), true), cast: true });
+  def('tentacle', (s, g) => tentacle(s, g, false), { far: (s) => tentacle(s, new Geo(), true), cast: true, cell: 2000 /* r15: fewer squares, fewer draws */ });
   def('jelly', (s, g) => {
     // A SKY JELLY, drifting. (It was a half ball and six sticks.) A bell with a scalloped hem, its underside lit dimmer so the
     // hollow of it shows from below, the bright organs inside, four frilled arms that twist down from its middle, and a ring
@@ -1814,29 +1965,73 @@ export function buildProps() {
       // NOT OF THIS ISLAND: a slab of black glass forty-six metres tall that hangs over the far shore and turns. (It was a
       // box with six bars on it, standing on nothing and still.) Pointed at both ends, rows of marks cut through it that
       // show on both faces, a seam of light down one edge, shards of itself in orbit round it, and the light it stands on.
-      const pyr = (h) => {
-        const c = new ConeGeometry(Math.SQRT2, h, 4);
-        c.rotateY(Math.PI / 4);
-        return c;
-      };
+      // (r14, issues SOLSTICE-H18 "plain dark obelisk; tiny specks float beside it": the body is lofted with its long edges
+      //  chamfered, so each edge catches the light as a line, and runs to its two points in the same section; the shards were
+      //  three-sided cones with a cyan cube hung two metres under each (the specks): each is now a long splinter of the same
+      //  glass with the light running in a seam down its face.)
+      const sec = (k) => oct(7 * k, 3.2 * k, 0.45 * k);
       s.surf('paint');
-      s.box(7, 34, 3.2, 0, 6, 0, P.black);
-      s.add(pyr(6), P.black, 0, 43, 0, 0, 0, 0, 3.5, 1, 1.6);
-      s.add(pyr(6), P.black, 0, 3, 0, Math.PI, 0, 0, 3.5, 1, 1.6);
+      s.add(
+        loft([
+          { z: 0, pts: sec(0.03) },
+          { z: 6, pts: sec(1) },
+          { z: 40, pts: sec(1) },
+          { z: 46, pts: sec(0.03) },
+        ]).rotateX(-Math.PI / 2),
+        P.black,
+      );
+      // a lip of dark steel round each end of the body, where the points begin
+      for (const y of [5.9, 39.8])
+        s.add(
+          loft([
+            { z: y, pts: sec(1.03) },
+            { z: y + 0.3, pts: sec(1.03) },
+          ]).rotateX(-Math.PI / 2),
+          P.dsteel,
+        );
       for (let i = 0; i < 6; i++) g.box(3.6 - (i % 2) * 1.4, 0.5, 3.4, i % 2 ? 0.8 : -0.6, 10 + i * 5, 0, G.cyan);
       g.box(0.16, 30, 3.3, 3.0, 8, 0, G.cyan);
       for (let i = 0; i < 5; i++) {
         const a = i * 1.257 + 0.4,
           r = 7.5 + (i % 2) * 2.6,
           y = 5 + i * 7.5,
-          k = 0.7 + (i % 3) * 0.3;
-        s.add(new ConeGeometry(0.9 * k, 2.6 * k, 3), P.black, Math.cos(a) * r, y, Math.sin(a) * r, i, a, 0.6);
-        s.surf(null);
-        s.surf('paint');
-        g.box(0.22, 0.22, 0.22, Math.cos(a) * r, y - 1.9 * k, Math.sin(a) * r, G.cyan);
+          k = 0.9 + (i % 3) * 0.35,
+          sh = new Geo(),
+          sg = new Geo();
+        sg.glow = true;
+        sh.surf('paint').add(new OctahedronGeometry(1, 0), 0x262a33, 0, 0, 0, 0, 0, 0, 1.1 * k, 3.6 * k, 0.6 * k);
+        // (the seam: down one face from near its top point, across its waist and on towards its foot, a hair proud of it)
+        const on = (u) => (u <= 1 ? [0.55 * u, 3.6 * (1 - u), 0.3 * u] : [0.55 * (2 - u), -3.6 * (u - 1), 0.3 * (2 - u)]).map((v) => v * k * 1.02);
+        bar(sg, G.cyan, on(0.25), on(1), 0.1, 0.1);
+        bar(sg, G.cyan, on(1), on(1.7), 0.1, 0.1);
+        s.add(sh.build(), [1, 1, 1], Math.cos(a) * r, y, Math.sin(a) * r, i * 0.5, a, 0.6);
+        g.add(sg.build(false), [1, 1, 1], Math.cos(a) * r, y, Math.sin(a) * r, i * 0.5, a, 0.6);
+        // (r15, review S5 "four shards hang free beside the shaft": each is HELD, on a tether of its own light from an emitter let
+        //  into the slab's face (a ring of dark steel round a lit eye, where the tether leaves it), and it turns with the slab)
+        const fx = Math.cos(a),
+          fz = Math.sin(a),
+          ks = y < 6 ? 0.03 + (0.97 * y) / 6 : 1, // (the body's section there: its foot tapers over its lowest 6 m)
+          tb = (0.96 * ks) / Math.max(Math.abs(fx) / 3.5, Math.abs(fz) / 1.6), // (out from the axis to its face, that way)
+          ex = fx * tb,
+          ez = fz * tb;
+        const ox = Math.cos(a) * r,
+          oz = Math.sin(a) * r,
+          L = Math.hypot(ox - ex, oz - ez),
+          ux = (ox - ex) / L,
+          uz = (oz - ez) / L;
+        bar(g, G.cyan, [ex + ux * 0.3, y, ez + uz * 0.3], [ox - ux * 0.9 * k, y, oz - uz * 0.9 * k], 0.13, 0.13);
+        s.add(new TorusGeometry(0.42, 0.11, 4, 8).rotateY(Math.PI / 2), P.dsteel, ex, y, ez, 0, -Math.atan2(uz, ux), 0);
+        g.add(new CircleGeometry(0.34, 8).rotateY(Math.PI / 2), G.cyan, ex + ux * 0.04, y, ez + uz * 0.04, 0, -Math.atan2(uz, ux), 0);
       }
       s.surf(null);
-      g.add(new ConeGeometry(1.5, 9, 6, 1, true), G.cyan, 0, -4.5, 0, Math.PI, 0, 0);
+      // (r15, review S5 "a cyan spike hangs under its foot": the light it stands on was a cone of the kit's glow, which is opaque, so
+      //  it read as a solid spike. Now three rings of light under its point, wider as they go down: the field it rides on.)
+      for (const [y, r] of [
+        [-1.2, 1.1],
+        [-3.0, 1.8],
+        [-5.2, 2.6],
+      ])
+        g.add(new TorusGeometry(r, 0.07, 4, 16).rotateX(Math.PI / 2), G.cyan, 0, y, 0);
     },
     { cast: true, anim: 'yaw:0.1', air: 'not of this world: it turns on a beam of its own light, with its shards in orbit' },
   );
@@ -1864,21 +2059,41 @@ export function buildProps() {
       g.ball(0.1, 0.42, 1.5, 3.12, G.warm, 1, 1, 1, 4);
       // windows: lit, a sill, shutters standing open
       for (const k of [-1, 1]) {
-        g.box(1.1, 1.3, 0.08, k * 2.25, 1.75, 3.02, G.warm);
+        // (r14 decals: the pane, its mullion and transom were a glow box and two strips: a framed window and its lit panes now)
+        s.decal('window', 1.1, 1.3, k * 2.25, 2.4, 3.0, { col: P.dwood });
+        g.decal('windowlit', 1.1, 1.3, k * 2.25, 2.4, 3.0, { col: G.warm, lift: 0.03 });
         s.box(1.35, 0.12, 0.22, k * 2.25, 1.63, 3.06, P.concrete);
-        s.box(0.07, 1.3, 0.1, k * 2.25, 1.75, 3.07, P.dwood);
-        s.box(1.1, 0.07, 0.1, k * 2.25, 2.37, 3.07, P.dwood);
         for (const j of [-1, 1])
           s.surf('wood')
             .box(0.5, 1.34, 0.07, k * 2.25 + j * 0.82, 1.73, 3.05, P.teal)
             .surf(null);
-        g.box(0.08, 1.1, 0.9, k * 3.52, 1.9, 0.4, G.warm); // (one in each end)
+        s.decal('window', 0.9, 1.1, k * 3.5, 2.45, 0.4, { n: [k, 0, 0], col: P.dwood }); // (one in each end)
+        g.decal('windowlit', 0.9, 1.1, k * 3.5, 2.45, 0.4, { n: [k, 0, 0], col: G.warm, lift: 0.03 });
         s.box(0.12, 0.1, 1.1, k * 3.55, 1.8, 0.4, P.concrete);
       }
       s.surf('wood').cyl(0.45, 0.4, 1.1, -3.0, 0.4, -3.3, P.dwood, 7).surf(null);
       s.cyl(0.06, 0.06, 3.2, -3.3, 1.5, -2.9, P.dsteel, 4); // (and the pipe down to it)
     },
-    { lod: true },
+    {
+      cell: 1000, // (squares as big as `spreadCut` made them before it had a far version: more squares were more draws than the far saved)
+      // (FAR, r14: the same plinth, walls, eaves, roof, ridge and chimney at the same sizes and colours, the door and the porch roof
+      //  as their colour steps; the frames, sills, shutters, step and butt left out. The lit windows are the glow, drawn as near.
+      //  The automatic far version kept more than 70 % and was thrown away, so all 256 were drawn whole from everywhere.)
+      far: (s) => {
+        s.box(7.3, 1.6, 6.3, 0, -1.2, 0, P.concrete);
+        s.box(7, 4.2, 6, 0, 0.4, 0, P.cream);
+        s.box(7.7, 0.22, 6.7, 0, 4.55, 0, P.dwood);
+        s.add(hipGeo(8.0, 7.0, 3, 1.6), P.terra, 0, 4.75, 0);
+        s.box(1.9, 0.2, 0.34, 0, 7.66, 0, P.dwood);
+        s.surf('masonry').box(0.85, 2.4, 0.85, 2.0, 5.3, -1.1, P.terra).surf(null);
+        s.surf('wood').box(1.3, 2.3, 0.14, 0, 0.4, 3.02, P.teal).surf(null);
+        s.add(new BoxGeometry(2.3, 0.12, 1.2), P.terra, 0, 3.1, 3.5, 0.32, 0, 0);
+        for (const k of [-1, 1]) {
+          s.decal('window', 1.1, 1.3, k * 2.25, 2.4, 3.0, { col: P.dwood });
+          s.decal('window', 0.9, 1.1, k * 3.5, 2.45, 0.4, { n: [k, 0, 0], col: P.dwood });
+        }
+      },
+    },
   );
   def('barn', (s) => {
     // A BARN AND ITS SILO. (It was a red box under a pyramid, beside a tube.) A stone footing, boarded walls, a pitched
@@ -2036,8 +2251,15 @@ export function buildProps() {
       const F = z + d / 2; // (the front wall's face)
       s.box(w + 0.4, 0.3, d + 0.4, x, 3.6, z, P.dwood);
       s.box(w, 3.6, d, x, 3.9, z, P.sand);
-      // weatherboard: the lap of each board is a thin band round all four walls, a few centimetres proud
-      for (let k = 0; k < 6; k++) s.box(w + 0.07, 0.07, d + 0.07, x, 4.35 + k * 0.52, z, 0xc8ad84);
+      // weatherboard (r14: the laps were six thin bands round the walls; now the boards drawn on each wall, 18 cm, running level:
+      //  the cell's boards run along its `across`)
+      for (const [nx, nz, len, cx, cz] of [
+        [0, 1, w, x, z + d / 2],
+        [0, -1, w, x, z - d / 2],
+        [1, 0, d, x + w / 2, z],
+        [-1, 0, d, x - w / 2, z],
+      ])
+        s.decal('planks', len, 3.6, cx, 5.7, cz, { n: [nx, 0, nz], rep: [Math.max(1, Math.round(len / 0.9)), 4], col: P.sand });
       for (const kx of [-1, 1]) for (const kz of [-1, 1]) s.box(0.3, 3.6, 0.3, x + (kx * w) / 2, 3.9, z + (kz * d) / 2, P.dwood);
       s.box(w + 0.2, 0.25, d + 0.2, x, 7.4, z, P.dwood);
       // the door: its frame, the door set back in it, a handle, and a step up to it
@@ -2140,7 +2362,7 @@ export function buildProps() {
     s.surf(null);
   };
   // (far: the same builder, what cannot be seen from there left out: `farFrom`)
-  def('huts', hutsNear, { far: farFrom(hutsNear) });
+  def('huts', hutsNear, { far: farFrom(hutsNear), cell: 2000 /* r15: fewer squares, fewer draws */ });
   const pierNear = (s, g) => {
     // A TIMBER PIER. (It was a plank on ten posts with four lamps; then the same in more pieces.) Piles driven in pairs, weed and
     // barnacles at the tide line, braced in X between each pair, a cap across their heads, two stringers and the deck boards,
@@ -2298,7 +2520,10 @@ export function buildProps() {
     s.surf(null);
     g.box(0.24, 0.3, 0.24, 0, D + 9.75, -1, G.amber);
   };
-  def('boat', boatB, { far: farFrom(boatB) });
+  def('boat', boatB, {
+    far: farFrom(boatB),
+    cell: 2000 /* r15: big squares: they were a few copies a square, each square its own draws; each copy still swaps far at its own distance */,
+  });
   const junkNear = (s, g) => {
     // A FESTIVAL JUNK. (It was a squashed cylinder, two boxes and two red boards.) A wooden hull with its bow and its high
     // stern, eyes painted on its bows, a rail along the gunwales; the stern castle with its gallery and tiled roof and lit
@@ -2329,8 +2554,13 @@ export function buildProps() {
     // the stern castle
     s.box(8, 3.4, 8, 0, 3.6, 10, P.wood);
     s.box(8.8, 0.3, 8.8, 0, 7.0, 10, P.dwood);
-    for (const k of [-1, 1]) for (let z = 7; z <= 13; z += 2) g.box(0.1, 1.0, 1.1, k * 4.02, 5.0, z, G.warm);
-    for (let x = -3; x <= 3; x += 2) g.box(1.1, 1.0, 0.1, x, 5.0, 14.02, G.warm);
+    // (r14: the windows were boxes of light 7 cm proud; now framed windows laid on the castle's walls, lit behind)
+    const jwin = (x, z, n) => {
+      s.decal('window', 1.1, 1.0, x, 5.5, z, { n, col: P.dwood });
+      g.decal('windowlit', 1.1, 1.0, x, 5.5, z, { n, col: G.warm, lift: 0.03, window: false });
+    };
+    for (const k of [-1, 1]) for (let z = 7; z <= 13; z += 2) jwin(k * 4, z, [k, 0, 0]);
+    for (let x = -3; x <= 3; x += 2) jwin(x, 14, [0, 0, 1]);
     s.surf('tile');
     s.add(hipGeo(9.6, 9.6, 2.2, 3), P.terra, 0, 7.3, 10);
     s.surf('wood');
@@ -2444,7 +2674,10 @@ export function buildProps() {
   // (far: the same builder, what cannot be seen from there left out: `farFrom`)
   // (no shadow: a junk lies out on open water, which takes no shadow (render/Ocean.js), clear of everything else by 22 m:
   //  its shadow pass was 41 thousand triangles of the Solstice frame shading nothing anyone could see)
-  def('junk', junkNear, { far: farFrom(junkNear) });
+  def('junk', junkNear, {
+    far: farFrom(junkNear),
+    cell: 2000 /* r15: big squares: they were a few copies a square, each square its own draws; each copy still swaps far at its own distance */,
+  });
   def(
     'lighthouse',
     (s, g) => {
@@ -2542,8 +2775,18 @@ export function buildProps() {
       const y = 5.2 + f * 4.2;
       s.box(26.36, 0.2, 22.36, 0, y - 0.25, 0, P.sand);
       s.box(26.2, 0.32, 22.2, 0, y + 1.95, 0, P.sand);
-      for (let i = -3; i <= 3; i++) for (const z of [-11.03, 11.03]) g.box(1.9, 1.7, 0.08, i * 3.5, y, z, WIN);
-      for (let i = -2; i <= 2; i++) for (const x of [-13.03, 13.03]) g.box(0.08, 1.7, 1.9, x, y, i * 3.9, WIN);
+      // (r14 decals: each window a framed 'window' on the wall and its lit panes over it, 4 triangles for a 12-triangle glow box
+      //  that had no frame; the helper "decal" proved this on this prop)
+      for (const k of [-1, 1]) {
+        for (let i = -3; i <= 3; i++) {
+          s.decal('window', 1.9, 1.7, i * 3.5, y + 0.85, k * 11, { n: [0, 0, k], col: 0xd9d4c8 });
+          g.decal('windowlit', 1.9, 1.7, i * 3.5, y + 0.85, k * 11, { n: [0, 0, k], col: WIN, lift: 0.03 });
+        }
+        for (let i = -2; i <= 2; i++) {
+          s.decal('window', 1.9, 1.7, k * 13, y + 0.85, i * 3.9, { n: [k, 0, 0], col: 0xd9d4c8 });
+          g.decal('windowlit', 1.9, 1.7, k * 13, y + 0.85, i * 3.9, { n: [k, 0, 0], col: WIN, lift: 0.03 });
+        }
+      }
     }
     s.surf('plaster');
     if (!s.far)
@@ -2569,7 +2812,7 @@ export function buildProps() {
       if (s.far) break;
       const y = 5.2 + f * 4.2 - 0.9;
       s.box(1.0, 0.65, 0.55, x, y, -11.55, P.steel);
-      s.box(0.7, 0.45, 0.04, x, y + 0.1, -11.84, P.dsteel);
+      s.decal('fan', 0.5, 0.5, x, y + 0.33, -11.825, { n: [0, 0, -1], col: P.steel, lift: 0.01 });
       s.box(0.9, 0.06, 0.5, x, y - 0.06, -11.5, P.dsteel);
     }
     // the cornice on its brackets, the penthouse behind its coped parapet
@@ -2581,12 +2824,18 @@ export function buildProps() {
     s.box(26.8, 0.12, 0.5, 0, 19.38, 11.15, P.sand).box(26.8, 0.12, 0.5, 0, 19.38, -11.15, P.sand);
     s.box(0.5, 0.12, 22.2, 13.15, 19.38, 0, P.sand).box(0.5, 0.12, 22.2, -13.15, 19.38, 0, P.sand);
     s.surf('plaster').box(20, 4.6, 16, 0, 18.38, 0, P.sand);
-    for (let i = -3; i <= 3; i++) g.box(1.6, 1.5, 0.08, i * 2.6, 20.0, 8.03, WIN);
-    for (let i = -2; i <= 2; i++) g.box(0.08, 1.5, 1.6, 10.03, 20.0, i * 2.8, WIN);
+    for (let i = -3; i <= 3; i++) {
+      s.decal('window', 1.6, 1.5, i * 2.6, 20.75, 8, { col: 0xd9d4c8 });
+      g.decal('windowlit', 1.6, 1.5, i * 2.6, 20.75, 8, { col: WIN, lift: 0.03 });
+    }
+    for (let i = -2; i <= 2; i++) {
+      s.decal('window', 1.6, 1.5, 10, 20.75, i * 2.8, { n: [1, 0, 0], col: 0xd9d4c8 });
+      g.decal('windowlit', 1.6, 1.5, 10, 20.75, i * 2.8, { n: [1, 0, 0], col: WIN, lift: 0.03 });
+    }
     s.surf('concrete').box(20.6, 0.4, 16.6, 0, 22.98, 0, P.stone);
     // on the roof
     s.box(4.4, 3.2, 4.4, 6, 23.38, 3, P.dsteel);
-    s.surf('metal').box(1.0, 2.1, 0.1, 6, 23.38, 5.22, P.navy);
+    s.decal('hatch', 1.0, 2.1, 6, 24.43, 5.2, { col: P.navy });
     g.box(0.4, 0.15, 0.06, 6, 25.65, 5.26, PORT);
     s.surf('wood').cyl(1.6, 1.6, 2.4, -6, 25.4, -4, P.wood, 8);
     s.surf('metal');
@@ -2605,7 +2854,7 @@ export function buildProps() {
     for (const x of [-5.9, -1.9]) s.box(0.06, 0.9, 0.06, x, 23.38, 5.6, P.dsteel);
     for (const x of [1.0, 2.8]) {
       s.box(1.4, 1.0, 1.0, x, 23.38, -5.5, P.steel);
-      s.box(0.8, 0.04, 0.8, x, 24.38, -5.5, P.dsteel);
+      s.decal('fan', 0.8, 0.8, x, 24.38, -5.5, { n: [0, 1, 0], col: P.dsteel });
     }
     s.cyl(0.06, 0.1, 6, 8, 23.38, -5.5, P.dsteel, 5);
     s.box(1.2, 0.04, 0.04, 8, 27.5, -5.5, P.dsteel);
@@ -2627,7 +2876,7 @@ export function buildProps() {
     // the plant room
     s.box(10, 4.2, 7, -7.5, 0, -8.5, P.concrete);
     s.box(10.5, 0.3, 7.5, -7.5, 4.2, -8.5, P.dsteel);
-    if (!s.far) for (let i = 0; i < 6; i++) s.box(8.6, 0.12, 0.2, -7.5, 0.8 + i * 0.55, -4.95, P.steel);
+    s.decal('louvre', 8.4, 2.8, -7.5, 2.2, -5.0, { n: [0, 0, -1], rep: [3, 1], col: P.steel }); // (r14: six slat boxes -> one decal)
     s.box(1.2, 2.3, 0.12, -11, 0, -4.98, P.navy);
     g.box(0.4, 0.15, 0.06, -11, 2.5, -4.9, PORT);
     for (const x of [-10, -5]) {
@@ -2642,8 +2891,7 @@ export function buildProps() {
       s.box(3.8, 1.6, 4.0, x, 1.8, -10, P.steel);
       if (s.far) continue;
       s.add(new CylinderGeometry(1.5, 1.5, 0.45, 8, 1, true), P.dsteel, x, 3.62, -10);
-      s.add(new CylinderGeometry(1.42, 1.42, 0.04, 8), P.black, x, 3.44, -10);
-      s.box(2.7, 0.06, 0.16, x, 3.5, -10, P.steel, 0.6);
+      s.decal('fan', 2.8, 2.8, x, 3.4, -10, { n: [0, 1, 0], col: P.steel }); // (r14: the fan in its shroud, for a disc and a blade box)
     }
     // the water tank on legs, its ladder
     s.surf('wood').cyl(2.0, 2.0, 3.0, 9, 3.2, 5.5, P.wood, s.far ? 6 : 9);
@@ -2686,15 +2934,9 @@ export function buildProps() {
         1.65,
         0,
       );
-      s.surf('paint');
-      if (!s.far)
-        for (let i = 0; i < 8; i++) {
-          const a = ((i + 0.5) / 8) * 6.2832;
-          s.box(0.35, 0.04, 2.75, cx + Math.cos(a) * 3.5, 1.8, cz + Math.sin(a) * 3.5, P.white, -a);
-        }
-      s.box(0.45, 0.04, 2.4, cx - 0.7, 1.8, cz, P.gold)
-        .box(0.45, 0.04, 2.4, cx + 0.7, 1.8, cz, P.gold)
-        .box(0.95, 0.04, 0.45, cx, 1.8, cz, P.gold);
+      // (r14 decals v2: the painted ring was eight white boxes and the H three gold ones: the 'helipad' ring and the 'helih' H)
+      s.decal('helipad', 7, 7, cx, 1.8, cz, { n: [0, 1, 0], col: P.white });
+      s.decal('helih', 3, 3, cx, 1.8, cz, { n: [0, 1, 0], col: P.gold, lift: 0.03 });
       s.surf('metal');
       for (let i = 0; i < 8; i++) {
         const a = (i + 0.5) * 0.785;
@@ -2969,9 +3211,10 @@ export function buildProps() {
       // a market stall: a counter with a kick board, four posts, an awning in stripes with a scalloped edge, the sign under
       // it lit, crates of what is sold and a stack of them beside, a lamp on a hook
       s.surf('wood');
-      s.box(4.6, 1.0, 1.5, 0, 0, 1.2, P.cream);
+      // (r15, hidden faces: what stands on the ground has no underside, the counter no top under its board)
+      s.add(boxOpen(4.6, 1.0, 1.5, [2, 3]), P.cream, 0, 0.5, 1.2);
       s.box(4.9, 0.14, 1.8, 0, 1.0, 1.2, P.dwood);
-      s.box(4.6, 2.6, 0.2, 0, 0, -1.9, P.cream); // (the back board)
+      s.add(boxOpen(4.6, 2.6, 0.2, [3]), P.cream, 0, 1.3, -1.9); // (the back board)
       s.surf(null);
       for (const [x, z] of [
         [-2.4, 1.95],
@@ -2979,7 +3222,7 @@ export function buildProps() {
         [-2.4, -1.9],
         [2.4, -1.9],
       ])
-        s.box(0.16, z > 0 ? 3.35 : 4.25, 0.16, x, 0, z, P.dwood);
+        s.add(boxOpen(0.16, z > 0 ? 3.35 : 4.25, 0.16, [3]), P.dwood, x, (z > 0 ? 3.35 : 4.25) / 2, z);
       s.surf('cloth');
       for (let i = 0; i < 6; i++) s.add(new BoxGeometry(1.06, 0.1, 5.3), i % 2 ? P.white : P.teal, -2.67 + i * 1.068, 3.85, 0.1, 0.2, 0, 0);
       for (let i = 0; i < 6; i++) s.add(new ConeGeometry(0.5, 0.42, 3), i % 2 ? P.white : P.teal, -2.67 + i * 1.068, 3.1, 2.72, Math.PI, 0, 0, 1, 1, 0.2);
@@ -2988,11 +3231,11 @@ export function buildProps() {
       s.box(3.7, 0.6, 0.1, 0, 2.41, 1.94, P.dwood);
       // the goods
       for (let i = 0; i < 3; i++) {
-        s.box(1.1, 0.3, 0.9, -1.5 + i * 1.5, 1.14, 1.15, P.wood);
+        s.add(boxOpen(1.1, 0.3, 0.9, [3]), P.wood, -1.5 + i * 1.5, 1.29, 1.15);
         for (let j = 0; j < 3; j++) s.ball(0.2, -1.8 + i * 1.5 + j * 0.3, 1.55, 1.15 + (j % 2 ? 0.15 : -0.15), [P.red, P.gold, P.leaf][i], 1, 1, 1, 5);
       }
-      s.box(1.0, 0.7, 0.8, 1.6, 0, -0.9, P.wood);
-      s.box(0.9, 0.6, 0.7, 1.55, 0.7, -0.95, P.dwood);
+      s.add(boxOpen(1.0, 0.7, 0.8, [3]), P.wood, 1.6, 0.35, -0.9);
+      s.add(boxOpen(0.9, 0.6, 0.7, [3]), P.dwood, 1.55, 1.0, -0.95);
       s.cyl(0.02, 0.02, 0.7, -2.0, 2.75, 1.9, P.black, 3);
       g.ball(0.2, -2.0, 2.65, 1.9, G.warm, 1, 1.2, 1, 5);
     },
@@ -3092,12 +3335,29 @@ export function buildProps() {
     },
     { cast: true },
   );
-  def('flag', (s) => {
-    s.cyl(0.14, 0.14, 13, 0, 0, 0, P.dsteel, 5);
-    s.surf('cloth')
-      .add(new BoxGeometry(4.4, 2.6, 0.08, 10, 2, 1), P.white, 2.3, 11.3, 0, 0, 0, 0)
-      .surf(null);
-  });
+  // A FLAG ON ITS STAFF (r14; issues SOLSTICE-H20: "flat white rectangle on a bare pole"). The staff tapers off a collar on its
+  // foot to a gilt ball on its truck, the halyard down its side to a cleat; the cloth hangs from a sleeve round the staff, in two
+  // fields (the colour each is given (Solstice.js `tints`), and a darker band along its foot), bound at its fly. (The far
+  // version: the same staff and fields with fewer folds, no collar, cleat or halyard.) (`flutter` keeps still what is within
+  // 0.15 m of x = 0: the staff, the sleeve and the halyard.)
+  const flagB = (s, far) => {
+    s.surf('metal');
+    if (!far) s.cyl(0.26, 0.3, 0.7, 0, 0, 0, P.dsteel, 6);
+    s.cyl(far ? 0.13 : 0.15, 0.09, 13, 0, 0, 0, P.dsteel, far ? 4 : 6);
+    s.ball(0.2, 0, 13.12, 0, P.gold, 1, 1, 1, far ? 4 : 6);
+    if (!far) {
+      s.box(0.03, 12.2, 0.03, 0.02, 0.9, 0.12, P.white); // (the halyard)
+      s.box(0.06, 0.06, 0.26, 0, 1.6, 0.14, P.steel); // (its cleat)
+    }
+    s.surf('cloth');
+    const seg = far ? 4 : 8;
+    s.add(new BoxGeometry(0.2, 2.62, 0.2), P.white, 0.02, 11.3, 0); // (the sleeve)
+    s.add(new BoxGeometry(4.3, 1.75, 0.08, seg, 1, 1), P.white, 2.27, 11.725, 0);
+    s.add(new BoxGeometry(4.3, 0.85, 0.08, seg, 1, 1), 0x8e8e8e, 2.27, 10.425, 0);
+    if (!far) s.add(new BoxGeometry(0.12, 2.6, 0.1, 1, 2, 1), 0xb8b8b8, 4.36, 11.3, 0); // (the binding at the fly)
+    s.surf(null);
+  };
+  def('flag', (s) => flagB(s, false), { far: (s) => flagB(s, true), cell: 1000 });
   const floodlightB = (s, g) => {
     // A LIGHTING PYLON OF THE GUARD. (It was an Earth stadium mast.) A six-sided armoured mast tapering up off a navy sleeve on
     // its plinth, red belts at a third and two thirds of its height, a ladder up its back in its spine; at the top a platform,
@@ -3512,15 +3772,36 @@ export function buildProps() {
       s.cone(0.9, 1.4, 0, -0.4, -38, P.gold, 8);
       for (const z of [-16, 16]) s.add(new TorusGeometry(z < 0 ? 10.95 : 10.4, 0.18, 3, 20), P.gold, 0, 0, z);
       // fins and their control surfaces
+      // (r14, issues SOLSTICE-H21 "box-plate fins": each fin is now an aerofoil in plan and section: its root runs down the
+      //  envelope as the envelope narrows, its leading edge swept, thick along its middle and thin at both edges; the rudder
+      //  or elevator behind it the same, a gap of a hand between; a cap on its tip. Outlines are [distance from the axis, z,
+      //  thickness].)
+      const finO = [
+          [5.6, 29.0, 0.8],
+          [7.5, 23.5, 0.22],
+          [13.6, 30.0, 0.14],
+          [13.6, 31.8, 0.42],
+          [13.6, 33.6, 0.12],
+          [3.5, 34.2, 0.24],
+        ],
+        ctlO = [
+          [3.1, 35.2, 0.36],
+          [3.6, 34.35, 0.16],
+          [13.6, 33.75, 0.1],
+          [13.5, 35.0, 0.26],
+          [13.3, 36.4, 0.06],
+          [2.1, 36.2, 0.1],
+        ];
       for (let i = 0; i < 4; i++) {
         const r = i * 1.5708,
-          f = new BoxGeometry(0.5, 8, 9),
-          c = new BoxGeometry(0.35, 7, 2.6);
-        f.translate(0, 9.5, 29);
-        c.translate(0, 9.8, 34.6);
+          f = slab(finO).rotateZ(Math.PI / 2),
+          c = slab(ctlO).rotateZ(Math.PI / 2),
+          cap = new BoxGeometry(0.3, 0.22, 3.7).translate(0, 13.65, 31.75);
         f.rotateZ(-r);
         c.rotateZ(-r);
+        cap.rotateZ(-r);
         s.surf('cloth').add(f, P.terra).add(c, 0x8a3a22).surf(null);
+        s.surf('metal').add(cap, P.gold).surf(null);
       }
       // the gondola
       s.surf('metal');
@@ -3545,28 +3826,133 @@ export function buildProps() {
     },
     { cast: true, anim: 'bob', air: 'an airship: lighter than the air' },
   );
-  def('balloon', (s, g) => {
-    s.surf('cloth');
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * 6.283;
-      s.add(
-        new Geo().ball(1, 0, 0, 0, i % 2 ? P.white : P.cream, 1, 1, 1, 6).build(),
-        [1, 1, 1],
-        Math.sin(a) * 5.4,
-        0,
-        Math.cos(a) * 5.4,
-        0,
-        a,
-        0,
-        3.0,
-        10.5,
-        2.2,
-      );
+  // A HOT-AIR BALLOON (r14; it was ten stretched balls round a cone, a box under it and a cone of light for a flame: "the balloon
+  // skirt"). The envelope is one teardrop in twelve gores, each gore bellied out between its load tapes (the seams), the gores
+  // two tones and a darker band round the waist; the crown closes on its vent ring; at the mouth a SKIRT of cloth (a scoop that
+  // flares down from the mouth, open, its inside darker), the burner frame in the mouth on its four flying wires down to the
+  // basket's corners, the basket in wicker with a padded rim and its frame. At night the mouth is lit from inside (the burner's
+  // pilot): a disc in the throat, seen from below, not a flame. The colours are multipliers: each balloon is tinted (Solstice.js).
+  const balloonProf = [
+    [2.2, -8.6],
+    [3.4, -6.6],
+    [5.3, -3.6],
+    [7.1, -0.3],
+    [8.2, 3.2],
+    [8.3, 5.8],
+    [7.6, 8.2],
+    [6.0, 9.9],
+    [3.8, 11.0],
+    [1.3, 11.5],
+  ];
+  const goreGeo = (prof, a0, da, belly) => {
+    // (one gore between angles a0 and a0 + da: three columns, the middle two pushed out by `belly` of the radius)
+    const C = 3,
+      pos = [],
+      idx = [];
+    for (let r = 0; r < prof.length; r++)
+      for (let c = 0; c <= C; c++) {
+        const a = a0 + (da * c) / C,
+          k = c === 0 || c === C ? 1 : 1 + belly * Math.min(1, prof[r][0] / 3),
+          rr = prof[r][0] * k;
+        pos.push(Math.sin(a) * rr, prof[r][1], Math.cos(a) * rr);
+      }
+    for (let r = 0; r < prof.length - 1; r++)
+      for (let c = 0; c < C; c++) {
+        const i0 = r * (C + 1) + c,
+          i1 = i0 + C + 1;
+        idx.push(i0, i0 + 1, i1, i0 + 1, i1 + 1, i1);
+      }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const openTube = (r0, r1, h, seg, inside) => {
+    // (an open cylinder, faces out or, `inside`, faces in)
+    const g = new CylinderGeometry(r1, r0, h, seg, 1, true).translate(0, h / 2, 0);
+    if (inside) {
+      const ix = g.index.array;
+      for (let k = 0; k < ix.length; k += 3) {
+        const q2 = ix[k + 1];
+        ix[k + 1] = ix[k + 2];
+        ix[k + 2] = q2;
+      }
+      const n = g.attributes.normal;
+      for (let k = 0; k < n.count; k++) n.setXYZ(k, -n.getX(k), -n.getY(k), -n.getZ(k));
     }
-    s.cone(4.6, 8, 0, -14.5, 0, P.white, 10);
+    return g;
+  };
+  def('balloon', (s, g) => {
+    const N = 12,
+      da = 6.2832 / N,
+      lo = balloonProf.slice(0, 4), // (mouth to the waist band)
+      band = balloonProf.slice(3, 5), // (the band round the waist)
+      hi = balloonProf.slice(4); // (the band to the crown)
+    for (let i = 0; i < N; i++) {
+      const a0 = i * da,
+        tone = i % 2 ? P.white : P.cream;
+      s.add(goreGeo(lo, a0, da, 0.035), tone);
+      s.add(goreGeo(band, a0, da, 0.035), 0x8a8a8a);
+      s.add(goreGeo(hi, a0, da, 0.035), tone);
+      // (the load tape down each seam, a hair proud, dark)
+      bar(s, 0x5a5048, [Math.sin(a0) * 2.25, -8.6, Math.cos(a0) * 2.25], [Math.sin(a0) * 7.2, -0.3, Math.cos(a0) * 7.2], 0.07, 0.07);
+    }
+    // the crown: the vent ring and its cap
+    s.cyl(1.32, 1.32, 0.18, 0, 11.42, 0, 0x6a6058, N);
+    s.add(new CircleGeometry(1.3, N).rotateX(-Math.PI / 2), P.white, 0, 11.62, 0);
+    // the skirt: a scoop of cloth flaring down from the mouth, darker within; its hem
+    s.add(openTube(2.75, 2.2, 2.4, N, false), 0x9a9a9a, 0, -11.0, 0);
+    s.add(openTube(2.72, 2.17, 2.4, N, true), 0x4a4a4a, 0, -11.0, 0);
+    s.cyl(2.8, 2.8, 0.12, 0, -11.06, 0, 0x5a5048, N);
+    // the burner frame in the mouth, its four flying wires to the basket
+    s.cyl(0.55, 0.7, 0.7, 0, -12.6, 0, P.dsteel, 8);
+    s.box(1.9, 0.08, 0.08, 0, -12.3, 0, P.steel).box(0.08, 0.08, 1.9, 0, -12.3, 0, P.steel);
+    for (const [x, z] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      bar(s, 0x3a3632, [x * 1.95, -10.95, z * 1.95], [x * 0.95, -12.3, z * 0.95], 0.035, 0.035); // (flying wire)
+      bar(s, P.dsteel, [x * 0.95, -12.3, z * 0.95], [x * 1.0, -17.4, z * 1.0], 0.05, 0.05); // (the basket's frame rod)
+    }
+    // the basket: wicker, a little narrower at its foot, a padded rim
+    s.surf('thatch');
+    s.add(new CylinderGeometry(1.45, 1.3, 1.6, 4, 1).rotateY(Math.PI / 4).translate(0, 0.8, 0), P.wood, 0, -19.0, 0);
+    s.surf('cloth');
+    s.add(new TorusGeometry(1.45, 0.11, 4, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4), 0x4a3a2a, 0, -17.4, 0);
     s.surf(null);
-    s.box(2.4, 2, 2.4, 0, -19, 0, P.wood);
-    g.cone(0.8, 2.2, 0, -16.6, 0, G.amber, 6);
+    // (r15, review S5 "the basket is a plain brown cube": courses of binding round the weave, leather-bound corners, sandbags
+    //  hung from the rim on two sides, and the pilot at the rim)
+    // (the weave: three courses of the darker binding round it, as the rim is: the sides between are the wicker surface)
+    for (const y of [-18.85, -18.35, -17.85]) {
+      const r = 1.3 + ((y + 19.0) / 1.6) * 0.15 + 0.035;
+      s.add(new TorusGeometry(r, 0.045, 3, 4).rotateX(Math.PI / 2).rotateY(Math.PI / 4), 0x4a3a2a, 0, y, 0);
+    }
+    for (const [x, z] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ])
+      bar(s, 0x3e3024, [x * 0.92, -19.0, z * 0.92], [x * 1.03, -17.45, z * 1.03], 0.13, 0.13);
+    s.surf('cloth');
+    for (const [x, z] of [
+      [1.1, -0.45],
+      [1.1, 0.45],
+      [-0.45, -1.1],
+      [0.45, -1.1],
+    ]) {
+      bar(s, 0x5a5048, [x * 0.97, -17.4, z * 0.97], [x, -17.85, z], 0.025, 0.025);
+      s.ball(0.17, x, -18.02, z, 0xc2ad84, 1, 1.35, 1, 6);
+    }
+    s.box(0.42, 0.5, 0.28, -0.3, -17.55, 0.35, 0x3a4a6a); // (the pilot: shoulders over the rim)
+    s.surf(null);
+    s.ball(0.15, -0.3, -16.88, 0.35, 0xd8a888, 1, 1.1, 1, 6);
+    // the pilot's light in the throat, seen from below (a disc, not a flame)
+    g.add(new CircleGeometry(1.9, N).rotateX(Math.PI / 2), [1.6, 0.9, 0.35], 0, -8.7, 0);
+    g.ball(0.18, 0, -12.95, 0, G.amber, 1, 1, 1, 5);
   });
 
   // ── industry & military ─────────────────────────────────────────────
@@ -4108,8 +4494,10 @@ export function buildProps() {
       // (the sides: a plate let into each bay between the ribs, a few centimetres proud and a shade darker, so the pod reads in
       //  panels and two tones whatever its livery; the stencilled code on the end bays; a red belt round the door end)
       for (const k of [-1, 1]) {
-        for (const x of [-4.5, -1.5, 1.5, 4.5]) s.box(2.5, 1.6, 0.06, x, 0.5, k * 1.2, 0xc4ccd4);
-        s.box(1.1, 0.22, 0.04, 4.5 * k, 1.85, k * 1.24, P.black);
+        // (r14 decals: the bay plates were boxes 2 cm proud (they flickered far off: HANDOFF, distance flicker) and the code a black
+        //  box: a pressed 'panel' in each bay and a 'stencil4' code now, on the side itself)
+        for (const x of [-4.5, -1.5, 1.5, 4.5]) s.decal('panel', 2.5, 1.6, x, 1.3, k * 1.18, { n: [0, 0, k], col: 0xc4ccd4 });
+        s.decal('stencil4', 1.1, 0.275, 4.5 * k, 1.96, k * 1.18, { n: [0, 0, k], col: 0x30343a, lift: 0.03 });
       }
       s.surf('paint');
       s.add(body(5.35, 5.6, 2.42, 2.66, 0.33), P.red);
@@ -4129,6 +4517,14 @@ export function buildProps() {
   const CV = { deck: 0x4b5058, hull: 0x9aa3ad, line: 0xf3e3c8, mark: 0xf2b632, dark: 0x2a2d33, glass: 0x1f2a3a };
   const BAY = 26;
   const sideSlab = (pts, t) => slab(pts, t).rotateX(-Math.PI / 2); // (an outline [x, y] in the XY plane, t thick along z)
+  // PAINT ON A DECK (r14, hidden faces): a marking 3 cm thick was a box of twelve triangles, ten of them its underside, in the deck,
+  // and four sides a hair high; now its top face only, at the height the box's top was. `ry` turns it as the box was turned.
+  // (r15: kept in the far version, `farFrom`: the parking rings and lines are what a driver reads the deck by from afar)
+  const deckPaint = (s, w, d, x, y, z, col, ry = 0) => {
+    const q = new PlaneGeometry(w, d).rotateX(-Math.PI / 2);
+    q.userData.keepFar = true;
+    return s.add(q, col, x, y, z, 0, ry, 0);
+  };
   const carrierBay = (s, g, kind) => {
     const h = BAY / 2,
       LIFT = 8.2; // (the lift's half length)
@@ -4160,9 +4556,9 @@ export function buildProps() {
         s.box(0.5, 0.7, L, k * 34.7, -1.7, zc, CV.dark); // (the edge beam)
         s.box(0.35, 0.22, L, k * 34.82, -0.02, zc, CV.dark); // (the coaming)
         s.box(0.14, 0.2, L, k * 28.57, -4.1, zc, CV.dark); // (the rubbing strake)
-        s.surf('paint')
-          .box(0.45, 0.03, L, k * 31, 0, zc, CV.line)
-          .surf('metal');
+        s.surf('paint');
+        deckPaint(s, 0.45, L, k * 31, 0.03, zc, CV.line);
+        s.surf('metal');
       }
       // knees under the overhang, and the catwalk on its brackets (broken where the sponson stands, on -x)
       for (const z of [-9.75, -3.25, 3.25, 9.75]) {
@@ -4207,31 +4603,31 @@ export function buildProps() {
         for (const x of [19.4, 33.7]) {
           if (ring && Math.hypot(x - 27, z) < 7.2) continue;
           if (lift && x > 30 && !open(z)) continue;
-          s.box(0.36, 0.03, 0.36, k * x, 0, z, CV.dark);
+          deckPaint(s, 0.36, 0.36, k * x, 0.03, z, CV.dark);
         }
       }
       if (ring) {
         const R = 6.5;
         for (let i = 0; i < 16; i++) {
           const a = ((i + 0.5) / 16) * 6.2832;
-          s.box(0.3, 0.03, 2.62, k * 27 + Math.cos(a) * R, 0, Math.sin(a) * R, CV.mark, -a);
+          deckPaint(s, 0.3, 2.62, k * 27 + Math.cos(a) * R, 0.03, Math.sin(a) * R, CV.mark, -a);
         }
-        s.box(5.8, 0.03, 0.3, k * 17.3, 0, 0, CV.mark);
-        s.box(2.4, 0.03, 0.3, k * 27, 0, 0, CV.mark);
-        s.box(0.3, 0.06, 2.4, k * 27, 0, 0, CV.mark);
+        deckPaint(s, 5.8, 0.3, k * 17.3, 0.03, 0, CV.mark);
+        deckPaint(s, 2.4, 0.3, k * 27, 0.03, 0, CV.mark);
+        deckPaint(s, 0.3, 2.4, k * 27, 0.06, 0, CV.mark);
       }
       s.surf('metal');
       // (r13: the hull's sides were two flat boxes, grey over navy, from the deck edge to the keel. Plated now: four plates a
       //  side on each tier, a shade apart and 4 cm proud, a butt seam standing between each, and a strake along each tier)
-      if (!s.far)
-        for (let i = 0; i < 4; i++) {
-          const z = -h + 3.25 + i * 6.5;
-          if (!open(z - 2.6) || !open(z + 2.6)) continue;
-          s.box(0.08, 3.3, 6.3, k * 28.51, -4.55, z, i % 2 ? 0x868f9a : 0xadb6c0);
-          s.box(0.08, 4.4, 6.3, k * 27.02, -10.7, z, i % 2 ? 0x1f3254 : 0x34507a);
-          s.box(0.12, 3.3, 0.24, k * 28.58, -4.55, z + 3.25, CV.dark);
-          s.box(0.12, 4.4, 0.24, k * 27.09, -10.7, z + 3.25, 0x16223a);
-        }
+      // (r15: kept in the far version too: the plates' two shades are the side's big steps of colour; the straps go by size)
+      for (let i = 0; i < 4; i++) {
+        const z = -h + 3.25 + i * 6.5;
+        if (!open(z - 2.6) || !open(z + 2.6)) continue;
+        s.box(0.08, 3.3, 6.3, k * 28.51, -4.55, z, i % 2 ? 0x868f9a : 0xadb6c0);
+        s.box(0.08, 4.4, 6.3, k * 27.02, -10.7, z, i % 2 ? 0x1f3254 : 0x34507a);
+        s.box(0.12, 3.3, 0.24, k * 28.58, -4.55, z + 3.25, CV.dark);
+        s.box(0.12, 4.4, 0.24, k * 27.09, -10.7, z + 3.25, 0x16223a);
+      }
       if (!s.far)
         for (const [x, y] of [
           [28.56, -2.3],
@@ -4299,8 +4695,8 @@ export function buildProps() {
       for (let i = 0; i < 6; i++) s.box(0.1, 3.4, 0.14, 28.6, -4.5, -6.25 + i * 2.5, CV.hull);
       g.box(0.05, 0.14, 13.6, 28.62, -1.42, 0, [1.2, 1.15, 1.0]);
       s.surf('paint');
-      s.box(0.3, 0.03, 16, 43.5, 0, 0, CV.mark);
-      for (const z of [-7.75, 7.75]) s.box(14.6, 0.03, 0.3, 36.15, 0, z, CV.mark);
+      deckPaint(s, 0.3, 16, 43.5, 0.03, 0, CV.mark);
+      for (const z of [-7.75, 7.75]) deckPaint(s, 14.6, 0.3, 36.15, 0.03, z, CV.mark);
       s.surf('metal');
       for (const z of [-7.8, 7.8]) g.box(0.3, 0.08, 0.3, 43.6, 0.03, z, G.amber);
     }
@@ -4390,7 +4786,8 @@ export function buildProps() {
     s.add(loft(ST.map((q) => station(q))), CV.hull);
     s.surf('paint').add(loft(ST.map((q) => station(q, 0.06, -6.0, -4.7))), P.red);
     // the deck-edge line run on, and lights round the edge
-    s.box(0.45, 0.03, 11, -31, 0, d * 5.5, CV.line).box(0.45, 0.03, 11, 31, 0, d * 5.5, CV.line);
+    deckPaint(s, 0.45, 11, -31, 0.03, d * 5.5, CV.line);
+    deckPaint(s, 0.45, 11, 31, 0.03, d * 5.5, CV.line);
     s.surf('metal');
     for (let i = 1; i < out.length; i++) {
       const [x0, z0] = out[i],
@@ -4412,16 +4809,15 @@ export function buildProps() {
     }
     // (r13 round 2, GPU review 2: the stern's side "still reads as one flat grey wall with a single red stripe": plated as the
     //  bays are, the upper tier in plates two shades apart following the side round, a dark strap between each)
-    if (!s.far)
-      for (const k of [-1, 1])
-        for (let i = 0, z = d * 2.4; Math.abs(z) < (bow ? 24 : 10); i++, z += d * 4.4) {
-          const x = hwAt(ST, z, -4.55),
-            slope = (hwAt(ST, z + 1, -4.55) - hwAt(ST, z - 1, -4.55)) / 2,
-            a = k * Math.atan(slope),
-            nx = Math.cos(Math.atan(slope));
-          s.add(new BoxGeometry(0.08, 3.1, 4.25), i % 2 ? 0x868f9a : 0xadb6c0, k * (x + 0.03 * nx), -4.55, z, 0, a, 0);
-          s.add(new BoxGeometry(0.12, 3.1, 0.24), CV.dark, k * (x + 0.06 * nx), -4.55, z + d * 2.2, 0, a, 0);
-        }
+    for (const k of [-1, 1])
+      for (let i = 0, z = d * 2.4; Math.abs(z) < (bow ? 24 : 10); i++, z += d * 4.4) {
+        const x = hwAt(ST, z, -4.55),
+          slope = (hwAt(ST, z + 1, -4.55) - hwAt(ST, z - 1, -4.55)) / 2,
+          a = k * Math.atan(slope),
+          nx = Math.cos(Math.atan(slope));
+        s.add(new BoxGeometry(0.08, 3.1, 4.25), i % 2 ? 0x868f9a : 0xadb6c0, k * (x + 0.03 * nx), -4.55, z, 0, a, 0);
+        s.add(new BoxGeometry(0.12, 3.1, 0.24), CV.dark, k * (x + 0.06 * nx), -4.55, z + d * 2.2, 0, a, 0);
+      }
     if (bow) {
       // hawse pipes and anchors, each side
       for (const k of [-1, 1]) {
@@ -4543,6 +4939,9 @@ export function buildProps() {
   //  at nightfall: the plating was a shade apart and the hull took no light after dark. The hulls are `floodlit` now, as the deck
   //  and what stands on it are (scenery/Solstice.js `begin`: lit from the deck edge, more on the sides than the deck), and the
   //  plates are two shades well apart with dark butt straps and a landing seam along each tier.)
+  // (r14: `lod: false` on the carriers: their hand-made far versions were never drawn before light batches got far versions
+  //  (Scatter, round 14), and seen on the card they lose a landing ring of the deck paint. Until one is made that keeps it, near only.)
+  // (r15: far versions again, from the near builder (`farFrom`), keeping every stroke of deck paint (`deckPaint`: `keepFar`))
   def('carrier', carrierPair, { mat: 'floodlit', far: farFrom(carrierPair) });
   def('carrierlift', carrierLift, { mat: 'floodlit', far: farFrom(carrierLift) });
   def('carrierplain', carrierPlain, { mat: 'floodlit', far: farFrom(carrierPlain) });
@@ -5281,7 +5680,10 @@ export function buildProps() {
     s.surf(null);
     g.cyl(0.22, 0.22, 0.44, 0, 3.77, 0, G.green, 8);
   };
-  def('buoy', buoyB, { far: farFrom(buoyB) });
+  def('buoy', buoyB, {
+    far: farFrom(buoyB),
+    cell: 2000 /* r15: big squares: they were a few copies a square, each square its own draws; each copy still swaps far at its own distance */,
+  });
   // what a lamp out in the water stands on (the harbour's ring of lamps stood on nothing, 3.4 m over the sea: the review of 11
   // December): three piles driven in leaning together, tarred black where the tide reaches and green with weed at the water,
   // lashed with rope in two places, iron straps under a cap of two timbers crossed with its bolt heads, a plate on top for the
@@ -5330,8 +5732,10 @@ export function buildProps() {
     // over on a curve with a scroll under it; the lantern hangs from a hook: six-sided, a domed cap with its vents and a
     // finial, a ring round its top, six bars down the corners and the glass between them lit warm (brighter low down, nearer
     // the mantle), a pan under it with its drip finial.
+    // (r14: the ends nobody sees left off: the plinth's underside on the ground, both ends of each length of post (in the base,
+    //  the collar, the finial), the top of the lantern's ring under its cap, both ends of the glass (the ring above, the pan below))
     s.surf('concrete');
-    s.cyl(0.34, 0.38, 0.22, 0, 0, 0, P.concrete, 6);
+    s.add(cylEnds(0.34, 0.38, 0.22, 6, true, false), P.concrete, 0, 0.11, 0);
     s.surf('iron');
     s.add(
       lathe(
@@ -5345,9 +5749,9 @@ export function buildProps() {
       ),
       P.dsteel,
     );
-    s.cyl(0.1, 0.12, 3.2, 0, 1.2, 0, P.dsteel, 6);
+    s.add(cylEnds(0.1, 0.12, 3.2, 6, false, false), P.dsteel, 0, 2.8, 0);
     s.cyl(0.155, 0.155, 0.14, 0, 4.3, 0, P.steel, 6);
-    s.cyl(0.075, 0.1, 2.6, 0, 4.4, 0, P.dsteel, 6);
+    s.add(cylEnds(0.075, 0.1, 2.6, 6, false, false), P.dsteel, 0, 5.7, 0);
     s.add(new ConeGeometry(0.1, 0.22, 6), P.steel, 0, 7.06, 0);
     // the arm on its curve, and the scroll under it
     tube(s, P.dsteel, curve([0, 6.8, 0], [0.55, 7.5, 0], [1.1, 7.42, 0], 5), (t) => 0.06 - t * 0.015, 4, null, 0);
@@ -5370,7 +5774,7 @@ export function buildProps() {
       0,
     );
     s.add(new ConeGeometry(0.05, 0.12, 4), P.steel, L, 7.3, 0);
-    s.cyl(0.35, 0.35, 0.06, L, 6.9, 0, P.steel, 6);
+    s.add(cylEnds(0.35, 0.35, 0.06, 6, false, true), P.steel, L, 6.93, 0);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * 6.283;
       s.box(0.03, 0.5, 0.03, L + Math.cos(a) * 0.29, 6.4, Math.sin(a) * 0.29, P.dsteel);
@@ -5378,11 +5782,11 @@ export function buildProps() {
     s.add(new ConeGeometry(0.3, 0.2, 6), P.dsteel, L, 6.31, 0, Math.PI, 0, 0);
     s.add(new ConeGeometry(0.035, 0.1, 4), P.steel, L, 6.17, 0, Math.PI, 0, 0);
     s.surf(null);
-    g.add(new CylinderGeometry(0.265, 0.25, 0.5, 6), [3.4, 1.9, 0.7], L, 6.65, 0, 0, 0, 0, 1, 1, 1, [2.2, 1.0, 0.3]);
+    g.add(new CylinderGeometry(0.265, 0.25, 0.5, 6, 1, true), [3.4, 1.9, 0.7], L, 6.65, 0, 0, 0, 0, 1, 1, 1, [2.2, 1.0, 0.3]);
   };
   // (far: the same builder, the parts too thin to see from there left out: `farFrom`. The automatic one halved the sides of
   //  every round part and dropped the arm's bracket, and the lamp changed shape where it swapped: review part 6)
-  def('lamp', lampNear, { far: farFrom(lampNear) });
+  def('lamp', lampNear, { far: farFrom(lampNear), cell: 1000 /* r15: squares of 1000 m, fewer draws */ });
   // THE BOBSLED RUN'S FLOODLIGHTS (r13, the GPU review SOL-G5: at nightfall the canyon trench, s 10680-11700, "has pitch-black
   // walls and the road shows only as thin cyan edge lines"). Masts stand on the canyon floor outside the run's lip, an arm out over
   // the run, a pair of floodlights at its end turned down into it, as a real bob run is lit; their light lies on the run and the
@@ -5523,17 +5927,60 @@ export function buildProps() {
     'hoverbuoy',
     (s, g) => {
       // holds up one end of a string of pennants
-      s.ball(0.62, 0, 0.1, 0, P.gold, 1, 0.62, 1, 8);
-      s.cyl(0.2, 0.34, 0.5, 0, -0.62, 0, P.dwood, 6);
-      s.cyl(0.05, 0.05, 0.9, 0, 0.4, 0, P.black, 4);
-      g.ball(0.16, 0, 1.36, 0, G.warm, 1, 1, 1, 5);
-      // (r13 round 2: its lift was drawn as a solid cyan cone hanging under it, the owner's "glowing polygon exhaust". Now the
-      //  lifter's emitter face, lit, under the base, and the lit ring round the base's foot; the throb is the hover cue)
+      // (r14, issues SOLSTICE-H19 "a lumpy orange blob on a dark stub with a flat cyan ring": a machined float now: a turned
+      //  housing, its dome in the gold livery, a steel belt round its widest part with a lit groove in it, the lifter's skirt
+      //  below in dark steel with four fins, the emitter let into its foot behind a lip; on top the mast in its collar, the eye
+      //  the string is made fast to, the lamp.)
+      s.surf('paint');
+      s.add(
+        lathe(
+          [
+            [0.62, 0.1],
+            [0.57, 0.24],
+            [0.45, 0.37],
+            [0.26, 0.46],
+            [0.0001, 0.49],
+          ],
+          12,
+        ),
+        P.gold,
+      );
       s.surf('metal');
-      s.cyl(0.36, 0.36, 0.08, 0, -0.66, 0, P.dsteel, 10);
+      s.add(
+        lathe(
+          [
+            [0.3, -0.7],
+            [0.44, -0.56],
+            [0.6, -0.3],
+            [0.66, -0.12],
+            [0.67, 0.02],
+            [0.62, 0.1],
+          ],
+          12,
+        ),
+        P.dsteel,
+      );
+      for (let i = 0; i < 4; i++)
+        radial(
+          s,
+          P.steel,
+          (i / 4) * 6.2832 + 0.785,
+          [
+            [0.36, -0.69],
+            [0.54, -0.69],
+            [0.66, -0.36],
+            [0.58, -0.3],
+          ],
+          0.035,
+        );
+      s.cyl(0.32, 0.32, 0.06, 0, -0.74, 0, P.steel, 12); // (the lip round the emitter)
+      s.cyl(0.07, 0.09, 0.14, 0, 0.46, 0, P.steel, 6); // (the mast's collar)
+      s.cyl(0.035, 0.035, 0.86, 0, 0.5, 0, P.black, 4);
+      s.add(new TorusGeometry(0.07, 0.018, 3, 6), P.steel, 0, 0.66, 0); // (the eye)
       s.surf(null);
-      g.cyl(0.26, 0.26, 0.04, 0, -0.69, 0, G.cyan, 10);
-      g.torus(0.37, 0.045, 0, -0.62, 0, G.cyan, Math.PI / 2, 0, 6.283, 12);
+      g.ball(0.12, 0, 1.4, 0, G.warm, 1, 1, 1, 5);
+      g.cyl(0.25, 0.25, 0.03, 0, -0.76, 0, G.cyan, 12);
+      g.add(new CylinderGeometry(0.672, 0.672, 0.035, 16, 1, true), G.cyan, 0, -0.05, 0); // (the lit groove round the belt)
     },
     { glowAnim: 'throb', air: 'a lifter under it, its emitter lit' },
   );

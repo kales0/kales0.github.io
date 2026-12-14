@@ -208,7 +208,8 @@ export function scarpSkin(S, sc, col, far) {
       let m = 1;
       if (v < -1.6 && v > -12)
         m = 1 - 0.32 * smoothstep((v + 12) / 8); // (talus: darker toward the face)
-      else if (v >= -1.6 && v <= 0 && !(v === 0 && r > 0 && V[r - 1] === 0)) m = 0.42 * band;
+      else if (v >= -1.6 && v <= 0 && !(v === 0 && r > 0 && V[r - 1] === 0))
+        m = 0.95 * band; // (r14: the broken face is fresher, paler rock than the weathered top; it was 0.42: black)
       else if (v >= 0 && v <= 6) m = 0.78 + 0.22 * smoothstep(v / 6);
       m = 1 + (m - 1) * Math.min(1, taper * 3);
       C.push(...tint(lc, m));
@@ -253,18 +254,24 @@ export function quarrySkin(S, q, col, far) {
         z = q.z + q.tz * al + q.nz * ac,
         w = q.w ? q.w(x, z, al, ac) : quarryW(q, al, ac),
         g = S.meshGround(x, z, -1e9),
-        h0 = g + cut * w,
+        // (the crests are not ruled lines: blasting breaks each bench's lip back unevenly, a metre or so either way)
+        jag = q.HB * 0.09 * (fbm3(al * 0.11, ac * 0.07, 2.9, 3) - 0.5) * 2,
+        h0 = g + cut * w + jag,
         L = quarryLevel(q, h0, al),
         berm = L.f < 0.06 ? 0.7 : 0, // (the safety berm along each bench's lip, over the riser below)
         y = w >= 0.999 ? L.y + 0.4 + berm : g - 0.6 + (Math.max(L.y + 0.4, g + 0.3) - g + 0.6) * smoothstep((w - 0.15) / 0.85);
       P.push(x, y, z);
-      // fresh dark rock on the risers (bedded), the benches pale and dusty with two dark tyre tracks along each
+      // FRESH ROCK ON THE RISERS (r14: they were drawn dark, and they face away from the sun, so the face read as black bands):
+      // a new cut through a rubble pile is PALER than the space-weathered top (as fresh crater ejecta is), with dark seams
+      // between the beds and darker blast streaks running down it; the benches dusty with two dark tyre tracks along each
       const lc = col(x, z),
         rise = L.f >= 1 - RISER,
-        bed = 0.85 + 0.25 * Math.abs(Math.sin(y * 1.3 + fbm3(x * 0.05, 1.1, z * 0.05, 2) * 4)),
+        bd = Math.abs(Math.sin(y * 1.6 + fbm3(x * 0.05, 1.1, z * 0.05, 2) * 4)),
+        bed = 0.7 + 0.45 * smoothstep((bd - 0.15) / 0.5),
+        streak = 0.8 + 0.4 * fbm3(al * 0.35, 4.4, q.HB, 2),
         tr = L.f / (1 - RISER),
-        track = Math.abs(tr - 0.3) < 0.05 || Math.abs(tr - 0.55) < 0.05 ? 0.72 : 1;
-      let m = rise ? 0.48 * bed : berm ? 0.8 : 1.12 * track;
+        track = Math.abs(tr - 0.3) < 0.05 || Math.abs(tr - 0.55) < 0.05 ? 0.78 : 1;
+      let m = rise ? 1.45 * bed * streak : berm ? 0.88 : 1.0 * track;
       m = 1 + (m - 1) * smoothstep((w - 0.2) / 0.6);
       C.push(...tint(lc, m));
     }

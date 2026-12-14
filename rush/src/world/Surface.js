@@ -57,3 +57,46 @@ export function registerPalette(P, over = {}) {
 export const surface = (hex, name) => byHex.set(hex, SURF[name] ?? 0);
 /** The surface of a colour as a prop's builder gives it (a number of the palette; anything else is paint). */
 export const surfOf = (col, base = 0) => (typeof col === 'number' ? (byHex.get(col) ?? base) : base);
+
+// DECALS (render/DecalTex.js draws them; world/Geo.js `decal` lays them). Each name is one cell of the decal sheet. The
+// order is the cell's layer: add new cells at the END only (a cell's number is baked into every prop that uses it).
+export const DECAL_NAMES = [
+  'louvre',
+  'grille',
+  'ribs',
+  'rivets',
+  'boltring',
+  'hatch',
+  'panel',
+  'fan',
+  'window',
+  'windowlit',
+  'planks',
+  'hazard',
+  'chevron',
+  'stencil1',
+  'stencil2',
+  'stencil3',
+  'stencil4',
+  'seam',
+  'ladder',
+  'lattice',
+  'grasstuft',
+  'solarcells',
+  'chain',
+  'helipad',
+  'helih',
+  'crackglow',
+  'ashlar',
+  'stud',
+  'lamp',
+  // (round 15, "render")
+  'leafcard',
+  'lancet',
+  'lancetlit',
+  'batten',
+  'tuftgreen',
+  'tuftstraw',
+];
+export const DECAL_COUNT = DECAL_NAMES.length;
+export const DECAL = Object.fromEntries(DECAL_NAMES.map((n, i) => [n, i]));

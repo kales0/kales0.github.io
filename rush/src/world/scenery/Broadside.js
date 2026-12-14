@@ -15,6 +15,7 @@ import {
   Float32BufferAttribute,
   LatheGeometry,
   Mesh,
+  PlaneGeometry,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
@@ -583,7 +584,8 @@ function broadsideProps() {
       }
       gunhouseWork(s, g);
       s.box(0.12, 0.6, 0.12, 0.7, 4.3, -11.56, P.black);
-      for (let y = 3.2; y < 7.4; y += 0.6) s.box(0.9, 0.09, 0.12, 2.9, y, -11.27, P.plate);
+      // (r15: the rungs up the rear plates as a `ladder` decal on their face (7 bars of 12 triangles each were 84): seven rungs at 0.6 m)
+      s.decal('ladder', 0.9, 4.2, 2.9, 5.15, -11.22, { n: [0, 0, -1], rep: [1, 7], col: P.plate });
       s.cyl(0.12, 0.14, 6, -4.6, roofY(-7) - 0.1, -7, P.black, 5);
       g.ball(0.3, -4.6, roofY(-7) + 6.2, -7, G.red, 1, 1, 1, 4);
       s.surf(null);
@@ -714,12 +716,17 @@ function broadsideProps() {
     s.box(3.4, 0.42, 5, 3.6, -0.12, 4, P.dhull);
     s.box(2.8, 0.2, 4.2, 3.6, 0.2, 4, P.plate);
     if (!far) {
-      for (const z of [2.4, 5.6]) s.add(new CylinderGeometry(0.14, 0.14, 0.7, 6), P.black, 3.6 - 1.45, 0.38, z, Math.PI / 2, 0, 0);
-      s.box(0.8, 0.12, 0.2, 4.5, 0.38, 4, P.black);
-      s.box(0.12, 0.1, 0.5, 4.86, 0.38, 4, P.black);
+      // (r14, JOB 1: the hinges and the handle were two cylinders and two boxes, 72 triangles; now the `hatch` decal on the door's
+      //  top: its seam, two hinges along the inboard edge, the pressed panel, the handle outboard with its shadow)
+      s.decal('hatch', 2.8, 4.2, 3.6, 0.4, 4, { n: [0, 1, 0], up: [0, 0, -1], col: P.plate });
       s.surf('paint');
       for (const e of [-1, 1])
-        for (let j = 0; j < 4; j++) s.add(new BoxGeometry(0.28, 0.06, 0.9), j % 2 ? P.black : P.yellow, 3.6 - 1.2 + j * 0.8, 0.31, 4 + e * 2.35, 0, 0.6, 0);
+        for (let j = 0; j < 4; j++) {
+          // (r14, JOB 1: the hazard band's stripes are paint: their top face at the height the 6 cm boxes' tops were, 2 triangles for 12)
+          const q = new PlaneGeometry(0.28, 0.9);
+          q.rotateX(-Math.PI / 2);
+          s.add(q, j % 2 ? P.black : P.yellow, 3.6 - 1.2 + j * 0.8, 0.34, 4 + e * 2.35, 0, 0.6, 0);
+        }
       s.surf('metal');
       s.box(0.6, 0.2, 0.5, 5.6, 0.0, 4, P.dhull);
       g.box(0.4, 0.08, 0.3, 5.6, 0.2, 4, G.red);
@@ -1109,8 +1116,9 @@ function broadsideProps() {
     s.box(10.6, 1.8, 8.6, 8, -1.6, 0, P.hull); // (its footing, carried down into the rock)
     s.box(10, 3, 8, 8, 0, 0, P.dhull);
     s.box(10.4, 0.4, 8.4, 8, 3, 0, P.plate);
-    s.box(1.4, 2.2, 0.1, 6.0, 0, 4.0, P.black);
-    if (!far) for (let i = 0; i < 3; i++) s.box(2.4, 0.16, 0.14, 10.2, 1.0 + i * 0.5, 4.02, P.plate);
+    // (r15: the door and the vent on the house's face as decals (a 10 cm black plate and three slats were 48 triangles))
+    s.decal('hatch', 1.4, 2.2, 6.0, 1.1, 4.0, { col: P.black });
+    s.decal('louvre', 2.4, 1.2, 10.2, 1.6, 4.0, { rep: [2, 1], col: P.plate });
     g.box(2.2, 0.5, 0.06, 8.6, 2.0, -4.02, G.amber);
     s.cyl(0.5, 0.6, 4.4, 11.4, 3.4, -2.4, P.black, 6);
     if (!far) s.cyl(0.7, 0.7, 0.3, 11.4, 7.5, -2.4, P.dhull, 6);
@@ -1215,13 +1223,10 @@ function broadsideProps() {
     }
     // the cabinet on the plinth
     s.box(0.95, 1.25, 0.62, 0, 0.59, 0.62, P.plate);
-    if (!far) {
-      s.box(0.99, 0.08, 0.66, 0, 1.84, 0.62, P.dhull);
-      s.box(0.7, 1.0, 0.04, 0, 0.7, 0.95, P.hull);
-    }
-    if (!far) {
-      s.box(0.05, 0.2, 0.05, 0.28, 1.0, 0.985, P.black);
-    }
+    if (!far) s.box(0.99, 0.08, 0.66, 0, 1.84, 0.62, P.dhull);
+    // (r15: the cabinet's door and its handle were a 4 cm plate and a stub; now a `hatch` decal on the cabinet's face: seam, hinges,
+    //  pressed panel, handle; kept in the far version too)
+    s.decal('hatch', 0.7, 1.0, 0, 1.2, 0.93, { col: P.hull });
     g.box(0.08, 0.08, 0.03, -0.26, 1.55, 0.99, [0.6, 3.0, 0.9]);
     // the mast: three legs, a lattice
     const R = 0.36,
@@ -1422,7 +1427,9 @@ function broadsideProps() {
         tri.rotateY(Math.PI / 2);
         s.add(tri, P.dhull);
       }
+      s.surf('hull'); // (r14: the back wall's plate in courses, seams and fasteners: the texture, not plates)
       s.box(44.6, 19.4, 1.4, 0, 0, -18.4, P.navy);
+      s.surf('metal');
       for (const x of [-21.5, -7, 7, 21.5]) {
         s.box(1.0, 19.6, 1.0, x, 0, -19.4, P.dhull);
         bar(s, P.dhull, [x, 19.6, -19.6], [x, 18.0, 2.4], 0.9, 1.6);
@@ -1452,6 +1459,41 @@ function broadsideProps() {
       s.cyl(0.12, 0.16, 5, 0, ry(-16) + 0.1, -16, P.dhull, 5);
       g.ball(0.3, 0, ry(-16) + 5.3, -16, G.red, 1, 1, 1, 6);
       for (const y of [5, 10, 15]) s.box(44.6, 0.35, 0.3, 0, y, -19.22, P.dhull);
+      // THE BACK (r14, DRE-H12: "one flat dark panel wall with thin lit edges", seen from s 9960 and the drone). Its plate in
+      // courses (the hull surface on the face), each bay between the columns braced with crossed angle bars in two tiers, a
+      // service stair in its cage up the right-hand end to a door at the top row, two doors at deck level with a lamp over
+      // each, and a cable tray along the bottom rail.
+      const bays = [-21.5, -7, 7, 21.5];
+      for (let i = 0; i < 3; i++)
+        for (const [y0, y1] of [
+          [0.4, 9.6],
+          [10.2, 19.2],
+        ]) {
+          const xa = bays[i] + 0.6,
+            xb = bays[i + 1] - 0.6;
+          bar(s, P.dhull, [xa, y0, -19.5], [xb, y1, -19.5], 0.32, 0.22);
+          bar(s, P.dhull, [xa, y1, -19.56], [xb, y0, -19.56], 0.32, 0.22);
+        }
+      // the stair: four flights against the wall from the deck to a landing at the top row's door, its stringers and rail
+      for (let f = 0; f < 4; f++) {
+        const y0 = f * 4.4,
+          y1 = y0 + 4.4,
+          up = f % 2 ? -1 : 1,
+          xa = 16.5 - up * 3.2,
+          xb = 16.5 + up * 3.2;
+        bar(s, P.plate, [xa, y0 + 0.15, -20.6], [xb, y1 + 0.15, -20.6], 0.18, 1.6);
+        bar(s, P.dhull, [xa, y0 + 1.15, -21.4], [xb, y1 + 1.15, -21.4], 0.08, 0.08);
+        s.box(2.2, 0.2, 1.8, xb + up * 1.1, y1, -20.6, P.plate);
+      }
+      for (const x of [12.2, 20.8]) s.box(0.18, 18.6, 0.18, x, 0, -21.5, P.dhull);
+      s.box(1.2, 1.6, 0.1, 16.5, 17.65, -19.15, P.black);
+      g.box(0.4, 0.14, 0.14, 16.5, 19.0, -19.17, G.amber);
+      for (const x of [-14, 2]) {
+        s.box(1.6, 2.1, 0.1, x, 0, -19.15, P.black);
+        s.box(2.2, 0.25, 0.25, x, 2.1, -19.22, P.dhull);
+        g.box(0.5, 0.15, 0.15, x, 2.75, -19.17, G.amber);
+      }
+      s.box(44, 0.3, 0.4, 0, 3.4, -19.6, P.black);
       for (let x = -18; x <= 18; x += 9) {
         s.box(2.2, 0.4, 1.6, x, 17.7, -6, P.dhull);
         g.box(1.8, 0.2, 1.2, x, 17.6, -6, [2.6, 2.5, 2.2]);
@@ -2656,6 +2698,9 @@ export class BroadsideScenery extends SceneryBase {
       if (spent(SL[15])) yield;
       const f = this.frame(u);
       if (!(f.flags & 1) || f.n.y < 0.8 || f.kc > 1e-3) continue;
+      // (none in a jump's gap or just before a landing's nose: one stood 3 m out in front of the Catapult's landing (s 608), and its square
+      //  face took the headlamp: the hard white block seen from the seat at s 540, review item H7)
+      if (this._inGap(u, 14)) continue;
       const s = along(f.p),
         offAxis = Math.abs((f.p.x - this.ship.O.x) * this.ship.X.x + (f.p.z - this.ship.O.z) * this.ship.X.z);
       if (s > sStern - 30 && s < sLip + 20 && offAxis < 70) continue;

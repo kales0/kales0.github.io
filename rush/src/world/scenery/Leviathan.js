@@ -409,7 +409,8 @@ function leviathanProps() {
         [1, 1, 1],
       );
     },
-    { lod: false }, // (a landmark: a far version would swap while it filled the sky)
+    // (round 14, `mat: 'berghaze'`: the haze on it is held under a limit, see the material in `_landSteps`)
+    { lod: false, mat: 'berghaze' }, // (a landmark: a far version would swap while it filled the sky)
   );
   // ── Port Thaw ──
   def(
@@ -822,16 +823,85 @@ function leviathanProps() {
     },
     { anim: 'bob', lod: false }, // (37 of them: never drawn far)
   );
+  // A WHOLE ONE, nose to +Z, 66 m with its tusk (round 15, the review's W2: "254 triangles .. from the side a few flat facets, a
+  // long tusk, and two flipper SLABS standing off the body like boards"). Built as `whaleback` is: the body swept through
+  // stations, each an ellipse with more depth below than above, the skin's mottle in its colours (`hide`); the flippers tapered
+  // blades with a lens section, their roots sunk in the flank; the flukes on the stock as whaleback's; the tusk seated in a
+  // collar in the upper jaw. (NOT PLACED on any circuit today: `props(['whale'])` shows it alone.)
   def('whale', (s) => {
-    // a whole one, nose to +Z, for the ones that jump
-    s.add(new Geo().ball(1, 0, 0, 0, P.whale, 7, 6, 22, 10, P.belly).build(), [1, 1, 1], 0, 0, 0);
-    s.ball(5, 0, -1.4, 13, P.belly, 1, 0.6, 1.5, 8);
+    // [z, y of the middle, half width, half height above, half height below]
+    const sp = [
+      [22.4, -0.6, 0.6, 0.5, 0.6],
+      [21.2, -0.3, 3.2, 2.4, 2.8],
+      [18.4, 0, 5.2, 3.9, 4.6],
+      [13.5, 0.1, 6.5, 4.8, 5.6],
+      [6, 0, 7.1, 5.2, 6.0],
+      [-2, -0.2, 6.8, 5.1, 5.7],
+      [-10, -0.2, 5.4, 4.3, 4.7],
+      [-17, 0, 3.4, 3.0, 3.1],
+      [-22, 0.3, 1.7, 1.9, 1.9],
+      [-25.2, 0.5, 0.9, 1.2, 1.2],
+      [-26.6, 0.55, 0.4, 0.5, 0.5],
+    ];
+    s.surf('paint');
+    s.add(
+      hide(
+        sweepGeo(
+          sp.map(([z, y]) => [0, y, z]),
+          (t, j, m, i) => {
+            const [, , w, hu, hd] = sp[i],
+              a = (j / m) * 6.2832,
+              sn = Math.sin(a);
+            return [Math.cos(a) * w, sn * (sn > 0 ? hu : hd)];
+          },
+          16,
+          { caps: true },
+        ),
+      ),
+      [1, 1, 1],
+    );
+    // a blade from root to tip: the section a lens, round at the leading edge, thin behind; `up` its flat face's normal
+    const blade = (path, chord0, th0, up, taper = 0.7) =>
+      s.add(
+        hide(
+          sweepGeo(
+            path,
+            (t, j, m) => {
+              const a = (j / m) * 6.2832,
+                chord = chord0 * (1 - t * taper),
+                th = th0 * (1 - t * 0.75),
+                u = Math.cos(a);
+              return [-Math.sin(a) * th * (u > 0 ? 1 : 0.4), u * chord * (u > 0 ? 0.3 : 0.7)];
+            },
+            8,
+            { up, caps: true, flat: true },
+          ),
+        ),
+        [1, 1, 1],
+      );
     for (const k of [-1, 1]) {
-      lean(new BoxGeometry(11, 0.9, 4.4), P.whale, k * 9.4, -2.4, 6, 0, k * -0.5, k * 0.4)(s);
-      lean(new BoxGeometry(9, 0.8, 5), P.whale, k * 4.4, 0.4, -25, 0, 0, k * 0.5)(s);
+      // the flippers: from inside the flank, out, down and swept back
+      const F = [];
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5;
+        F.push([k * (5.2 + t * 8.6), -2.6 - t * 3.4, 7.5 - t * 4.2 - t * t * 1.6]);
+      }
+      blade(F, 4.2, 0.9, [0, 0, 1]);
+      // the flukes, on the stock
+      const T = [];
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5;
+        T.push([k * t * 9.0, 0.55 + t * 0.4 + Math.sin(t * Math.PI) * 0.25, -25.8 - t * 2.4 - t * t * 1.8]);
+      }
+      blade(T, 4.0, 0.6, [0, 0, -1], 0.68);
     }
-    lean(new ConeGeometry(3.6, 12, 6), P.whale, 0, 0, -19, -Math.PI / 2, 0, 0, 1, 1, 1)(s);
-    lean(new ConeGeometry(1.2, 15, 5), P.tusk, 0.8, 1, 28, Math.PI / 2, 0, 0)(s);
+    // the blowhole's guard on the crown, and the belly pale under the jaw
+    s.add(new SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), P.whale, 0, 4.4, 14.5, 0, 0, 0, 1.3, 0.4, 0.9);
+    for (const k of [-1, 1]) s.add(new BoxGeometry(0.26, 0.14, 1.1), P.tar, k * 0.3, 4.92, 13.6, 0, k * 0.3, 0);
+    // the tusk: out of a collar of skin in the upper jaw, left of the middle, a spiral cone
+    s.add(new CylinderGeometry(0.95, 1.25, 1.6, 10), P.whale, 0.8, 0.9, 21.6, Math.PI / 2, 0, 0);
+    s.add(new ConeGeometry(0.85, 14, 8, 6), P.tusk, 0.8, 0.95, 29.2, Math.PI / 2, 0, 0);
+    s.surf(null);
   });
   // ── race day ──
   // THE QUAY STAND. (THE REVIEW: a stack of boxes under a tilted slab.) A timber grandstand for the harbour on race day, X
@@ -1227,7 +1297,10 @@ export class LeviathanScenery extends SceneryBase {
       if (k % 12 === 11) yield;
       const f = this.frame(u);
       if (f.n.y < 0.75 || f.kc > 1e-3) continue;
-      if (gapClear && this._inGap(u, 14)) continue;
+      // (round 15: the landing of Breach II, s 1184-1240, hung 56 m over the open lead on nothing: the old pad of 14 samples kept
+      //  every pier 28 m off a gap's edge, and the next step fell on the berg. Nothing stands IN a gap still, nor under its lip:
+      //  a pier now stands from 10 m past the edge of the road)
+      if (gapClear && this._inGap(u, 5)) continue;
       const top = f.p.y - 1.25 - Math.abs(f.r.y) * 6.6 - Math.abs(f.t.y) * 1.6,
         g = this.groundAt(f.p.x, f.p.z, 0),
         gap = top - g;
@@ -1294,12 +1367,101 @@ export class LeviathanScenery extends SceneryBase {
     if (spent()) yield;
     this.terrainMat.roughness = 0.42;
     this.terrainMat.envMapIntensity = 1.2;
+    // THE PALE STRIP (round 15; HANDOFF 4bh 'NOT DONE': "a straight pale band beside the road at s 5000-6750"). Found on the card by
+    // hiding things one at a time: it is the land's own faces where the shelf under the road falls to the floe (5 m over 24 m, in
+    // 11 m cells): drawn flat-shaded, a cell tilted 15-20 degrees toward the low sun is half as bright again as the floe, so the
+    // fall read as a pale ribbon 11 m wide, 25-50 m out, straight where the cells run straight. Turning the land's flat shading
+    // off took it away; but the facets ARE the look where the ice is steep (the Table's crags, the Crevasse). So: the land's own
+    // smooth normal where the facet is gentle (under about 22 degrees: the floe, the shelf and its fall), the facet's where it is
+    // steep (over about 32), between them a blend. The heights, and so everything placed on them, are as they were.
+    {
+      const M = this.terrainMat,
+        ice = M.onBeforeCompile,
+        key = M.customProgramCacheKey;
+      M.flatShading = false;
+      M.onBeforeCompile = (sh, r) => {
+        ice(sh, r);
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#include <normal_fragment_begin>',
+          `#include <normal_fragment_begin>
+          { vec3 fN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+            float up = dot(fN, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+            normal = normalize(mix(fN, normal, smoothstep(0.85, 0.93, up))); }`,
+        );
+      };
+      M.customProgramCacheKey = () => key() + ':gentle';
+    }
     this.sc.mats = {
       ice: iceLook(
         this.gfx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0, flatShading: true, envMapIntensity: 1.35 })),
         { s1: 0.05, s2: 0.19, alpha: 0.74 },
       ),
     };
+    // THE FAR BERGS' HAZE (round 14; HANDOFF 4bg 'NOT DONE': "far bergs pale through haze from the drone"). The air here is
+    // thick (fog 0.0011: by three's law 99 % at 2 km), and the bergs stand 1.9-4.6 km out, so each was drawn in the fog's own
+    // colour: a flat lilac slab with no lit face, no shaded face, no foot on the sea. The land's far ranges have the same
+    // answer (SceneryBase `_rangeMat`): the haze rises toward a limit with distance instead of to a wall. Here 0.6 at 1.5 km to
+    // 0.85 at 7 km: the sunlit wall, the shaded wall and the table read, and the sea (which keeps its own waves to the horizon)
+    // is seen up to the berg's foot. Their own material, the props' with that one change; the same triangles.
+    {
+      const haze = this.gfx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, ...this.propLook }));
+      this._grain(haze, null, (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace(
+          '#include <fog_fragment>',
+          `#ifdef USE_FOG
+            float bergF = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+            bergF = min(bergF, mix(0.6, 0.85, smoothstep(1500.0, 7000.0, vFogDepth)));
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, bergF);
+          #endif`,
+        );
+      });
+      const key = haze.customProgramCacheKey;
+      haze.customProgramCacheKey = () => key() + ':berghaze';
+      this.sc.mats.berghaze = haze;
+    }
+    // WET (round 15: the blowhole, "still on the dark side": it should read as open dark water in the ice, slush on it, a wet rim
+    // catching the light). The props' material is matte (0.7) and has no sky in it, so a dark disc of water drawn with it was a
+    // dull hole under this low sun, and lightening its colour only made it slate. Water reads by what it gives back: glossy, so
+    // the sun glints on it and on the wet rim, and the sky in it, little from above and most of it at the low angle the road
+    // sees it at (a fresnel a little wider than water's own, toward the horizon's colour). Its body can then be dark, as open
+    // water is. The blowhole's own batch (`mat: 'wet'`): no draw more.
+    {
+      const wet = this.gfx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0 }));
+      // (and on the open water itself, the disc at 4 cm in the prop's own space, a swell of low rings pushed out from the head
+      //  with a cross-chop over them, as slope only: the sun and the sky break up on it as they do on water, not on a lid)
+      this._grain(wet, null, (sh) => {
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec4 vWetL;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWetL = vec4(position, normal.y);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec4 vWetL;')
+          .replace(
+            '#include <normal_fragment_maps>',
+            `#include <normal_fragment_maps>
+            if (abs(vWetL.y - 0.04) < 0.012 && vWetL.w > 0.995) {
+              vec2 wq = vWetL.xz - vec2(0.6, 0.2);
+              float wr = length(wq), wa = atan(wq.y, wq.x);
+              float wh = 0.028 * sin(wr * 5.2 - 1.3 * sin(wa * 3.0)) * smoothstep(6.6, 3.6, wr)
+                       + 0.012 * sin(dot(vWetL.xz, vec2(3.1, 4.7))) + 0.009 * sin(dot(vWetL.xz, vec2(-5.3, 2.9)));
+              vec3 wx = dFdx(-vViewPosition), wy = dFdy(-vViewPosition);
+              vec3 w1 = cross(wy, normal), w2 = cross(normal, wx);
+              float wd = dot(wx, w1) * faceDirection;
+              normal = normalize(abs(wd) * normal - sign(wd) * (dFdx(wh) * w1 + dFdy(wh) * w2));
+            }`,
+          )
+          .replace(
+            '#include <fog_fragment>',
+            `#ifdef USE_FOG
+              { float wc = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), wf = 1.0 - wc;
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * 0.92, 0.02 + 0.85 * wf * wf * wf); }
+            #endif
+            #include <fog_fragment>`,
+          );
+      });
+      const key = wet.customProgramCacheKey;
+      wet.customProgramCacheKey = () => key() + ':wet';
+      this.sc.mats.wet = wet;
+    }
     if (spent()) yield;
     this.land = yield* this._tilesSteps({
       x0: b.minX - 900,

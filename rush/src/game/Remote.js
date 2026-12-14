@@ -14,6 +14,11 @@
 //   { cmd: 'time', frames? }                           → milliseconds a frame, measured over that many frames
 // It answers each with { sr: 2, id, out } to whoever asked.
 // (the same bundle runs in the worker threads, where there is no window: nothing here is for them)
+import { installProf } from './Prof.js';
+import { DECAL_U } from '../render/DecalTex.js';
+
+/** The instanced lists that hold a prop square's copies: its near shape's and, if it has one, its far shape's (each drawing its first `count`). */
+const copyLists = (b) => (b.pc && b.lo ? [b.solid, b.lo] : [b.solid || b.glow]).filter((m) => m && m.instanceMatrix);
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   // `&pump=1` in the address: frames are asked for by a timer, sixty a second, not by the browser's own call for a frame. (A
   // browser driven from outside holds many tabs "visible" at once and gives each two or three frames a second: a circuit
@@ -227,40 +232,332 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         await still();
         return o;
       },
-      // (HOW MUCH THE PICTURE FLICKERS as the camera creeps forward: n stills `step` metres apart from the drone's place, each
-      //  settled for three frames; for every pixel of the upper middle of the picture the brightness that does NOT follow from
-      //  its neighbours in time, |L(k-1) - 2 L(k) + L(k+1)|, which a smooth change leaves near nothing and a pixel that blinks
-      //  fills. `mean` is its average (0..255), `busy` the share of pixels over 24. Compare builds at the same s.)
-      async flicker(s, n = 12, step = 0.25) {
-        const src = window.__game.gfx.renderer.domElement,
-          w = Math.min(1280, src.width),
-          h = Math.min(520, Math.floor(src.height * 0.5)),
-          cv = document.createElement('canvas'),
-          L = [];
-        cv.width = w;
-        cv.height = h;
-        const cx = cv.getContext('2d', { willReadFrequently: true });
-        for (let k = 0; k < n; k++) {
-          await act({ cmd: 'drone', s: s + k * step });
-          steps(3);
-          cx.drawImage(src, Math.floor((src.width - w) / 2), Math.floor(src.height * 0.08), w, h, 0, 0, w, h);
-          const d = cx.getImageData(0, 0, w, h).data,
-            l = new Float32Array(w * h);
+      // (HOW MUCH THE PICTURE FLICKERS, measured so that the same place gives the same number every time. The drone's camera at
+      //  s (or `cam`), the game settled for `settle` frames and then FROZEN: no game frame runs, so nothing moves, the sun and
+      //  every clock stand still, motion blur is off; only the picture is drawn again, n times, the camera slid SIDEWAYS
+      //  `step` metres each time (looking the same way). A still picture slid a hair changes smoothly; what blinks is depth
+      //  that cannot tell two faces apart, a sub-pixel glint or lamp, a shadow's edge crawling. For every pixel the
+      //  brightness that does not follow from its neighbours in time, |L(k-1) - 2 L(k) + L(k+1)| (0..255), averaged in BANDS
+      //  of distance from the eye (metres: under 100, 100-300, 300-1000, 1-3 km, over 3 km), each with its share of the
+      //  picture (`px`, per cent) and the share of its pixels over 12 (`busy`, per cent). The whole picture is used.
+      //  `far` is the mean over everything beyond 300 m, `worst` the six worst 64-pixel tiles beyond 300 m (window CSS pixels,
+      //  mean, metres). The scene moves between calls (ships, rocks), so compare two calls only roughly; `o.ab` measures the
+      //  reversed depth buffer and the old one in the SAME frozen moment (→ { rev, old }), the only fair A/B of the two.)
+      async flicker(s, n = 10, step = 0.02, o = {}) {
+        const g = window.__game,
+          G = g.gfx,
+          src = G.renderer.domElement,
+          cam = G.camera;
+        if (o.cam) await act({ cmd: 'cam', cam: o.cam });
+        else await act({ cmd: 'drone', s, high: !!o.high });
+        steps(o.settle || 300);
+        await breath();
+        steps(1);
+        const P = cam.position.clone(),
+          Q = cam.quaternion.clone(),
+          R = new P.constructor(1, 0, 0).applyQuaternion(Q),
+          fx = { ...G.fx };
+        G.fx.blur = 0;
+        const W = src.width,
+          H = src.height,
+          cv = document.createElement('canvas');
+        cv.width = W;
+        cv.height = H;
+        const cx = cv.getContext('2d', { willReadFrequently: true }),
+          mode0 = !!G.reversed,
+          // (`o.ab`: both ways round of the depth buffer, reversed float and the old, in the SAME frozen moment: a true A/B)
+          modes = o.ab && G.canReverse ? [true, false] : [mode0],
+          seqs = [];
+        let dist = null;
+        const shot = () => {
+          cx.drawImage(src, 0, 0);
+          const d = cx.getImageData(0, 0, W, H).data,
+            l = new Float32Array(W * H);
           for (let i = 0; i < l.length; i++) l[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
-          L.push(l);
-          await breath();
-        }
-        let sum = 0,
-          busy = 0,
-          cnt = 0;
-        for (let k = 1; k + 1 < n; k++)
-          for (let i = 0; i < w * h; i++) {
-            const v = Math.abs(L[k - 1][i] - 2 * L[k][i] + L[k + 1][i]);
-            sum += v;
-            if (v > 24) busy++;
-            cnt++;
+          return l;
+        };
+        try {
+          for (const mode of modes) {
+            if (G.setDepthMode) G.setDepthMode(mode);
+            // (the first pass only warms: a texture or program met for the first time at this place arrives over real time and
+            //  made a first measure up to three times the next; the second pass, after a pause, is the one measured)
+            for (let k = 0; k < n; k++) {
+              cam.position.copy(P).addScaledVector(R, k * step);
+              cam.quaternion.copy(Q);
+              G.render(0);
+              await breath();
+            }
+            await new Promise((r) => setTimeout(r, 400));
+            const L = [];
+            for (let k = 0; k < n; k++) {
+              cam.position.copy(P).addScaledVector(R, k * step);
+              cam.quaternion.copy(Q);
+              G.render(0);
+              L.push(shot());
+              if (k === n >> 1 && !dist) dist = G.post.distances();
+              await breath();
+            }
+            seqs.push(L);
           }
-        return { s, mean: +(sum / cnt).toFixed(3), busy: +((busy / cnt) * 100).toFixed(3), w, h };
+        } finally {
+          if (G.setDepthMode) G.setDepthMode(mode0);
+          Object.assign(G.fx, fx);
+          cam.position.copy(P);
+          cam.quaternion.copy(Q);
+        }
+        const edges = [100, 300, 1000, 3000, 1e9],
+          name = ['<100', '100-300', '300-1k', '1k-3k', '>3k'],
+          dw = dist.w,
+          dh = dist.h,
+          T = 64,
+          tw = Math.ceil(W / T),
+          th = Math.ceil(H / T);
+        const measure = (L) => {
+          const sum = new Float64Array(5),
+            busy = new Float64Array(5),
+            cnt = new Float64Array(5),
+            tS = new Float64Array(tw * th),
+            tN = new Float64Array(tw * th),
+            tM = new Float64Array(tw * th);
+          let farS = 0,
+            farN = 0;
+          for (let y = 0; y < H; y++) {
+            // (the canvas is top row first, the depth bottom row first, and it may be drawn smaller than the canvas)
+            const dy = Math.min(dh - 1, Math.floor(((H - 1 - y) * dh) / H));
+            for (let x = 0; x < W; x++) {
+              const b = dist.data[dy * dw + Math.min(dw - 1, Math.floor((x * dw) / W))];
+              if (b === 0) continue; // (the car)
+              const m = Math.pow(2, b / 15) - 1;
+              let band = 0;
+              while (m >= edges[band]) band++;
+              const i = y * W + x;
+              let v = 0;
+              for (let k = 1; k + 1 < n; k++) v += Math.abs(L[k - 1][i] - 2 * L[k][i] + L[k + 1][i]);
+              v /= n - 2;
+              sum[band] += v;
+              cnt[band]++;
+              if (v > 12) busy[band]++;
+              if (m >= 300 && m < 60000) {
+                farS += v;
+                farN++;
+                const t = Math.floor(y / T) * tw + Math.floor(x / T);
+                tS[t] += v;
+                tN[t]++;
+                tM[t] += m;
+              }
+            }
+          }
+          const bands = {};
+          let all = 0;
+          for (let b = 0; b < 5; b++) all += cnt[b];
+          for (let b = 0; b < 5; b++)
+            bands[name[b]] = {
+              mean: +(sum[b] / Math.max(1, cnt[b])).toFixed(3),
+              px: +((cnt[b] / Math.max(1, all)) * 100).toFixed(1),
+              busy: +((busy[b] / Math.max(1, cnt[b])) * 100).toFixed(3),
+            };
+          // (where the far flicker is: the worst 64-pixel tiles beyond 300 m, as [x, y] of the tile's centre in the window's
+          //  CSS pixels, its mean, and its mean distance)
+          const tiles = [];
+          for (let t = 0; t < tw * th; t++) if (tN[t] > T * T * 0.25) tiles.push([t, tS[t] / tN[t], tM[t] / tN[t]]);
+          tiles.sort((p, q) => q[1] - p[1]);
+          const k = innerWidth / W,
+            worst = tiles.slice(0, 6).map(([t, v, m]) => ({
+              xy: [Math.round(((t % tw) * T + T / 2) * k), Math.round((Math.floor(t / tw) * T + T / 2) * k)],
+              v: +v.toFixed(2),
+              m: Math.round(m),
+            }));
+          return { far: +(farS / Math.max(1, farN)).toFixed(3), bands, worst };
+        };
+        const res = seqs.map(measure);
+        G.render(0);
+        if (res.length === 2) return { s, rev: res[0], old: res[1], w: W, h: H };
+        return { s, ...res[0], rev: mode0, w: W, h: H };
+      },
+      // (A SWITCH OF `feature` BOTH WAYS IN ONE FROZEN MOMENT (r15, helper "draws"): the drone at s (or the seat with `o.seat`,
+      //  or `o.cam`), the picture drawn with `name` on and then off; → the share of pixels (per cent) that differ by more than
+      //  `o.tol` (sum of RGB, default 30) and by anything at all, and the largest difference. Nothing moves between the two.)
+      async abFeature(s, name, o = {}) {
+        const G = window.__game.gfx,
+          src = G.renderer.domElement;
+        if (o.cam) await act({ cmd: 'cam', cam: o.cam });
+        else if (o.seat) await act({ cmd: 'at', s });
+        else await act({ cmd: 'drone', s, high: !!o.high });
+        steps(o.settle || 300);
+        await breath();
+        steps(1);
+        const W = src.width,
+          H = src.height,
+          cv = document.createElement('canvas');
+        cv.width = W;
+        cv.height = H;
+        const cx = cv.getContext('2d', { willReadFrequently: true }),
+          bl = G.fx.blur,
+          grab = () => {
+            G.render(0);
+            cx.drawImage(src, 0, 0);
+            return cx.getImageData(0, 0, W, H).data;
+          },
+          wait = () => new Promise((r) => setTimeout(r, 300));
+        G.fx.blur = 0;
+        let a, b, c;
+        try {
+          window.__review.feature(name, true);
+          grab();
+          await wait();
+          a = grab();
+          window.__review.feature(name, false);
+          grab();
+          await wait();
+          b = grab();
+          window.__review.feature(name, true);
+          grab();
+          await wait();
+          c = grab(); // (on again: what differs between two takes of the same picture is the measure's own noise)
+        } finally {
+          window.__review.feature(name, true);
+          G.fx.blur = bl;
+        }
+        const tol = o.tol ?? 30,
+          cmp = (p, q) => {
+            let n = 0,
+              any = 0,
+              mx = 0;
+            for (let i = 0; i < W * H; i++) {
+              const d = Math.abs(p[i * 4] - q[i * 4]) + Math.abs(p[i * 4 + 1] - q[i * 4 + 1]) + Math.abs(p[i * 4 + 2] - q[i * 4 + 2]);
+              if (d > tol) n++;
+              if (d) any++;
+              if (d > mx) mx = d;
+            }
+            return { over: +((n / (W * H)) * 100).toFixed(4), any: +((any / (W * H)) * 100).toFixed(4), max: mx };
+          };
+        return { s, name, onOff: cmp(a, b), onOn: cmp(a, c) };
+      },
+      // (THE DEPTH BUFFER BOTH WAYS ROUND IN ONE FROZEN MOMENT: the drone at s (or the driver's seat with `o.seat`, or `o.cam`),
+      //  drawn reversed and then the old way; → the share of pixels that differ by more than 30 (sum of RGB), and the worst
+      //  tiles [x, y] in the window's CSS pixels with their count. `o.show` k: the k-th worst tile shown as a crop, old LEFT,
+      //  reversed RIGHT, until the next look.)
+      async ab(s, o = {}) {
+        const G = window.__game.gfx,
+          src = G.renderer.domElement;
+        document.getElementById('abshow')?.remove();
+        if (!G.canReverse) return { err: 'no reversed buffer' };
+        if (o.cam) await act({ cmd: 'cam', cam: o.cam });
+        else if (o.seat) await act({ cmd: 'at', s });
+        else await act({ cmd: 'drone', s, high: !!o.high });
+        steps(o.settle || 300); // (long enough for the exposure to settle after the camera jumps: a first look differed by 50-80 % from a second)
+        await breath();
+        steps(1);
+        const W = src.width,
+          H = src.height,
+          cv = document.createElement('canvas');
+        cv.width = W;
+        cv.height = H;
+        const cx = cv.getContext('2d', { willReadFrequently: true }),
+          bl = G.fx.blur,
+          grab = () => {
+            G.render(0);
+            cx.drawImage(src, 0, 0);
+            return cx.getImageData(0, 0, W, H).data;
+          },
+          wait = () => new Promise((r) => setTimeout(r, 300));
+        G.fx.blur = 0;
+        let a, b;
+        try {
+          G.setDepthMode(true);
+          grab();
+          await wait();
+          a = grab();
+          G.setDepthMode(false);
+          grab();
+          await wait();
+          b = grab();
+        } finally {
+          G.setDepthMode(true);
+          G.fx.blur = bl;
+        }
+        const T = 64,
+          tw = Math.ceil(W / T),
+          tc = new Float64Array(tw * Math.ceil(H / T));
+        let n = 0;
+        for (let i = 0; i < W * H; i++) {
+          const d = Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]);
+          if (d > 30) {
+            n++;
+            tc[Math.floor(Math.floor(i / W) / T) * tw + Math.floor((i % W) / T)]++;
+          }
+        }
+        const k = innerWidth / W,
+          top = [...tc.keys()].sort((p, q) => tc[q] - tc[p]).slice(0, 5),
+          tiles = top.filter((t) => tc[t] > 0).map((t) => [Math.round(((t % tw) * T + T / 2) * k), Math.round((Math.floor(t / tw) * T + T / 2) * k), tc[t]]);
+        if (o.show !== undefined && top[o.show] !== undefined && tc[top[o.show]] > 0) {
+          const t = top[o.show],
+            X = (t % tw) * T + T / 2,
+            Y = Math.floor(t / tw) * T + T / 2,
+            cw = 360,
+            ch = 300,
+            c = document.createElement('canvas');
+          c.id = 'abshow';
+          c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:99999;background:#000;object-fit:contain';
+          c.width = cw * 4 + 8;
+          c.height = ch * 2;
+          const g = c.getContext('2d');
+          g.imageSmoothingEnabled = false;
+          for (const [j, img] of [
+            [0, b],
+            [1, a],
+          ]) {
+            const id = new ImageData(cw, ch);
+            for (let y = 0; y < ch; y++)
+              for (let x = 0; x < cw; x++) {
+                const sx = Math.min(W - 1, Math.max(0, X - cw / 2 + x)),
+                  sy = Math.min(H - 1, Math.max(0, Y - ch / 2 + y)),
+                  si = (sy * W + sx) * 4,
+                  di = (y * cw + x) * 4;
+                id.data[di] = img[si];
+                id.data[di + 1] = img[si + 1];
+                id.data[di + 2] = img[si + 2];
+                id.data[di + 3] = 255;
+              }
+            const t2 = document.createElement('canvas');
+            t2.width = cw;
+            t2.height = ch;
+            t2.getContext('2d').putImageData(id, 0, 0);
+            g.drawImage(t2, j * (cw * 2 + 8), 0, cw * 2, ch * 2);
+          }
+          document.body.appendChild(c);
+        }
+        return { s, pct: +((n / (W * H)) * 100).toFixed(3), tiles };
+      },
+      // (A JUMP-GAP HOOP'S BURST, held: the camera is put through hoop i so that it fires, the show's particles are stopped `age`
+      //  seconds after, and the still is taken from `side` metres off its axis. → { fired, drawn: quads drawn })
+      async hoop(i = 0, age = 0.28, side = 60) {
+        const sh = window.__game.world.scenery._show,
+          h = sh && sh.hoops[i];
+        if (!h) return { fired: false };
+        const fx = sh.fx,
+          orig = fx.update;
+        let t0 = null;
+        fx.update = (dt) => {
+          if (fx.live > 0 && t0 === null) t0 = fx.time;
+          if (t0 !== null && fx.time - t0 > age) return;
+          orig.call(fx, dt);
+        };
+        const p = h.p,
+          T = h.T;
+        h.fired = false;
+        try {
+          await act({ cmd: 'cam', cam: { pos: [p.x, p.y, p.z], look: [p.x + T.x * 10, p.y + T.y * 10, p.z + T.z * 10], fov: 60 } });
+          steps(1);
+          await this.cam({
+            pos: [p.x - T.x * side * 0.5 + T.z * side, p.y + 6, p.z - T.z * side * 0.5 - T.x * side],
+            look: [p.x + T.x * 6, p.y, p.z + T.z * 6],
+            fov: 55,
+          });
+        } finally {
+          fx.update = orig;
+        }
+        return { fired: h.fired, drawn: fx.geo.instanceCount, kit: h.kit, R: +h.R.toFixed(1) };
       },
       // (milliseconds a frame, by hand: n frames one after another and the card made to finish them)
       async time(frames = 120) {
@@ -347,6 +644,57 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         };
       }
       R.run = (on = true) => (on ? run(0) : ((parked = true), false));
+      installProf(window); // (`prof(n)`: script and card time a frame, by pass: game/Prof.js)
+      // ONE THING OFF AND ON AGAIN IN THE SAME PAGE (r14, helper "perf"), so that A and B are the same load, the same place:
+      //   shadowFar (twins casting the far shape), decals (decal vertices drawn nowhere), squareLod (false: the old rule, a whole
+      //   square in one shape), crowd (false: the crowd's dealing frozen as it stands), farGlow (false: far glows not drawn),
+      //   zrev (the depth buffer reversed or the old way), a2c (alpha-to-coverage on the shared prop material).
+      //   → the state of every switch.
+      R.feature = (name, on = true) => {
+        const G = window.__game,
+          S = G.world.scenery,
+          P = (globalThis.__perf = globalThis.__perf || {});
+        on = !!on;
+        if (name === 'shadowFar') P.noShadowFar = !on;
+        else if (name === 'decals') DECAL_U.uDecalOff.value = on ? 0 : 1;
+        else if (name === 'squareLod') globalThis.__squareLod = !on;
+        else if (name === 'crowd') P.crowdFreeze = !on;
+        else if (name === 'farGlow') {
+          P.noFarGlow = !on;
+          for (const b of S.sc.built) if (b.lg) on ? b.lg.layers.enable(0) : b.lg.layers.disable(0);
+        } else if (name === 'zrev') G.gfx.setDepthMode && G.gfx.setDepthMode(on);
+        else if (name === 'a2c') {
+          for (const m of [S.propMat, S.propMatDecal]) if (m) ((m.alphaToCoverage = on), (m.needsUpdate = true));
+          P.noA2C = !on;
+        } else if (name === 'plainMat') {
+          for (const m of S._plainList || []) m.material = on ? S._propMatPlain : S.propMat;
+          P.noPlain = !on;
+        } else if (name === 'views') {
+          for (const [m, g, v] of S._viewed || []) m.geometry = on ? v : g;
+          P.noViews = !on;
+        } else if (name === 'moverInst') {
+          if (S._moverInstOn) S._moverInstOn(on);
+          P.noMoverInst = !on;
+        } else if (name === 'shadowDepth') P.noShadowDepth = !on;
+        else if (name === 'landMerge') {
+          if (S._landMergeOn) S._landMergeOn(on);
+          P.noLandMerge = !on;
+        } else return { unknown: name };
+        return {
+          shadowFar: !P.noShadowFar,
+          decals: !DECAL_U.uDecalOff.value,
+          squareLod: !globalThis.__squareLod,
+          crowd: !P.crowdFreeze,
+          farGlow: !P.noFarGlow,
+          zrev: !!G.gfx.reversed,
+          a2c: !P.noA2C,
+          views: !P.noViews,
+          plainMat: !P.noPlain,
+          moverInst: !P.noMoverInst,
+          landMerge: !P.noLandMerge,
+          shadowDepth: !P.noShadowDepth,
+        };
+      };
 
       // WHERE A PROP STANDS: up to `n` of its places nearest the road → [{ s, d (metres from the road), pos, size }], to put a
       // camera on with `cam`.
@@ -355,30 +703,38 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           S = G.world.scenery,
           T = G.track,
           out = [];
-        for (const b of S.sc.built) {
-          if (b.prop !== name || b.isLo) continue;
-          const m = b.solid || b.glow;
-          if (!m) continue;
-          const g = m.geometry;
-          if (!g.boundingSphere) g.computeBoundingSphere();
-          const a = m.instanceMatrix.array;
-          for (let i = 0; i < m.count; i++) {
-            const x = a[i * 16 + 12],
-              y = a[i * 16 + 13],
-              z = a[i * 16 + 14];
-            let best = 1e18,
-              bu = 0;
-            for (let u = 0; u < T.count; u += 4) {
-              const q = (x - T.pos[u * 3]) ** 2 + (y - T.pos[u * 3 + 1]) ** 2 + (z - T.pos[u * 3 + 2]) ** 2;
-              if (q < best) ((best = q), (bu = u));
-            }
-            out.push({
-              s: Math.round(bu * T.ds),
-              d: Math.round(Math.sqrt(best)),
-              pos: [Math.round(x), Math.round(y), Math.round(z)],
-              size: +(g.boundingSphere.radius * 2 * Math.hypot(a[i * 16], a[i * 16 + 1], a[i * 16 + 2])).toFixed(1),
-            });
+        // (EVERY COPY (r15): a square's copies are in two lists, its near shape's and its far shape's (Scatter `_swap`), each
+        //  drawing its first `count`; a square wholly far has none in the near list. Both are read. And a prop that is not in
+        //  a batch at all (a thing that moves, a mesh a world placed by itself) is found by its mesh's name.)
+        const at = (x, y, z, sz) => {
+          let best = 1e18,
+            bu = 0;
+          for (let u = 0; u < T.count; u += 4) {
+            const q = (x - T.pos[u * 3]) ** 2 + (y - T.pos[u * 3 + 1]) ** 2 + (z - T.pos[u * 3 + 2]) ** 2;
+            if (q < best) ((best = q), (bu = u));
           }
+          out.push({ s: Math.round(bu * T.ds), d: Math.round(Math.sqrt(best)), pos: [Math.round(x), Math.round(y), Math.round(z)], size: +sz.toFixed(1) });
+        };
+        for (const b of S.sc.built) {
+          if (b.prop !== name) continue;
+          const g = (b.solid || b.glow).geometry;
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          for (const m of copyLists(b)) {
+            const a = m.instanceMatrix.array;
+            for (let i = 0; i < m.count; i++)
+              at(a[i * 16 + 12], a[i * 16 + 13], a[i * 16 + 14], g.boundingSphere.radius * 2 * Math.hypot(a[i * 16], a[i * 16 + 1], a[i * 16 + 2]));
+          }
+        }
+        if (!out.length) {
+          const v = new S.group.position.constructor();
+          S.group.traverse((o) => {
+            if (o.name !== name || !o.isMesh || o.isInstancedMesh) return;
+            const g = o.geometry;
+            if (!g.boundingSphere) g.computeBoundingSphere();
+            o.updateWorldMatrix(true, false);
+            v.setFromMatrixPosition(o.matrixWorld);
+            at(v.x, v.y, v.z, g.boundingSphere.radius * 2 * o.matrixWorld.getMaxScaleOnAxis());
+          });
         }
         return out.sort((p, q) => p.d - q.d).slice(0, n);
       };
@@ -401,18 +757,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           FAR = mode === 'far',
           MOTION = mode === 'motion';
         for (const b of S.sc.built) {
-          if (b.isLo && !FAR) continue;
-          const m = b.solid || b.glow;
-          if (!m) continue;
+          if (!(b.solid || b.glow)) continue;
           const e = by[b.prop] || (by[b.prop] = { name: b.prop, count: 0, near: 1e9, b });
-          e.count += m.count;
-          const a = m.instanceMatrix.array;
-          for (let i = 0; i < m.count; i += Math.max(1, Math.floor(m.count / 25))) {
-            let best = 1e18;
-            for (let u = 0; u < T.count; u += 8)
-              best = Math.min(best, (a[i * 16 + 12] - T.pos[u * 3]) ** 2 + (a[i * 16 + 13] - T.pos[u * 3 + 1]) ** 2 + (a[i * 16 + 14] - T.pos[u * 3 + 2]) ** 2);
-            e.near = Math.min(e.near, Math.sqrt(best));
-            e.scale = Math.hypot(a[i * 16], a[i * 16 + 1], a[i * 16 + 2]);
+          // (every copy: the near shape's list and the far shape's, see `find`)
+          for (const m of copyLists(b)) {
+            e.count += m.count;
+            const a = m.instanceMatrix.array;
+            for (let i = 0; i < m.count; i += Math.max(1, Math.floor(m.count / 25))) {
+              let best = 1e18;
+              for (let u = 0; u < T.count; u += 8)
+                best = Math.min(
+                  best,
+                  (a[i * 16 + 12] - T.pos[u * 3]) ** 2 + (a[i * 16 + 13] - T.pos[u * 3 + 1]) ** 2 + (a[i * 16 + 14] - T.pos[u * 3 + 2]) ** 2,
+                );
+              e.near = Math.min(e.near, Math.sqrt(best));
+              e.scale = Math.hypot(a[i * 16], a[i * 16 + 1], a[i * 16 + 2]);
+            }
           }
         }
         const tris = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0);

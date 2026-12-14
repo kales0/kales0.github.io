@@ -111,8 +111,16 @@ export function pierGirder(s, g) {
     for (const k of [-1, 1]) {
       const d = depth(x);
       s.box(0.9, d - 0.25, 0.05, x, -d + 0.12, k * (BW + 0.015), DS); // (let 1 cm into the web, never flush on it)
-      // (its bolt rows as two raised strips, not forty-eight bolts: the piers are in view from the grid)
-      for (const bx of [-0.3, 0.3]) s.box(0.08, d - 0.45, 0.03, x + bx, -d + 0.22, k * (BW + 0.05), ST);
+      // (its bolt rows: round 14, a `rivets` decal down each side of the plate, the bolt heads and the plate's lap line drawn,
+      //  where two raised strips stood (24 triangles for 4); laid on the cover plate's face, turned to run up it)
+      const L = d - 0.45;
+      for (const bx of [-0.3, 0.3])
+        s.decal('rivets', L, 0.1, x + bx, -d + 0.22 + L / 2, k * (BW + 0.04), {
+          n: [0, 0, k],
+          rot: Math.PI / 2,
+          rep: [Math.max(1, Math.round(L / 0.1)), 1],
+          col: DS,
+        });
     }
   // the BEARINGS the deck rests on: sole plate, pad, top plate, the keeper blocks each side; their tops in the deck's underside
   for (const x of [-(HALF - 1.3), -3.8, 3.8, HALF - 1.3]) {

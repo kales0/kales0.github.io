@@ -3,14 +3,16 @@
 // green-white, squeezed on the sunward side and drawn out behind), and TWO tails, neither of them a shape with an edge:
 //   - the ION tail: thin, straight, blue, dead away from the sun, knots and kinks running down it;
 //   - the DUST tail: broad, pale cream, fanning out and curving off to the side the comet has come from, streaked.
-// Both point away from the SUN, not back along the comet's path (a comet outbound flies tail first).
+// (In nature both point away from the sun. HERE THEY TRAIL: the owner, 13 December, "comets fly in a direction that does not
+//  put their tail behind their momentum, and they look silly .. the tail trailing behind their motion". The mover flies the
+//  comet nose first along its frame's +Z, so the tails, along -Z, stream behind it; `uLag` bends the dust tail.)
 //
 // It is drawn as a VOLUME, as the engines' exhaust is (render/Plume.js): one box round the whole comet whose back faces are
 // drawn; every fragment walks its ray through the box in the comet's own frame and adds up the glow of the gas it passes
 // through. Nothing of the box is ever seen: the gas has faded to nothing well inside it. Added to the picture, lit by
 // nothing, writes no depth; the nucleus (the prop `comet`, a two-lobed rock) is drawn first and sits inside the coma.
 //
-//   cometTail(uTime) -> Mesh     in the comet's frame: the nucleus at the origin, the sun along +Z, the tails along -Z.
+//   cometTail(uTime) -> Mesh     in the comet's frame: the nucleus at the origin, its way along +Z, the tails along -Z.
 //                                 mesh.material.uniforms.uLag.value (Vector3, in that frame): the way the dust tail curves.
 import { AdditiveBlending, BackSide, BoxGeometry, Mesh, ShaderMaterial, Vector3 } from 'three';
 

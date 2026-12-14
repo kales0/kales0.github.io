@@ -47,7 +47,7 @@ export function crownPylon(s, g, far, { P, G, bar, pipe }) {
     oct = (r0, r1, h, open) => new CylinderGeometry(r0, r1, h, 8, 1, open).rotateY(Math.PI / 8);
   for (const k of [-1, 1]) {
     const yc = (yb + yt) / 2;
-    s.add(oct(1.75, 2.75, La, false), P.concrete, 0, yc, zAt(yc) * k, -k * lean, 0, 0, 1.15, 1, 0.9);
+    s.add(oct(1.75, 2.75, La, true), P.concrete, 0, yc, zAt(yc) * k, -k * lean, 0, 0, 1.15, 1, 0.9); // (r14: open: both ends are buried, in the plinth and in the head)
     if (!far) {
       // the lift lines of the slip-form, every 6 m (bands 5 cm proud of the leg)
       for (let y = y0 + 12; y < yt - 6; y += 6) {

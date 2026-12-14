@@ -43,21 +43,44 @@ const GW = [3.4, 2.4, 1.3], // (warm lamps)
   GF = [3.0, 3.1, 3.2], // (floodlight faces)
   GR = [3.4, 0.25, 0.15]; // (warning lamp)
 
-// a square member from a to b (braces, stays, rails)
-function rod(s, col, a, b, th = 0.3, tz = th) {
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1],
-    dz = b[2] - a[2],
-    L = Math.hypot(dx, dy, dz);
-  s.add(new BoxGeometry(th, L, tz), col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dz, dy), 0, -Math.asin(dx / L));
+// A BOX WITH ONLY THE FACES THAT CAN BE SEEN (round 14, the owner: "decals and textures to keep our models' performance good").
+// `keep` names the faces drawn: X/x the +x/-x faces, Y/y, Z/z likewise. A face left out is one buried in what the part
+// is fixed to (the end of a brace in a leg, the back of a batten on its wall, the top of a cage bar under its cap): it
+// could never be seen, from any camera, and costs two triangles a face. Never leave out a face that ends in the air.
+export function openBox(w, h, d, keep) {
+  const g = new BoxGeometry(w, h, d),
+    ix = g.index.array,
+    out = [];
+  'XxYyZz'.split('').forEach((f, i) => {
+    if (keep.includes(f)) for (let k = i * 6; k < i * 6 + 6; k++) out.push(ix[k]);
+  });
+  g.setIndex(out);
+  return g;
 }
-// a round member from a to b (cables, pipes)
-function pipe(s, col, a, b, r, seg = 5) {
+// a square member from a to b (braces, stays, rails); `buried`: both its ends are inside what it joins, so they are not drawn
+function rod(s, col, a, b, th = 0.3, tz = th, buried = false) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
     dz = b[2] - a[2],
     L = Math.hypot(dx, dy, dz);
-  s.add(new CylinderGeometry(r, r, L, seg, 1), col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dz, dy), 0, -Math.asin(dx / L));
+  s.add(
+    buried ? openBox(th, L, tz, 'XxZz') : new BoxGeometry(th, L, tz),
+    col,
+    (a[0] + b[0]) / 2,
+    (a[1] + b[1]) / 2,
+    (a[2] + b[2]) / 2,
+    Math.atan2(dz, dy),
+    0,
+    -Math.asin(dx / L),
+  );
+}
+// a round member from a to b (cables, pipes); `open`: no end caps (a cable's segments meet end to end, its ends are in a fitting)
+function pipe(s, col, a, b, r, seg = 5, open = false) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1],
+    dz = b[2] - a[2],
+    L = Math.hypot(dx, dy, dz);
+  s.add(new CylinderGeometry(r, r, L, seg, 1, open), col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(dz, dy), 0, -Math.asin(dx / L));
 }
 // a hanging cable between two points, sagging `sag` at its middle: its points (n segments) and, drawn, the cable
 function sagLine(a, b, sag, n) {
@@ -69,7 +92,7 @@ function sagLine(a, b, sag, n) {
   return pts;
 }
 function cable(s, pts, r = 0.035) {
-  for (let i = 0; i < pts.length - 1; i++) pipe(s, C.cable, pts[i], pts[i + 1], r, 4);
+  for (let i = 0; i < pts.length - 1; i++) pipe(s, C.cable, pts[i], pts[i + 1], r, 4, true);
 }
 // a flat triangle of cloth with thickness (two faces back to back and its edges): a pennant
 function pennant(s, col, a, b, c, th = 0.03) {
@@ -143,10 +166,10 @@ export function chuteMast(s, g, far) {
         // (the girt sits just inside the legs, the brace just outside the girt: no two in one plane)
         const inA = corner(y, p[0] * 0.97, p[1] * 0.97),
           inB = corner(y, q[0] * 0.97, q[1] * 0.97);
-        rod(s, C.galv, inA, inB, 0.08);
+        rod(s, C.galv, inA, inB, 0.08, 0.08, true); // (girts and braces end inside the legs: their end faces are not drawn)
         if (!far) {
           const o = i % 2 ? [p, q] : [q, p];
-          rod(s, C.galv, corner(y, o[0][0] * 1.04, o[0][1] * 1.04), corner(y2, o[1][0] * 1.04, o[1][1] * 1.04), 0.06);
+          rod(s, C.galv, corner(y, o[0][0] * 1.04, o[0][1] * 1.04), corner(y2, o[1][0] * 1.04, o[1][1] * 1.04), 0.06, 0.06, true);
         }
       }
     }
@@ -244,6 +267,9 @@ export function chuteMast(s, g, far) {
     for (const k of [-1, 1]) s.box(0.8, H, 0.07, k * (W / 2 - 0.4), y0 - H - 0.04, 0, C.white);
     // (its bands of colour: two thin white stripes stood a little proud on both faces, not in them)
     for (const z of [-0.05, 0.05]) for (const yy of [0.22, H - 0.34]) s.box(W - 1.7, 0.12, 0.03, 0, y0 - H - 0.04 + yy, z, C.white);
+    // (round 14, the review: "the banner is a plain flat panel". The course's name across it between the bands, white
+    //  stencilled figures on both faces: two `stencil4` repeats of 2.4 x 0.6 m each side, 8 triangles)
+    for (const k of [-1, 1]) s.decal('stencil4', 4.8, 0.6, 0, y0 - H - 0.04 + 0.75, k * 0.035, { n: [0, 0, k], rep: [2, 1], col: C.white });
   }
 }
 
@@ -311,6 +337,22 @@ export function snowShed(s, g, far) {
     s.surf('snow');
     s.add(new BoxGeometry(rl + 0.3, 0.5, L + 0.02), C.snow, cx + k * 0.05, cy + 0.31, 0, th, 0, -k * pitch);
     s.add(new CylinderGeometry(0.42, 0.42, L + 0.02, 7, 1), C.snow, k * (X + 1.35), eave + 0.85, yAt(0), Math.PI / 2 + th, 0, 0, 1, 1, 1, C.shade);
+    // (round 14, the review from the drone: "one flat blue-grey slab with faint seams, no snow load". The snow lies as the wind
+    //  leaves it on a long gallery: a drift along each slope where the wind's eddy drops it, the left one high on its slope and
+    //  the right one low, so the two sides differ; a low, flattened roll, sunk half into the lying snow, the length of the bay)
+    {
+      const tp = Math.tan(pitch),
+        top = (x) => cy + 0.31 + 0.25 / Math.cos(pitch) - (Math.abs(x) - Math.abs(cx)) * tp, // (the lying snow's top at x)
+        tt = k < 0 ? 0.38 : 0.7,
+        dx = k * (X + 1.3) * (1 - tt);
+      // (a half roll along z, its flat side down in the snow: the upper half of a cylinder laid along z, closed at its ends)
+      const roll = (r, seg) => new CylinderGeometry(r, r, L + 0.02, seg, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
+      s.add(roll(0.9, 7), C.snow, dx, top(dx) - 0.06, yAt(0), th, 0, -k * pitch, 1.6, 0.36, 1);
+      if (k > 0) {
+        // the snow heaped along the ridge, a roll over the top of both slopes
+        s.add(roll(0.62, 8), C.snow, 0, top(0) - 0.1, yAt(0), th, 0, 0, 2.0, 0.34, 1);
+      }
+    }
   }
   // the lantern under the tie beam, on its chain
   if (!far) {
@@ -412,18 +454,18 @@ export function lipFence(s, g, far) {
       const z = -L / 2 + (i * L) / 4,
         y0 = yz(z);
       s.surf('metal');
-      // the post (an I: two flanges and the web), its cap
-      s.box(0.14, 7.6, 0.06, xp, y0 + 9.0, z - 0.09, C.galv);
-      s.box(0.14, 7.6, 0.06, xp, y0 + 9.0, z + 0.09, C.galv);
-      s.box(0.05, 7.6, 0.14, xp, y0 + 9.0, z, C.galv);
+      // the post, its cap. (Round 14: it was an I of three boxes, 36 triangles. Every metre of it below the snow on its top rail
+      //  is behind the slats from inside the pipe and behind the wall from the snow: only the drone sees it, at 70 m, where a
+      //  14 cm I and a 14 cm post are one line. One box, its top under the cap not drawn.)
+      s.add(openBox(0.14, 7.6, 0.24, 'XxyZz'), C.galv, xp, y0 + 9.0 + 3.8, z);
       s.box(0.2, 0.05, 0.26, xp, y0 + 16.6, z, C.galv);
-      // the two arms that clamp it to the wall's outside, each ending in a plate against it
+      // the two arms that brace it against the wall's outside (their clamp plates, outside the wall where only the drone looks,
+      // are gone: 24 triangles a post)
       if (!far)
         for (const y of [9.6, 13.0]) {
-          // (the wall's face at that height: the pipe's circle, radius 12; the plate 3 cm off it, the arm into the plate)
+          // (the wall's face at that height: the pipe's circle, radius 12)
           const xw = 12 * Math.sin(Math.acos(1 - y / 12));
-          rod(s, C.galv, [xp - k * 0.05, y0 + y, z], [k * (xw + 0.06), y0 + y, z], 0.1);
-          s.add(new BoxGeometry(0.04, 0.4, 0.3), C.iron, k * (xw + 0.05), y0 + y, z, 0, 0, 0);
+          rod(s, C.galv, [xp - k * 0.05, y0 + y, z], [k * (xw + 0.01), y0 + y, z], 0.1); // (its end a centimetre off the wall's face, where the plate's back was)
         }
     }
     // the slats: six boards with a hand's gap between, on the inner face of the posts, laid to the fall
@@ -450,7 +492,7 @@ export function lipFence(s, g, far) {
         [-0.13, 0.13],
         [0.13, 0.13],
       ])
-        s.box(0.03, 0.4, 0.03, k * 11.5 + dx, y0 + 15.55, z + dz, C.iron);
+        s.add(openBox(0.03, 0.4, 0.03, 'XxyZz'), C.iron, k * 11.5 + dx, y0 + 15.75, z + dz); // (its top under the cap)
     g.box(0.2, 0.36, 0.2, k * 11.5, y0 + 15.57, z, GW);
   }
 }

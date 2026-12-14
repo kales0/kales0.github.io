@@ -84,8 +84,10 @@ export function liftDrive(
     yFan = yHull + COWL[COWL.length - 1][1] * K;
   // the hub and its spinner, and the stator vanes from the hub into the duct's wall, each a little lower than the last (they cross
   // only in the hub, so no two of their faces lie together)
-  s.add(new CylinderGeometry(0.85, 0.95, 1.1, far ? 8 : 10), vane, x, yFan - 0.5 * K, z, 0, 0, 0, K, K, K);
-  s.add(new ConeGeometry(0.95, 0.9, far ? 8 : 10), lip, x, yFan - 1.5 * K, z, Math.PI, 0, 0, K, K, K);
+  // (r14: the hub's ends and the spinner's base are not drawn: the hub's top is above the fan's light, its foot and the spinner's
+  //  base lie face to face)
+  s.add(new CylinderGeometry(0.85, 0.95, 1.1, far ? 8 : 10, 1, true), vane, x, yFan - 0.5 * K, z, 0, 0, 0, K, K, K);
+  s.add(new ConeGeometry(0.95, 0.9, far ? 8 : 10, 1, true), lip, x, yFan - 1.5 * K, z, Math.PI, 0, 0, K, K, K);
   if (!far)
     for (let k = 0; k < 3; k++) {
       const a = (k * Math.PI) / 3 + 0.3;

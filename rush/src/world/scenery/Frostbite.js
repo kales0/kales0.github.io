@@ -40,7 +40,7 @@ import { climbTower, CLIMB } from '../props/climb.js';
 import { FLAG } from '../../track/Track.js';
 import { iceberg } from '../props/iceberg.js';
 import { icePalace } from '../props/icepalace.js';
-import { chuteMast, snowShed, chuteDeck, lipFence, CHUTEDECK_SEATS, PIPE, SHED, LIPFENCE } from '../props/chute.js';
+import { chuteMast, snowShed, chuteDeck, lipFence, openBox, CHUTEDECK_SEATS, PIPE, SHED, LIPFENCE } from '../props/chute.js';
 
 const SL = slots(26); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -827,19 +827,28 @@ function frostProps() {
         if ((f === 0 && x > -6 && x < 10) || (f === 1 && (x === 4 || x === 8))) continue; // (behind the terrace, or beside its door)
         if ((x + f * 4) % 12 === 0 && f) continue;
         const o = f ? 0 : 0.5; // (the stone storey stands half a metre proud of the timber: its windows on its own face)
-        g.box(1.6, h, 0.12, x, y, 10.06 + o, G.warm);
-        if (!far) {
+        if (far) g.box(1.6, h, 0.12, x, y, 10.06 + o, G.warm);
+        else {
+          // (round 14: the pane, its frame, mullion and transom are decals on the wall: the lit glow box and the glazing bar were
+          //  24 triangles a window with no frame; the head and the sill, which stand out and shade, stay built)
+          s.decal('window', 1.6, h, x, y + h / 2, 10 + o, { col: P.dtimber });
+          g.decal('windowlit', 1.6, h, x, y + h / 2, 10 + o, { col: G.warm, lift: 0.03 });
           t.box(2.0, 0.22, 0.3, x, y + h, 10.1 + o, P.dtimber);
           t.box(2.1, 0.18, 0.5, x, y - 0.18, 10.2 + o, f ? P.dtimber : P.dstone);
-          t.box(0.18, h, 0.22, x, y, 10.1 + o, P.dtimber); // (the glazing bar)
         }
         if (f) {
-          const w = far ? s : t;
-          w.surf('wood');
-          for (const k of [-1, 1])
-            if (far) s.add(new PlaneGeometry(0.75, h + 0.1), f % 2 ? P.red : P.navy, x + k * 1.25, y - 0.05 + (h + 0.1) / 2, 10.18);
-            else t.box(0.75, h + 0.1, 0.1, x + k * 1.25, y - 0.05, 10.12, f % 2 ? P.red : P.navy);
-          w.surf(null);
+          if (far) {
+            s.surf('wood');
+            for (const k of [-1, 1]) s.add(new PlaneGeometry(0.75, h + 0.1), f % 2 ? P.red : P.navy, x + k * 1.25, y - 0.05 + (h + 0.1) / 2, 10.18);
+            s.surf(null);
+          } else
+            // (the shutters, boards flat on the wall: a 'planks' decal, its boards upright, for a 10 cm box each)
+            for (const k of [-1, 1])
+              s.decal('planks', h + 0.1, 0.75, x + k * 1.25, y - 0.05 + (h + 0.1) / 2, 10, {
+                up: [-1, 0, 0],
+                rep: [(h + 0.1) / 0.75, 1],
+                col: f % 2 ? P.red : P.navy,
+              });
         }
       }
     // the two balconies: boards, a rail and its posts and boards, brackets under
@@ -895,19 +904,27 @@ function frostProps() {
       for (let x = -18; x <= 20; x += 4) {
         if ((x + f * 8) % 12 === 2 || (f === 0 && x > 2 && x < 10)) continue;
         const o = f ? 0 : 0.5;
-        g.box(1.6, h, 0.12, x, y, -10.06 - o, G.warm);
-        if (!far) {
+        if (far) g.box(1.6, h, 0.12, x, y, -10.06 - o, G.warm);
+        else {
+          s.decal('window', 1.6, h, x, y + h / 2, -10 - o, { n: [0, 0, -1], col: P.dtimber });
+          g.decal('windowlit', 1.6, h, x, y + h / 2, -10 - o, { n: [0, 0, -1], col: G.warm, lift: 0.03 });
           t.box(2.0, 0.22, 0.3, x, y + h, -10.1 - o, P.dtimber);
           t.box(2.1, 0.18, 0.5, x, y - 0.18, -10.2 - o, f ? P.dtimber : P.dstone);
-          t.box(0.18, h, 0.22, x, y, -10.1 - o, P.dtimber);
         }
         if (f) {
-          const w = far ? s : t;
-          w.surf('wood');
-          for (const k of [-1, 1])
-            if (far) s.add(new PlaneGeometry(0.75, h + 0.1), f % 2 ? P.red : P.navy, x + k * 1.25, y - 0.05 + (h + 0.1) / 2, -10.18, 0, Math.PI, 0);
-            else t.box(0.75, h + 0.1, 0.1, x + k * 1.25, y - 0.05, -10.12, f % 2 ? P.red : P.navy);
-          w.surf(null);
+          if (far) {
+            s.surf('wood');
+            for (const k of [-1, 1])
+              s.add(new PlaneGeometry(0.75, h + 0.1), f % 2 ? P.red : P.navy, x + k * 1.25, y - 0.05 + (h + 0.1) / 2, -10.18, 0, Math.PI, 0);
+            s.surf(null);
+          } else
+            for (const k of [-1, 1])
+              s.decal('planks', h + 0.1, 0.75, x + k * 1.25, y - 0.05 + (h + 0.1) / 2, -10, {
+                n: [0, 0, -1],
+                up: [-1, 0, 0],
+                rep: [(h + 0.1) / 0.75, 1],
+                col: f % 2 ? P.red : P.navy,
+              });
         }
       }
     s.surf('wood');
@@ -1027,7 +1044,7 @@ function frostProps() {
         const a = off + (i / n) * 6.2832 + (r() - 0.5) * 0.03,
           k = 1 + (r() - 0.5) * 0.06,
           bulge = (r() - 0.5) * 0.05,
-          b = new BoxGeometry(1, 1, 1),
+          b = openBox(1, 1, 1, 'XxYyZ'), // (round 14: its inner face is inside the dark shell, unseen from anywhere: not drawn)
           q = b.attributes.position;
         for (let v = 0; v < q.count; v++) {
           const t = q.getX(v),
@@ -2568,7 +2585,7 @@ function frostProps() {
           [-0.4, 0.4],
           [0.4, 0.4],
         ])
-          s.box(0.07, 1.1, 0.07, x + dx, ry(1.6) - 5.3, 1.6 + dz, P.black);
+          s.add(openBox(0.07, 1.1, 0.07, 'XxZz'), P.black, x + dx, ry(1.6) - 5.3 + 0.55, 1.6 + dz); // (ends in its plates: not drawn)
         s.surf('wood');
         g.box(0.66, 0.95, 0.66, x, ry(1.6) - 5.25, 1.6, G.warm);
       }
@@ -2607,7 +2624,7 @@ function frostProps() {
           [-0.2, 0.2],
           [0.2, 0.2],
         ])
-          s.box(0.045, 0.52, 0.045, x + dx, -1.46, 2.3 + dz, P.black);
+          s.add(openBox(0.045, 0.52, 0.045, 'XxZz'), P.black, x + dx, -1.46 + 0.26, 2.3 + dz);
         g.box(0.3, 0.48, 0.3, x, -1.44, 2.3, G.warm);
       }
       for (const x of [-14.25, 14.25]) {
@@ -2625,7 +2642,7 @@ function frostProps() {
           [-0.19, 0.19],
           [0.19, 0.19],
         ])
-          s.box(0.045, 0.52, 0.045, x + dx, 3.14, -19.3 + dz, P.black);
+          s.add(openBox(0.045, 0.52, 0.045, 'XxZz'), P.black, x + dx, 3.14 + 0.26, -19.3 + dz);
         g.box(0.3, 0.46, 0.3, x, 3.16, -19.3, G.warm);
       }
       s.surf(null);
@@ -2641,18 +2658,21 @@ function frostProps() {
     (s, g) => {
       s.surf('wood');
       s.box(47.4, 1, 22.4, 0, 0, -9.6, P.dtimber);
+      // (round 14: only the faces that can be seen. A batten's back is on the skirt, its top under the deck, its foot in the
+      //  snow; a post's top and foot likewise; a vent slat's back is against the warm light. 1440 triangles were 790.)
       for (let x = -22.0; x <= 22.05; x += 2.2) {
-        s.box(0.16, 1, 0.08, x, 0, 1.63, P.timber);
-        s.box(0.16, 1, 0.08, x, 0, -20.83, P.timber);
+        s.add(openBox(0.16, 1, 0.08, 'XxZ'), P.timber, x, 0.5, 1.63);
+        s.add(openBox(0.16, 1, 0.08, 'Xxz'), P.timber, x, 0.5, -20.83);
       }
-      for (const k of [-1, 1]) for (let z = 0.4; z > -20.6; z -= 2.2) s.box(0.08, 1, 0.16, k * 23.73, 0, z, P.timber);
+      for (const k of [-1, 1]) for (let z = 0.4; z > -20.6; z -= 2.2) s.add(openBox(0.08, 1, 0.16, (k > 0 ? 'X' : 'x') + 'Zz'), P.timber, k * 23.73, 0.5, z);
       s.surf('wood');
-      for (const x of [-23.4, -15.3, -7.6, 0, 7.6, 15.3, 23.4]) s.box(0.7, 1, 0.7, x, 0, 1.6, P.bark);
-      for (const k of [-1, 1]) for (const z of [-6.4, -13.4, -20.6]) s.box(0.7, 1, 0.7, k * 23.4, 0, z, P.bark);
-      for (const x of [-7, 7]) s.box(0.7, 1, 0.7, x, 0, -20.6, P.bark);
+      const post = (x, z) => s.add(openBox(0.7, 1, 0.7, 'XxZz'), P.bark, x, 0.5, z);
+      for (const x of [-23.4, -15.3, -7.6, 0, 7.6, 15.3, 23.4]) post(x, 1.6);
+      for (const k of [-1, 1]) for (const z of [-6.4, -13.4, -20.6]) post(k * 23.4, z);
+      for (const x of [-7, 7]) post(x, -20.6);
       for (const x of [-19.1, -11.45, -3.8, 3.8, 11.45, 19.1]) {
-        g.box(1.4, 0.4, 0.05, x, 0.35, 1.7, G.warm);
-        for (let k = 0; k < 6; k++) s.box(0.09, 0.42, 0.06, x - 0.6 + k * 0.24, 0.34, 1.74, P.bark);
+        g.add(openBox(1.4, 0.4, 0.05, 'XxYyZ'), G.warm, x, 0.55, 1.7);
+        for (let k = 0; k < 6; k++) s.add(openBox(0.09, 0.42, 0.06, 'XxZ'), P.bark, x - 0.6 + k * 0.24, 0.55, 1.74);
       }
       s.surf(null);
     },
@@ -4197,7 +4217,101 @@ export class FrostbiteScenery extends SceneryBase {
     if (spent()) yield;
     this._hover(this.featU('Crevasse Leap', 1) + 50, -1, 36, 6);
     if (spent()) yield;
+    this._watchers();
+    if (spent()) yield;
+    this._raised();
+    if (spent()) yield;
     yield;
+  }
+
+  // THE RAISED STRETCHES, WHAT RISES TO THE ROAD (round 15; the owner's list: "the road is 35-100 m up, so what fills the view
+  // must be TALL or NEAR"). The lamp masts on the deck (`_watchers`) were all there was at the road's own height. Now, on each
+  // stretch: (1) SPIRES OF ICE standing up out of the ice or the snow below, 12-20 m off the deck's edge, each stand scaled
+  // so its tallest spire rises 12-24 m over the road (from the seat they stand beside the car, not down in a hole), one every
+  // 60 m on alternate sides, set off from the lamp masts, the spires leaning along the road; (2) STRINGS OF LANTERNS
+  // ACROSS the road between masts at its edges (the festival's own strings, `_garland`), half way between two lamp masts,
+  // so the deck reads mast, string, mast. The lodge's and the dress's own batches: no new draw.
+  _raised() {
+    const ds = this.track.ds,
+      rng = makeRng(151);
+    this.r15 = { spires: 0, strings: 0 };
+    for (const [s0, s1] of [
+      [1140, 1390],
+      [4880, 5000],
+      [5880, 6140],
+    ]) {
+      // the strings: midway between the lamp masts
+      for (let s = s0 + 25; s <= s1; s += 50) {
+        const f = this.frame(s / ds);
+        if (this.airborne(f.u) || this.routeBeside(f.u) || f.n.y < 0.8) continue;
+        this._garland(this.sc.group('lodge'), f); // (with the lamp masts: see `_watchers`)
+        this.r15.strings++;
+      }
+      // the spires (over the Slot, where the road jumps and no string may hang, a pair every 40 m, one each side: a gate of
+      // ice the car flies through; elsewhere one every 60 m on alternate sides)
+      const slot = s0 === 4880;
+      for (let s = s0 + 12, i = 0; s <= s1 + (slot ? 80 : 20); s += slot ? 40 : 60, i++)
+        for (const side of slot ? [1, -1] : [i % 2 ? -1 : 1]) {
+          const f = this.frame(s / ds),
+            r1 = rng(),
+            r2 = rng();
+          let d = f.hw + 20,
+            x = f.p.x + f.r.x * side * d,
+            z = f.p.z + f.r.z * side * d,
+            g = this.groundAt(x, z, -9),
+            y = g < 0.2 ? 0 : g;
+          const drop = f.p.y - y;
+          // (only where the road is up in the air: elsewhere the ground's own spikes do; over the Slot also on the bank of snow
+          //  a few metres under its left side)
+          if (drop < (slot ? 3 : 12)) continue;
+          const sc = Math.min(7, (drop + 16 + r1 * 12) / 20);
+          // (the stand reaches 5.5 of its units out from its middle (its small spikes): kept that far and 3 m more off the deck's
+          //  edge, so no spike stands over the road and the camera is never inside one)
+          d = f.hw + 5.8 * sc + 3 + r2 * 4;
+          x = f.p.x + f.r.x * side * d;
+          z = f.p.z + f.r.z * side * d;
+          g = this.groundAt(x, z, -9);
+          y = g < 0.2 ? 0 : g;
+          if (this.roadNear(x, y, y + 22 * sc, z, 5.8 * sc + 1)) continue; // (no spike over any road: the Slot's other route runs beside it)
+          // (the stand's two long spires lean apart along its own x: turned so that runs along the road, so neither leans
+          //  away from it and both tops stand over the deck's height beside it)
+          this.sc.group('dress');
+          this.sc.add('icespike_ns', x, y - 0.5, z, Math.atan2(f.r.x, f.r.z) + Math.PI / 2 + (rng() - 0.5) * 0.4, sc);
+          this.r15.spires++;
+        }
+    }
+  }
+
+  // THE EMPTY STRETCHES SEEN FROM THE SEAT (round 14; reviews: s 1140-1380, 4920-4980, 5880-6120 "nothing near the road for
+  // 150-250 m"). Looked at on the card: on all three the road is a raised ribbon, 100 m over the snow on the summit descent and
+  // 35-50 m over the lake ice by the Leap, so nothing standing on the ground can be seen from a car (two floodlight gantries and
+  // three calved bergs were tried and did not show). What a driver sees there is the deck itself: so the course is lit as a
+  // night downhill is, a lamp mast on the deck's edge every 50 m, alternating sides (the festival strings' own mast, `garlandpost`,
+  // its arm out over the edge and its lantern lit), from the summit down to the Aurora Tube, along the Slot, and from the
+  // Leap's landing down to the lake road, where the strings take over at s 6480.
+  _watchers() {
+    // (round 15: in the start's own district, `lodge`, with its strings and masts: as their own district, 'crevasse', they were
+    //  one batch strung over 5 km, never out of view, two more draws at the start line; with the lodge's, which the start line
+    //  draws anyway, none. Measured from a fixed camera on the grid: 246 draws in the picture pass -> 244 with round 15's strings
+    //  added too)
+    const sc = this.sc.group('lodge'),
+      ds = this.track.ds;
+    this.r14 = 0;
+    for (const [s0, s1] of [
+      [1140, 1390],
+      [4880, 5000],
+      [5880, 6140],
+    ])
+      for (let s = s0, i = 0; s <= s1; s += 50, i++) {
+        const f = this.frame(s / ds);
+        if (this.airborne(f.u) || this.routeBeside(f.u) || f.n.y < 0.8) continue;
+        const k = i % 2 ? 1 : -1,
+          d = f.hw + 0.3,
+          X = new Vector3(f.r.x * k, f.r.y * k, f.r.z * k),
+          Z = new Vector3(f.t.x * k, f.t.y * k, f.t.z * k);
+        sc.addBasis('garlandpost', f.p.x + f.r.x * k * d, f.p.y + f.r.y * k * d, f.p.z + f.r.z * k * d, X, f.n, Z, 1, 1, 1);
+        this.r14++;
+      }
   }
 
   /** Where the two ice palaces of the Glacier Gate stand (each { x, z, s }): asked by the lake, which keeps its huts, igloos and
@@ -4275,11 +4389,80 @@ export class FrostbiteScenery extends SceneryBase {
       this._hover(f.u0 + (f.u1 - f.u0) * t, t === 0.45 ? 1 : -1, 26, 5);
     }
     if (spent()) yield;
+    this._camps(sc, palaces, built);
+    if (spent()) yield;
     yield;
     for (let u = f.u0, st = this.frame((f.u0 + f.u1) / 2).hw > 20 ? 44 : 30; u < f.u1; u += st) {
       if (spent(SL[6])) yield;
       const fr = this.frame(u);
       this._garland(sc, fr);
+    }
+    // (round 14: and back along the causeway out from the west shore, from s 6480, the same spacing: the festival's strings
+    //  begin where the road leaves the land, over the fishermen's camps. The road there runs 8 m over the ice behind its
+    //  barrier, so nothing on the ice is seen from the seat: only what rises over the road is.)
+    for (let u = f.u0 - 44, U = 6480 / this.track.ds; u >= U; u -= 44) {
+      if (spent(SL[6])) yield;
+      this._garland(sc, this.frame(u));
+    }
+  }
+
+  // THE ICE-FISHING CAMPS ON THE ROAD OUT ONTO THE LAKE (round 14; the reviews: s 6480-6960, "nothing stands near the road for
+  // ~500 m", the road crossing bare ice to the lake's garlands). The road out from the west shore is the lake's ice road, and
+  // the people who drive it in winter are the fishermen: their huts stand in camps off it, each camp a lane of trodden snow
+  // running out from the road with the huts along both sides, doors and fishing holes to the lane, a lantern at the lane's
+  // mouth each side and a fire at its end where they meet. Four camps, alternating sides, 120 m apart, the first huts 12 m
+  // off the road's edge: placed, not strewn (the strewn huts of the lake proper are 14-260 m out, at any angle).
+  _camps(sc, palaces, built) {
+    const ds = this.track.ds,
+      at = [
+        [6530, 1],
+        [6650, -1],
+        [6770, 1],
+        [6890, -1],
+      ];
+    let n = 0;
+    for (const [s, k] of at) {
+      const fr = this.frame(s / ds);
+      if (this.airborne(fr.u) || this.routeBeside(fr.u)) continue;
+      const R = [fr.r.x * k, fr.r.z * k], // (out from the road)
+        T = [fr.t.x, fr.t.z],
+        L = Math.hypot(...R),
+        Tl = Math.hypot(...T),
+        out = [R[0] / L, R[1] / L],
+        along = [T[0] / Tl, T[1] / Tl],
+        p0 = [fr.p.x + out[0] * fr.hw, fr.p.z + out[1] * fr.hw], // (the road's edge)
+        P = (d, a) => [p0[0] + out[0] * d + along[0] * a, p0[1] + out[1] * d + along[1] * a],
+        // (not `occ.free`: its cells are 16 m and the causeway 8 m over the ice fills them out to 25 m from its edge; these places
+        //  are beside this road by construction, and a camp is not put where another route runs beside it)
+        ok = (x, z, r) =>
+          this._onIce(x, z) && !palaces.some((q) => Math.hypot(x - q.x, z - q.z) < 46 * q.s + r) && !built.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + r),
+        yawTo = (v) => Math.atan2(v[0], v[1]); // (a hut's door and hole are on its +z)
+      // the huts: three each side of the lane, 10 m apart up it, 6.5 m either side of its middle, door to the lane
+      for (let i = 0; i < 3; i++)
+        for (const sd of [-1, 1]) {
+          const d = 12 + i * 10 + (sd > 0 ? 1.5 : 0),
+            [x, z] = P(d, sd * 6.5);
+          if (!ok(x, z, 3.2)) continue;
+          const face = [-along[0] * sd, -along[1] * sd];
+          sc.add(FISHHUTS[(n + i * 2 + (sd > 0 ? 1 : 0)) % 4], x, 0, z, yawTo(face) + ((i * 37 + n * 11) % 9) * 0.012 - 0.05, 1, null);
+          built.push({ x, z, r: 3.2 });
+        }
+      // a lantern each side of the lane's mouth, facing the road, and the fire at the lane's end; and the camp's beacon, a
+      // lamp on a 14 m mast at the lane's mouth (to find the camp in a whiteout), the one part of a camp seen over the barrier
+      for (const sd of [-1, 1]) {
+        const [x, z] = P(7, sd * 3.2);
+        if (ok(x, z, 1)) sc.add('lantern', x, 0, z, yawTo([-out[0], -out[1]]), 1, null);
+      }
+      {
+        const [x, z] = P(5, -4.5);
+        if (ok(x, z, 1)) sc.add('garlandpost', x, 0, z, yawTo(out) - Math.PI / 2, 1, null, 1.4);
+      }
+      const [fx, fz] = P(42, 0);
+      if (ok(fx, fz, 4)) {
+        sc.add('bonfire', fx, 0, fz, n * 1.3, 1, null);
+        built.push({ x: fx, z: fz, r: 4 });
+      }
+      n++;
     }
   }
 

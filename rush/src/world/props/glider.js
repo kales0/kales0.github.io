@@ -14,7 +14,19 @@
 // wire to the tip from the kingpost; a small lamp at each wing tip and a red one on the fin. They bank as they circle
 // (Narrows.js gives the roll), and the flyer flexes the wings a little.
 // Frame: the body along Z, its nose at +Z, the wing root (the hinge) at x = 0.2, y = 0.2; the wing reaches out along +X.
-import { BufferGeometry, Float32BufferAttribute, BoxGeometry, CylinderGeometry, SphereGeometry, LatheGeometry, Vector2 } from 'three';
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  BoxGeometry,
+  CylinderGeometry,
+  SphereGeometry,
+  LatheGeometry,
+  Vector2,
+  Matrix4,
+  Vector3,
+  Quaternion,
+  Euler,
+} from 'three';
 
 const FAB = [0.86, 0.78, 0.62], // (doped fabric, pale)
   RIB = [0.5, 0.36, 0.26],
@@ -142,4 +154,26 @@ export function gliderwing(s, g) {
   rod(s, DARK, [0.0, 0.55, 0.25], [0.8 * SPAN, wingAt(0.8).y + 0.05, wingAt(0.8).z - wingAt(0.8).c * 0.4], 0.012, 4);
   s.surf(null);
   g.add(new SphereGeometry(0.09, 6, 4), [3.6, 2.6, 1.4], SPAN + 0.02, tp.y, tp.z - tp.c * 0.3); // (the tip lamp)
+}
+
+/**
+ * (round 15, FEWER DRAWS: the nine gliders were each a body and two wings, each with its glow: six draws a glider, 54 a frame
+ *  wherever the Updraft is in view, the town included.) THE WHOLE GLIDER IN ONE: the body and both wings, each wing where its
+ *  hinge holds it (x = +-0.2, y = 0.2; the left one the right one mirrored), so that all nine are one instanced batch (Narrows.js
+ *  `_gliderFleet`): two draws for the lot. The wings' flex (two degrees either way, a glider 300 m up) is the one thing left out.
+ */
+export function gliderset(s, g) {
+  glider(s, g);
+  for (const k of [1, -1]) {
+    // (each wing part as the flyer had it: in the wing's own frame, then hinged and mirrored)
+    const side = (G) => ({
+      surf: (n) => (G.surf(n), side(G)),
+      add: (geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, col2 = null) => {
+        geo.applyMatrix4(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(sx, sy, sz)));
+        G.add(geo, col, 0.2 * k, 0.2, 0, 0, 0, 0, k, 1, 1, col2);
+        return side(G);
+      },
+    });
+    gliderwing(side(s), side(g));
+  }
 }

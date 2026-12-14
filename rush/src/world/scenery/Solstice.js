@@ -574,8 +574,34 @@ export class SolsticeScenery extends SceneryBase {
     this._canyonLight(reg);
     this._faceLight(reg);
   }
+  /** The balloon's geometry with tint `k` baked into its unsaturated vertex colours (one copy a tint, shared). */
+  _balloonGeo(k, geo) {
+    if (this._balloonGeos[k]) return this._balloonGeos[k];
+    const g = geo.clone(),
+      C = g.getAttribute('color'),
+      T = this._balloonTints[k];
+    if (C) {
+      const A = C.array.slice();
+      for (let v = 0; v < A.length; v += 3) {
+        const mx = Math.max(A[v], A[v + 1], A[v + 2]),
+          sat = (mx - Math.min(A[v], A[v + 1], A[v + 2])) / Math.max(mx, 1e-3),
+          w = 1 - Math.min(1, Math.max(0, (sat - 0.42) / 0.1));
+        A[v] *= 1 + (T.r - 1) * w;
+        A[v + 1] *= 1 + (T.g - 1) * w;
+        A[v + 2] *= 1 + (T.b - 1) * w;
+      }
+      g.setAttribute('color', new C.constructor(A, 3));
+    }
+    return (this._balloonGeos[k] = g);
+  }
   *skyLife(reg) {
-    this.balloonMats = TINTS.cloth.map((c) => reg(new MeshStandardMaterial({ vertexColors: true, color: c, roughness: 0.7 })));
+    // (r15, review S5 "the basket is a plain brown cube": the balloon's colour was its material's, so it dyed the basket, the
+    //  sandbags and the pilot with the envelope. Now one plain material, and each of the five colours baked into a copy of the
+    //  balloon's vertex colours on its unsaturated parts only (the envelope's white and cream gores, its band, skirt, tapes and
+    //  frame): the wicker, the bags and the pilot keep their own. `_balloonGeo`.)
+    this.balloonMats = [reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }))];
+    this._balloonTints = TINTS.cloth.slice(0, 5).map((c) => new Color(c));
+    this._balloonGeos = [];
     if (spent()) yield;
     yield* this._skyLife();
   }
@@ -854,7 +880,54 @@ export class SolsticeScenery extends SceneryBase {
       },
     });
     if (spent()) yield;
+    // THE CLEFT'S WALLS (r14; HANDOFF 4bg "the cleft's walls on the Sky Ladder"): the north face's skin stops short of the road's
+    // slot, so the two walls of the cleft the road climbs (x = +-25, z 100-215, up to 270 m) were the land's bare grid, smooth
+    // brown faces either side of the driver all the way up. The same bedded skin on each, laid along the road looking out at it.
+    const rc = makeRng(571);
+    this._cleftSkin = yield* mesaEdge(
+      this,
+      [-1, 1].map((sd) => ({ p0: V(0, 92), along: V(0, 1), out: V(sd, 0), len: 128 })), // (no `skip`: the road is the point)
+      {
+        seed: 57,
+        band: [30, 290],
+        step: 4,
+        reach: 40,
+        shrubs: 8,
+        rng: rc,
+        add: (p, x, y, z, ry, s) => {
+          if (this.occ.free(x, z, 2, y, y + 3)) sc.add(p, x, y, z, ry, s, rc.pick([0x7a8a44, 0x8f9a52, 0x6f7d3e, 0x9a9a5a]));
+        },
+      },
+    );
+    if (spent()) yield;
     // (the flanks were skinned too, but that cost 4 % at the start line, which looks along the plateau: left out, r13)
+    // THE PLATEAU'S SOUTH END (r15, HANDOFF 4bh NOT DONE: "the red shapes at s 420-480": the road runs down this face to Lantern
+    // Bay, and either side of it the face was the land's bare grid, big flat dark red facets at nightfall, seen below the road
+    // and from the bay). The same bedded skin, on five lines round the end's half circle (centre 0, -318), each looking in at
+    // the face from 300 m out; the stations whose look crosses the road are skipped. Pieces cast no shadow and go beyond 1.1 km.
+    const rs = makeRng(613),
+      arc = [];
+    for (let i = 0; i < 5; i++) {
+      const th = ((210 + i * 30) * Math.PI) / 180,
+        d = V(Math.cos(th), Math.sin(th)),
+        tg = V(-Math.sin(th), Math.cos(th)),
+        half = 300 * Math.tan(Math.PI / 12);
+      // (each side's lines look at a point 45 m to its own side of the road, so that their looks never cross it and are skipped)
+      const cx = i === 2 ? 0 : Math.sign(d.x) * 45;
+      arc.push(line(V(cx + d.x * 300 - tg.x * half, -318 + d.z * 300 - tg.z * half), tg, d.clone().multiplyScalar(-1), 2 * half));
+    }
+    this._southSkin = yield* mesaEdge(this, arc, {
+      seed: 63,
+      band: [18, 272],
+      step: 4,
+      reach: 200,
+      shrubs: 16,
+      rng: rs,
+      add: (p, x, y, z, ry, s) => {
+        if (this.occ.free(x, z, 2, y, y + 3)) sc.add(p, x, y, z, ry, s, rs.pick([0x7a8a44, 0x8f9a52, 0x6f7d3e, 0x9a9a5a]));
+      },
+    });
+    if (spent()) yield;
     if (spent()) yield;
     // the floodlights at the north face's foot, on its talus, each turned up at the face 140 m over it
     this._faceLamps = [];
@@ -1183,6 +1256,31 @@ export class SolsticeScenery extends SceneryBase {
     if (spent()) yield;
     yield;
     yield* this._strewSteps(isl, rng, 26, 'windmill', { min: 40, sc: [1.2, 2.4], r: 8, height: 26 });
+    if (spent()) yield;
+    yield;
+    // (r14, issues SOLSTICE-H16: through the Triple Helix the driver hangs head down and the meadow under it fills half the
+    //  view, "one flat uniform bright-green ground plane with a single shadow shape". Their own dice, so that nothing strewn
+    //  after them moves.)
+    {
+      const hf = featureOf(this.track, 'Triple Helix');
+      if (hf) {
+        let hx = 0,
+          hz = 0,
+          hn = 0;
+        for (let u = hf.u0; u <= hf.u1; u += 10, hn++) {
+          const fr = this.frame(u);
+          hx += fr.p.x;
+          hz += fr.p.z;
+        }
+        // (the trees already stand round it: what is bare is the meadow right under the coils, where the road clears the
+        //  grass by 12 to 20 m and nothing tall may stand. So low things: bushes and stones, `height` small enough to pass
+        //  under the road.)
+        const sub = Object.assign(Object.create(isl), { cx: hx / hn, cz: hz / hn, rx: 85, rz: 85, rect: false }),
+          r2 = makeRng(1414);
+        yield* this._strewSteps(sub, r2, 70, 'bush', { min: 4, tints: TINTS.leaf, r: 2, height: 4, sc: [0.8, 1.6] });
+        yield* this._strewSteps(sub, r2, 26, 'rock', { min: 3, r: 2, height: 3, sc: [0.5, 1.4] });
+      }
+    }
     if (spent()) yield;
     yield;
     yield* this._strewSteps(isl, rng, 90, 'rock', { min: 2, sc: [0.6, 2.4] });
@@ -2095,7 +2193,9 @@ export class SolsticeScenery extends SceneryBase {
       L = new Vector3(),
       c = new Vector3(),
       nr = new Vector3();
-    for (let u = f.u0 - 24; u <= f.u1 + 6; u += 12) {
+    // (r14, issues SOLSTICE-H23: "top of the Sky Ladder and the drop back, s 14700-14820: only sky either side, nothing near the
+    //  road": the rungs go on over the crest and down the drop, to u1 + 40)
+    for (let u = f.u0 - 24; u <= f.u1 + 40; u += 12) {
       const fr = this.frame(u),
         i = Math.round(u);
       if (fr.flags & FLAG.GATES || this.airborne(u)) continue;
@@ -2433,7 +2533,13 @@ export class SolsticeScenery extends SceneryBase {
         }
       }
     // the land near the lamps: its own triangles, lifted 15 cm off it along their face, coloured by its own colour
-    const isl = this._canyonIsl;
+    // (r14, the GPU review: "the canyon walls beyond the run are black": the land within MOONR of the masts also takes a faint cold
+    //  moonlight, by how squarely each face looks up at the moon: walls and ledges read as rock in the dark, the run stays as it was)
+    const isl = this._canyonIsl,
+      MOONR = 150,
+      MOON = [0.36, 0.83, 0.42],
+      MOONI = 0.11,
+      COLD = [0.55, 0.68, 1.0];
     if (isl && isl.built) {
       const G = isl.mesh.geometry,
         P = G.attributes.position.array,
@@ -2447,7 +2553,7 @@ export class SolsticeScenery extends SceneryBase {
           cy = (P[ia + 1] + P[ib + 1] + P[ic + 1]) / 3,
           cz = (P[ia + 2] + P[ib + 2] + P[ic + 2]) / 3;
         let near = false;
-        for (const l of L) if (Math.abs(l.H[0] - cx) < 55 && Math.abs(l.H[2] - cz) < 55 && Math.abs(l.H[1] - cy) < 55) near = true;
+        for (const l of L) if (Math.abs(l.H[0] - cx) < MOONR && Math.abs(l.H[2] - cz) < MOONR && Math.abs(l.H[1] - cy) < 90) near = true;
         if (!near) continue;
         const ux = P[ib] - P[ia],
           uy = P[ib + 1] - P[ia + 1],
@@ -2467,12 +2573,21 @@ export class SolsticeScenery extends SceneryBase {
           ny = -ny;
           nz = -nz;
         }
-        const out = [];
+        const out = [],
+          // (the moon on the rock: faces turned to it a little lighter, cold, so the canyon's walls and ledges read beyond the run)
+          mf = Math.max(0, nx * MOON[0] + ny * MOON[1] + nz * MOON[2]) ** 1.5 * MOONI;
         let sum = 0;
         for (const iv of [ia, ib, ic]) {
           const I = light(P[iv], P[iv + 1], P[iv + 2], nx, ny, nz, 0.1, 6, 26) * 0.55;
-          sum += I;
-          out.push([P[iv] + nx * 0.15, P[iv + 1] + ny * 0.15, P[iv + 2] + nz * 0.15, C[iv] * WARM[0] * I, C[iv + 1] * WARM[1] * I, C[iv + 2] * WARM[2] * I]);
+          sum += I + mf;
+          out.push([
+            P[iv] + nx * 0.15,
+            P[iv + 1] + ny * 0.15,
+            P[iv + 2] + nz * 0.15,
+            C[iv] * (WARM[0] * I + COLD[0] * mf),
+            C[iv + 1] * (WARM[1] * I + COLD[1] * mf),
+            C[iv + 2] * (WARM[2] * I + COLD[2] * mf),
+          ]);
         }
         if (sum < 0.01) continue;
         for (const V of out) {
@@ -3177,7 +3292,8 @@ export class SolsticeScenery extends SceneryBase {
         o.position.set(x + Math.sin(t * 0.05 + ph) * 30, y + Math.sin(t * 0.3 + ph) * 6, z + Math.cos(t * 0.04 + ph) * 30);
       });
       g.scale.setScalar(s);
-      g.children[0].material = this.balloonMats ? this.balloonMats[i % 5] : this.propMat;
+      g.children[0].material = this.balloonMats ? this.balloonMats[0] : this.propMat;
+      if (this._balloonTints) g.children[0].geometry = this._balloonGeo(i % 5, g.children[0].geometry);
     }
     // airliners with contrails, high overhead
     if (spent()) yield;
@@ -3445,6 +3561,16 @@ export class SolsticeScenery extends SceneryBase {
     if (this.whirlMat) this.whirlMat.uniforms.uSky.value = tex;
   }
   tick(dt, time, camera, focus) {
+    // (r15: the plateau's south-end skin is out of sight behind the plateau's own edge from anywhere on its top, the start line
+    //  among them, where it was a dozen draws for nothing: not drawn while the camera is up there)
+    if (this._southSkin) {
+      const c = camera.position,
+        on = !(c.y > 262 && c.z > -330 && Math.abs(c.x) < 200);
+      if (on !== this._southOn) {
+        this._southOn = on;
+        for (const l of this._southSkin) l.visible = on;
+      }
+    }
     if (this.whirlMat) this.whirlMat.uniforms.uTime.value = time;
     if (this.birdMat) this.birdMat.uniforms.uTime.value = time;
     if (this.lanternMat) this.lanternMat.uniforms.uTime.value = time;

@@ -34,6 +34,22 @@ export class Graphics {
     const q = (this.q = settings.quality);
     setSurfaceRelief(q.relief !== false); // (the grain's relief: render/SurfaceTex.js)
 
+    // THE DEPTH BUFFER IS REVERSED AND FLOATING POINT where the browser can (EXT_clip_control: near is 1, far is 0, kept in a
+    // 32-bit float). The distance flicker the owner reported ("stuff in the distance is flickering bad .. zfighting at
+    // distance maybe?") was the old buffer running out: near 0.6 m, far 90 km, 24 bits, so two faces closer than about 2 cm
+    // at 450 m, 10 cm at 1 km, 40 cm at 2 km could not be told apart and swapped from frame to frame. Reversed float keeps
+    // about the same RELATIVE precision at every distance (a few parts in ten million: well under a millimetre at a
+    // kilometre). The shadow maps are drawn the old way (three r170's shadow lookup does not know the reversed buffer), the
+    // sky is pinned to depth 0 (World.js), the post chain reads the reversed depth (PostFX.js), and every polygon offset is
+    // turned round and scaled to a float buffer's units (`_reverseHooks`). `#zrev=0` in the address draws it the old way.
+    const wantRev = !/[#&]zrev=0\b/.test((typeof location !== 'undefined' && location.hash) || '');
+    // (`#noclip` in the address: behave as a browser without EXT_clip_control, to see that it falls back to the old buffer)
+    if (/[#&]noclip\b/.test((typeof location !== 'undefined' && location.hash) || '') && typeof WebGL2RenderingContext !== 'undefined') {
+      const ge = WebGL2RenderingContext.prototype.getExtension;
+      WebGL2RenderingContext.prototype.getExtension = function (n) {
+        return n === 'EXT_clip_control' ? null : ge.call(this, n);
+      };
+    }
     const renderer = (this.renderer = new WebGLRenderer({
       canvas,
       antialias: false,
@@ -41,7 +57,11 @@ export class Graphics {
       stencil: false,
       depth: false,
       powerPreference: 'high-performance',
+      reverseDepthBuffer: wantRev,
     }));
+    this.reversed = renderer.capabilities.reverseDepthBuffer === true && renderer.state.buffers.depth.getReversed() === true;
+    this.canReverse = this.reversed; // (`setDepthMode` may turn it back the old way for the review tools' A/B; the game never does)
+    if (this.reversed) this._reverseHooks(renderer);
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = NoToneMapping; // tone mapping happens in the composite pass
@@ -68,7 +88,7 @@ export class Graphics {
     fill.layers.enable(1);
     this.scene.add(fill);
 
-    this.post = new PostFX(renderer, { msaa: q.msaa, motionBlur: q.motionBlur });
+    this.post = new PostFX(renderer, { msaa: q.msaa, motionBlur: q.motionBlur, reversed: this.reversed, floatDepth: this.reversed });
     this.post.blurMat.uniforms.uSamples.value = q.blurSamples || 8;
     this.post.raysEnabled = q.rays;
     this.monitor = false; // set by the game while frame times are meaningful
@@ -84,6 +104,64 @@ export class Graphics {
     this._fwd = new Vector3();
     this._m = new Matrix4();
     this.resize();
+  }
+
+  _depthModeHooks = [];
+
+  /** What the reversed depth buffer needs that three r170 does not do by itself. */
+  _reverseHooks(r) {
+    const gl = r.getContext(),
+      depth = r.state.buffers.depth,
+      clip = r.extensions.get('EXT_clip_control'),
+      setRev = (v) => {
+        depth.setReversed(v);
+        // (three r170's setReversed sets the clip control the WRONG WAY ROUND (it tests the old state): reversed got -1..1, so
+        //  every depth landed near 0.5 of the buffer, where a float has no more steps than the old 24 bits. Set here.)
+        clip.clipControlEXT(clip.LOWER_LEFT_EXT, v ? clip.ZERO_TO_ONE_EXT : clip.NEGATIVE_ONE_TO_ONE_EXT);
+        gl.clearDepth(v ? 0 : 1); // (three keeps the clear value already turned round and turns it again on every switch)
+        this._rev = v;
+        this._polyApply();
+      };
+    this._rev = true;
+    clip.clipControlEXT(clip.LOWER_LEFT_EXT, clip.ZERO_TO_ONE_EXT);
+    gl.clearDepth(0);
+    // (the shadow maps the old way round: three's shadow lookup compares against an unreversed projection)
+    const sm = r.shadowMap,
+      smRender = sm.render.bind(sm);
+    sm.render = (...a) => {
+      if (!sm.enabled || !sm.needsUpdate || !this.reversed) return smRender(...a);
+      setRev(false);
+      try {
+        smRender(...a);
+      } finally {
+        setRev(true);
+      }
+    };
+    // (FOR THE REVIEW TOOLS ONLY: the old way round and back again within one frozen moment, so that `__review.flicker` can
+    //  compare the two on exactly the same picture. The depth texture stays a float: near 1 a float has the old 24 bits' steps.)
+    this.setDepthMode = (v) => {
+      v = !!v;
+      if (v === this.reversed) return;
+      this.reversed = v;
+      setRev(v);
+      this.post.setReversed(v);
+      for (const f of this._depthModeHooks) f(v);
+    };
+    // (POLYGON OFFSETS, which pull a decal, a lamp face or the water's edge towards the eye, push it away when near is 1: they
+    //  are turned round. And a float buffer's unit is a part in eight million of the depth at hand, not a fixed step, so the
+    //  units are scaled: x48 holds a decal clear by about as much as before at 100 m and a few centimetres at 1 km, where the
+    //  24-bit step had grown to 40 cm and pulled distant decals through what stood in front of them.)
+    //  three remembers the last offset it asked for and does not ask again, so on every switch of direction the one in force is
+    //  asked for again the new way round (else the first offset after the shadow pass stayed unturned and pushed decals away).)
+    const po = gl.polygonOffset.bind(gl),
+      last = [0, 0],
+      apply = () => (this._rev ? po(-last[0], -last[1] * 48) : po(last[0], last[1]));
+    gl.polygonOffset = (f, u) => {
+      last[0] = f;
+      last[1] = u;
+      apply();
+    };
+    this._polyApply = apply;
   }
 
   /** Register a lit material so it receives cascaded shadows. */
@@ -319,11 +397,13 @@ export class Graphics {
     r.setRenderTarget(post.sceneRT);
     r.shadowMap.needsUpdate = r.shadowMap.enabled;
     r.autoClear = true;
-    gl.depthRange(COCKPIT_DEPTH, 1);
+    // (the cockpit's slice of the depth range is at the near end: 0..C the old way, 1-C..1 reversed)
+    const rev = this.reversed;
+    gl.depthRange(rev ? 0 : COCKPIT_DEPTH, rev ? 1 - COCKPIT_DEPTH : 1);
     r.render(this.scene, cam);
     if (this.cockpitVisible) {
       r.autoClear = false;
-      gl.depthRange(0, COCKPIT_DEPTH);
+      gl.depthRange(rev ? 1 - COCKPIT_DEPTH : 0, rev ? 1 : COCKPIT_DEPTH);
       r.render(this.scene, this.cockpitCamera);
       r.autoClear = true;
     }

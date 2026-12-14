@@ -86,7 +86,11 @@ export function plumeMaterial(uTime) {
         vSc = vec3(1.0, length(im[1]) / rr, length(im[2]) / rr);      // (a step of the walk in nozzle radii)
         vS = pl.x; vW = pl.y; vTint = tint * (pl.w > 0.5 ? 1.6 : 1.0);
         gl_Position = projectionMatrix * viewMatrix * wp;
-        if (distance(cameraPosition, wp.xyz) > pl.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);      // too far to be more than a point: not drawn
+        // too far to be more than a point: not drawn. THE WHOLE BOX GOES AT ONCE (measured from its origin, not from each
+        // corner): a box with some corners kept and some thrown out is a triangle stretched to a point far outside the
+        // picture, and with the depth buffer running from 0 to 1 (Graphics: the reversed buffer) that is a thin bright line
+        // across the screen (seen from the seat on Dreadnought at s 3030)
+        if (distance(cameraPosition, (m * vec4(0.0, 0.0, 0.0, 1.0)).xyz) > pl.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
