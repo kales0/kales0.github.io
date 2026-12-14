@@ -912,6 +912,10 @@ export class TrackMesh {
   update(time, dt = 0, cam = null) {
     this.padMat.uniforms.uTime.value = time;
     GLASS_T.value = time;
+    // (THE PIPE ROAD'S FILL IS SET PER CIRCUIT, AND ONLY THE TWO HE HAS LOOKED AT ARE CHANGED: Solstice and Wake at 0.03, every
+    //  other circuit at the 0.09 it had. The owner: "can you stop editing all pipes at ocne the maps are all different we
+    //  cannot be fucking up unrelated maps doing changes like this".)
+    PIPE.value[3] = /^(solstice|wake)$/.test((this._main || this.track).id || '') ? 0.03 : 0.09;
     if (this.riverMat) this.riverMat.uniforms.uTime.value = time;
     if (!cam || (this._lodT -= dt) > 0) return;
     this._lodT = 0.2;

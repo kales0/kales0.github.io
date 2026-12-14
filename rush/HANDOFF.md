@@ -3166,6 +3166,29 @@ seat at s 6200-7800; whether the stains read as too strong close up.
     (0.09, now 0.03). NOT LOOKED AT on Wake since either change. Even the old glass thickens at a glance (0.32 * fresnel):
     if the Blue Room is still opaque from inside, that term is next.
     LESSON: a change to a shared material is a change to every circuit that uses it. Look at each before shipping.
+  THIRTEENTH CHECKPOINT `1797240025-f23d`:
+  - WAKE'S BLUE ROOM LOOKED AT (stills, inside at seat height and from 70 m outside; he had to tell me to: "like, you
+    could? would be easy for you". WHEN A CHANGE TOUCHES A PLACE, TAKE THE STILL, do not report "not looked at"). Inside:
+    the road is dark now; the WALL is a solid bright pale blue all round. That is not the glass: it is the BERG'S ICE seen
+    from within, drawn fully lit and solid, while from outside the same berg is drawn as a thin clear shell you see the
+    tube through. THE TWO DO NOT AGREE, and that is his "from the outside it is translucent ... from the inside it is
+    solid opaque". NOT FIXED: render/Ice.js / Wake.js, how the berg round the bore is drawn from inside (shade it, let it
+    go dark with depth into the ice, light it only by the rings). Wake only.
+    HIS CORRECTION: "there is no glass they are both ice, but for some reason solid opaque ice was used on the interior".
+    So: the bore's wall and the berg's outside are meant to be ONE ICE. Find the mesh that is the tube's wall from inside
+    (Wake.js, the Blue Room; and what TrackMesh draws as the pipe's shell there) and why it is the opaque ice material,
+    and give it the same translucent ice as the outside, so from the seat you see out through the ice as you see in
+    from outside. Do not call it glass to him. WAKE ONLY. FIRST JOB ON WAKE.
+  - RULE, HIS WORDS, ABOVE ALL OTHERS FOR SHARED CODE: "can you stop editing all pipes at ocne the maps are all different we
+    cannot be fucking up unrelated maps doing changes like this". A LOOK IS CHANGED ON THE CIRCUIT HE IS TALKING ABOUT AND
+    NO OTHER. If the thing lives in shared code (TrackMesh, SceneryBase, Props, PostFX, a shared material or uniform), give
+    it a per-circuit switch or value and change that circuit's only; another circuit gets it when he has looked at that
+    circuit and asked. Exceptions only when he says "all maps" himself (he did for: boost pads and launch runways as
+    light only; rings "and other rings"). The pipe road fill is per circuit now (TrackMesh `update`): Solstice and Wake
+    0.03, all others 0.09 as before.
+    STILL SHARED FROM THIS DAY, each touching every circuit, NOT looked at on the others: glow's polygon offset factor 0
+    (SceneryBase), the land shading guard, pads on pipe glass drawn bright, pipe hoops lit on three faces, no per-level
+    pixel cap. Tell him; put back per circuit anything he does not want.
   - WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (reversed float needs EXT_clip_control; older Firefox lacks it and
     falls back to 24 bits, where far faces a few cm apart flicker). Put it in the free camera's readout to find out.
   THE MASTER FADE-IN IS REMOVED AGAIN (`fadeIn`, `_fadeUntil`): the owner: "since you fixed it it won't mute on click at
