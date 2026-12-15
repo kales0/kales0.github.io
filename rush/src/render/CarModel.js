@@ -2,6 +2,10 @@
 // separate cockpit (layer 1) that is rendered in its own pass for first-person driving.
 import {
   AdditiveBlending,
+  AddEquation,
+  CustomBlending,
+  OneFactor,
+  ZeroFactor,
   Box3,
   BoxGeometry,
   BufferAttribute,
@@ -628,7 +632,8 @@ const EX_FS = /* glsl */ `
     }
     float dl = length(d * (1.0 - t0) * vSc) / 9.0;
     mid /= max(wsum, 1e-5);
-    float an = atan(mid.z, mid.x) * 0.9549, mv = mid.y / beat;
+    // (a ray that met no gas has mid = 0, and atan(0, 0) is undefined: not-a-number on some drivers, a black pixel)
+    float an = atan(mid.z, abs(mid.x) + abs(mid.z) > 1e-6 ? mid.x : 1.0) * 0.9549, mv = mid.y / beat;
     float st = noise(vec2(an, mv * 3.0 - t * 6.0 + s * 7.0)) * 0.6 + noise(vec2(an * 2.0 + 3.0, mv * 9.0 - t * 15.0 + s)) * 0.4;
     vec3 sum = (accO * 2.4 * (0.45 + 0.9 * st) + accC * 5.5) * dl;
     // the throat: where the ray ends on the cap down in the nozzle, the metal there glows white-hot in the boost's colour
@@ -641,7 +646,25 @@ const _t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 /** A car's exhaust material. `opacity` is how hard it burns (0..1), `color` its tint; both are read live by the shader. */
 class ExhaustMaterial extends ShaderMaterial {
   constructor() {
-    super({ vertexShader: EX_VS, fragmentShader: EX_FS, transparent: true, depthWrite: false, side: BackSide, blending: AdditiveBlending, toneMapped: false });
+    // ADDED LIGHT THAT LEAVES THE PICTURE'S ALPHA ALONE (colour: one of this plus what is there; alpha: what is there). Plain
+    // AdditiveBlending also added the shader's alpha of 1 into the picture's alpha. In a race the picture is opaque and that
+    // changes nothing; the car pictures on the main menu and in the garage are drawn see-through (render/Trophy.js), and there
+    // the whole box the flame is walked in became opaque black round it (the owner, 15 December: "something broke the main
+    // menu car preview at the bottom, there is black outlines around the flame behind the car", and "same issue inside garage").
+    super({
+      vertexShader: EX_VS,
+      fragmentShader: EX_FS,
+      transparent: true,
+      depthWrite: false,
+      side: BackSide,
+      blending: CustomBlending,
+      blendEquation: AddEquation,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
+      toneMapped: false,
+    });
     this.color = new Color(0.42, 0.82, 1.45);
     this.opacity = 0;
     this._bind();

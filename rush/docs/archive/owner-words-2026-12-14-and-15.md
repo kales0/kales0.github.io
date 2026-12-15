@@ -136,3 +136,7 @@ are decisions about one thing, and which are feedback.
 - "were the subagents used earlier opus or fable subagents, cause my prior instructions was to use opus subagents"
 - "well it can use a fable subagent if a task is complex enough it would need it but opus should be used generally"
 - "ic, there is a high likelihood future maps will have other surface types"
+- "well, if I define sand I may want to use sand on multiple maps"
+- "something broke the main menu car preview at the bottom, there is black outlines around the flame behind the car"
+- "same issue inside garage"
+- "it also doesn't really feel like it is coming out of the engines like it is rendering behind them somehow"

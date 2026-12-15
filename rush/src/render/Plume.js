@@ -13,7 +13,10 @@
 //
 //   plumes(list, uTime) -> Mesh        list: [{ p: Vector3 (the nozzle), d: Vector3 (unit, the way the gas goes), r, len, tint?, x?, r2? }]
 import {
-  AdditiveBlending,
+  CustomBlending,
+  AddEquation,
+  OneFactor,
+  ZeroFactor,
   BackSide,
   BufferAttribute,
   BufferGeometry,
@@ -71,7 +74,17 @@ export function plumeMaterial(uTime) {
     transparent: true,
     depthWrite: false,
     side: BackSide,
-    blending: AdditiveBlending,
+    // ADDED LIGHT THAT LEAVES THE PICTURE'S ALPHA ALONE. Plain AdditiveBlending also adds the shader's alpha (1) into the
+    // canvas's alpha. In a race the canvas is opaque and that changes nothing; in the menu's and the garage's car picture the
+    // canvas is see-through, and every pixel of the plume's hull became opaque: a black box round the flame (the owner, 15
+    // December: "there is black outlines around the flame behind the car"). Colour: one of the plume plus what is there;
+    // alpha: what is there.
+    blending: CustomBlending,
+    blendEquation: AddEquation,
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneFactor,
     toneMapped: false,
     vertexShader: /* glsl */ `
       attribute vec4 pl;       // (seed, how many nozzle-widths long, far limit in metres, 1: out of a slot)
@@ -140,7 +153,10 @@ export function plumeMaterial(uTime) {
         float dl = length(d * (1.0 - t0) * vSc) * 0.1;      // one step, in nozzle radii
         // gas streaming away from the nozzle: long streaks, and a faster, finer flicker over them (where most of the glow is)
         mid /= max(wsum, 1e-5);
-        float an = atan(mid.z, mid.x) * 0.9549, mv = mid.y / beat;
+        // (a ray that met no gas has mid = 0, and atan(0, 0) is undefined: on some drivers, and in the cloud's renderer, it is
+        //  not-a-number, which turned every such pixel of the hull black, a dark box round the flame. The angle only places
+        //  the streaks, so where there is no gas any angle will do.)
+        float an = atan(mid.z, abs(mid.x) + abs(mid.z) > 1e-6 ? mid.x : 1.0) * 0.9549, mv = mid.y / beat;
         float st = noise(vec2(an, mv * 3.0 - t * 5.0 + s * 7.0)) * 0.6 + noise(vec2(an * 2.0 + 3.0, mv * 9.0 - t * 13.0 + s)) * 0.4;
         vec3 sum = (accO * 2.4 * (0.45 + 0.9 * st) + accC * 4.2) * dl;
         // eased toward a ceiling, keeping its hue: a long look down the column is brighter, never a clipped white disc

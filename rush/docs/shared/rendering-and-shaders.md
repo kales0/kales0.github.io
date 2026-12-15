@@ -368,3 +368,11 @@ More in `tools-and-testing.md` and `performance.md`.
   machine is working hard'. The size is the player's render scale now.
 - `render/Graphics.js`, the header: the world pass and then the cockpit pass. From the seat the cockpit is drawn first.
 - `render/Plume.js` quotes him abridged ('low effort .. polygon cones'); his full words are under 'Glow and lit things'.
+
+### Trap: added light on a see-through picture (15 December)
+The car pictures on the main menu and in the garage are drawn see-through (`render/Trophy.js`, clear alpha 0). Three's plain
+`AdditiveBlending` adds the shader's alpha into the picture's alpha too, so a glow drawn in a box (the exhaust is walked inside a
+hull) made the whole box opaque black there, though a race (opaque picture) never showed it. Glows that are walked in a volume
+use `CustomBlending` with colour ONE + ONE and alpha ZERO + ONE (`CarModel.js` `ExhaustMaterial`, `Plume.js`). And `atan(0, 0)` is
+undefined: guard it where a ray can meet nothing (both exhaust shaders).
+

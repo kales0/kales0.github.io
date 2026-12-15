@@ -54,9 +54,12 @@ Water on the road, the ice road and lava: `water-lava-ice.md`. What the road's d
   `issues/stills/d2/`); ordinary road unchanged.
   WHAT IT DRAWS IS THE CIRCUIT'S OWN ROAD SURFACE, left unpainted. Ice (`FLAG.ICE`) and river (`FLAG.RIVER`) rows are left out
   and keep their own. The owner, 15 December: "ic, there is a high likelihood future maps will have other surface types". So the
-  ground of an open area must stay something a circuit DECLARES in its own file (as `look.pipeFill` is), never a kind of ground
-  chosen in shared code by the circuit's name: when a map needs paving, sand, plating or anything else there, add it as a
-  value of the world's `look` that `roadOpen` reads, with today's unpainted road as the default.
+  ground of an open area is chosen by the circuit in its own file, never in shared code by the circuit's name. And: "well, if I
+  define sand I may want to use sand on multiple maps". So a kind of ground is DEFINED ONCE, in shared code, as a named entry
+  in a library of ground surfaces (the way props already name their surfaces in `world/Surface.js` and `render/SurfaceTex.js`:
+  `s.surf('masonry')`, `'hull'`), and any number of circuits PICK it by name in their world's `look` (for example a ground name
+  that `roadOpen` reads). Making sand is shared work; using sand on a circuit is one line in that circuit's file. Today's
+  unpainted road surface stays the default.
 - THE DECK'S SHELL (`shellPlating`): flanks and belly are drawn as plated steel (panels, seams, rivet heads) where the shell
   carries `aPan`; it fades out with distance before it can shimmer. A rail's inner face is dull painted steel.
 - THE END FACES OF A JUMP LEAN BACK UNDER THE ROAD (`sp()`): a landing's shallow fascia by half a metre, a lip's deep prow by
