@@ -1,5 +1,5 @@
 // What lies beneath the circuit on worlds that are not ocean moons: a frozen sea for
-// Boreas, a sea of fire for Pyre. Same idea as Ocean.js — one huge disc that follows the
+// Boreas, a sea of fire for Kessra. Same idea as Ocean.js — one huge disc that follows the
 // camera and dissolves into the baked sky at the horizon — different surface physics.
 import { AdditiveBlending, CircleGeometry, Mesh, NormalBlending, ShaderMaterial, Vector3 } from 'three';
 import { AURORA_GLSL, auroraUniforms } from './Sky.js';

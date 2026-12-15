@@ -13,7 +13,7 @@ As last written, early December, under the name "Starfall Station"; names and de
 owner before leaning on it, then rewrite this paragraph.
 - World: High Orbit.
 - Look: no ground, station hardware, violet and teal.
-- Signature: a ring city above a storm giant, gravity flips.
+- Signature: a ring city above Maelor, the storm giant (his name for it, 15 December), gravity flips.
 - The open area, as the early engine notes had it: the Freight Deck mid-shift (stacks, tugs, a parked shuttle).
 RULE (owner, 14 December): "every level needs a narritive and all prop decisions stem from it". Before adding, moving or
 dressing anything here, say what it adds to this story. If it adds nothing, it does not go in.

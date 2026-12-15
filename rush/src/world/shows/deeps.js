@@ -1,6 +1,6 @@
 // A set piece: the show a circuit names in its `meta.theme.extras.show`. One file, found by the build (tools/registry.mjs); delete the file and
 // the show is gone, and a circuit that still asks for it simply has none.
-// ── Pyre, Obsidian Deeps: the canyon is alive ───────────────────────────────────────────────────────────
+// ── Kessra, Obsidian Deeps: the canyon is alive ───────────────────────────────────────────────────────────
 // Not one set piece but everything in the canyon that answers a car coming:
 //   THE KINGS    the two heads at the foot of the Drop open their eyes as you come over the edge, and what was led through their
 //                mouths is let go: two falls of fire start at the lips and reach the river as you pass between them.

@@ -1,4 +1,4 @@
-// CINDER CROWN — Pyre's circuit in the Crossroads Cup. A cutback between the switchbacks, a high and a low line round the caldera,
+// CINDER CROWN — Kessra's circuit in the Crossroads Cup. A cutback between the switchbacks, a high and a low line round the caldera,
 // a ramp at the lip of the Magma Dive, and the cavern opened out wall to wall.
 import { TrackBuilder, buildClosed } from '../TrackBuilder.js';
 import { W, NARROW, pipePads, dress } from './kit.js';
@@ -10,7 +10,7 @@ import { DEG } from '../../core/math.js';
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Cinder Crown',
-  place: 'Pyre',
+  place: 'Kessra',
   blurb: 'A cutback, a high line and a low one, and a ramp nobody mentions.',
   laps: 2,
   colors: ['#ff6a1f', '#ffd23f'],

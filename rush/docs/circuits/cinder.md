@@ -1,4 +1,4 @@
-# Cinder Crown (id `cinder`; world Pyre; a DAY circuit by the code: noon under an ash ceiling)
+# Cinder Crown (id `cinder`; world Kessra; a DAY circuit by the code: noon under an ash ceiling)
 
 ## Now
 
@@ -13,7 +13,7 @@ Deeps', whatever their names suggest: nothing of them belongs in this file.
 ### The story of this place (every prop decision stems from it)
 As last written, early December, under the name "Cinder Crown"; names and details have moved since, so confirm with the
 owner before leaning on it, then rewrite this paragraph.
-- World: Pyre.
+- World: Kessra.
 - Look: ash sky, cool grey basalt, vivid lava.
 - Signature: the rim of a live volcano, a dark cave of glowing geodes and lava falls.
 - The open area, as the early engine notes had it: the crabs' nesting cavern (pillars, a clutch of eggs, crabs). The

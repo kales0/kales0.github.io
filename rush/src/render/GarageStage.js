@@ -86,7 +86,7 @@ const NOISE = glsl`
   float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n3(p); p = p * 2.03 + 11.7; a *= 0.5; } return s; }
 `;
 
-// A BODY IN THE VIEWPORT: one sphere, its surface worked out here by kind (uKind: 0 Halcyon's ocean, 1 Boreas's ice, 2 Pyre's
+// A BODY IN THE VIEWPORT: one sphere, its surface worked out here by kind (uKind: 0 Halcyon's ocean, 1 Boreas's ice, 2 Kessra's
 // lava, 3 banded, as the circuits' skies draw their giants and moons: render/Sky.js `planetBands`, in the same colours), lit by
 // a far sun from the upper left, its night side lit only by what glows of its own (lava, towns).
 const PLANET_VS = glsl`
@@ -180,7 +180,7 @@ const PLANET_FS = glsl`
       spec = 0.35;
       float band = exp(-pow((abs(p.y) - 0.78) * 9.0, 2.0)) * (0.6 + 0.4 * n3(q * 8.0 + uTime * 0.3));
       glow = mix(vec3(0.2, 1.0, 0.6), vec3(0.65, 0.4, 1.0), smoothstep(0.7, 0.9, abs(p.y))) * band * 1.4;
-    } else if (w == 2) { // Pyre: basalt and ash, rivers of fire
+    } else if (w == 2) { // Kessra: basalt and ash, rivers of fire
       float h = fbm(q * 3.0 + 1.0);
       col = mix(vec3(0.08, 0.06, 0.06), vec3(0.3, 0.22, 0.2), smoothstep(0.3, 0.7, h));
       float r = 1.0 - smoothstep(0.0, 0.05, abs(fbm(q * 4.2 + 5.0) - 0.5));
@@ -247,16 +247,20 @@ const SYSTEMS = [
     { kind: 1, r: 610, at: [10, -640, 0], spin: 0.003 },
     {
       kind: 3,
-      r: 15, // (smaller than Pyre's, as their skies have them: 0.07 against 0.13; "kinda weird the moons are in the same spots and identical sizes")
+      r: 20, // (smaller than Kessra's, as their skies have them: 0.07 against 0.13; "kinda weird the moons are in the same spots and identical sizes")
       at: [190, 95, -700],
       sky: { dir: [0.55, 0.36, 0.75], az: 2.2, el: 0.13 },
+      // (the sun of this view chosen here, not Frostbite's: lit from behind as there, the ice world was dark on top and its moon
+      //  a sliver: "the new ice planet lighting direction isn't right it feels less like ice being dark on top.. it's moon will
+      //  need to be a bit more visible I think". From the upper left and ahead: the ice lit, the moon most of it lit)
+      bayLight: [-0.78, 0.5, 0.38],
       a: [0.86, 0.94, 1.0],
       b: [0.56, 0.7, 0.86],
       c: [1.0, 1.0, 1.0],
       storm: [0.4, 0.52, 0.7],
     },
   ],
-  // Pyre, and its rose moon (the Deeps' dusk)
+  // Kessra, and its rose moon (the Deeps' dusk)
   [
     { kind: 2, r: 560, at: [30, -612, 0], spin: 0.0032 },
     {
@@ -270,7 +274,7 @@ const SYSTEMS = [
       storm: [0.5, 0.2, 0.4],
     },
   ],
-  // High Orbit: the storm giant under the station, filling the foot of the pane, alone, as in Starfall's sky (the ring city
+  // High Orbit: Maelor, the storm giant under the station (the owner's name for it, 15 December), filling the foot of the pane, alone, as in Starfall's sky (the ring city
   // is the circuit itself; a band of it drawn round the giant read as "a weird strip")
   [
     {
@@ -458,6 +462,7 @@ function _frame(v, out) {
     y = _v5.crossVectors(v, x);
   return out.makeBasis(x, y, v);
 }
+const _m3 = new Matrix3();
 const _v1 = new Vector3(),
   _v2 = new Vector3(),
   _v3 = new Vector3(),
@@ -548,12 +553,68 @@ export class GarageStage {
       this.stars = new Points(g, m);
       scene.add(this.stars);
     }
+    // MAELOR'S NEBULA: behind High Orbit's view, the nebula Starfall Station's sky has (render/Sky.js `nebula`, its code and its
+    // 'orbit' colours, word for word). The owner, 15 December: "could we add a faint nebula in the space background of Maelor
+    // maybe ?" (Starfall's and Dreadnought Run's skies, both over Maelor, already draw theirs.)
+    {
+      const neb = new Mesh(
+        new SphereGeometry(8500, 48, 32),
+        new ShaderMaterial({
+          uniforms: {
+            uFade: { value: 0 },
+            uNebA: { value: new Vector3(0.55, 0.1, 0.8) },
+            uNebB: { value: new Vector3(0.05, 0.62, 0.7) },
+            uSeed: { value: 3.7 },
+          },
+          vertexShader: glsl`varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: glsl`uniform float uFade, uSeed; uniform vec3 uNebA, uNebB; varying vec3 vDir;
+            float hash13(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
+            float vnoise(vec3 x) {
+              vec3 i = floor(x), f = fract(x);
+              f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
+                         mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+            }
+            float fbm3(vec3 p, int oct) {
+              float a = 0.5, s = 0.0, n = 0.0;
+              for (int i = 0; i < 6; i++) { if (i >= oct) break; s += a * vnoise(p); n += a; p = p * 2.02 + vec3(31.7, 11.3, 19.1); a *= 0.5; }
+              return s / n;
+            }
+            vec3 nebula(vec3 rd) {
+              vec3 p = rd * 2.1 + vec3(uSeed);
+              float n1 = fbm3(p, 5), n2 = fbm3(p * 1.9 + 7.0 + n1 * 1.5, 5);
+              float lat = dot(rd, normalize(vec3(0.34, 0.80, -0.50)));
+              float band = exp(-lat * lat * 7.0);
+              float d = smoothstep(0.40, 0.82, n2) * (0.16 + 0.84 * band);
+              vec3 col = mix(uNebA, uNebB, smoothstep(0.34, 0.70, n1)) * d;
+              col += vec3(0.75, 0.72, 1.0) * band * 0.020 * (0.4 + n1);
+              col *= 1.0 - 0.75 * smoothstep(0.52, 0.78, fbm3(p * 3.3 - 4.0, 4)) * band;
+              return col;
+            }
+            void main() {
+              gl_FragColor = vec4(nebula(normalize(vDir)) * uFade, 1.0);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }`,
+          side: BackSide,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          transparent: true,
+        }),
+      );
+      neb.renderOrder = -2;
+      neb.visible = false;
+      this.nebula = neb;
+      scene.add(neb);
+    }
+
     // each world's sky as the circuits show it, one group per world: the chosen one in the viewport, the others out of sight
     this.sun = new Vector3(-0.8, 0.45, 0.4).normalize();
     const ballGeo = new SphereGeometry(1, 96, 64);
     this.systems = SYSTEMS.map((bodies) => {
       const rings = [],
-        skyBodies = [];
+        skyBodies = [],
+        nearBodies = [];
       const grp = new Group(),
         fade = { value: 0 },
         time = { value: 0 };
@@ -571,7 +632,7 @@ export class GarageStage {
               ? new Vector3(Math.sin(B.sky.az) * Math.cos(B.sky.el), Math.sin(B.sky.el), -Math.cos(B.sky.az) * Math.cos(B.sky.el)).normalize()
               : new Vector3(0, 1, 0),
           },
-          uSun: { value: this.sun },
+          uSun: { value: this.sun.clone() },
           uA: { value: new Color(...(B.a || [1, 1, 1])) },
           uB: { value: new Color(...(B.b || [1, 1, 1])) },
           uC: { value: new Color(...(B.c || [1, 1, 1])) },
@@ -592,12 +653,14 @@ export class GarageStage {
           body.add(ring);
           rings.push(ring);
         }
-        if (B.sky) skyBodies.push({ body, u, from: new Vector3(...B.sky.dir).normalize().negate() });
+        if (B.sky)
+          skyBodies.push({ body, u, from: new Vector3(...B.sky.dir).normalize().negate(), bayLight: B.bayLight && new Vector3(...B.bayLight).normalize() });
+        else nearBodies.push(u);
         grp.add(body);
       }
       grp.visible = false;
       scene.add(grp);
-      return { grp, fade, time, rings, skyBodies };
+      return { grp, fade, time, rings, skyBodies, nearBodies };
     });
 
     // ── the bay ──
@@ -1084,6 +1147,8 @@ export class GarageStage {
     // (another world, another night sky: the same stars turned to a different part of them for each. The owner, 15 December:
     //  "when I do instant swap for planets btw, the stars should change.. they'd have a dif night sky")
     this.stars.rotation.set(i * 1.9 + 0.3, i * 2.7, i * 0.8);
+    this.nebula.visible = i === 3;
+    this.nebula.material.uniforms.uFade.value = i === 3 ? 1 : 0;
     this.world = i;
   }
   _lightNow(W) {
@@ -1271,6 +1336,14 @@ export class GarageStage {
       _frame(_v2, _ma);
       _frame(b.from, _mb);
       b.u.uToSky.value.setFromMatrix4(_mb.multiply(_ma.transpose()));
+      // ONE SUN FOR THE WHOLE VIEW: the sun the circuit's sky lights this body by, turned back into the bay's frame, lights the
+      // world in front of it too (the owner, 15 December: "lighting direction feels a bit inconsistent, assuming there is 1
+      // star.. e.g. the earthlike and it's near by ringed planet.. should be lite from similar directions")
+      if (b.bayLight) {
+        _v1.copy(b.bayLight);
+        b.u.uSkySun.value.copy(_v1).applyMatrix3(b.u.uToSky.value).normalize();
+      } else _v1.copy(b.u.uSkySun.value).applyMatrix3(_m3.copy(b.u.uToSky.value).transpose()).normalize();
+      for (const u of S.nearBodies) u.uSun.value.copy(_v1);
     }
     S.fade.value = f;
     S.grp.visible = f > 0.002;

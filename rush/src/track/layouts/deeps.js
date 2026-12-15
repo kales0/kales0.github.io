@@ -1,4 +1,4 @@
-// OBSIDIAN DEEPS — the Frontier Cup's circuit on Pyre. Off the mesa and down into the slot canyon where the town hides from
+// OBSIDIAN DEEPS — the Frontier Cup's circuit on Kessra. Off the mesa and down into the slot canyon where the town hides from
 // the sun, and then the canyon itself for most of the lap: it bends the whole way, it splits in three and comes back
 // together over a lake of fire, it opens out where the market is, and the only way out of it is up.
 import { TrackBuilder, buildClosed, FLAG } from '../TrackBuilder.js';
@@ -11,7 +11,7 @@ import { G_AIR } from '../constants.js';
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Obsidian Deeps',
-  place: 'Pyre',
+  place: 'Kessra',
   blurb: 'Off the mesa and down into the cool of the canyon, where the town is.',
   laps: 2,
   colors: ['#b26bff', '#ffb347'],

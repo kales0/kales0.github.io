@@ -365,7 +365,7 @@ export const CLOUD_KINDS = {
     churn: 0.7,
     reach: 70000,
   },
-  // Pyre: what rises off a world of fire. Dark-bellied, the fire under them showing on them, their edges rose
+  // Kessra: what rises off a world of fire. Dark-bellied, the fire under them showing on them, their edges rose
   emberdusk: {
     cover: 0.195,
     cell: 54000,

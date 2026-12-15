@@ -28,7 +28,7 @@ export const BIOMES = {
   // Boreas
   snow: { low: hex(0xc4e6f4), mid: hex(0xf2f8ff), high: hex(0xffffff), rock: hex(0x5d6e88), top: hex(0xffffff) },
   glacier: { low: hex(0x7fcbe4), mid: hex(0xbfe9f5), high: hex(0xe8f8ff), rock: hex(0x58a8cc), top: hex(0xffffff) },
-  // Pyre
+  // Kessra
   basalt: { low: hex(0x6a2a20), mid: hex(0x4c4650), high: hex(0x6c6470), rock: hex(0x2a2630), top: hex(0x7e7482) },
   ash: { low: hex(0x40373a), mid: hex(0x5f5350), high: hex(0x82746d), rock: hex(0x2b2124), top: hex(0x91837a) },
   // the back country of the same worlds

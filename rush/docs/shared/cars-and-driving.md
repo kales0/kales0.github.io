@@ -15,7 +15,7 @@ taste for cars and cameras is in `../02-owner-rules.md` ("Cars", "Cameras").
 
 ### The cars (`render/CarModel.js`)
 - Four designs, one per world, visual only, identical handling (`CARS`): Sunchaser (Halcyon), Snowglobe (Boreas), Firebrand
-  (Pyre), Wishbone (High Orbit). Eight paints (`PAINTS`). The grid is the player and seven rivals, the rivals' designs dealt in
+  (Kessra), Wishbone (High Orbit). Eight paints (`PAINTS`). The grid is the player and seven rivals, the rivals' designs dealt in
   turn (`Game._initActors`).
 - The player's car is drawn by its own meshes (its front wheels steer; from the seat it is not drawn and the cockpit is).
   While the car itself is not drawn a proxy casts its shadow; the proxy is drawn into the shadow maps only.

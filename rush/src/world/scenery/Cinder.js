@@ -6686,7 +6686,7 @@ CinderScenery.prototype._v = new Vector3();
  * districts a lap passes through. A file in this folder that exports WORLD is a world (its id is the file's name in lower case);
  * tools/registry.mjs finds it, nothing lists it.
  */
-// Pyre — ashfall. Basalt black, ember red, molten orange; blue flame where it matters.
+// Kessra — ashfall. Basalt black, ember red, molten orange; blue flame where it matters.
 export const WORLD = {
   sky: 'ashfall',
   ground: 'lava',

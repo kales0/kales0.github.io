@@ -188,3 +188,8 @@ are decisions about one thing, and which are feedback.
 - "when I do instant swap for planets btw, the stars should change.. they'd have a dif night sky"
 - "kinda weird the moons are in the same spots and identical sizes"
 - "should the planets not get just slightly dif sizes since we'd orbit from similar but different distances .. small differences"
+- "lighting direction feels a bit inconsistent, assuming there is 1 star.. e.g. the earthlike and it's near by ringed planet.. should be lite from similar directions"
+- "the new ice planet lighting direction isn't right it feels less like ice being dark on top..  it's moon will need to be a bit more visible I think"
+- (naming High Orbit's storm giant) "like hihg orbit is.. high orbit over a planet of some sort" / "Maelor"
+- (renaming Pyre) "pyre nees a better name too on the nose," / "Kessra"
+- "could we add a faint nebula in the space background of Maelor maybe ?" / "we'd want this in all Maelor maps too"

@@ -1,4 +1,4 @@
-# Obsidian Deeps (id `deeps`; world Pyre, the highlands)
+# Obsidian Deeps (id `deeps`; world Kessra, the highlands)
 
 ## Now
 
@@ -13,7 +13,7 @@ How this circuit is now. Edit it in place when the circuit changes; nothing is a
 ### The story of this place (every prop decision stems from it)
 As last written, in early December, for the lap that stood here before the rebuild: confirm with the owner before leaning on it,
 then rewrite this paragraph WITH HIM. Do not invent one.
-- World: Pyre, the highlands.
+- World: Kessra, the highlands.
 - Look: dusk: violet slate, rose plaster, green copper, amber windows.
 - Signature: off the mesa into a canyon with a town in its walls and a river of fire in the bottom; wall then ceiling; out on
   the updraft.

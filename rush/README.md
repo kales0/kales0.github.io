@@ -12,11 +12,11 @@ code when the game runs; the one stored picture is each circuit's still on the c
 | --- | --- | --- | --- | --- | --- |
 | Crossroads | Solstice Circuit | `solstice` | Halcyon | nightfall (`dusk`) | `serpent` |
 | Crossroads | Frostbite Peaks | `frostbite` | Boreas | `aurora` | `avalanche` |
-| Crossroads | Cinder Crown | `cinder` | Pyre | `ashfall` | `dragon` |
+| Crossroads | Cinder Crown | `cinder` | Kessra | `ashfall` | `dragon` |
 | Crossroads | Starfall Station | `starfall` | High orbit | `orbit` | `convoy` |
 | Frontier | Jade Rapids | `rapids` | Halcyon | `monsoon` | `spouts` |
 | Frontier | Leviathan's Wake | `wake` | Boreas | `midnightsun` | `breach` |
-| Frontier | Obsidian Deeps | `deeps` | Pyre | `emberdusk` | `deeps` |
+| Frontier | Obsidian Deeps | `deeps` | Kessra | `emberdusk` | `deeps` |
 | Frontier | Dreadnought Run | `dreadnought` | High orbit | `armada` | `broadside` |
 
 Each world's sky is set in its own file under `src/world/scenery/` (`WORLD`). Solstice has no sky of its own: it is

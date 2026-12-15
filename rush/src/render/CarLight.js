@@ -22,7 +22,7 @@ import {
 export const HOMEWORLDS = [
   { name: 'Halcyon', light: 0xffb45a, second: 0x3fdcff },
   { name: 'Boreas', light: 0x8fe8ff, second: 0xb48cff },
-  { name: 'Pyre', light: 0xff6a24, second: 0xffc247 },
+  { name: 'Kessra', light: 0xff6a24, second: 0xffc247 },
   { name: 'High Orbit', light: 0xa77bff, second: 0x3ff0d2 },
 ];
 

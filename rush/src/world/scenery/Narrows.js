@@ -2775,7 +2775,7 @@ export class NarrowsScenery extends SceneryBase {
  * What a world grown from this one starts from (sky, ground, road paint, districts). This file is NOT a world itself: the circuit it was
  * written for is gone, and it lives on as the base of the world that imports it.
  */
-// Pyre, the highlands — dusk, upwind of the ash. Violet slate, rose plaster, copper gone green, amber windows.
+// Kessra, the highlands — dusk, upwind of the ash. Violet slate, rose plaster, copper gone green, amber windows.
 export const NARROWS = {
   sky: 'emberdusk',
   ground: 'lava',
@@ -2811,7 +2811,7 @@ export const NARROWS = {
       anchor: 'Lamplight Wall',
       lead: 170,
     },
-    { id: 'kilns', name: 'Kiln Row', blurb: 'Every pot on Pyre is fired here. Catch air. Break nothing.', anchor: 'Kiln Rollers', lead: 110 },
+    { id: 'kilns', name: 'Kiln Row', blurb: 'Every pot on Kessra is fired here. Catch air. Break nothing.', anchor: 'Kiln Rollers', lead: 110 },
     { id: 'chain', name: 'The Bridges', blurb: 'The bridges were here first. The loop goes between them.', anchor: 'Chain Loop', lead: 90 },
     { id: 'slot', name: 'The Slot', blurb: 'The canyon pinches shut. Twice round, lights above and below.', anchor: 'Slot Twist', lead: 110 },
     { id: 'span', name: 'Broken Span', blurb: 'The old aqueduct, then a bridge that stops halfway.', anchor: 'The Aqueduct', lead: 110 },

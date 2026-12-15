@@ -1,4 +1,4 @@
-// OBSIDIAN DEEPS — the Frontier Cup's Pyre. A town in a slot canyon on a planet of fire: people are down here because it is
+// OBSIDIAN DEEPS — the Frontier Cup's Kessra. A town in a slot canyon on a planet of fire: people are down here because it is
 // the only shade there is. The canyon is the circuit: it bends the whole way, blind side canyons open off it, it braids into
 // three and runs together again at a lake of fire, and where it is widest the market fills it wall to wall. The fire is
 // coming through the walls: it falls from tubes high in the rock, it stands in the bottom of the slot, and it spits.

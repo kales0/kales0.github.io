@@ -184,7 +184,7 @@ const INTERIOR = { trim: 0x4a4048, leather: 0x8a5a44, carbon: 0x3a3640, glass: 0
 export const CARS = [
   { name: 'Sunchaser', world: 'Halcyon' },
   { name: 'Snowglobe', world: 'Boreas' },
-  { name: 'Firebrand', world: 'Pyre' },
+  { name: 'Firebrand', world: 'Kessra' },
   { name: 'Wishbone', world: 'High Orbit' },
 ];
 const cyl = (r1, r2, h, x, y, z, rx = 0, rz = 0, seg = 10) => part(new CylinderGeometry(r1, r2, h, seg), x, y, z, rx, 0, rz);
@@ -332,7 +332,7 @@ const DESIGNS = [
       lampHoop(0.725, 0.035, 0, 0.74, 0.2, Math.PI / 2, [0.4, 2.4, 3.2]),
     ], // the collar under the ball is a ring of light
   }),
-  // 2 · Pyre — Firebrand: a seat, a keel, and three rocket engines stacked in a triangle behind your head.
+  // 2 · Kessra — Firebrand: a seat, a keel, and three rocket engines stacked in a triangle behind your head.
   () => {
     const E = [
       [-0.33, 0.64],

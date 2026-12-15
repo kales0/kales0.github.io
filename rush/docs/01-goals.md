@@ -56,11 +56,11 @@ There are eight circuits. Ids and names are from each layout's `meta` in `src/tr
 | --- | --- | --- | --- | --- |
 | Solstice Circuit (`solstice`) | Crossroads 1 | Halcyon, an ocean moon | golden hour, warm stone, amber and cyan | loops over a lantern-lit bay, a city crossed on the ceiling, a cannon |
 | Frostbite Peaks (`frostbite`) | Crossroads 2 | Boreas | polar twilight, snow, timber, aurora | black ice, an avalanche chute, a summit under the northern lights |
-| Cinder Crown (`cinder`) | Crossroads 3 | Pyre | ash sky, cool grey basalt, vivid lava | the rim of a live volcano, a dark cave of glowing geodes and lava falls |
-| Starfall Station (`starfall`) | Crossroads 4 | High Orbit | no ground, station hardware, violet and teal | a ring city above a storm giant, gravity flips |
+| Cinder Crown (`cinder`) | Crossroads 3 | Kessra | ash sky, cool grey basalt, vivid lava | the rim of a live volcano, a dark cave of glowing geodes and lava falls |
+| Starfall Station (`starfall`) | Crossroads 4 | High Orbit | no ground, station hardware, violet and teal | a ring city above Maelor, a storm giant, gravity flips |
 | Jade Rapids (`rapids`) | Frontier 1 | Halcyon, inland | the morning after rain: emerald, jade water, teak, coral blossom | the road runs in a river and goes straight up the waterfall; a log flume; a leap off a second falls; a wall ride behind a third |
 | Leviathan's Wake (`wake`) | Frontier 2 | Boreas, the sea ice | midnight sun: rose and apricot light, lilac ice, painted timber | a tube through a berg, hops over open water with whales going over the top, a frozen breaking wave ridden inside the curl, an icebreaker's deck |
-| Obsidian Deeps (`deeps`) | Frontier 3 | Pyre, the highlands | dusk: violet slate, rose plaster, green copper, amber windows | off the mesa into a canyon with a town in its walls and a river of fire in the bottom; wall then ceiling; out on the updraft |
+| Obsidian Deeps (`deeps`) | Frontier 3 | Kessra, the highlands | dusk: violet slate, rose plaster, green copper, amber windows | off the mesa into a canyon with a town in its walls and a river of fire in the bottom; wall then ceiling; out on the updraft |
 | Dreadnought Run (`dreadnought`) | Frontier 4 | High Orbit, the fleet | red and gold nebulae, gunmetal, cream and signal red | off a carrier's catapult, down a battleship's gun deck while she fires, once round the outside of her hull, out of her bow gun onto a cratered asteroid |
 
 What has provably changed under that table since it was written:
@@ -94,7 +94,7 @@ only"). District lists are in `src/game/districts.js` for Solstice and in each w
 
 Things that are meant to stay unique to one world:
 
-- Crystal geodes belong to Pyre. The early text said "Crystal geodes and the cave belong to Cinder Crown only": that is
+- Crystal geodes belong to Kessra. The early text said "Crystal geodes and the cave belong to Cinder Crown only": that is
   stale. Obsidian Deeps, on the same planet, has crystal and split geodes all through it, and the owner asked for them there:
   on 11 December he faulted its surface houses for having "no crystal / geode details" and said of a crystal on a roof that
   "it should be emitting some light" (`geodecrown` and `geodeeye` in `world/scenery/Deeps.js`). No other world has them. The
@@ -113,8 +113,11 @@ twisted spire with a road wound round it, a ring on edge and a wayfinder's star 
 unused. Cups must not be named after the game. Each cup has its own 3D trophy design.
 
 **Cars.** One per world, visual only, identical handling: Sunchaser (Halcyon, a conventional
-racing car), Snowglobe (Boreas, a glass-ball cockpit on a sled), Firebrand (Pyre, three rocket
+racing car), Snowglobe (Boreas, a glass-ball cockpit on a sled), Firebrand (Kessra, three rocket
 engines in a triangle), Wishbone (High Orbit, a U with a wheel at each tip and one at the back).
+The volcanic world is KESSRA (it was Pyre; renamed by the owner, 15 December: "pyre nees a better name too on the nose", then
+"Kessra"). High Orbit is the station and fleet circling MAELOR, the storm giant (named by the owner, 15 December: "Maelor"; the name is
+not shown anywhere in the game yet).
 (The four names and worlds are `CARS` in `render/CarModel.js`. The shapes were not re-looked at. The car's shape, colours
 and cockpit nose are the owner's call only.)
 

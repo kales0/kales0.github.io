@@ -34,14 +34,16 @@ they belong in that circuit's file. The owner's taste for menus and copy is in `
   world as that world's own sky shows it in the circuits (`SYSTEMS`, colours from `Sky.js` presets, sizes to one another:
   THE CIRCUITS' PLANETS ARE NOT REDESIGNED: the ringed giant, the moons and
   the storm giant are drawn with Sky.js's own planetBands and planet shading, copied word for word into `PLANET_FS`, in their
-  presets' colours, each seen from the angle and under the sun its circuit gives it (`uToSky`, `uSkySun`); keep the two in step
+  presets' colours, each seen from the angle and under the sun its circuit gives it (`uToSky`, `uSkySun`); and the world in front of it lit by that same sun (one star per view: "should be lite
+  from similar directions"); Boreas the exception: its view's sun is set in the bay (`bayLight`), from the upper left, the
+  ice lit and its moon mostly lit, not Frostbite's back-lit sliver ("it feels less like ice being dark on top"); keep the two in step
   if the sky's code changes ("I never tasked you to redesign the planet, just include it.. the planet design was established in
   the starfall map already"). Halcyon a small ocean moon before its ringed giant, the giant far behind it ("the ringed planet
-  feels a bit too close right now compaired to it's size in the sky"); the bay in orbit close over each world, the world filling the foot of the pane, High Orbit's giant a
-  vast slanting limb across it, everything turning very slowly ("if I said I wanted to be closer to each planet, in orbit, wanna
+  feels a bit too close right now compaired to it's size in the sky"); the bay in orbit close over each world, the world filling the foot of the pane, High Orbit's giant (Maelor) a
+  vast slanting limb across it with Starfall's own nebula behind it (`this.nebula`, Sky.js's `nebula` copied), everything turning very slowly ("if I said I wanted to be closer to each planet, in orbit, wanna
   try?", "it'd be nice if it felt like they were ever so slowly rotating, not perfectly still", "the big blue planet is massive,
   like neptune or something, so it can fill the window more"); no shell of air round any of them ("are you trying to force
-  drawing a atmosphere layer on the panets? it is making thier shapes less crisp"); Boreas and Pyre each with a small moon far beyond them, banded as the
+  drawing a atmosphere layer on the panets? it is making thier shapes less crisp"); Boreas and Kessra each with a small moon far beyond them, banded as the
   skies draw moons; High Orbit's storm giant alone filling the foot of the pane (a ring-city band round it was "a weird strip"); his words: "the planets would be dif sizes also some have moons refer to what we
   did for skys in levelz"), and the bay's light takes that world's colours. Choosing another car changes the world AT ONCE, stars too (another part of the same field: "the stars should change.. they'd
   have a dif night sky") (a swing of the station between worlds was struck: "I hate the

@@ -6,7 +6,7 @@ export const LORE = {
   world: 'Halcyon',
   event: 'Solstice Grand Prix',
   series: 'Four worlds. One cup.',
-  strap: 'Halcyon · Boreas · Pyre · High Orbit',
+  strap: 'Halcyon · Boreas · Kessra · High Orbit',
   tagline: 'Once a year four worlds set everything else aside and settle it on the road.',
 };
 

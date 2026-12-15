@@ -1,6 +1,6 @@
 // A set piece: the show a circuit names in its `meta.theme.extras.show`. One file, found by the build (tools/registry.mjs); delete the file and
 // the show is gone, and a circuit that still asks for it simply has none.
-// ── Pyre: the Dragon Wakes ──────────────────────────────────────────────────────────────────────────────────────────
+// ── Kessra: the Dragon Wakes ──────────────────────────────────────────────────────────────────────────────────────────
 import { erupt, erupting } from './deeps.js';
 import {
   BufferAttribute,

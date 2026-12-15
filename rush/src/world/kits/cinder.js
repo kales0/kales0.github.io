@@ -1,6 +1,6 @@
 // A kit: the props a circuit's routes, gaps and open stretches are dressed with, named in its `meta.theme.extras.kit`. One file, found by the
 // build (tools/registry.mjs); delete the file and the kit is gone, and a circuit that still asks for it gets the bare minimum.
-// Pyre: basalt, embers, lava light, geode crystal
+// Kessra: basalt, embers, lava light, geode crystal
 import { BufferGeometry, BufferAttribute, TorusGeometry, BoxGeometry, ConeGeometry, CylinderGeometry, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { tubeGeo } from '../ShowTools.js';
 import { crabsSetup } from '../Crabs.js';

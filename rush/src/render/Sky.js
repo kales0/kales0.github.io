@@ -677,7 +677,7 @@ Object.assign(SKY_PRESETS, {
     exposure: 1.2,
     envIntensity: 1.45,
   },
-  // Pyre — noon under an ash ceiling, lit from below.
+  // Kessra — noon under an ash ceiling, lit from below.
   ashfall: {
     label: 'Ashfall',
     az: 5.6,
@@ -798,7 +798,7 @@ Object.assign(SKY_PRESETS, {
     exposure: 1.08,
     envIntensity: 1.3,
   },
-  // Pyre — the highlands at dusk, upwind of the ash. Indigo and magenta, a pale moon, the first stars.
+  // Kessra — the highlands at dusk, upwind of the ash. Indigo and magenta, a pale moon, the first stars.
   emberdusk: {
     label: 'Ember dusk',
     az: 3.9,
