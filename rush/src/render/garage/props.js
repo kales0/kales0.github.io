@@ -616,14 +616,17 @@ function buildCrane(SF, K, root, bones, db) {
   const yTop = hoist.f.at(0, 0, 0).y,
     yBot = hook.f.at(0, 0, 0).y;
   for (const dx of [-0.09, 0.09])
-    hoist.f.cyl('metal', 0.012, 3.0, dx, -1.5, 0, { c: M.steel, n: 6, bone: hoist.idx, bone2: hook.idx, w2: (p) => (yTop - p.y) / (yTop - yBot) });
+    hoist.f.cyl('metal', 0.026, 3.0, dx, -1.5, 0, { c: M.steel, n: 8, bone: hoist.idx, bone2: hook.idx, w2: (p) => (yTop - p.y) / (yTop - yBot) });
   hoist.f.box('metal', 0.3, 0.12, 0.16, 0, -0.03, 0, { c: M.gun, r: 0.02 });
   const h = hook.f;
-  h.box('paint', 0.36, 0.5, 0.24, 0, -0.2, 0, { c: P.yellow, r: 0.05 });
-  for (const s of [-1, 1]) h.cyl('metal', 0.15, 0.04, 0, -0.12, s * 0.13, { ax: 'z', c: M.gun, n: 18 });
+  // (the block reads as a hook block, not "a floating speaker": its sheaves turned edge on to the bay between two cheek plates,
+  //  the ropes thick enough to see, a proper hook under it)
+  h.box('paint', 0.3, 0.46, 0.2, 0, -0.2, 0, { c: P.yellow, r: 0.04 });
+  for (const s of [-1, 1]) h.box('metal', 0.03, 0.52, 0.26, s * 0.17, -0.2, 0, { c: M.gun, r: 0.01 });
+  for (const s of [-1, 1]) h.cyl('metal', 0.13, 0.05, s * 0.075, 0.02, 0, { ax: 'x', c: M.steel, n: 18 });
   h.plate('atlas', K.rects.lift, 0.28, 0.093, 0, -0.33, 0.122);
-  h.cyl('metal', 0.035, 0.18, 0, -0.52, 0, { c: M.steel, n: 10 });
-  h.tor('metal', 0.1, 0.03, 0.06, -0.72, 0, { arc: Math.PI * 1.45, rz: 1.0, c: M.steel, n: 18, rn: 8 });
+  h.cyl('metal', 0.05, 0.22, 0, -0.56, 0, { c: M.steel, n: 12 });
+  h.tor('metal', 0.15, 0.045, 0.08, -0.8, 0, { arc: Math.PI * 1.45, rz: 1.0, c: M.steel, n: 20, rn: 10 });
   h.box('paint', 0.03, 0.06, 0.03, -0.035, -0.66, 0, { c: P.red, r: 0 });
   const pend = K.bone(tr.f, -0.62, -0.45, 0.32, 0, 0, 0, tr.bone);
   pend.f.cyl('rubber', 0.01, 5.55, 0, -2.78, 0, { n: 6 });

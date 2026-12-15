@@ -627,7 +627,8 @@ export class UI {
     };
     // the cars are their own buttons: a picture of each, in your paint, on a strip of its world's colour
     CARS.forEach((c, i) => {
-      const d = el('div', 'gcar', `<span class="carface"></span><b>${c.name}</b>`);
+      const d = el('div', 'gcar', '<span class="carface"></span>'); // (pictures only: the chosen car's name stands bottom right)
+      d.title = c.name;
       d.style.setProperty('--w', hexs(HOMEWORLDS[i].light));
       d.style.setProperty('--w2', hexs(HOMEWORLDS[i].second));
       d.style.setProperty('--n', i);
@@ -917,7 +918,23 @@ export class UI {
     if (!this._car()) return;
     this._paintShowroom();
     const car = this._garageCar,
-      q = this.settings.get('quality') || 'high',
+      sc = this.screens.garage,
+      st = this._bay();
+    sc.el.classList.toggle('room', !!st);
+    if (st) {
+      st.setWorld(this.settings.get('car') || 0, !st.live);
+      st.start();
+      return;
+    }
+    const v = this.trophies.spin(this.showroomEl, car.group, CAR_VIEW);
+    // burners lit, so you can see what the others will see
+    if (v) v.onFrame = (dt, t) => this._burners(car, t);
+  }
+  /** The garage's hangar bay, made (or remade for a new quality level) if need be, the UI's car on its pedestal; null if it cannot be. */
+  _bay() {
+    const car = this._car();
+    if (!car) return null;
+    const q = this.settings.get('quality') || 'high',
       sc = this.screens.garage;
     if (this.garageStage && this.garageStage.tier !== q) {
       this.garageStage.dispose();
@@ -929,17 +946,11 @@ export class UI {
       if (st.ok) st.isUp = () => sc.el.classList.contains('show');
     }
     const st = this.garageStage;
-    sc.el.classList.toggle('room', !!st);
     if (st) {
       st.setCar(car.group);
       st.onFrame = (dt, t) => this._burners(car, t);
-      st.setWorld(this.settings.get('car') || 0, !st.live);
-      st.start();
-      return;
     }
-    const v = this.trophies.spin(this.showroomEl, car.group, CAR_VIEW);
-    // burners lit, so you can see what the others will see
-    if (v) v.onFrame = (dt, t) => this._burners(car, t);
+    return st;
   }
   /** True while the hangar bay covers the screen: the race behind it need not be drawn. */
   garageUp() {
@@ -956,9 +967,10 @@ export class UI {
     f.scale.z = 1 + 0.025 * Math.sin(t * 23) + 0.012 * Math.sin(t * 37.7);
   }
   /** The four cars on their buttons, in the paint that is chosen. */
-  _carFaces() {
+  _carFaces(warm = false) {
+    const tc = performance.now();
     const car = this._car();
-    if (!car || !this.screens.garage.el.classList.contains('show')) return;
+    if (!car || (!warm && !this.screens.garage.el.classList.contains('show'))) return;
     const paint = this.settings.get('paint');
     this.carBtns.forEach((d, i) => {
       const face = d.querySelector('.carface');
@@ -975,6 +987,7 @@ export class UI {
       }
     });
     this._paintShowroom();
+    if (this.garageStage) this.garageStage.timing.faces = performance.now() - tc;
   }
   /** The UI's own copy of the car model, for the garage turntable and the portraits in the results. */
   _car() {
@@ -1422,6 +1435,16 @@ export class UI {
     for (const cup of CUPS) this.trophies.warm(this.trophies._model(cup, this._cupBest(cup.id)), TROPHY_VIEW);
     const car = this._car();
     if (car) this.trophies.warm(car.group, CAR_SHOT);
+    // THE GARAGE, MADE HERE, behind the first loading screen: the bay built, its programs compiled and one frame of it drawn,
+    // the cards' pictures taken; opening the garage then only shows it. The owner, 15 December: "clicking garage takes too
+    // long to load, add it to the main game loading before menu is shown".
+    const st = this._bay();
+    if (st) {
+      this._paintShowroom();
+      st.setWorld(this.settings.get('car') || 0, true);
+      st.warm();
+      this._carFaces(true);
+    }
   }
   get cupOpen() {
     return this.current === this.screens.cup;

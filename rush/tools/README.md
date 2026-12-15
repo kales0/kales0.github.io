@@ -174,6 +174,7 @@ The screens round a race, the garage, the cups, the cars, and every menu on a ph
 - `menu-shot.mjs`: The main menu, bottom-left corner enlarged: `node tools/menu-shot.mjs` → dist/tour.png
 - `garage-shot.mjs`: Garage at a few window sizes; drags the turntable; walks the buttons with the keys. `node tools/garage-shot.mjs [q=high] [car]`
 - `garage-look.mjs`: One settled still of the garage's hangar bay for a given quality, car, paint and turntable angle. `node tools/garage-look.mjs [q] [car] [paint] [angle] [w] [h]` → `dist/garage-look.png`
+- `garage-time.mjs`: What making the garage costs behind the first loading screen (build, fittings, light bake, first frame, card pictures, ms) and what opening it then costs. `node tools/garage-time.mjs [q]`
 - `cup2-shot.mjs`: The cup grid and one cup's screen, with a trophy shown as won: `node tools/cup2-shot.mjs [cup id] [tier 0-3] [wait for track]` → dist/cup2.png
 - `standings-shot.mjs`: The screen after a cup race: its two tabs, the rows arriving, the cars turning. `node tools/standings-shot.mjs [w] [h]`
 - `cars-shot.mjs`: Renders the four car designs (three-quarter front, rear, and from above) to dist/cars.png. `node tools/cars-shot.mjs`

@@ -17,6 +17,14 @@ import {
   AdditiveBlending,
   BackSide,
   BoxGeometry,
+  ShapeGeometry,
+  TubeGeometry,
+  QuadraticBezierCurve3,
+  LineCurve3,
+  CurvePath,
+  Path,
+  Shape,
+  ExtrudeGeometry,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -238,11 +246,11 @@ const SYSTEMS = [
       ringN: [0.28, 0.9, 0.33], // (Sky.js DEFAULT_PLANET: its bands and rings tipped to this, as over Solstice Circuit)
       spin: 0.0012, // (once round in about an hour and a half: "the ringed planet is super big and super far so hopefully really slow")
     },
-    { kind: 0, r: 520, at: [40, -560, 0], spin: 0.016 },
+    { kind: 0, r: 520, at: [40, -560, 0], spin: 0.0035 },
   ],
   // Boreas, and its pale moon (Frostbite's sky)
   [
-    { kind: 1, r: 560, at: [20, -600, 0], spin: 0.014 },
+    { kind: 1, r: 560, at: [20, -600, 0], spin: 0.003 },
     {
       kind: 3,
       r: 16,
@@ -256,7 +264,7 @@ const SYSTEMS = [
   ],
   // Pyre, and its rose moon (the Deeps' dusk)
   [
-    { kind: 2, r: 560, at: [20, -600, 0], spin: 0.015 },
+    { kind: 2, r: 560, at: [20, -600, 0], spin: 0.0032 },
     {
       kind: 3,
       r: 19,
@@ -346,7 +354,8 @@ const RING_FS = glsl`
   varying vec2 vUv2; varying vec3 vP;
   void main() {
     float a = atan(vP.y, vP.x);
-    float run = pow(0.5 + 0.5 * cos(a - uTime * 1.3), 18.0) + pow(0.5 + 0.5 * cos(a + 3.14159 - uTime * 1.3), 18.0);
+    // (slow: it went round in five seconds, \"moving far too fast\")
+    float run = pow(0.5 + 0.5 * cos(a - uTime * 0.22), 18.0) + pow(0.5 + 0.5 * cos(a + 3.14159 - uTime * 0.22), 18.0);
     float tick = step(0.5, fract(a / 6.28318 * 96.0)) * 0.25 + 0.75;
     gl_FragColor = vec4(uLight * (0.55 + 2.6 * run) * tick * uGain, 1.0);
     #include <tonemapping_fragment>
@@ -483,8 +492,12 @@ export class GarageStage {
     this.onFrame = null;
     this._raf = 0;
     this._swing = null;
+    // (what making the bay costs, in ms, for docs/shared/performance.md and the loading screen's budget)
+    this.timing = {};
+    const tb = performance.now();
     try {
       this._build();
+      this.timing.build = performance.now() - tb;
       this.ok = true;
     } catch (e) {
       console.warn('garage stage', e);
@@ -514,7 +527,7 @@ export class GarageStage {
 
     // ── space through the viewport ──
     {
-      const n = 2200,
+      const n = 7000, // (most of them faint: "does the ngiht sky have some faint stars?")
         pos = new Float32Array(n * 3),
         col = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -523,7 +536,7 @@ export class GarageStage {
           s = Math.sqrt(1 - u * u),
           R = 9000;
         pos.set([Math.cos(a) * s * R, u * R, Math.sin(a) * s * R], i * 3);
-        const b = 0.35 + Math.pow(Math.random(), 6) * 2.4,
+        const b = 0.12 + Math.pow(Math.random(), 3) * 0.35 + Math.pow(Math.random(), 9) * 2.4,
           w = Math.random();
         col.set([b * (0.8 + 0.2 * w), b * 0.88, b * (1.1 - 0.25 * w)], i * 3);
       }
@@ -532,7 +545,7 @@ export class GarageStage {
       g.setAttribute('color', new BufferAttribute(col, 3));
       const m = new ShaderMaterial({
         vertexShader: glsl`attribute vec3 color; varying vec3 vC; void main() { vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = 2.2 * clamp(length(color), 0.6, 2.4); gl_Position = projectionMatrix * mv; }`,
+          gl_PointSize = 2.0 * clamp(length(color), 0.75, 2.4); gl_Position = projectionMatrix * mv; }`,
         fragmentShader: glsl`varying vec3 vC; void main() { vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d));
           gl_FragColor = vec4(vC * a, 1.0); }`,
         blending: AdditiveBlending,
@@ -555,7 +568,7 @@ export class GarageStage {
           uKind: { value: B.kind },
           uTime: time,
           uFade: fade,
-          uSpin: { value: B.spin ?? (B.kind === 3 ? 0.006 : 0.012) },
+          uSpin: { value: B.spin ?? (B.kind === 3 ? 0.003 : 0.003) },
           uSpace: { value: B.space ? 1 : 0 },
           uRingN: { value: new Vector3(...(B.ringN || [0.28, 0.9, 0.33])) },
           uToSky: { value: new Matrix3() },
@@ -652,48 +665,131 @@ export class GarageStage {
     inst(box, metal, sills);
     inst(box, strip(1.6), lights);
     inst(box, strip(1.0, 'second'), bands);
-    // the viewport's frame: a heavy lip round the opening, mullions, and a lit edge along the sill and the head
+    // THE VIEWPORT: a flat, deep port set across the curve of the wall, its opening rounded at the corners, a thick frame
+    // with a lit seal round it and a ring of bolts, two panes of glass with faint reflections in them. (It was the bare
+    // curved gap between the wall's ribs, and the owner, 15 December: "the window does not read as a window, it feels like I
+    // am looking at a tv or projected screen, make it come accross as more windowy somehow.. maybe rounded corners, some
+    // details to read as a space window")
     {
-      const arc = (y, h, d, mat, rr = ROOM_R - 0.35) => {
-        const n = 24;
-        for (let k = 0; k < n; k++) {
-          const a0 = -WIN_A + (k / n) * WIN_A * 2,
-            a1 = a0 + (WIN_A * 2) / n,
-            am = (a0 + a1) / 2,
-            w = 2 * rr * Math.sin((a1 - a0) / 2) + 0.02;
-          const m = new Mesh(box, mat);
-          m.scale.set(w, h, d);
-          m.position.set(Math.sin(am) * rr, y, -Math.cos(am) * rr);
-          m.rotation.y = -am;
-          room.add(m);
-        }
+      const FZ = -(ROOM_R * Math.cos(WIN_A)) + 0.55, // the frame's face, across the chord of the wall
+        DEEP = 1.7, // how far it runs back through the wall
+        HW = ROOM_R * Math.sin(WIN_A) - 0.55, // half the opening's width
+        Y0 = SILL + 0.12,
+        Y1 = HEAD - 0.12,
+        CR = 1.15; // the corners' radius
+      const rounded = (sh, x0, y0, x1, y1, r) => {
+        sh.moveTo(x0 + r, y0);
+        sh.lineTo(x1 - r, y0);
+        sh.quadraticCurveTo(x1, y0, x1, y0 + r);
+        sh.lineTo(x1, y1 - r);
+        sh.quadraticCurveTo(x1, y1, x1 - r, y1);
+        sh.lineTo(x0 + r, y1);
+        sh.quadraticCurveTo(x0, y1, x0, y1 - r);
+        sh.lineTo(x0, y0 + r);
+        sh.quadraticCurveTo(x0, y0, x0 + r, y0);
+        return sh;
       };
-      arc(SILL - 0.08, 0.32, 0.9, metal);
-      arc(HEAD + 0.1, 0.4, 0.9, metal);
-      arc(HEAD - 0.12, 0.04, 0.04, strip(0.9), ROOM_R - 0.82);
-      // (one clear pane: mullions across it cut the world behind into strips)
-      for (const a of [-WIN_A, WIN_A]) {
-        const m = new Mesh(box, metal);
-        m.scale.set(0.9, HEAD - SILL, 1.1);
-        m.position.set(Math.sin(a) * (ROOM_R - 0.4), (HEAD + SILL) / 2, -Math.cos(a) * (ROOM_R - 0.4));
-        m.rotation.y = -a;
-        room.add(m);
+      const outer = new Shape();
+      outer.moveTo(-HW - 1.4, SILL - 0.75);
+      outer.lineTo(HW + 1.4, SILL - 0.75);
+      outer.lineTo(HW + 1.4, HEAD + 0.9);
+      outer.lineTo(-HW - 1.4, HEAD + 0.9);
+      outer.lineTo(-HW - 1.4, SILL - 0.75);
+      outer.holes.push(rounded(new Path(), -HW, Y0, HW, Y1, CR));
+      const frameGeo = new ExtrudeGeometry(outer, {
+        depth: DEEP,
+        bevelEnabled: true,
+        bevelThickness: 0.1,
+        bevelSize: 0.1,
+        bevelSegments: 3,
+        curveSegments: 18,
+      });
+      const frame = new Mesh(frameGeo, new MeshStandardMaterial({ color: 0x2e2e36, metalness: 0.75, roughness: 0.38 }));
+      frame.position.z = FZ - DEEP;
+      frame.receiveShadow = hi;
+      room.add(frame);
+      // a second, inner lip a step back: the port reads as built in layers
+      const lip = new Shape();
+      rounded(lip, -HW - 0.32, Y0 - 0.32, HW + 0.32, Y1 + 0.32, CR + 0.32);
+      lip.holes.push(rounded(new Path(), -HW + 0.06, Y0 + 0.06, HW - 0.06, Y1 - 0.06, CR - 0.06));
+      const lipM = new Mesh(
+        new ExtrudeGeometry(lip, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 18 }),
+        metal,
+      );
+      lipM.position.z = FZ + 0.02;
+      room.add(lipM);
+      // the seal: a thin lit line round the opening, in the world's colour
+      const sealPath = new CurvePath();
+      {
+        const P = (x, y) => new Vector3(x, y, 0);
+        const x0 = -HW - 0.18,
+          x1 = HW + 0.18,
+          y0 = Y0 - 0.18,
+          y1 = Y1 + 0.18,
+          r = CR + 0.18;
+        sealPath.add(new LineCurve3(P(x0 + r, y0), P(x1 - r, y0)));
+        sealPath.add(new QuadraticBezierCurve3(P(x1 - r, y0), P(x1, y0), P(x1, y0 + r)));
+        sealPath.add(new LineCurve3(P(x1, y0 + r), P(x1, y1 - r)));
+        sealPath.add(new QuadraticBezierCurve3(P(x1, y1 - r), P(x1, y1), P(x1 - r, y1)));
+        sealPath.add(new LineCurve3(P(x1 - r, y1), P(x0 + r, y1)));
+        sealPath.add(new QuadraticBezierCurve3(P(x0 + r, y1), P(x0, y1), P(x0, y1 - r)));
+        sealPath.add(new LineCurve3(P(x0, y1 - r), P(x0, y0 + r)));
+        sealPath.add(new QuadraticBezierCurve3(P(x0, y0 + r), P(x0, y0), P(x0 + r, y0)));
       }
-      // the faintest sheen on the glass: a few long soft streaks, so it reads as a window and not a hole
-      const gl = new Mesh(
-        new CylinderGeometry(ROOM_R - 0.3, ROOM_R - 0.3, HEAD - SILL, 48, 1, true, Math.PI - WIN_A, WIN_A * 2),
+      const seal = new Mesh(new TubeGeometry(sealPath, 240, 0.028, 6, true), strip(1.1));
+      seal.position.z = FZ + 0.17;
+      room.add(seal);
+      // bolts round the frame, a hand's width outside the lip
+      {
+        const pts = sealPath.getSpacedPoints(64),
+          cx = 0,
+          cy = (Y0 + Y1) / 2;
+        const bolt = new InstancedMesh(new CylinderGeometry(0.055, 0.065, 0.06, 6), metal, pts.length - 1);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p = pts[i],
+            dx = p.x - cx,
+            dy = p.y - cy,
+            d = Math.max(0.001, Math.hypot(dx, dy));
+          _m.makeRotationX(Math.PI / 2);
+          _m.setPosition(p.x + (dx / d) * 0.42, p.y + (dy / d) * 0.42, FZ + 0.12);
+          bolt.setMatrixAt(i, _m);
+        }
+        room.add(bolt);
+      }
+      // two panes, a hand apart, near the back of the port: faint reflections of the bay in them, a little dust and a
+      // fingerprint smear, and the faintest tint at the edge where the glass is thickest
+      const paneGeo = new ShapeGeometry(rounded(new Shape(), -HW, Y0, HW, Y1, CR), 18);
+      const paneMat = (k) =>
         new ShaderMaterial({
-          vertexShader: RING_VS,
-          fragmentShader: glsl`varying vec2 vUv2; void main() { float s = smoothstep(0.0, 0.5, sin(vUv2.x * 9.0 + vUv2.y * 3.0) - 0.75) * 0.05 + 0.012;
-            gl_FragColor = vec4(vec3(0.6, 0.75, 1.0) * s, 1.0); }`,
+          uniforms: { uK: { value: k }, uHW: { value: HW }, uY0: { value: Y0 }, uY1: { value: Y1 } },
+          vertexShader: glsl`varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: glsl`uniform float uK, uHW, uY0, uY1; varying vec3 vP;
+            ${NOISE}
+            void main() {
+              vec2 u = vec2(vP.x / uHW, (vP.y - uY0) / (uY1 - uY0) * 2.0 - 1.0);
+              // a broad soft sheen across the glass, and two thin bright bands of it, as a pane catches a room's light
+              float sheen = 0.010 + 0.022 * smoothstep(0.6, -0.4, u.x + u.y * 0.6);
+              float band = smoothstep(0.035, 0.0, abs(u.x * 0.8 + u.y * 0.55 - 0.32)) * 0.018 + smoothstep(0.012, 0.0, abs(u.x * 0.8 + u.y * 0.55 - 0.42)) * 0.014;
+              // the halo ring of the ceiling, faint, high in the glass
+              float halo = smoothstep(0.03, 0.0, abs(length(vec2(u.x * 0.9 + 0.05, (u.y - 0.95) * 2.2)) - 0.55)) * 0.05;
+              float dust = smoothstep(0.85, 0.98, n3(vec3(vP.xy * 7.0, uK * 3.0))) * 0.006 + smoothstep(0.6, 0.9, n3(vec3(vP.xy * 0.9 + 5.0, uK))) * 0.004;
+              float edge = smoothstep(0.82, 1.0, max(abs(u.x), abs(u.y))) * 0.05;
+              vec3 c = vec3(0.62, 0.74, 0.9) * (sheen + band + dust) * uK + vec3(1.0, 0.95, 0.85) * halo * uK + vec3(0.3, 0.5, 0.55) * edge;
+              gl_FragColor = vec4(c, 1.0);
+            }`,
           blending: AdditiveBlending,
           transparent: true,
           depthWrite: false,
-          side: BackSide,
-        }),
-      );
-      gl.position.y = (HEAD + SILL) / 2;
-      room.add(gl);
+        });
+      const paneA = new Mesh(paneGeo, paneMat(1.0));
+      paneA.position.z = FZ - DEEP + 0.55;
+      const paneB = new Mesh(paneGeo, paneMat(0.55));
+      paneB.position.z = FZ - DEEP + 0.35;
+      room.add(paneA, paneB);
+      // a thin glow strip along the port's inner sill, lighting the depth of the embrasure
+      const sillGlow = new Mesh(new BoxGeometry(HW * 2 - CR * 2, 0.025, 0.025), strip(0.6, 'second'));
+      sillGlow.position.set(0, Y0 + 0.03, FZ - 0.3);
+      room.add(sillGlow);
     }
     // the ceiling: a dark dome with eight beams, and the great ring of light over the pedestal
     {
@@ -721,6 +817,7 @@ export class GarageStage {
     }
 
     // ── the bay's fittings: machines, tools, hoses (render/garage/props.js) ──
+    const tp = performance.now();
     this.props = buildGarageProps({
       scene,
       tier: this.tier,
@@ -728,6 +825,7 @@ export class GarageStage {
       strip,
       dims: { ROOM_R, ROOM_H, PED_R, TOP_Y, WIN_A, SILL, HEAD },
     });
+    this.timing.props = performance.now() - tp;
 
     // ── the floor ──
     const fu = {
@@ -881,7 +979,7 @@ export class GarageStage {
     if (hi) {
       const c = (this.composer = new EffectComposer(r));
       c.addPass(new RenderPass(scene, this.camera));
-      this.bloom = new UnrealBloomPass(new Vector2(512, 512), 0.42, 0.5, 0.96);
+      this.bloom = new UnrealBloomPass(new Vector2(512, 512), 0.34, 0.45, 1.05); // (highlights on the paint below the threshold: only lamps bloom)
       c.addPass(this.bloom);
       c.addPass(new OutputPass());
     }
@@ -1017,11 +1115,47 @@ export class GarageStage {
     this.rimB.color.copy(cur.second);
   }
   _bake(W) {
+    const t0 = performance.now();
     this.envStrips.forEach((m, k) => m.color.set(k % 2 ? W.second : W.light).multiplyScalar(0.9));
     const old = this.envRT;
     this.envRT = this.pmrem.fromScene(this.envScene, 0.04);
     this.scene.environment = this.envRT.texture;
+    // (the bay's lights in the paint, softer: turning, the car gleamed and sparkled "a bit much, tooo much")
+    this.scene.environmentIntensity = 0.55;
     if (old) old.dispose();
+    this.timing.bake = performance.now() - t0;
+  }
+
+  /**
+   * Behind the loading screen: every program the bay will need compiled (every world's planets shown for it), and one frame
+   * drawn through the whole picture (reflection, shadow, bloom), while nobody is looking. The screen it sits in is hidden but
+   * laid out, so the canvas has its size.
+   */
+  warm() {
+    if (!this.ok) return;
+    const t0 = performance.now();
+    const shown = this.systems.map((S) => S.grp.visible);
+    for (const S of this.systems) {
+      S.grp.visible = true;
+      S.fade.value = 1;
+    }
+    try {
+      this._last = performance.now();
+      this._warming = true;
+      if (this._size()) {
+        this.renderer.compile(this.scene, this.camera);
+        this._frame(performance.now());
+      }
+    } catch (e) {
+      console.warn('garage warm', e);
+    }
+    this._warming = false;
+    this.systems.forEach((S, i) => (S.grp.visible = shown[i]));
+    if (this._swing) {
+      // (the world it is set to, back in its place)
+      this._place(this._swing.inc, 0, 1);
+    }
+    this.timing.warm = performance.now() - t0;
   }
 
   start() {
@@ -1042,8 +1176,9 @@ export class GarageStage {
 
   _size() {
     const r = this.renderer,
-      w = this.canvas.clientWidth,
-      h = this.canvas.clientHeight;
+      // (behind the loading screen the menus are not laid out yet: the window's size, which is what the garage will have)
+      w = this.canvas.clientWidth || (this._warming ? window.innerWidth : 0),
+      h = this.canvas.clientHeight || (this._warming ? window.innerHeight : 0);
     const pr = Math.min(2, window.devicePixelRatio || 1) * (this.tier === 'high' ? 1 : this.tier === 'medium' ? 0.85 : 0.7);
     if (w < 2 || h < 2) return false;
     if (w !== this._w || h !== this._h || pr !== this._pr) {
@@ -1065,8 +1200,9 @@ export class GarageStage {
   }
 
   _frame(now) {
+    const tf = this.timing.first === undefined ? performance.now() : 0;
     // (the garage was closed: rest until it is opened again)
-    if (this.isUp && !this.isUp()) return this.stop();
+    if (this.isUp && !this.isUp() && !this._warming) return this.stop();
     if (!this._size()) return;
     const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000)); // (the first frame's stamp can be older than start()'s clock)
     this._last = now;
@@ -1097,7 +1233,7 @@ export class GarageStage {
       const k = S.t * S.t * (3 - 2 * S.t);
       this._place(S.inc, 1 - k, 1);
       if (S.out) this._place(S.out, -k, 1 - k);
-      this.stars.rotation.y = (S.out ? (1 - k) * 0.25 : 0) + t * 0.002; // (the stars swing with the station)
+      this.stars.rotation.y = S.out ? (1 - k) * 0.25 : 0; // (the stars swing with the station as it turns to a world; otherwise still)
     }
     for (const S of this.systems) S.time.value = t;
     this.ringU.uTime.value = t;
@@ -1116,8 +1252,10 @@ export class GarageStage {
     // (upright screens, phones and tablets held tall: the car centred in the upper half, the menu below it, and the view as wide
     //  as needed to hold the car and the pedestal across the screen)
     c.fov = wide ? 27 : (2 * Math.atan(Math.tan(MathUtils.degToRad(18.5)) / Math.max(0.3, w / h)) * 180) / Math.PI;
-    const sway = Math.sin(t * 0.13) * 0.35;
-    c.position.set((wide ? 1.1 : 0.4) + sway, (wide ? 2.3 : 3.0) + Math.sin(t * 0.09) * 0.12, wide ? 11.6 : 12.6);
+    // (still: the bay does not move. It drifted, and the owner, 15 December: "we are orbiting too fast, and the planet can rotate
+    //  ever so slowly but we should be stationary, stuff in distance should not move position")
+    const sway = 0;
+    c.position.set((wide ? 1.1 : 0.4) + sway, wide ? 2.3 : 3.0, wide ? 11.6 : 12.6);
     c.lookAt((wide ? 0.2 : 0) + sway * 0.3, wide ? 1.35 : 1.0, 0);
     if (wide) c.setViewOffset(w, h, -Math.min(w * 0.14, h * 0.32), -h * 0.02, w, h);
     else c.setViewOffset(w, h, 0, h * 0.1, w, h);
@@ -1125,6 +1263,7 @@ export class GarageStage {
 
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, c);
+    if (tf) this.timing.first = performance.now() - tf; // (the first frame drawn: the shaders are compiled in it)
   }
 
   /** A world's place in the viewport: `s` 0 is its home spot, -1 out of sight to the left, +1 to the right; `f` its fade. */

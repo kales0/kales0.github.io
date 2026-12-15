@@ -130,7 +130,7 @@ const GROUPS = [
   [
     'Pictures of the menus and screens',
     'The screens round a race, the garage, the cups, the cars, and every menu on a phone and a tablet.',
-    ['ui-shot.mjs', 'menu-shot.mjs', 'garage-shot.mjs', 'garage-look.mjs', 'cup2-shot.mjs', 'standings-shot.mjs', 'cars-shot.mjs', 'font-shot.mjs', 'device-shot.mjs'],
+    ['ui-shot.mjs', 'menu-shot.mjs', 'garage-shot.mjs', 'garage-look.mjs', 'garage-time.mjs', 'cup2-shot.mjs', 'standings-shot.mjs', 'cars-shot.mjs', 'font-shot.mjs', 'device-shot.mjs'],
   ],
   [
     'The road itself',

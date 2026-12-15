@@ -44,13 +44,22 @@ they belong in that circuit's file. The owner's taste for menus and copy is in `
   drawing a atmosphere layer on the panets? it is making thier shapes less crisp"); Boreas and Pyre each with a small moon far beyond them, banded as the
   skies draw moons; High Orbit's storm giant alone filling the foot of the pane (a ring-city band round it was "a weird strip"); his words: "the planets would be dif sizes also some have moons refer to what we
   did for skys in levelz"), and the bay's light takes that world's colours. Choosing another car swings the station round: the old world goes out left, the new comes in from the right, over
-  1.6 s. Down the left: sections (Car: four picture cards on a strip of their world's colour, the chosen one framed by corner
+  1.6 s. Down the left: sections (Car: four picture cards, pictures only, no names ("remove the car labels from the buttons"), on a strip of their world's colour, the chosen one framed by corner
   brackets, no box of gradient; Paint: eight round chips, the name beside the heading; the cards' pictures are taken on the bay's own stage, lit as the
   pedestal's car is, `GarageStage.portrait`: "why do the car buttons look less vibrant then the car on the pedestal?"), built so more kinds of choice can be
-  added as further sections. Top right: the chosen CAR's name ("why planet name top right why not car name"), nothing more (he struck a line under it and a small planet
+  added as further sections. Bottom right (top right when upright, the menu being at the foot): the chosen CAR's name ("why planet name top right why not car name", then "move the bit car label top right to bottom right"), nothing more (he struck a line under it and a small planet
   beside it: "no bs like a world on fire, minimize descriptions", "the one on the right is redundant"). Tiers: high has the floor's reflection, the
   pedestal's shadow and bloom; medium the reflection smaller, no bloom; low none of them. Where a second WebGL context cannot be
-  had, the old turntable over the race (`.showroom`). Every screen shape ("this better work for pc but also mobile sizes, phone,
+  had, the old turntable over the race (`.showroom`). THE VIEWPORT is a deep flat port across the wall's curve, round-cornered,
+  thick frame and inner lip, a lit seal, bolts, two panes with faint reflections ("the window does not read as a window, it
+  feels like I am looking at a tv or projected screen"). THE CAMERA STANDS STILL, and so do the stars and the port; only the
+  planets turn, very slowly ("we should be stationary, stuff in distance should not move position", "just have us standing
+  perfectly still in the room"). Paint gleam softened (`environmentIntensity` 0.55, bloom only above 1.05: "a bit much, tooo
+  much"); the pedestal's running light goes round in about half a minute ("moving far too fast"). 7000 stars, most faint.
+  MADE BEHIND THE FIRST LOADING SCREEN (`UI.warm` → `UI._bay`, `GarageStage.warm`: built, every program compiled, one frame
+  drawn, the cards' pictures taken), so opening it only shows it ("clicking garage takes too long to load, add it to the main
+  game loading before menu is shown"). Cloud figures (software rendering, so slow; `tools/garage-time.mjs`): build 380 ms of
+  which the fittings 330, light bake 20, first frame 2000, cards 930; opening afterwards 3 ms. Not yet measured on his card. Every screen shape ("this better work for pc but also mobile sizes, phone,
   tablet, portrait and landscape"): wide screens put the car right of the menu (a view offset); upright ones put the car in the
   upper half and the menu along the bottom (`@media (orientation: portrait)` in styles.css, the camera's own branch in
   `GarageStage._frame`). `tools/garage-shot.mjs` takes all six shapes.
