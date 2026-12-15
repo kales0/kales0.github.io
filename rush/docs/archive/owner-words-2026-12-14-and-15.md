@@ -140,3 +140,6 @@ are decisions about one thing, and which are feedback.
 - "something broke the main menu car preview at the bottom, there is black outlines around the flame behind the car"
 - "same issue inside garage"
 - "it also doesn't really feel like it is coming out of the engines like it is rendering behind them somehow"
+- "that last screenshot you took in your working record shows the black draw in front of the exhause .. so it is layered wrong, was this fixed and you just never took a screenshot ?"
+- "also I assume any fix you do is for all 4 cars, and if this code is shared elsewhere in the game you must verify you didn;t break the other things, like spaceships.. no regression"
+- "something wrong here looks like it is drawing overtop / not coming out of them again"

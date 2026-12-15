@@ -31,10 +31,12 @@ import {
   RingGeometry,
   ShaderMaterial,
   BackSide,
+  FrontSide,
   InstancedBufferAttribute,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -236,7 +238,9 @@ const throats = (x = 0.32, z = 2.38) =>
     return g;
   });
 /** Where the exhaust of `nozzles` starts: [x, y, z of the throat, bore radius, length at full boost]. */
-const nozzleJets = (x = 0.32, z = 2.38, len = 2.6) => [-x, x].map((k) => [k, 0.42, z + 0.125 - NZ.depth + 0.008, NZ.lip, len]);
+// (the sixth and seventh: how far from the throat back to the nozzle's MOUTH, in metres, and the mouth's radius in bore radii:
+//  the flame is drawn from the mouth on, see ExhaustMaterial)
+const nozzleJets = (x = 0.32, z = 2.38, len = 2.6) => [-x, x].map((k) => [k, 0.42, z + 0.125 - NZ.depth + 0.008, NZ.lip, len, NZ.depth - 0.008, 1]);
 const FOUR = {
   front: [
     [-0.98, -1.5],
@@ -334,7 +338,7 @@ const DESIGNS = [
     ]; // the engines, seen from behind
     return {
       wheels: FOUR,
-      jets: E.map(([x, y]) => [x, y, 1.938, 0.2, 3.0]), // out of the glowing discs 0.5 m down each engine's pipe
+      jets: E.map(([x, y]) => [x, y, 1.938, 0.2, 3.0, 2.45 - 1.938, 0.225 / 0.2]), // out of the glowing discs 0.5 m down each engine's pipe (its mouth at z 2.45, 0.225 m across inside)
       paint: [
         hull([
           [-2.45, 0.42, 0.24, 0.38, 1, 0.85],
@@ -573,7 +577,12 @@ function exhaustHull() {
     }
   const ctr = pos.length / 3;
   pos.push(0, 0, 0);
-  for (let i = 0; i < S; i++) idx.push(ctr, i, (i + 1) % S); // the cap at the throat (a back face seen from astern)
+  for (let i = 0; i < S; i++) idx.push(ctr, i, (i + 1) % S); // the cap at the throat (faces into the engine)
+  // the cap at the tail (faces astern): the hull is drawn from OUTSIDE, so it must be closed where a ray looking up the plume
+  // from behind comes in
+  const end = pos.length / 3;
+  pos.push(0, EX_LEN, 0);
+  for (let i = 0; i < S; i++) idx.push(end, R * S + ((i + 1) % S), R * S + i);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setIndex(idx);
@@ -582,18 +591,26 @@ function exhaustHull() {
 }
 const EX_VS = /* glsl */ `
   attribute float seed;
+  uniform vec2 uMouth;
   varying vec3 vCam, vPos, vSc; varying float vS;
   void main() {
     mat4 m = modelMatrix * instanceMatrix;
     vCam = (inverse(m) * vec4(cameraPosition, 1.0)).xyz;
-    vPos = position;
+    // THE HULL BEGINS AT THE NOZZLE'S MOUTH, as wide as the mouth, and opens out over its first fifth: nothing of it stands
+    // beside the pipe or round its rim, where it would be drawn over them (see the fragment shader)
+    float w = position.y / ${EX_LEN.toFixed(2)};
+    vec3 p = position;
+    p.xz *= mix(uMouth.y / ${(EX_K * 0.9 + 0.15).toFixed(3)}, 1.0, smoothstep(0.0, 0.2, w));
+    p.y = uMouth.x + w * (${EX_LEN.toFixed(2)} - uMouth.x);
+    vPos = p;
     float rr = max(length(m[0].xyz), 1e-4);
     vSc = vec3(1.0, length(m[1].xyz) / rr, length(m[2].xyz) / rr);
     vS = seed;
-    gl_Position = projectionMatrix * viewMatrix * m * vec4(position, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * m * vec4(p, 1.0);
   }`;
 const EX_FS = /* glsl */ `
   uniform float uTime, uBoost, uDia;
+  uniform vec2 uMouth;
   uniform vec3 uTint;
   varying vec3 vCam, vPos, vSc; varying float vS;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -601,43 +618,56 @@ const EX_FS = /* glsl */ `
   float prof(float v) { return (0.9 + 0.3 * sin(min(1.0, v * 3.5) * 3.14159)) * exp(0.55 * log(max(1.0 - v, 1e-4))); }
   void main() {
     float t = uTime, s = vS;
+    // THE HULL IS DRAWN FROM OUTSIDE: this is where the ray from the eye comes into it (t = 1), and the walk goes on to where it
+    // leaves the column's bounds (t1), worked out here. (It was drawn from inside, walking from the eye to the far side. The
+    // far side is behind the nozzle's own rim and the body round it, so wherever those stood in front of it the depth test
+    // threw the whole ray away, the gas in front of them with it: the rim was drawn over the flame coming out of it. The
+    // owner, 15 December: "it also doesn't really feel like it is coming out of the engines like it is rendering behind them
+    // somehow", and of a still: "the black draw in front of the exhause .. so it is layered wrong".)
     vec3 d = vPos - vCam;
-    float t0 = 0.0, RB = ${(EX_K * 1.3 + 0.4).toFixed(3)};
+    float t0 = 1.0, t1 = 1e6, RB = ${(EX_K * 1.3 + 0.4).toFixed(3)};
     float qa = dot(d.xz, d.xz), qb = dot(vCam.xz, d.xz), qc = dot(vCam.xz, vCam.xz) - RB * RB, disc = qb * qb - qa * qc;
-    if (qa > 1e-8 && disc > 0.0) t0 = max(t0, (-qb - sqrt(disc)) / qa);
-    if (abs(d.y) > 1e-6) t0 = max(t0, min(-vCam.y / d.y, (${EX_LEN.toFixed(2)} - vCam.y) / d.y));
-    t0 = clamp(t0, 0.0, 1.0);
+    if (qa > 1e-8 && disc > 0.0) t1 = min(t1, (-qb + sqrt(disc)) / qa);
+    if (d.y > 1e-6) t1 = min(t1, (${EX_LEN.toFixed(2)} - vCam.y) / d.y);
+    else if (d.y < -1e-6) t1 = min(t1, (uMouth.x - vCam.y) / d.y); // (out through the mouth: into the pipe)
+    t1 = clamp(t1, 1.0, 1.0 + 8.0 * ${EX_LEN.toFixed(2)} / max(length(d), 1e-4));
     float beat = 1.0 + 0.06 * sin(t * 29.0 + s * 40.0) + 0.05 * sin(t * 61.0 + s * 17.0);
     float jit = hash(gl_FragCoord.xy);
     vec3 accO = vec3(0.0), accC = vec3(0.0), mid = vec3(0.0);
     float wsum = 0.0;
     vec3 hot = mix(uTint, vec3(1.0), 0.5);
     for (int i = 0; i < 9; i++) {
-      vec3 q = vCam + d * mix(t0, 1.0, (float(i) + jit) / 9.0);
+      vec3 q = vCam + d * mix(t0, t1, (float(i) + jit) / 9.0);
       float v = q.y / beat;
-      if (v < 0.0 || v > 1.0) continue;
+      if (v < 0.0 || v > 1.0 || q.y < uMouth.x) continue;
+      // no gas outside the hull it is drawn in: faded out before its wall, so the wall is never an edge in the glow
+      float hw = clamp((q.y - uMouth.x) / max(${EX_LEN.toFixed(2)} - uMouth.x, 1e-3), 0.0, 1.0), hsw = min(1.0, hw * 3.5);
+      float hr = ((0.9 + 0.3 * sin(hsw * 3.14159)) * exp(0.55 * log(max(1.0 - hw, 1e-4))) * ${EX_K.toFixed(2)} + hw * hw * (1.0 - hw) + 0.15)
+        * mix(uMouth.y / ${(EX_K * 0.9 + 0.15).toFixed(3)}, 1.0, smoothstep(0.0, 0.2, hw)) * 0.95;
+      float lim = 1.0 - smoothstep(0.7 * hr, hr, length(q.xz));
       vec2 xz = q.xz - v * v * 0.3 * vec2(sin(t * 9.0 + s * 21.0 + v * 6.0), cos(t * 7.3 + s * 13.0 + v * 5.0));
       float rip = 1.0 + (0.06 + 0.1 * v) * sin(v * 22.0 - t * 38.0 + s * 9.0) + 0.05 * sin(v * 51.0 - t * 83.0 + s * 3.0);
       float rr = dot(xz, xz);
       float dc = clamp(0.5 + 0.5 * cos(v * uDia * 6.2832 - 0.6), 0.0, 1.0), dia = dc * dc * dc * dc * exp(-v * 4.0);
       float iv = 1.0 - v, along = iv * sqrt(iv);
-      float so = 0.62 * prof(v) * rip + 1e-3, go = exp(-rr / (so * so)) * along * (0.75 + 0.8 * dia);
+      float so = 0.62 * prof(v) * rip + 1e-3, go = exp(-rr / (so * so)) * along * (0.75 + 0.8 * dia) * lim;
       accO += go * mix(uTint * 1.2, uTint * vec3(0.7, 0.75, 1.0) * 0.8, smoothstep(0.2, 1.0, v));
       mid += q * go; wsum += go;
       float vc = v / 0.55;
       if (vc < 1.0) {
         float sc = 0.24 * prof(vc) * rip + 1e-3, ivc = 1.0 - vc;
-        accC += exp(-rr / (sc * sc)) * ivc * sqrt(ivc) * (0.6 + 1.2 * dia) * mix(hot * 1.3, uTint * 1.4, smoothstep(0.1, 0.9, vc));
+        accC += lim * exp(-rr / (sc * sc)) * ivc * sqrt(ivc) * (0.6 + 1.2 * dia) * mix(hot * 1.3, uTint * 1.4, smoothstep(0.1, 0.9, vc));
       }
     }
-    float dl = length(d * (1.0 - t0) * vSc) / 9.0;
+    float dl = length(d * (t1 - t0) * vSc) / 9.0;
     mid /= max(wsum, 1e-5);
     // (a ray that met no gas has mid = 0, and atan(0, 0) is undefined: not-a-number on some drivers, a black pixel)
     float an = atan(mid.z, abs(mid.x) + abs(mid.z) > 1e-6 ? mid.x : 1.0) * 0.9549, mv = mid.y / beat;
     float st = noise(vec2(an, mv * 3.0 - t * 6.0 + s * 7.0)) * 0.6 + noise(vec2(an * 2.0 + 3.0, mv * 9.0 - t * 15.0 + s)) * 0.4;
     vec3 sum = (accO * 2.4 * (0.45 + 0.9 * st) + accC * 5.5) * dl;
     // the throat: where the ray ends on the cap down in the nozzle, the metal there glows white-hot in the boost's colour
-    if (vPos.y < 0.002) { float r2 = dot(vPos.xz, vPos.xz); sum += mix(hot * 1.0, uTint * 0.35, smoothstep(0.0, 0.55, r2)) * exp(-r2 * 3.2); } // (graded: hot in the middle, dull at the wall, never a flat lit disc)
+    vec3 pe = vCam + d * t1; // (where the ray leaves: on the mouth's plane if it looks into the pipe)
+    if (pe.y < uMouth.x + 0.002) { float r2 = dot(pe.xz, pe.xz) / max(uMouth.y * uMouth.y, 1e-4); sum += mix(hot * 1.0, uTint * 0.35, smoothstep(0.0, 0.55, r2)) * exp(-r2 * 3.2); } // (graded: hot in the middle, dull at the wall, never a flat lit disc)
     float mx = max(sum.r, max(sum.g, sum.b));
     vec3 col = sum / (1.0 + mx / 2.2);
     gl_FragColor = vec4(clamp(col * uBoost * 1.35 * (0.88 + 0.12 * sin(t * 43.0 + s * 30.0)), 0.0, 8.0), 1.0);
@@ -656,7 +686,7 @@ class ExhaustMaterial extends ShaderMaterial {
       fragmentShader: EX_FS,
       transparent: true,
       depthWrite: false,
-      side: BackSide,
+      side: FrontSide,
       blending: CustomBlending,
       blendEquation: AddEquation,
       blendSrc: OneFactor,
@@ -667,6 +697,8 @@ class ExhaustMaterial extends ShaderMaterial {
     });
     this.color = new Color(0.42, 0.82, 1.45);
     this.opacity = 0;
+    this.dia = 4.5; // (shock diamonds a bore width apart: set by the car's jets)
+    this.mouth = new Vector2(0, 1); // (where the nozzle's mouth is on the jet, and how wide: set by the car's jets)
     this._bind();
   }
   _bind() {
@@ -676,13 +708,16 @@ class ExhaustMaterial extends ShaderMaterial {
       uTime: { get value() { return ((performance.now() - _t0) * 0.001) % 600; } }, // prettier-ignore
       uBoost: { get value() { return m.opacity; } }, // prettier-ignore
       uTint: { get value() { return m.color; } }, // prettier-ignore
-      uDia: { value: 4.5 },
+      uDia: { get value() { return m.dia; } }, // prettier-ignore
+      uMouth: { get value() { return m.mouth; } }, // prettier-ignore
     };
   }
   copy(src) {
     super.copy(src);
     this.color = (this.color || new Color()).copy(src.color);
     this.opacity = src.opacity;
+    this.dia = src.dia;
+    this.mouth = (this.mouth || new Vector2()).copy(src.mouth);
     this._bind();
     return this;
   }
@@ -1077,8 +1112,12 @@ export class CarModel {
       f.setMatrixAt(i, _m);
     }
     f.instanceMatrix.needsUpdate = true;
-    // shock diamonds about a bore width apart
-    this.flameMat.uniforms.uDia.value = J[0][4] / (2.2 * J[0][3]);
+    // shock diamonds about a bore width apart; and the mouth (on the material that is drawn AND the car's own: the garage draws a
+    // copy, and these were once set on the car's own only, so the garage's never had them)
+    for (const mat of new Set([this.flameMat, f.material])) {
+      mat.dia = J[0][4] / (2.2 * J[0][3]);
+      mat.mouth.set((J[0][5] || 0) / J[0][4], J[0][6] || 1);
+    }
   }
   /** Lights on / off. */
   setNight(on) {

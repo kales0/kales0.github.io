@@ -376,3 +376,18 @@ hull) made the whole box opaque black there, though a race (opaque picture) neve
 use `CustomBlending` with colour ONE + ONE and alpha ZERO + ONE (`CarModel.js` `ExhaustMaterial`, `Plume.js`). And `atan(0, 0)` is
 undefined: guard it where a ray can meet nothing (both exhaust shaders).
 
+### The car's exhaust is drawn from OUTSIDE its hull, starting at the nozzle's mouth (15 December)
+`CarModel.js` `ExhaustMaterial`, `exhaustHull`, `EX_VS` / `EX_FS`; one mechanism for all four cars and every rival. It was drawn
+from inside (the hull's far side), walking from the eye to that far side: wherever the nozzle's rim or the body stood in front
+of the far side, the depth test threw the whole ray away, gas in front included, so the rim was drawn over the flame ("it is
+layered wrong"). Now the hull's near side is drawn and the ray walks on to where it leaves the column (worked out in the shader).
+For that to hold, nothing of the hull may stand beside the pipe or round its rim: the hull BEGINS AT THE NOZZLE'S MOUTH, as wide
+as the mouth, and opens out over its first fifth; the gas fades before the hull's wall; looking into the pipe, the ray ends on
+the mouth's plane and the pipe's inside glows there. Each design's jets give the mouth: the sixth and seventh numbers of a jet
+(metres from the throat to the mouth, the mouth's radius in bore radii: `nozzleJets`, and the Firebrand's three pipes, whose
+mouths are 0.51 m beyond their throats). A new design's jets must give them too. The garage draws a COPY of the material, so the
+per-car values (`dia`, `mouth`) are set on the copy as well (`_jets`). Checked: all four cars in the garage and in a race from
+behind, the cockpit, a boosted Cinder lap, all eight circuits load; the ships' exhausts (`Plume.js`, the same blending and atan
+fixes only, their colour maths unchanged) compared with this morning's on Starfall: the same.
+
+
