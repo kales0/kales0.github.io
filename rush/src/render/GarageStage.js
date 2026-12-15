@@ -216,7 +216,8 @@ const RINGS_FS = glsl`
     gl_FragColor = vec4(c * a * uFade, a * uFade * 0.85);
   }`;
 /**
- * (The bay is in orbit close over each world: the world fills the lower part of the pane. The owner, 15 December: "if I said
+ * (The bay is in orbit close over each world: the world fills the lower part of the pane, each a little nearer or further
+ *  than the others: "should the planets not get just slightly dif sizes since we'd orbit from similar but different distances". The owner, 15 December: "if I said
  *  I wanted to be closer to each planet, in orbit, wanna try?")
  * WHAT HANGS IN THE VIEWPORT FOR EACH WORLD, from that world's own sky in the circuits (render/Sky.js presets) and in their
  * sizes to one another. The owner, 15 December: "the planets would be dif sizes also some have moons refer to what we did for
@@ -239,15 +240,15 @@ const SYSTEMS = [
       ringN: [0.28, 0.9, 0.33], // (Sky.js DEFAULT_PLANET: its bands and rings tipped to this, as over Solstice Circuit)
       spin: 0.0012, // (once round in about an hour and a half: "the ringed planet is super big and super far so hopefully really slow")
     },
-    { kind: 0, r: 520, at: [40, -560, 0], spin: 0.0035 },
+    { kind: 0, r: 490, at: [50, -535, 0], spin: 0.0035 },
   ],
   // Boreas, and its pale moon (Frostbite's sky)
   [
-    { kind: 1, r: 560, at: [20, -600, 0], spin: 0.003 },
+    { kind: 1, r: 610, at: [10, -640, 0], spin: 0.003 },
     {
       kind: 3,
-      r: 16,
-      at: [-260, 190, -500],
+      r: 15, // (smaller than Pyre's, as their skies have them: 0.07 against 0.13; "kinda weird the moons are in the same spots and identical sizes")
+      at: [190, 95, -700],
       sky: { dir: [0.55, 0.36, 0.75], az: 2.2, el: 0.13 },
       a: [0.86, 0.94, 1.0],
       b: [0.56, 0.7, 0.86],
@@ -257,11 +258,11 @@ const SYSTEMS = [
   ],
   // Pyre, and its rose moon (the Deeps' dusk)
   [
-    { kind: 2, r: 560, at: [20, -600, 0], spin: 0.0032 },
+    { kind: 2, r: 560, at: [30, -612, 0], spin: 0.0032 },
     {
       kind: 3,
-      r: 19,
-      at: [-260, 180, -500],
+      r: 28,
+      at: [-220, 60, -300],
       sky: { dir: [0.3, 0.42, -0.86], az: 3.9, el: 0.16 },
       a: [1.0, 0.78, 0.86],
       b: [0.7, 0.4, 0.6],

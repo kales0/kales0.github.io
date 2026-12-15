@@ -186,3 +186,5 @@ are decisions about one thing, and which are feedback.
 - "also the headlamps are dif colors in the button and agrage, I don't get this why is 'car' not defined 1 way in code how we ending up with different colors and shit"
 - "ok nm not all the cars have same headlamp color? apparently?" / "I think headlamps can all use the same color for each car"
 - "when I do instant swap for planets btw, the stars should change.. they'd have a dif night sky"
+- "kinda weird the moons are in the same spots and identical sizes"
+- "should the planets not get just slightly dif sizes since we'd orbit from similar but different distances .. small differences"
