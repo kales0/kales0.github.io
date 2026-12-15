@@ -15,6 +15,10 @@ import { addHook } from '../render/Graphics.js';
 import {
   BatchedMesh,
   AdditiveBlending,
+  CustomBlending,
+  DstAlphaFactor,
+  OneFactor,
+  ZeroFactor,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -1793,7 +1797,7 @@ export class SceneryBase {
    * @param o { count, box, color:[r,g,b], size, vel:[x,y,z], sway, additive, twinkle }
    */
   _weather(o) {
-    const { count, box = 300, color, size = 2, vel = [0, -6, 0], sway = 3, additive = false, twinkle = 0, alpha = 1, streak = 0, max = 9 } = o;
+    const { count, box = 300, color, size = 2, vel = [0, -6, 0], sway = 3, additive = false, twinkle = 0, alpha = 1, streak = 0, max = 9, skyMask = false } = o;
     const rng = makeRng(o.seed || 17),
       pos = new Float32Array(count * 3),
       seed = new Float32Array(count);
@@ -1812,6 +1816,12 @@ export class SceneryBase {
       transparent: true,
       depthWrite: false,
       blending: additive ? AdditiveBlending : NormalBlending,
+      // (`skyMask`, additive only: added as much as the picture's alpha says, which the sky sets to 0 where a space sky's planet
+      //  is seen (Sky.js), and the picture's alpha is left as it was. Specks in front of the planet go; in front of a road
+      //  that crosses it they stay.)
+      ...(skyMask && additive
+        ? { blending: CustomBlending, blendSrc: DstAlphaFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }
+        : {}),
       uniforms: {
         uTime,
         uBox: { value: box },
@@ -1846,7 +1856,7 @@ export class SceneryBase {
           gl_PointSize = base + len;
           gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `precision highp float; uniform vec3 uCol; uniform float uAlpha; varying float vA; varying vec3 vDir;
-        void main(){ vec2 p = gl_PointCoord - 0.5; float h = 0.5 * vDir.z, r0 = (0.5 - h) * (1.0 - 0.9 * vDir.z); float d = length(p - vDir.xy * clamp(dot(p, vDir.xy), -h, h)); float a = smoothstep(r0, r0 * 0.24, d) * vA * uAlpha; gl_FragColor = vec4(uCol, a); }`,
+        void main(){ vec2 p = gl_PointCoord - 0.5; float h = 0.5 * vDir.z, r0 = (0.5 - h) * (1.0 - 0.9 * vDir.z); float d = length(p - vDir.xy * clamp(dot(p, vDir.xy), -h, h)); float a = smoothstep(r0, r0 * 0.24, d) * vA * uAlpha; gl_FragColor = ${skyMask && additive ? 'vec4(uCol * a, a)' : 'vec4(uCol, a)'}; }`,
     });
     const pts = new Points(g, mat);
     pts.frustumCulled = false;

@@ -5760,9 +5760,21 @@ export class StarfallScenery extends SceneryBase {
   *skyLife() {
     // star dust: nothing else out here tells you how fast you are going
     if (spent()) yield;
-    this._weather({ count: 2600, box: 260, color: [1.5, 1.7, 2.4], size: 0.34, vel: [0, 0, 0], sway: 0, additive: true, twinkle: 0.5, seed: 9 });
+    this._weather({ count: 2600, box: 260, color: [1.5, 1.7, 2.4], size: 0.34, vel: [0, 0, 0], sway: 0, additive: true, twinkle: 0.5, seed: 9, skyMask: true });
     if (spent()) yield;
-    this._weather({ count: 500, box: 900, color: [1.6, 1.0, 2.6], size: 1.0, vel: [3, 1, -2], sway: 0, additive: true, twinkle: 0.8, alpha: 0.7, seed: 10 });
+    this._weather({
+      count: 500,
+      box: 900,
+      color: [1.6, 1.0, 2.6],
+      size: 1.0,
+      vel: [3, 1, -2],
+      sway: 0,
+      additive: true,
+      twinkle: 0.8,
+      alpha: 0.7,
+      seed: 10,
+      skyMask: true,
+    });
     if (spent()) yield;
     const b = this.track.bounds,
       cx = (b.minX + b.maxX) / 2,

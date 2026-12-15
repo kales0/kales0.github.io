@@ -515,10 +515,14 @@ void main() {
     }
   }
 
-  if (uSpace > 0.5 && disc <= 0.0 && b > 0.0) {
+  // (the glow round the limb runs on under the planet's soft edge: it stopped where the edge began, and the thin band of the
+  //  edge, half planet and half bare sky, drew a dark line all round it. The owner, 15 December, of Maelor over Starfall:
+  //  "maelor has a kinda strong dark outline when I look at it")
+  float halo = 1.0 - (disc > 0.0 ? smoothstep(0.0, 0.004, disc) : 0.0);
+  if (uSpace > 0.5 && halo > 0.0 && b > 0.0) {
     float gap = sqrt(1.0 - R * R) - b;     // how far outside the limb, in cosine
     float lit = smoothstep(-0.5, 0.4, dot(normalize(rd - C * b), uSun));
-    col += mix(uPlC, vec3(0.45, 0.75, 1.0), 0.6) * exp(-max(gap, 0.0) * 55.0) * 0.55 * lit;
+    col += mix(uPlC, vec3(0.45, 0.75, 1.0), 0.6) * exp(-max(gap, 0.0) * 55.0) * 0.55 * lit * halo;
   }
 
   // ---- sun disc: big, soft-edged, far too bright ----
@@ -533,7 +537,13 @@ void main() {
   col += sunCol * discS * vis;
   col += uSunDisc * 0.026 * exp(-ang * 22.0) * (0.25 + 0.75 * vis);
 
-  gl_FragColor = vec4(col, 1.0);
+  // (ALPHA MARKS WHERE A SPACE SKY'S PLANET IS SEEN: 0 on Maelor's face, 1 everywhere else. Nothing reads the picture's alpha
+  //  but the star dust, which is added only where it is 1 (SceneryBase _weather, skyMask): the specks near the camera
+  //  showed across the planet, and the owner, 15 December: "but only where I am seeing planet, if a road is over the planet
+  //  I'd like to see tgem where to road is". The road and everything else solid is drawn first and leaves alpha 1, and the
+  //  sky is only drawn where nothing is in front of it.)
+  float plSeen = (uSpace > 0.5 && disc > 0.0 && b > 0.0) ? smoothstep(0.0, 0.004, disc) : 0.0;
+  gl_FragColor = vec4(col, 1.0 - plSeen);
 }
 `;
 

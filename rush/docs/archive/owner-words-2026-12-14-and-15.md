@@ -201,3 +201,6 @@ are decisions about one thing, and which are feedback.
 - "you should have chrome access moving forward but only test things in 1 tab at a time on this laptop for now I am on bettery"
 - "why would we cap?  if someone has a 4k monitor they get a 4k game"
 - "it would respect our dynamic render, rende scale, all the options we have"
+- (Maelor seen from Starfall, free camera) "maelor has a kinda strong dark outline when I look at it .. also I think stars are drawing overtop of it"
+- (asked whether hiding the star dust over Maelor is easy) "would that be easily done?"
+- "but only where I am seeing planet, if a road is over the planet I'd like to see tgem where to road is"

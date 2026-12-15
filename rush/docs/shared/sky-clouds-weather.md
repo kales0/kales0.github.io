@@ -133,3 +133,13 @@ This file says HOW each thing works. WHERE it is used and what the owner decided
 - `world/ShowTools.js`: `VEIL_VERT` and `VEIL_FRAG` (the two shells) are still exported, imported by four files and used by
   nothing; the comment over them, and two inside `whiteout`, still speak of the veil as drawn. One in `shows/avalanche.js`
   ('the fog and the veil round the camera') likewise. The file's first line still lists 'the sheet and veil shaders'.
+
+- A space sky's planet (Starfall's Maelor): the glow round its limb runs on under the planet's soft edge (`halo` in Sky.js);
+  it used to stop where the edge began, and that thin band, half planet and half bare sky, drew a dark line round the whole
+  planet ("maelor has a kinda strong dark outline when I look at it", 15 December). The specks that showed over Maelor were Starfall's
+  STAR DUST (scenery Starfall.js `skyLife`, `_weather`, within 260 m and 900 m of the camera, there to show speed), not the
+  sky's stars, which the planet hides. Now the sky writes the picture's ALPHA as 0 where a space sky's planet is seen and 1
+  elsewhere (solid things drawn first leave 1), and `_weather({ skyMask: true })` (additive only) adds each speck as much as
+  that alpha says and leaves alpha alone: no speck over the planet, specks still over a road or rock that crosses it ("but
+  only where I am seeing planet, if a road is over the planet I'd like to see tgem where to road is"). No extra draw.
+  Nothing else reads the picture's alpha; anything that one day does must know the sky sets it. Seen right on his card.
