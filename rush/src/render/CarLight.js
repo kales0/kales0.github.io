@@ -114,14 +114,23 @@ export class CarReflections {
 // car drawn without it showed them flat ("they don't see equal still.. the tires are not glowing in the buttons but they are in
 // the garage"). So those pictures get the same halo: the glowing parts drawn alone (the rest of the car black, so it still hides
 // what is behind it), then laid over the picture blurred, twice, added.
-const _black = new MeshBasicMaterial({ color: 0x000000 });
+// (the rest of the car only HIDES what is behind it: it writes depth, never colour or alpha. Drawn black, it laid a dark smear
+//  round the car and a black box round its flames once blurred and added: "why is the black outline back on the main menu?")
+const _black = new MeshBasicMaterial({ color: 0x000000, colorWrite: false });
 const _glows = (m) => !!(m && m.userData && m.userData.glow); // (CarModel marks its lit materials)
 /** Render only the glowing parts of `obj` (with `scene` and `camera` as set up for the picture just drawn). */
 export function renderGlow(renderer, scene, camera, obj) {
   const kept = [];
+  const hidden = [];
   obj.traverse((o) => {
     if (!o.isMesh && !o.isInstancedMesh) return;
     const m = o.material;
+    // (see-through things, the exhaust above all, are left out: they glow by their own drawing already)
+    if (o.visible && !Array.isArray(m) && m && (m.transparent || m.blending !== 1) && !_glows(m)) {
+      hidden.push(o);
+      o.visible = false;
+      return;
+    }
     if (Array.isArray(m)) {
       kept.push([o, m]);
       o.material = m.map((x) => (_glows(x) ? x : _black));
@@ -139,6 +148,7 @@ export function renderGlow(renderer, scene, camera, obj) {
   scene.background = bg;
   scene.environment = env;
   for (const [o, m] of kept) o.material = m;
+  for (const o of hidden) o.visible = true;
 }
 /** Lay the glow just rendered (`src`, region sx, sy, w, h of it) over `ctx`'s picture of the same size, blurred and added. */
 export function addGlow(ctx, src, sx, sy, w, h, dw = w, dh = h) {

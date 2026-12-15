@@ -404,3 +404,9 @@ visible". The flame's course (hot core near the start, fading tail) is counted f
 counted from the throat, the Firebrand's deep pipes held the hot part inside, and a shortened flame came out as a dim tail.
 The garage and menu flames burn steady at full length with a slight shimmer (`UI._burners`); in a race the length still follows
 the boost (0.35 to 1 of full), with the base fixed on the mouth.
+
+### Trap: a glow pass that draws the rest of the car black (15 December)
+`render/CarLight.js renderGlow` draws a car's lit parts alone and lays them, blurred, over a picture with 'lighter'. The rest of
+the car must only HIDE what is behind (depth, `colorWrite: false`) and see-through parts (the exhaust) must be left out: drawn
+black, they wrote alpha, and once blurred and added that put a dark smear round the car and the black box back round the
+menu car's flame ("why is the black outline back on the main menu?").

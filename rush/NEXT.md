@@ -4,7 +4,7 @@ The entry point for a new chat. Then `docs/README.md` (what to read for which jo
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797360201-d34f` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797361043-e240` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.

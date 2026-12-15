@@ -197,3 +197,4 @@ are decisions about one thing, and which are feedback.
 - "loading screen can just be maelor" / "and menu"
 - "bit too much nebula"
 - "slightly speed up the rotation of the planet we are in orbit off, slightly"
+- (menu car, black box round its flame again) "yo we worked on this earlier why is the black outline back on the main menu?"
