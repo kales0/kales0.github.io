@@ -43,15 +43,24 @@ they belong in that circuit's file. The owner's taste for menus and copy is in `
   like neptune or something, so it can fill the window more"); no shell of air round any of them ("are you trying to force
   drawing a atmosphere layer on the panets? it is making thier shapes less crisp"); Boreas and Pyre each with a small moon far beyond them, banded as the
   skies draw moons; High Orbit's storm giant alone filling the foot of the pane (a ring-city band round it was "a weird strip"); his words: "the planets would be dif sizes also some have moons refer to what we
-  did for skys in levelz"), and the bay's light takes that world's colours. Choosing another car swings the station round: the old world goes out left, the new comes in from the right, over
-  1.6 s. Down the left: sections (Car: four picture cards, pictures only, no names ("remove the car labels from the buttons"), on a strip of their world's colour, the chosen one framed by corner
+  did for skys in levelz"), and the bay's light takes that world's colours. Choosing another car changes the world AT ONCE, stars too (another part of the same field: "the stars should change.. they'd
+  have a dif night sky") (a swing of the station between worlds was struck: "I hate the
+  transition of the planets when I click between cars it is not good at all, we can try just instant swap for now.. if that
+  doesn't feel right we can try a hyperspace jump ro something": the jump is his idea, not built). Down the left: sections (Car: four picture cards, pictures only, no names ("remove the car labels from the buttons"), on a strip of their world's colour, the chosen one framed by corner
   brackets, no box of gradient; Paint: eight round chips, the name beside the heading; the cards' pictures are taken on the bay's own stage, lit as the
   pedestal's car is, `GarageStage.portrait`: "why do the car buttons look less vibrant then the car on the pedestal?"), built so more kinds of choice can be
   added as further sections. Bottom right (top right when upright, the menu being at the foot): the chosen CAR's name ("why planet name top right why not car name", then "move the bit car label top right to bottom right"), nothing more (he struck a line under it and a small planet
   beside it: "no bs like a world on fire, minimize descriptions", "the one on the right is redundant"). Tiers: high has the floor's reflection, the
   pedestal's shadow and bloom; medium the reflection smaller, no bloom; low none of them. Where a second WebGL context cannot be
-  had, the old turntable over the race (`.showroom`). THE VIEWPORT is a deep flat port across the wall's curve, round-cornered,
-  thick frame and inner lip, a lit seal, bolts, two panes with faint reflections ("the window does not read as a window, it
+  had, the old turntable over the race (`.showroom`). EVERY PICTURE OF A CAR IN ONE LIGHT (`render/CarLight.js`: the rig, the
+  studio its paint reflects, exposure, each car in its own world's colours), used by the bay, its cards (`GarageStage.portrait`)
+  and the menus' stage for the menu car, podium and results (`Trophy._light`, by `group.userData.car`): "I would expect the same
+  colors for all examples, score screens, preview in menu, buttons, trophys". Their lit parts get the halo the bay's bloom
+  gives (`renderGlow`, `addGlow`: "the tires are not glowing in the buttons but they are in the garage"), and the car's lit
+  materials are tone-mapped like the rest of the picture (marked `userData.glow`; the race and the bay tone-map at the end, so
+  only the pictures drawn straight to a canvas changed: "the headlamps are dif colors in the button and agrage"). The cards had been taken on the menus' stage all
+  along (the bay could not size itself behind the loading screen), which is why the first fix did not show. THE VIEWPORT is a deep flat port across the wall's curve, round-cornered,
+  thick frame and inner lip, a lit seal, bolts, two panes with only a faint sheen, no streaks ("these exaggerated lines can go"), a fainter seal and edge ("the window does not read as a window, it
   feels like I am looking at a tv or projected screen"). THE CAMERA STANDS STILL, and so do the stars and the port; only the
   planets turn, very slowly ("we should be stationary, stuff in distance should not move position", "just have us standing
   perfectly still in the room"). Paint gleam softened (`environmentIntensity` 0.55, bloom only above 1.05: "a bit much, tooo

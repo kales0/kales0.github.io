@@ -25,6 +25,9 @@ taste for cars and cameras is in `../02-owner-rules.md` ("Cars", "Cameras").
   count it reads 5 to 17 % high (the dropped designs are counted, never drawn). A first try with three.js BatchedMesh cost
   time and was replaced: his card runs WebGL through ANGLE on Direct3D 11, which has no multi-draw.
 - A car shown with its fire lit (garage, main menu, winner's step) goes through `UI._burners`: one look for all of them.
+- One headlamp colour on every design, a warm white (`HEADLAMP` in CarModel.js: "I think headlamps can all use the same color
+  for each car"); tail lights and light strips stay each design's. Every picture of a car outside a race is lit by one rig
+  (`render/CarLight.js`).
 - `CarModel.front` is how far the bodywork reaches ahead of the car's middle, measured when the car is built.
 
 ### Cameras (`render/CameraRig.js`)

@@ -974,13 +974,15 @@ export class UI {
     const paint = this.settings.get('paint');
     this.carBtns.forEach((d, i) => {
       const face = d.querySelector('.carface');
-      if (face.dataset.paint === String(paint)) return;
+      if (face.dataset.paint === String(paint) && (face.dataset.bay === '1' || !this.garageStage)) return; // (one taken off the bay is retaken on it)
       car.setPaint(paint);
       if (car.design !== i) car.setDesign(i);
       car.flames.visible = false;
       // (taken in the bay, lit as the car on the pedestal is; the menus' little stage only where the bay could not be made)
       const st = this.garageStage,
-        url = (st && st.portrait(car.group, 480, 220, 2.25)) || this.trophies.snapshotObject('face:' + i + ':' + paint, car.group, CAR_FACE, 480, 220, 2.25);
+        bay = st ? st.portrait(car.group, 480, 220, 2.25, i) : '',
+        url = bay || this.trophies.snapshotObject('face:' + i + ':' + paint, car.group, CAR_FACE, 480, 220, 2.25);
+      face.dataset.bay = bay ? '1' : '0';
       if (url) {
         face.innerHTML = `<img src="${url}" alt="">`;
         face.dataset.paint = String(paint);

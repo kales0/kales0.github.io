@@ -31,9 +31,7 @@ import {
   Color,
   CylinderGeometry,
   DataTexture,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   InstancedMesh,
   MathUtils,
   Matrix3,
@@ -51,7 +49,6 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
-  SpotLight,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -64,14 +61,10 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildGarageProps } from './garage/props.js';
+import { HOMEWORLDS, carLights, carStudio, renderGlow, addGlow, CAR_EXPOSURE, CAR_ENV } from './CarLight.js';
 
-/** The four worlds, in the order of the cars (CARS in CarModel.js): the bay's light and the planet in the viewport. */
-export const HOMEWORLDS = [
-  { name: 'Halcyon', light: 0xffb45a, second: 0x3fdcff },
-  { name: 'Boreas', light: 0x8fe8ff, second: 0xb48cff },
-  { name: 'Pyre', light: 0xff6a24, second: 0xffc247 },
-  { name: 'High Orbit', light: 0xa77bff, second: 0x3ff0d2 },
-];
+// (the four worlds and the light a car is shown in: render/CarLight.js, one rig for every picture of a car)
+export { HOMEWORLDS };
 
 const ROOM_R = 17, // the bay's wall
   ROOM_H = 9.6,
@@ -515,7 +508,7 @@ export class GarageStage {
     const r = (this.renderer = new WebGLRenderer({ canvas, antialias: !hi, powerPreference: 'high-performance', alpha: true }));
     r.setClearColor(0x000000, 1);
     r.toneMapping = ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.05;
+    r.toneMappingExposure = CAR_EXPOSURE;
     r.outputColorSpace = SRGBColorSpace;
     if (hi) {
       r.shadowMap.enabled = true;
@@ -736,7 +729,7 @@ export class GarageStage {
         sealPath.add(new LineCurve3(P(x0, y1 - r), P(x0, y0 + r)));
         sealPath.add(new QuadraticBezierCurve3(P(x0, y0 + r), P(x0, y0), P(x0 + r, y0)));
       }
-      const seal = new Mesh(new TubeGeometry(sealPath, 240, 0.028, 6, true), strip(1.1));
+      const seal = new Mesh(new TubeGeometry(sealPath, 240, 0.024, 6, true), strip(0.75));
       seal.position.z = FZ + 0.17;
       room.add(seal);
       // bolts round the frame, a hand's width outside the lip
@@ -769,11 +762,12 @@ export class GarageStage {
               vec2 u = vec2(vP.x / uHW, (vP.y - uY0) / (uY1 - uY0) * 2.0 - 1.0);
               // a broad soft sheen across the glass, and two thin bright bands of it, as a pane catches a room's light
               float sheen = 0.010 + 0.022 * smoothstep(0.6, -0.4, u.x + u.y * 0.6);
-              float band = smoothstep(0.035, 0.0, abs(u.x * 0.8 + u.y * 0.55 - 0.32)) * 0.018 + smoothstep(0.012, 0.0, abs(u.x * 0.8 + u.y * 0.55 - 0.42)) * 0.014;
+              // (no bright streaks across it: "these exaggerated lines can go")
+              float band = 0.0;
               // the halo ring of the ceiling, faint, high in the glass
               float halo = smoothstep(0.03, 0.0, abs(length(vec2(u.x * 0.9 + 0.05, (u.y - 0.95) * 2.2)) - 0.55)) * 0.05;
               float dust = smoothstep(0.85, 0.98, n3(vec3(vP.xy * 7.0, uK * 3.0))) * 0.006 + smoothstep(0.6, 0.9, n3(vec3(vP.xy * 0.9 + 5.0, uK))) * 0.004;
-              float edge = smoothstep(0.82, 1.0, max(abs(u.x), abs(u.y))) * 0.05;
+              float edge = smoothstep(0.86, 1.0, max(abs(u.x), abs(u.y))) * 0.028; // (fainter: "reduce the white blur at the edges intensity slightly")
               vec3 c = vec3(0.62, 0.74, 0.9) * (sheen + band + dust) * uK + vec3(1.0, 0.95, 0.85) * halo * uK + vec3(0.3, 0.5, 0.55) * edge;
               gl_FragColor = vec4(c, 1.0);
             }`,
@@ -928,11 +922,9 @@ export class GarageStage {
       if (n) scene.add(new Points(g, m));
     }
 
-    // ── light on the car ──
-    scene.add(new HemisphereLight(0x8890a0, 0x101014, 0.35));
-    const key = (this.key = new SpotLight(0xfff2e4, 90, 30, 0.5, 0.75, 1.6));
-    key.position.set(1.5, ROOM_H - 0.8, 4.5);
-    key.target.position.set(0, 0.6, 0);
+    // ── light on the car: the one rig for every picture of a car (render/CarLight.js) ──
+    const rig = (this.rig = carLights(ROOM_H - 0.8));
+    const key = (this.key = rig.key);
     if (hi) {
       key.castShadow = true;
       key.shadow.mapSize.set(1024, 1024);
@@ -940,40 +932,13 @@ export class GarageStage {
       key.shadow.normalBias = 0.02;
       key.shadow.radius = 6;
     }
-    scene.add(key, key.target);
-    this.rimA = new DirectionalLight(0xffffff, 1.3);
-    this.rimA.position.set(-6, 3.5, -7);
-    this.rimB = new DirectionalLight(0xffffff, 0.9);
-    this.rimB.position.set(7, 2.5, -5);
-    const front = new DirectionalLight(0xfff4ea, 0.35);
-    front.position.set(-2, 2.2, 10);
-    scene.add(this.rimA, this.rimB, front);
+    scene.add(...rig.all);
+    this.rimA = rig.rimA;
+    this.rimB = rig.rimB;
 
-    // reflections in the paint: a small studio of the bay's lights, baked whenever the world changes
+    // reflections in the paint: the same studio, baked whenever the world changes
     this.pmrem = new PMREMGenerator(r);
-    this.envScene = new Scene();
-    {
-      const E = this.envScene;
-      E.add(new Mesh(new SphereGeometry(30, 24, 16), new MeshBasicMaterial({ color: 0x050507, side: BackSide })));
-      const soft = new Mesh(new PlaneGeometry(14, 14), new MeshBasicMaterial({ color: new Color(1, 0.97, 0.92).multiplyScalar(1.6) }));
-      soft.position.y = 12;
-      soft.rotation.x = Math.PI / 2;
-      E.add(soft);
-      this.envStrips = [];
-      for (let k = 0; k < 6; k++) {
-        const m = new MeshBasicMaterial({ color: 0xffffff });
-        const s = new Mesh(new PlaneGeometry(1.2, 14), m);
-        const a = (k / 6) * Math.PI * 2 + 0.3;
-        s.position.set(Math.sin(a) * 16, 4, Math.cos(a) * 16);
-        s.lookAt(0, 4, 0);
-        E.add(s);
-        this.envStrips.push(m);
-      }
-      const floorGlow = new Mesh(new PlaneGeometry(60, 60), new MeshBasicMaterial({ color: 0x0c0c10 }));
-      floorGlow.rotation.x = -Math.PI / 2;
-      floorGlow.position.y = -2;
-      E.add(floorGlow);
-    }
+    this.studio = carStudio();
 
     // ── the picture ──
     if (hi) {
@@ -1025,8 +990,14 @@ export class GarageStage {
    * buttons look less vibrant then the car on the pedestal?": they were taken on the menus' other little stage (render/Trophy.js),
    * with other lights, another reflection map and other exposure. Drawn at twice the size and scaled down, for smooth edges.
    */
-  portrait(obj, w = 480, h = 220, angle = 2.25) {
-    if (!this.ok || !this._size()) return '';
+  portrait(obj, w = 480, h = 220, angle = 2.25, world = this.world) {
+    // (also behind the loading screen, when the menus are not laid out yet: then the window's size; without this every card
+    //  was quietly taken on the menus' other stage instead, the pale one, and kept)
+    const was = this._warming;
+    this._warming = true;
+    const sized = this.ok && this._size();
+    this._warming = was;
+    if (!sized) return '';
     const r = this.renderer,
       W = w * 2,
       H = h * 2,
@@ -1044,13 +1015,16 @@ export class GarageStage {
     obj.rotation.set(0, 0, 0);
     slot.rotation.set(0, angle, 0);
     cam.aspect = w / h;
-    cam.position.set(0, 1.8, 8.2);
-    cam.lookAt(0, 0.62, 0);
+    // (seen from as low as the bay's own camera sees the pedestal, not from above: from above the paint took the ceiling's light)
+    cam.position.set(0, 1.15, 8.4);
+    cam.lookAt(0, 0.6, 0);
     cam.updateProjectionMatrix();
     const ra = this.rimA.color.clone(),
       rb = this.rimB.color.clone();
-    this.rimA.color.setRGB(1, 0.97, 0.94);
-    this.rimB.color.setRGB(0.85, 0.9, 1);
+    // (and in its own world's light, as it stands on the pedestal when chosen: neutral white rims washed the paint out pale.
+    //  The owner, 15 December, of a card beside the car on the pedestal: "see how it is very red why si the small button not the
+    //  exact same, it looks pale and depressing")
+    this.rig.world(world);
     let url = '';
     try {
       r.setRenderTarget(null);
@@ -1066,6 +1040,9 @@ export class GarageStage {
       const g = c.getContext('2d');
       g.clearRect(0, 0, w, h);
       g.drawImage(r.domElement, 0, bh - H, W, H, 0, 0, w, h);
+      // (and the halo the bay's bloom gives the car's lit parts)
+      renderGlow(r, this.scene, cam, obj);
+      addGlow(g, r.domElement, 0, bh - H, W, H, w, h);
       url = c.toDataURL('image/png');
     } catch {
       url = '';
@@ -1090,6 +1067,10 @@ export class GarageStage {
   setWorld(i, instant = false) {
     if (!this.ok || i === this.world) return;
     const W = HOMEWORLDS[i] || HOMEWORLDS[0];
+    // (always at once: the station swinging from one world to the next, one sliding out as the other came in, the owner, 15
+    //  December: "I hate the transition of the planets when I click between cars it is not good at all, we can try just instant
+    //  swap for now.. if that doesn't feel right we can try a hyperspace jump ro something")
+    instant = true;
     if (instant || this.world < 0) {
       this._swing = { t: 1, from: W, to: W, inc: this.systems[i], out: null };
       this._applyLight(W, W, 1);
@@ -1099,6 +1080,9 @@ export class GarageStage {
       this._swing = { t: 0, from: this._lightNow(), to: W, inc: this.systems[i], out: this.systems[this.world] };
     }
     for (const S of this.systems) S.grp.visible = S === this._swing.inc || S === this._swing.out;
+    // (another world, another night sky: the same stars turned to a different part of them for each. The owner, 15 December:
+    //  "when I do instant swap for planets btw, the stars should change.. they'd have a dif night sky")
+    this.stars.rotation.set(i * 1.9 + 0.3, i * 2.7, i * 0.8);
     this.world = i;
   }
   _lightNow(W) {
@@ -1116,12 +1100,12 @@ export class GarageStage {
   }
   _bake(W) {
     const t0 = performance.now();
-    this.envStrips.forEach((m, k) => m.color.set(k % 2 ? W.second : W.light).multiplyScalar(0.9));
+    this.studio.tint(W);
     const old = this.envRT;
-    this.envRT = this.pmrem.fromScene(this.envScene, 0.04);
+    this.envRT = this.pmrem.fromScene(this.studio.scene, 0.04);
     this.scene.environment = this.envRT.texture;
     // (the bay's lights in the paint, softer: turning, the car gleamed and sparkled "a bit much, tooo much")
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = CAR_ENV;
     if (old) old.dispose();
     this.timing.bake = performance.now() - t0;
   }
@@ -1233,7 +1217,6 @@ export class GarageStage {
       const k = S.t * S.t * (3 - 2 * S.t);
       this._place(S.inc, 1 - k, 1);
       if (S.out) this._place(S.out, -k, 1 - k);
-      this.stars.rotation.y = S.out ? (1 - k) * 0.25 : 0; // (the stars swing with the station as it turns to a world; otherwise still)
     }
     for (const S of this.systems) S.time.value = t;
     this.ringU.uTime.value = t;

@@ -206,6 +206,9 @@ const arch = (x, z, r = 0.43, w = 0.36) => part(new CylinderGeometry(r, r, w, 14
 const tube = (r0, r1, len, x, y, z, seg = 24) => part(new CylinderGeometry(r1, r0, len, seg, 1, true), x, y, z, Math.PI / 2);
 /** An axle across the car at z, reaching out to the wheels at ±x. */
 const axle = (z, x = 0.98) => cyl(0.05, 0.05, x * 2, 0, 0.36, z, 0, Math.PI / 2, 8);
+// ONE HEADLAMP COLOUR FOR EVERY CAR, a warm white (the owner, 15 December: "I think headlamps can all use the same color for each
+// car"; they were warm white, ice blue, amber and violet white, one per design). The tail lights and light strips stay each car's.
+const HEADLAMP = [3.2, 3.0, 2.6];
 const lampHoop = (R, t, x, y, z, rx, color) => part(new TorusGeometry(R, t, 6, 28), x, y, z, rx, 0, 0, color);
 /**
  * A pair of exhaust nozzles, z the middle of each. The same outer bell as always (0.2 m where it leaves the body, 0.16 m at
@@ -296,7 +299,7 @@ const DESIGNS = [
     jets: nozzleJets(),
     lamps: [
       ...throats(),
-      ...[-1, 1].map((k) => ball(0.1, k * 0.5, 0.42, -2.24, [3, 2.7, 2.0], 1.5, 0.7, 1)),
+      ...[-1, 1].map((k) => ball(0.1, k * 0.5, 0.42, -2.24, HEADLAMP, 1.5, 0.7, 1)),
       box(1.3, 0.08, 0.04, 0, 0.55, 2.43, [3.4, 0.25, 0.15]),
       ...[-1, 1].map((k) => box(0.04, 0.26, 0.4, k * 1.05, 1.0, 2.14, [3.4, 0.25, 0.15])),
     ],
@@ -323,8 +326,8 @@ const DESIGNS = [
     jets: nozzleJets(),
     lamps: [
       ...throats(),
-      box(0.5, 0.05, 0.04, 0, 0.33, -2.42, [2.4, 3.0, 3.3]),
-      ...[-1, 1].map((k) => ball(0.07, k * 0.3, 0.4, -2.36, [2.4, 3.0, 3.3])),
+      box(0.5, 0.05, 0.04, 0, 0.33, -2.42, HEADLAMP),
+      ...[-1, 1].map((k) => ball(0.07, k * 0.3, 0.4, -2.36, HEADLAMP)),
       box(0.9, 0.08, 0.04, 0, 0.62, 2.42, [0.4, 2.4, 3.2]),
       lampHoop(0.725, 0.035, 0, 0.74, 0.2, Math.PI / 2, [0.4, 2.4, 3.2]),
     ], // the collar under the ball is a ring of light
@@ -368,7 +371,7 @@ const DESIGNS = [
           part(new CylinderGeometry(0.225, 0.225, 0.02, 18), x, y, 1.9, Math.PI / 2, 0, 0, [3.4, 0.8, 0.12]),
           part(new CylinderGeometry(0.12, 0.12, 0.02, 14), x, y, 1.92, Math.PI / 2, 0, 0, [4.0, 2.4, 0.9]),
         ]),
-        ...[-1, 1].map((k) => box(0.3, 0.06, 0.05, k * 0.4, 0.33, -2.42, [3.8, 1.6, 0.5])),
+        ...[-1, 1].map((k) => box(0.3, 0.06, 0.05, k * 0.4, 0.33, -2.42, HEADLAMP)),
       ],
     };
   },
@@ -423,7 +426,7 @@ const DESIGNS = [
     lamps: [
       ...throats(0.66, 1.5),
       ...[-1, 1].flatMap((k) => [
-        ball(0.09, k * 0.7, 0.4, -2.44, [3.0, 2.9, 3.4]),
+        ball(0.09, k * 0.7, 0.4, -2.44, HEADLAMP),
         box(0.03, 0.04, 1.9, k * 0.485, 0.42, -1.2, [0.4, 3.0, 2.3]),
         box(0.44, 0.08, 0.04, k * 0.3, 0.58, 1.47, [3.2, 0.5, 2.6]),
       ]),
@@ -767,7 +770,7 @@ function sharedMaterials(ctx) {
   sharedMats = {
     glass: ctx.register(new MeshPhysicalMaterial({ color: 0x0b1018, metalness: 0.9, roughness: 0.08, envMapIntensity: 1.6, side: DoubleSide })), // both faces, like the paint: lofted skins are wound either way
     dark: ctx.register(new MeshStandardMaterial({ color: 0x17151a, metalness: 0.3, roughness: 0.6 })),
-    lamps: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    lamps: new MeshBasicMaterial({ vertexColors: true, userData: { glow: true } }),
     beam: new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), // near faces only: both sides added up to twice the glare
     interior: ctx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 })),
   };
@@ -854,7 +857,7 @@ class Fleet {
     // (the batches' own glass, dark and lamp materials, the same settings as the shared ones)
     const glassMat = own(ctx.register(new MeshPhysicalMaterial({ color: 0x0b1018, metalness: 0.9, roughness: 0.08, envMapIntensity: 1.6, side: DoubleSide }))),
       darkMat = own(ctx.register(new MeshStandardMaterial({ color: 0x17151a, metalness: 0.3, roughness: 0.6 }))),
-      lampMat = own(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+      lampMat = own(new MeshBasicMaterial({ vertexColors: true, userData: { glow: true } }));
     if (!fleetDepth) {
       fleetDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
       fleetDepth.onBeforeCompile = shapeHook;
@@ -1030,6 +1033,7 @@ export class CarModel {
     this.design = design;
     const paint = PAINTS[paintIndex % PAINTS.length];
     this.group = new Group();
+    this.group.userData.car = this; // (so any stage showing it knows it for a car: render/CarLight.js)
     this.exterior = new Group();
     this.group.add(this.exterior);
 
@@ -1046,7 +1050,10 @@ export class CarModel {
       }),
     );
     this.accentMat = ctx.register(new MeshStandardMaterial({ color: paint.accent, metalness: 0.4, roughness: 0.4 }));
-    this.glowMat = new MeshBasicMaterial({ color: new Color().set(paint.accent).multiplyScalar(2.2), vertexColors: true, toneMapped: false });
+    // (lit parts are tone mapped like the rest of the picture: the race and the garage tone-map the whole picture at the end, so
+    //  the flag changes nothing there; the menus' stage and the garage's card pictures draw straight to a canvas, and there an
+    //  untone-mapped lamp came out another colour, clipped: "the headlamps are dif colors in the button and agrage")
+    this.glowMat = new MeshBasicMaterial({ color: new Color().set(paint.accent).multiplyScalar(2.2), vertexColors: true, userData: { glow: true } });
 
     const body = new Mesh(D.paint, this.paintMat);
     body.castShadow = true;

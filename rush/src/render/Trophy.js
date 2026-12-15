@@ -26,6 +26,7 @@ import {
   MeshBasicMaterial,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { carLights, CarReflections, renderGlow, addGlow, CAR_EXPOSURE, CAR_ENV } from './CarLight.js';
 
 /** Finishes. 0 is the trophy you have not won yet: a silhouette. */
 const FINISH = [
@@ -409,6 +410,15 @@ export class TrophyRoom {
       // a light that wanders, so highlights slide over the metal even on a slow turntable
       this.glint = new DirectionalLight(0xffffff, 3.2);
       scene.add(this.glint);
+      this.trophyEnv = scene.environment;
+      this.trophyLights = [key, rim, this.glint];
+      // cars are shown in the one light every picture of a car has (render/CarLight.js), not in the trophies' studio
+      this.carRig = carLights();
+      for (const l of this.carRig.all) {
+        l.visible = false;
+        scene.add(l);
+      }
+      this.carMaps = new CarReflections(r);
       this.camera = new PerspectiveCamera(26, 1, 0.1, 80);
       this.pivot = new Group();
       scene.add(this.pivot);
@@ -461,15 +471,41 @@ export class TrophyRoom {
     c.updateProjectionMatrix();
     this.pivot.clear();
     this.pivot.add(obj);
+    this._light(obj);
+    this._shown = obj;
     this.pivot.rotation.set(view.tilt || 0, angle, (view.lean || 0) * Math.cos(t * 0.31));
     this.pivot.position.y = Math.sin(t * (view.bobRate || 0.9)) * (view.bob || 0);
     this.glint.position.set(Math.cos(t * 0.9) * 5, 3.5 + Math.sin(t * 0.53) * 2, Math.sin(t * 0.9) * 5 + 3);
     r.render(this.scene, c);
   }
+  /** A car (its group carries `userData.car`, the CarModel) in the cars' light, in its world's colours; anything else in the trophies'. */
+  _light(obj) {
+    const car = obj.userData && obj.userData.car,
+      r = this.renderer,
+      s = this.scene;
+    for (const l of this.carRig.all) l.visible = !!car;
+    for (const l of this.trophyLights) l.visible = !car;
+    if (car) {
+      this.carRig.world(car.design);
+      s.environment = this.carMaps.get(car.design);
+      s.environmentIntensity = CAR_ENV;
+      r.toneMappingExposure = CAR_EXPOSURE;
+    } else {
+      s.environment = this.trophyEnv;
+      s.environmentIntensity = 1;
+      r.toneMappingExposure = 1.1;
+    }
+  }
   /** Copy what _draw just rendered into a 2D context. */
   _blit(ctx, w, h) {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(this.canvas, 0, this._h - h, w, h, 0, 0, w, h);
+    // a car: the halo on its lit parts, as the garage's bloom draws it (render/CarLight.js)
+    const car = this._shown && this._shown.userData && this._shown.userData.car;
+    if (car) {
+      renderGlow(this.renderer, this.scene, this.camera, this._shown);
+      addGlow(ctx, this.canvas, 0, this._h - h, w, h);
+    }
   }
 
   /** Glints: four-pointed stars that flare on the model's edges as they swing through the light. */
