@@ -19,11 +19,11 @@ The Frontier Cup is the Outlands Cup rebuilt the same way: a river you drive in,
 town in a slot canyon on the lava planet, and a battleship that fires as you pass. Outlands is kept as it was.
 
 A circuit is one file in `src/track/layouts/`; the cups are `src/track/cups.js`. Add, delete or move circuits there and
-nowhere else: see "Circuits and cups" in HANDOFF.md. `node tools/circuits.mjs` lists what is in the game.
+nowhere else: see `docs/03-circuits-and-cups.md`. `node tools/circuits.mjs` lists what is in the game.
 
-`HANDOFF.md` has the goals, settled decisions, the owner's preferences and an engine guide.
+`docs/` has the goals, the owner's rules, the engine guide and a file for every circuit: start at `docs/README.md`.
 
-Obsidian Deeps (Frontier Cup, round 3) was rebuilt from nothing in December 2026: section 4o of HANDOFF.md. `node tools/plan2.mjs deeps` draws a circuit and all its routes in plan with heights and crossings (no browser); `node tools/where-cost.mjs <id> <s>` says what a frame costs at a place by kind of thing, and `node tools/prop-cost.mjs <id> <s>` exactly which props it is drawing there and how many triangles each.
+Obsidian Deeps (Frontier Cup, round 3) was rebuilt from nothing in December 2026: see `docs/circuits/deeps.md`. `node tools/plan2.mjs deeps` draws a circuit and all its routes in plan with heights and crossings (no browser); `node tools/where-cost.mjs <id> <s>` says what a frame costs at a place by kind of thing, and `node tools/prop-cost.mjs <id> <s>` exactly which props it is drawing there and how many triangles each.
 
 Every script in `tools/` is listed by purpose in `tools/README.md` (made from each script's own first line by `node tools/index.mjs`). The ones used most:
 

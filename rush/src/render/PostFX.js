@@ -139,6 +139,36 @@ void main() {
 }
 `;
 
+// HOW BRIGHT THE PLACE IS. (The owner, 14 December, of headlamps switched on by the kind of track section: "can't we just have
+// some measure of brightness for a area and it turns on if it is not bright enogh ?") One pixel holds three readings of the
+// picture as it was drawn, before exposure, bloom or the HUD, each the mean light of 48 places spread over a band of it:
+//   r: the top band (what is overhead and far off: sky outdoors, a roof inside);
+//   g: the middle band (what is ahead at eye height);
+//   b: the lower band (the road and what stands on it, which is where the car's own lamp falls).
+// Each is stored as a logarithm so eight bits hold it from pitch dark to the sun. It is drawn every eighth frame and read back
+// WITHOUT MAKING THE CARD WAIT: a pixel-pack buffer, a fence, and a poll, which is the pattern MDN's "WebGL best practices"
+// gives and which three's `readRenderTargetPixelsAsync` follows (WebGL2 core: Firefox has it). `PostFX.light` is [top, mid, low]
+// in scene units, or null until the first reading; `PostFX.lightAge` counts frames since it last arrived.
+const METER_FRAG =
+  HEAD +
+  /* glsl */ `
+uniform sampler2D tColor;
+float band(float y0, float y1) {
+  float s = 0.0;
+  for (int j = 0; j < 4; j++)
+    for (int i = 0; i < 12; i++) {
+      // (a slanted lattice, so no two rows read the same columns)
+      vec2 p = vec2(0.06 + (float(i) + 0.25 * float(j)) * 0.0745, mix(y0, y1, (float(j) + 0.5) * 0.25));
+      vec3 c = texture(tColor, p).rgb;
+      s += dot(clamp(c, 0.0, 64.0), vec3(0.2126, 0.7152, 0.0722));
+    }
+  return clamp((log2(max(s / 48.0, 1e-5)) + 12.0) / 16.0, 0.0, 1.0);
+}
+void main() {
+  outColor = vec4(band(0.74, 0.97), band(0.48, 0.72), band(0.2, 0.44), 1.0);
+}
+`;
+
 // Bloom: 13-tap downsample pyramid (first level soft-thresholds and tames fireflies),
 // 9-tap tent upsample accumulated additively back up the chain.
 const DOWN_FRAG =
@@ -221,11 +251,57 @@ uniform float uVignette;
 uniform sampler2D tDepth;
 uniform float uAO;           // 0: none. How dark the corners where things meet are made
 uniform float uProjY;
+uniform vec4 uAir;           // x: how much snow is in the air round the eye (0: none). y: the metres it takes to thicken. z: how strongly the car's lamp lights it. w: a clock
+uniform vec3 uAirCol;        // the colour of that snow, as the place it is in lights it
+uniform vec3 uLampP;         // the car's lamp in the camera's own space (metres; -z is ahead)
+uniform vec3 uLampD;         // and the way it points, there
 ${LIN}
 
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+
+// SNOW IN THE AIR, FROM THE EYE OUTWARD (the avalanche's whiteout). The world's fog is exponential-squared: next to nothing
+// for the first ten metres and then a wall, which is right for distance and wrong for standing inside blowing snow. For a
+// while two shells of haze were drawn round the camera, 9 m and 18 m out, to fill the near part in: where each shell met the
+// road it left a hard ring (seen on the owner's card with them on and off, 15 December). His words, 14 December: "if you
+// extend that fog to the camera or something, it makes no sense for it to hard cut off and make a line", "but like, make it
+// fade". So the near part is done here, from the depth of each pixel: it begins AT the eye and thickens smoothly with
+// distance, with no surface anywhere to cut anything. The driver's own cockpit is left clear.
+// AND THE LAMP SHINES IN IT. Light going through snow in the air is seen from the side, which fog on a surface cannot show.
+// Eight steps along each line of sight take the lamp's light where they stand in its cone and add it up: a beam hanging in
+// the snow ahead of the car. (He had always read the avalanche so: "it got darker, and the light part was the cars headlights".)
+vec3 air(vec3 col, vec2 p, float aspect) {
+  float z = linD(texture(tDepth, p).x);
+  if (z < 0.0) return col;
+  vec3 ray = vec3((p * 2.0 - 1.0) * vec2(aspect, 1.0) / uProjY, -1.0);
+  float len = length(ray), D = min(z, 300.0) * len;
+  vec3 dir = ray / len;
+  // (slow unevenness sliding across the view, so that it is weather and not a filter)
+  float gust = 0.82 + 0.36 * noise(dir.xy / max(-dir.z, 0.2) * 2.3 + vec2(uAir.w * 0.42, uAir.w * 0.13));
+  float h = clamp(uAir.x * (1.0 - exp(-D / max(uAir.y, 1.0))) * gust, 0.0, 0.94);
+  col = mix(col, uAirCol, h);
+  if (uAir.z > 0.001) {
+    // (twelve steps, close together near the eye where the lamp is and the light changes fastest, and each line of sight
+    //  started a different fraction of a step in: eight even steps showed as rings in the glow on the owner's card)
+    float T = min(D, 90.0), L = 0.0, t0 = 0.0;
+    float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < 12; i++) {
+      float f1 = (float(i) + 1.0) / 12.0, t1 = T * f1 * f1, tm = mix(t0, t1, j);
+      vec3 q = dir * tm - uLampP;
+      float r = length(q), c = dot(q, uLampD) / max(r, 0.05);
+      // (a tight core inside a wide soft skirt, and no edge anywhere: a cone with a rim showed from the driver's seat, where
+      //  the eye sits in the beam, as a white disc with an outline)
+      float cc = clamp(c, 0.0, 1.0), c2 = cc * cc, c4 = c2 * c2, c16 = c4 * c4 * c4 * c4;
+      L += (0.3 * c4 + 0.7 * c16 * c16) * exp(-r * 0.04) / (1.0 + 0.02 * r * r) * (t1 - t0);
+      t0 = t1;
+    }
+    // (it brightens toward the lamp's own colour and never past it: added on plainly, the middle of the glow clipped to a
+    //  flat white patch)
+    col += max(vec3(0.0), vec3(1.0, 0.96, 0.88) - col) * (1.0 - exp(-L * uAir.z * uAir.x));
+  }
+  return col;
+}
 
 // ACES filmic (RRT + ODT fit, after Stephen Hill)
 vec3 aces(vec3 c) {
@@ -317,6 +393,7 @@ void main() {
   }
 
   if (uAO > 0.001) col *= corners(duv, aspect);
+  if (uAir.x > 0.001) col = air(col, duv, aspect);
 
   vec3 bloom = texture(tBloom, duv).rgb;
   col += bloom * uBloom * 0.1667;
@@ -391,6 +468,14 @@ export class PostFX {
     this.floatDepth = floatDepth;
     this.msaa = msaa;
     this.bloomLevels = bloomLevels;
+    // (how bright the place is: METER_FRAG. `meterOn` is set by whoever wants the readings: it costs nothing when nobody does.)
+    this.light = null;
+    this.lightAge = 1e9;
+    this.meterOn = false;
+    this._meterN = 0;
+    this._meterWait = 0;
+    this._meterTicket = 0;
+    this._metering = false;
     this.motionBlur = motionBlur;
     this.bloomEnabled = true;
     this.raysEnabled = true;
@@ -448,6 +533,10 @@ export class PostFX {
       uVignette: { value: 0.28 },
       tDepth: { value: null },
       uAO: { value: 0 },
+      uAir: { value: new Vector4(0, 14, 0, 0) },
+      uAirCol: { value: new Vector3(1, 1, 1) },
+      uLampP: { value: new Vector3(0, -1, -8) },
+      uLampD: { value: new Vector3(0, 0, -1) },
       uCam: { value: new Vector3(0.5, 9000, 0) },
       uRev: { value: reversed ? 1 : 0 },
       uProjY: { value: 1.5 },
@@ -591,6 +680,35 @@ export class PostFX {
     } else this._histOk = false;
     this._prevVP.copy(this._vp);
     this._hasPrev = true;
+
+    // how bright the place is (METER_FRAG): every eighth frame, and never a second reading while one is on its way back. A
+    // reading that never comes back (a lost context, a driver that will not answer) is given up after 240 frames and asked again.
+    this.lightAge++;
+    if (this._metering && ++this._meterWait > 240) this._metering = false;
+    if (this.meterOn && !this._metering && (++this._meterN & 7) === 0) {
+      if (!this.meterRT) {
+        this.meterRT = new WebGLRenderTarget(1, 1, { depthBuffer: false });
+        this.meterMat = makeMaterial(METER_FRAG, { tColor: { value: null } });
+      }
+      const buf = new Uint8Array(4),
+        ticket = ++this._meterTicket;
+      this.meterMat.uniforms.tColor.value = color;
+      this._pass(this.meterMat, this.meterRT);
+      this._metering = true;
+      this._meterWait = 0;
+      this.renderer
+        .readRenderTargetPixelsAsync(this.meterRT, 0, 0, 1, 1, buf)
+        .then(() => {
+          if (ticket !== this._meterTicket) return; // (given up on, and asked again since)
+          const un = (v) => Math.pow(2, (v / 255) * 16 - 12);
+          this.light = [un(buf[0]), un(buf[1]), un(buf[2])];
+          this.lightAge = 0;
+          this._metering = false;
+        })
+        .catch(() => {
+          if (ticket === this._meterTicket) this._metering = false;
+        });
+    }
 
     // bloom pyramid — skipped outright (no passes, no targets) when bloom is off
     const cu = this.compositeMat.uniforms;

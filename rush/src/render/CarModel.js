@@ -2,6 +2,7 @@
 // separate cockpit (layer 1) that is rendered in its own pass for first-person driving.
 import {
   AdditiveBlending,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -999,6 +1000,9 @@ export class CarModel {
     this._warm = 3; // drawn (dark) for the first frames, so its shader is compiled with the car's and not on the first boost
     this._jets(D);
     this.exterior.add(this.flames);
+    // (how far the bodywork reaches ahead of the car's middle, measured before the beams are hung on it: the headlamp's light
+    //  is put just ahead of this, Game.js)
+    this.front = -new Box3().setFromObject(this.exterior).min.z;
     // headlamp beams: a soft additive cone, only switched on after dark
     this.beams = new Mesh(g.beam, S.beam);
     this.beams.visible = false;

@@ -34,6 +34,9 @@ import { Flow } from './game/Flow.js';
 import { FreeCamera } from './game/FreeCamera.js';
 import { Wakes } from './game/Wakes.js';
 
+// (lamps by day: see Game._dayLamp. `on` and `off` in the meter's scene units; the rest in seconds.)
+const LAMP = { on: 0.085, off: 0.125, down: 0.2, up: 1.2, holdOn: 6, holdOff: 1, dwell: 3 };
+
 export class Game {
   constructor(canvas, uiRoot) {
     const settings = (this.settings = new Settings());
@@ -233,6 +236,61 @@ export class Game {
     const S = this.settings,
       opts = Object.keys(SKY_PRESETS).filter((k) => !SKY_PRESETS[k].themed && k !== S.values.sky);
     S.values.sky = opts[Math.floor(Math.random() * opts.length)];
+  }
+  /**
+   * LAMPS BY DAY: is the place the car is in too dark to see by? MEASURED from the picture, never read off the circuit.
+   * The owner, 14 December, of a first version that switched lamps inside the circuit's `pipe` and `cave` stretches: "why are we
+   * doing stupid logic by type of track section ... can't we just have some measure of brightness for a area and it turns on if it
+   * is not bright enogh ?". He was right on the evidence too: Cinder's Hellmouth, a pipe, is lit by lava and reads 0.3 to 0.5,
+   * while its Magma Dive, which is neither pipe nor cave, reads 0.035.
+   *
+   * THE MEASURE is the geometric mean of the meter's top and middle bands (render/PostFX.js: what is overhead and far off, and
+   * what is ahead at eye height), in scene units before exposure. CALIBRATED ON THE OWNER'S CARD, 15 December: a reading every
+   * 40 m round every circuit, from both seats, lamp off and on. By day in the open it is never under 0.137 (Frostbite 0.137 at its
+   * darkest, Rapids 0.14, Wake 0.18; medians 0.3 to 0.6). The dark places read 0.03 to 0.08: Cinder's Magma Dive 0.04, the heart of
+   * Glowstone Deep 0.06, the Deeps' slots 0.04 to 0.06. The lamp's own light raises a dark place's reading by a tenth to a third
+   * (0.054 to 0.071 at the worst seen), which is why OFF stands well clear of ON. So: ON under LAMP.on, OFF over LAMP.off, and
+   * OFF is under every reading the three bright circuits ever gave, so on them the lamps can never light and stay lit.
+   * TIMING, in seconds, never frames: the reading is smoothed on a logarithmic scale, QUICKLY when it falls (LAMP.down: a car
+   * is into the Magma Dive and out again in two seconds, and a first version with one slow constant never lit there at racing
+   * speed) and slowly when it rises (LAMP.up: one bright lamp going by does not put them out). Once on they stay on at least
+   * LAMP.holdOn; once off, at least LAMP.holdOff. (holdOn is long on purpose: a driven lap of Cinder with it at 3 s put the lamps
+   * out and on again inside one cave as a bright bank of crystal went by. A lamp left on in daylight for a few seconds can hardly
+   * be seen; a lamp flicking in a cave can.)
+   * And they go out only after it has been bright for LAMP.dwell seconds WITHOUT A BREAK: the Deeps' canyon hovers between
+   * the two levels for kilometres, and with the levels alone the lamps hunted (24 to 34 switches a lap in a run of the
+   * calibration data through this rule; 10 to 12 with the dwell, each a real change from slot to firelit open).
+   * DRIVEN ON HIS CARD WITH THESE NUMBERS, 15 December, one lap each at racing speed: Cinder lit at 2910 m (the Magma Dive) and
+   * went out at 3532; lit 5495 to 7196 (the caves) and 7436 to 8957. The Deeps, where the test driver took the side roads, lit
+   * 111 m in and stayed lit to 11,674 m: that lap never read over 0.13 for three seconds until the open ground at its end. The
+   * Deeps is a dusk canyon; by this measure it is a lamps-on circuit, and that is the measure working, not a fault in it.
+   * THE METER COSTS, on his card: 0.005 ms for its pass and 0.02 ms for the read (worst 0.1), one frame in eight; the answer
+   * is back within a frame.
+   * If no reading has ever arrived (a browser that cannot read back), the lamps stay off by day: the safe side.
+   */
+  _dayLamp(dt) {
+    const post = this.gfx.post,
+      L = post.light;
+    let st = this._lampSt;
+    if (!st || st.track !== this.track) st = this._lampSt = { track: this.track, v: null, on: false, held: 1e9, since: 0, seen: null, bright: 0 };
+    if (this.free) return st.on; // (the picture is the free camera's, not the car's: hold what it was)
+    st.held += dt;
+    st.since += dt;
+    if (L && L !== st.seen) {
+      const x = 0.5 * Math.log2(Math.max(L[0], 1e-4) * Math.max(L[1], 1e-4));
+      st.v = st.v === null ? x : st.v + (x - st.v) * (1 - Math.exp(-st.since / (x < st.v ? LAMP.down : LAMP.up)));
+      st.seen = L;
+      st.since = 0;
+    }
+    if (st.v !== null) {
+      const b = Math.pow(2, st.v);
+      st.bright = b > LAMP.off ? st.bright + dt : 0; // (seconds it has been bright without a break)
+      if (st.on ? st.held >= LAMP.holdOn && st.bright >= LAMP.dwell : st.held >= LAMP.holdOff && b < LAMP.on) {
+        st.on = !st.on;
+        st.held = 0;
+      }
+    }
+    return st.on;
   }
   /** After dark every car runs its lamps, and yours actually light the road. */
   _applyNight() {
@@ -887,6 +945,7 @@ export class Game {
       const k = r.v * alpha;
       this._place(m.group, r.px + r.fx * k, r.py + r.fy * k, r.pz + r.fz * k, r.fx, r.fy, r.fz, r.ux, r.uy, r.uz);
       m.animate(simDt, r.v, clamp(r.latV * 0.1, -1, 1), r.boostTimer > 0);
+      if (!this.night && m.beams) m.beams.visible = !!(this._lampSt && this._lampSt.on); // (a rival's lamps by day: on when yours are; they are in the same place, and their beams are a faint cone 13 m long)
     }
 
     // effects
@@ -924,12 +983,19 @@ export class Game {
     else this.streaks.mesh.visible = false;
     // headlamp: rides on the nose, aimed down the road
     {
-      const h = this.headlight,
-        on = inRace && this.night,
-        q = this.pose;
       const wo = (this.world.scenery && this.world.scenery.whiteout) || 0; // (in a whiteout the lamps are dipped, and the haze drawn in front of them is not drawn: both were only glare)
-      h.intensity = damp(h.intensity, on ? 760 * (1 - 0.7 * wo) : 0, 6, real);
-      if (this.playerModel && this.playerModel.beams) this.playerModel.beams.visible = !!this.night && wo < 0.2;
+      // (LAMPS BY DAY, IN THE DARK. The owner, 14 December: "we really should be able to have headlamps on bright maps what
+      //  fi I drive through a dark tunnel ?". By day the lamp comes on where the place is measured to be dark (`_dayLamp`), at
+      //  full strength, and goes off again in the light. And under the avalanche, which says so itself (`scenery.whiteout`):
+      //  of lamps in that white air he said "the headlamps would be hitting the snowy fog so visiblity will be bad regardless".)
+      this.gfx.post.meterOn = inRace && !this.night;
+      const dark = inRace && !this.night && (this._dayLamp(real) || wo > 0.08),
+        h = this.headlight,
+        on = inRace && (this.night || dark),
+        q = this.pose;
+      h.intensity = damp(h.intensity, on ? (dark ? 760 : 760 * (1 - 0.7 * wo)) : 0, 6, real);
+      this.gfx.lamp.gain = (h.intensity / 760) * 1.2; // (how strongly it shows as a beam in snow in the air: render/PostFX.js `air`)
+      if (this.playerModel && this.playerModel.beams) this.playerModel.beams.visible = dark || (!!this.night && wo < 0.2);
       if (on) {
         // (in the air the lamp is levelled with the road under the jump, not with the car's nose: climbing off a lip the nose
         //  points up, and the dipped beam with it went straight into the underside of the landing ahead)
@@ -956,9 +1022,17 @@ export class Game {
             uz = nz;
           }
         }
-        h.position.set(q.p.x + q.f.x * 1.6 + q.u.x * 0.9, q.p.y + q.f.y * 1.6 + q.u.y * 0.9, q.p.z + q.f.z * 1.6 + q.u.z * 0.9);
+        // (THE LIGHT IS AHEAD OF THE CAR, NOT IN IT. It was 1.6 m ahead of the car's middle, and the bodywork reaches 2.55 m:
+        //  the last metre of the nose, the front wing and the front wheels stood in front of their own headlamp and were lit
+        //  by it. The owner, 14 December: "the car is being lit up by it's own headlights which makes no sense ... the lighting
+        //  suggests we are projecting light from more center of the car instead of in front", "the car should be behind the
+        //  lgiht, no ?". Now just ahead of the foremost point of whichever car it is, at the lamps' height.)
+        const fw = (this.playerModel && this.playerModel.front > 1 && this.playerModel.front < 4 ? this.playerModel.front : 2.55) + 0.15;
+        h.position.set(q.p.x + q.f.x * fw + q.u.x * 0.9, q.p.y + q.f.y * fw + q.u.y * 0.9, q.p.z + q.f.z * fw + q.u.z * 0.9);
         h.target.position.set(h.position.x + fx * 88 - ux * 3.4, h.position.y + fy * 88 - uy * 3.4, h.position.z + fz * 88 - uz * 3.4);
         h.target.updateMatrixWorld();
+        this.gfx.lamp.p.copy(h.position);
+        this.gfx.lamp.d.copy(h.target.position).sub(h.position).normalize();
         h.shadow.camera.up.set(ux, uy, uz); // (the cut-off stays level with the car, on a bank or upside down)
       }
     }

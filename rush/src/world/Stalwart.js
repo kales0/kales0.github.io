@@ -84,6 +84,30 @@ class Shell {
     put(flip ? [a, d, c, a, c, b] : [a, b, c, a, c, d], N, col);
     if (inner) put(flip ? [a, b, c, a, c, d] : [a, d, c, a, c, b], [-N[0], -N[1], -N[2]], inner);
   }
+  /** A quad with a normal of its own at each corner (a curved plate, not a facet). `inner`: a second face looking the other way. */
+  smooth(P, N, col, inner = null) {
+    const [a, b, c, d] = P,
+      ux = c[0] - a[0],
+      uy = c[1] - a[1],
+      uz = c[2] - a[2],
+      vx = d[0] - b[0],
+      vy = d[1] - b[1],
+      vz = d[2] - b[2],
+      gx = uy * vz - uz * vy,
+      gy = uz * vx - ux * vz,
+      gz = ux * vy - uy * vx;
+    if (Math.hypot(gx, gy, gz) < 1e-9) return;
+    const flip = gx * (N[0][0] + N[1][0] + N[2][0] + N[3][0]) + gy * (N[0][1] + N[1][1] + N[2][1] + N[3][1]) + gz * (N[0][2] + N[1][2] + N[2][2] + N[3][2]) < 0;
+    const put = (order, sg, cc) => {
+      for (const q of order) {
+        this.p.push(P[q][0], P[q][1], P[q][2]);
+        this.n.push(sg * N[q][0], sg * N[q][1], sg * N[q][2]);
+        this.c.push(cc[0], cc[1], cc[2]);
+      }
+    };
+    put(flip ? [0, 3, 2, 0, 2, 1] : [0, 1, 2, 0, 2, 3], 1, col);
+    if (inner) put(flip ? [0, 1, 2, 0, 2, 3] : [0, 3, 2, 0, 2, 1], -1, inner);
+  }
   /** Turn everything so far about the visor's hinge. */
   hinge(a, [hy, hz]) {
     const c = Math.cos(a),
@@ -204,27 +228,91 @@ export function* buildStalwartSteps(floor, yw) {
       if (h0 <= l0 + 1e-4 && h1 <= l1 + 1e-4) continue;
       const hf = (z, y) => Math.max(0, half(z, y) - inset),
         sg = inset ? -1 : 1;
-      for (const k of [1, -1])
-        sh.quad(
+      for (const k of [1, -1]) {
+        const P = [
           [k * hf(z0, l0), l0, z0],
           [k * hf(z1, l1), l1, z1],
           [k * hf(z1, Math.max(l1, h1)), Math.max(l1, h1), z1],
           [k * hf(z0, Math.max(l0, h0)), Math.max(l0, h0), z0],
-          tint(col, plate(i, jj)),
-          [sg * k, sg * 0.15, sg * (z0 > 50 ? 0.5 : z0 < -110 ? -0.3 : 0)],
-          inner,
-        );
+        ];
+        // (forward of where she begins to narrow, each plate carries the curve's own normal: flat, the bow was a fan of facets)
+        if (!inset && z0 >= 46 && z1 < stem(Math.min(l0, l1)) - 0.5)
+          sh.smooth(
+            P,
+            [skinN(k, [z0, l0]), skinN(k, [z1, l1]), skinN(k, [z1, Math.max(l1, h1)]), skinN(k, [z0, Math.max(l0, h0)])],
+            tint(col, plate(i, jj)),
+            inner,
+          );
+        else sh.quad(P[0], P[1], P[2], P[3], tint(col, plate(i, jj)), [sg * k, sg * 0.15, sg * (z0 > 50 ? 0.5 : z0 < -110 ? -0.3 : 0)], inner);
+      }
     }
   };
   if (spent()) yield;
   const top = (z) => sheer(z) + 1.3; // the bulwark stands 1.3 m over the deck
+  // HER BOW IS DRAWN ALONG ITS OWN LINES (see the visor, below, for why): what these are for
+  const NC = 30,
+    UU = Array.from({ length: NC + 1 }, (_, i) => 1 - Math.pow(1 - i / NC, 2.2));
+  /** Which way her side faces in plan at (z, y), starboard: [outboard, forward]. */
+  const planN = (z, y) => {
+    const zs = stem(y);
+    if (z >= zs - 1e-4) return [0, 1];
+    const e = Math.min(0.02, (zs - z) * 0.5),
+      dx = (half(z + e, y) - half(z - e, y)) / (2 * e),
+      l = Math.hypot(1, dx);
+    return [1 / l, -dx / l];
+  };
+  /** Half the breadth, at z and y, of a surface `dd` inside her skin (measured square to the skin, as a plate's thickness is). */
+  const inner = (z, y, dd) => {
+    const zs = stem(y);
+    let zo = Math.min(zs, z + dd * 0.5),
+      n = planN(zo, y);
+    for (let q = 0; q < 14; q++) {
+      zo = Math.min(zs, 0.5 * (zo + z + dd * n[1]));
+      n = planN(zo, y);
+    }
+    return Math.max(0, half(zo, y) - dd * n[0]);
+  };
+  /** The point of her skin a fraction u of the way from the cut to the stem along the line whose height is rowY(z). */
+  const onRow = (rowY, u) => {
+    let z = CUT + (STEM - CUT) * u,
+      y = rowY(z);
+    for (let q = 0; q < 8; q++) {
+      z = CUT + (stem(y) - CUT) * u;
+      y = rowY(z);
+    }
+    return [z, y];
+  };
+  const skinPt = (k, [z, y]) => [k * half(z, y), y, z],
+    skinN = (k, [z, y]) => {
+      const n = planN(z, y),
+        hy = Math.max(-0.6, Math.min(0.6, (half(z, y + 0.05) - half(z, y - 0.05)) / 0.1)) * n[0],
+        l = Math.hypot(n[0], hy, n[1]);
+      return [(k * n[0]) / l, -hy / l, n[1] / l];
+    };
   // the hull: everything abaft the cut, and under the road forward of it
   if (spent()) yield;
   BANDS.forEach(([a, b, col], j) => {
     const cl = (y, z, zm) => Math.min(Math.max(y, KEEL), zm > CUT ? floor(z) : 1e9);
     const lo = (z, zm) => cl(j >= 5 ? a + sheer(z) : a, z, zm),
       hi = (z, zm) => cl(j >= 4 ? b + sheer(z) : b, z, zm);
-    shell(H, STERN, STEM, lo, hi, col, j, j === 7 ? SHADE : null);
+    shell(H, STERN, j === 0 ? STEM : CUT, lo, hi, col, j, j === 7 ? SHADE : null);
+    if (j === 0) return; // (her bottom, under the ice: the stations will do)
+    // …forward of the cut, the bow under the road: every strake runs to its own stem
+    const fl = (y, z) => Math.min(Math.max(y, KEEL), floor(z)),
+      rl = (z) => fl(j >= 5 ? a + sheer(z) : a, z),
+      rh = (z) => fl(j >= 4 ? b + sheer(z) : b, z),
+      L = UU.map((u) => onRow(rl, u)),
+      Hh = UU.map((u) => onRow(rh, u));
+    for (let i = 0; i < NC; i++) {
+      if (Hh[i][1] <= L[i][1] + 1e-4 && Hh[i + 1][1] <= L[i + 1][1] + 1e-4) continue;
+      const cc = tint(col, plate(Math.floor((L[i][0] + L[i + 1][0]) / 6), j));
+      for (const k of [1, -1])
+        H.smooth(
+          [skinPt(k, L[i]), skinPt(k, L[i + 1]), skinPt(k, Hh[i + 1]), skinPt(k, Hh[i])],
+          [skinN(k, L[i]), skinN(k, L[i + 1]), skinN(k, Hh[i + 1]), skinN(k, Hh[i])],
+          cc,
+        );
+    }
   });
   // …her decks: the two side decks, and the floor of the slot (which is the deck amidships, and the top of the fore-foot forward of the cut)
   if (spent()) yield;
@@ -257,11 +345,16 @@ export function* buildStalwartSteps(floor, yw) {
       }
       H.quad([-SLOT, f0, z0], [SLOT, f0, z0], [SLOT, floor(e1), e1], [-SLOT, floor(e1), e1], fl, [0, 1, 0]);
     }
-    if (z1 > CUT) {
-      const a0 = Math.max(z0, CUT),
-        w0 = half(a0, floor(a0)),
-        w1 = half(z1, f1);
-      H.quad([-w0, floor(a0), a0], [w0, floor(a0), a0], [w1, f1, z1], [-w1, f1, z1], fl, [0, 1, 0]);
+  }
+  {
+    // (the top of the fore-foot, forward of the cut: to the same columns as the skin it meets, so no gap opens between them)
+    const F = UU.map((u) => onRow((z) => floor(z), u));
+    for (let i = 0; i < NC; i++) {
+      const [z0, y0] = F[i],
+        [z1, y1] = F[i + 1],
+        w0 = half(z0, y0),
+        w1 = half(z1, y1);
+      H.quad([-w0, y0, z0], [w0, y0, z0], [w1, y1, z1], [-w1, y1, z1], [0.25, 0.25, 0.29], [0, 1, 0]);
     }
   }
   // …her transom, either side of the slipway, and the bulkhead the visor shuts against
@@ -294,57 +387,144 @@ export function* buildStalwartSteps(floor, yw) {
       TH = 1.5,
       CEIL = 1.1; // (red lead inside, as the inside of a bow door is)
     // It is a door a metre and a half thick, not a sheet: an outer skin, an inner one, and steel between them wherever an edge shows.
-    BANDS.forEach(([a, b, col], j) => {
-      const lo = (z) => Math.max(j >= 5 ? a + sheer(z) : a, floor(z)),
-        hi = (z) => Math.max(j >= 4 ? b + sheer(z) : b, floor(z));
-      shell(V, CUT, STEM, lo, hi, col, j);
-    });
-    shell(
-      V,
-      CUT,
-      STEM,
-      (z) => floor(z),
-      (z) => Math.max(floor(z), sheer(z) - CEIL),
-      IN,
-      3,
-      null,
-      TH,
-    );
-    const hi2 = (z, y) => Math.max(0, half(z, y) - TH);
-    for (let i = 0; i < ZS.length - 1; i++) {
+    // HER BOW IS DRAWN ALONG ITS OWN LINES, NOT ALONG THE HULL'S STATIONS. (The owner, 14 December, of the raised tip: "has this
+    //  weird really thin part and it flickers as I move.. the top used to look smoother it is the raised up front of the ship but
+    //  it has liek weird jagged shapes now at the tip there". What he saw: the hull's stations stand 3 m apart, and each strake
+    //  came to the stem at whichever station was next, so the stem was a staircase of slivers and the last 3 m of each side one
+    //  flat facet; and the bulwark round the forecastle was a single sheet with nothing behind it. Now every waterline runs to
+    //  ITS OWN stem in columns that close up toward it, the plates carry the curve's own normal, and the bulwark and the door are
+    //  true thicknesses all the way round the nose.)
+    const BW = 0.45, // (the bulwark's thickness)
+      dk = [0.36, 0.37, 0.41];
+    // the outer skin, strake by strake
+    for (let j = 0; j < BANDS.length; j++) {
       if (spent(SL[4])) yield;
-      const z0 = ZS[i],
-        z1 = ZS[i + 1];
-      if (z0 < CUT - 0.01) continue;
-      const w0 = half(z0, sheer(z0)),
-        w1 = half(z1, sheer(z1)),
-        f0 = floor(z0),
-        f1 = floor(z1),
-        c0 = sheer(z0) - CEIL,
-        c1 = sheer(z1) - CEIL;
-      V.quad([-w0, sheer(z0), z0], [w0, sheer(z0), z0], [w1, sheer(z1), z1], [-w1, sheer(z1), z1], [0.36, 0.37, 0.41], [0, 1, 0]); // the forecastle deck
-      V.quad([-hi2(z0, c0), c0, z0], [hi2(z0, c0), c0, z0], [hi2(z1, c1), c1, z1], [-hi2(z1, c1), c1, z1], tint(IN, 0.8), [0, -1, 0]); // …and the underside of it
-      for (const k of [1, -1]) {
+      const [a, b, col] = BANDS[j],
+        lo = (z) => Math.max(j >= 5 ? a + sheer(z) : a, floor(z)),
+        hi = (z) => Math.max(j >= 4 ? b + sheer(z) : b, floor(z)),
+        L = UU.map((u) => onRow(lo, u)),
+        Hh = UU.map((u) => onRow(hi, u));
+      for (let i = 0; i < NC; i++) {
+        if (Hh[i][1] <= L[i][1] + 1e-4 && Hh[i + 1][1] <= L[i + 1][1] + 1e-4) continue;
+        const cc = tint(col, plate(Math.floor((L[i][0] + L[i + 1][0]) / 6), j));
+        for (const k of [1, -1])
+          V.smooth(
+            [skinPt(k, L[i]), skinPt(k, L[i + 1]), skinPt(k, Hh[i + 1]), skinPt(k, Hh[i])],
+            [skinN(k, L[i]), skinN(k, L[i + 1]), skinN(k, Hh[i + 1]), skinN(k, Hh[i])],
+            cc,
+          );
+      }
+    }
+    if (spent()) yield;
+    // the bulwark: its cap, its inboard face, and the forecastle deck inside it
+    {
+      const O = UU.map((u) => onRow(top, u)),
+        ZI = UU.map((u) => CUT + (STEM - BW - CUT) * u),
+        XI = ZI.map((z) => inner(z, top(z), BW)),
+        nIn = (k, i) => {
+          const e = 0.02,
+            z = ZI[i],
+            dx = i === NC ? -1e6 : (inner(Math.min(z + e, STEM - BW), top(z), BW) - inner(z - e, top(z), BW)) / (Math.min(z + e, STEM - BW) - (z - e)),
+            l = Math.hypot(1, dx);
+          return [-k / l, 0, dx / l];
+        };
+      for (let i = 0; i < NC; i++) {
         if (spent(SL[25])) yield;
-        V.quad([k * half(z0, f0), f0, z0], [k * half(z1, f1), f1, z1], [k * hi2(z1, f1), f1, z1], [k * hi2(z0, f0), f0, z0], EDGE, [0, -1, 0]);
-      } // the bottom edge of the skin
-      // a frame every second station, standing in from the skin
-      if (i % 2 === 0 && z0 > CUT + 1)
+        const z0 = ZI[i],
+          z1 = ZI[i + 1];
+        V.quad([-XI[i], sheer(z0), z0], [XI[i], sheer(z0), z0], [XI[i + 1], sheer(z1), z1], [-XI[i + 1], sheer(z1), z1], dk, [0, 1, 0]); // the forecastle deck
         for (const k of [1, -1]) {
-          if (spent(SL[26])) yield;
-          for (let y = f0, q = 0; y < c0 - 0.5; y += 3, q++) {
-            const y1 = Math.min(c0, y + 3);
-            V.quad(
-              [k * hi2(z0, y), y, z0],
-              [k * Math.max(0, hi2(z0, y) - 1.1), y, z0],
-              [k * Math.max(0, hi2(z0, y1) - 1.1), y1, z0],
-              [k * hi2(z0, y1), y1, z0],
-              tint(IN, 0.62),
-              [0, 0, -1],
-              tint(IN, 0.62),
-            );
-          }
+          V.quad(skinPt(k, O[i]), skinPt(k, O[i + 1]), [k * XI[i + 1], top(z1), z1], [k * XI[i], top(z0), z0], WHITE, [0, 1, 0]);
+          V.smooth(
+            [
+              [k * XI[i], sheer(z0), z0],
+              [k * XI[i + 1], sheer(z1), z1],
+              [k * XI[i + 1], top(z1), z1],
+              [k * XI[i], top(z0), z0],
+            ],
+            [nIn(k, i), nIn(k, i + 1), nIn(k, i + 1), nIn(k, i)],
+            SHADE,
+          );
         }
+      }
+    }
+    if (spent()) yield;
+    // the inside of the door: its red skin a metre and a half in from the plating, the underside of the forecastle, and the
+    // steel between the two skins along its bottom edge
+    const cy = (z) => Math.max(floor(z), sheer(z) - CEIL),
+      hi2 = (z, y) => inner(z, y, TH);
+    {
+      const ZC = UU.map((u) => CUT + (STEM - TH - CUT) * u),
+        XC = ZC.map((z) => hi2(z, cy(z)));
+      // (at the level of the road her stem is further aft than at the deck, so the red skin's foot stops short of its head: it
+      //  has columns of its own. Run to the deck's length, its foot stood out through the plating as a fan of slivers.)
+      let zf = STEM - TH;
+      for (let q = 0; q < 12; q++) zf = stem(floor(zf)) - TH;
+      const ZF = UU.map((u) => CUT + (zf - CUT) * u),
+        XF = ZF.map((z) => hi2(z, floor(z))),
+        nIn = (k, i, yOf, X, Z) => {
+          const z = Z[i],
+            zb = Math.min(z + 0.03, Z[NC]),
+            dx = i === NC ? -1e6 : (hi2(zb, yOf(zb)) - hi2(z - 0.03, yOf(z - 0.03))) / (zb - (z - 0.03)),
+            l = Math.hypot(1, dx);
+          return X[i] <= 1e-4 ? [0, 0, -1] : [-k / l, 0, dx / l];
+        };
+      for (let i = 0; i < NC; i++) {
+        if (spent(SL[26])) yield;
+        const z0 = ZC[i],
+          z1 = ZC[i + 1];
+        V.quad([-XC[i], cy(z0), z0], [XC[i], cy(z0), z0], [XC[i + 1], cy(z1), z1], [-XC[i + 1], cy(z1), z1], tint(IN, 0.8), [0, -1, 0]); // the underside of the forecastle
+        if (XC[i] <= 1e-4 && XC[i + 1] <= 1e-4) continue;
+        for (const k of [1, -1])
+          V.smooth(
+            [
+              [k * XF[i], floor(ZF[i]), ZF[i]],
+              [k * XF[i + 1], floor(ZF[i + 1]), ZF[i + 1]],
+              [k * XC[i + 1], cy(z1), z1],
+              [k * XC[i], cy(z0), z0],
+            ],
+            [nIn(k, i, floor, XF, ZF), nIn(k, i + 1, floor, XF, ZF), nIn(k, i + 1, cy, XC, ZC), nIn(k, i, cy, XC, ZC)],
+            tint(IN, plate(Math.floor(z0 / 6), 3)),
+          );
+      }
+      // …the bottom edge, from the plating in to the red skin (and solid steel across the nose, where the two sides have met)
+      const F = UU.map((u) => onRow(floor, u));
+      for (let i = 0; i < NC; i++)
+        for (const k of [1, -1])
+          V.quad(skinPt(k, F[i]), skinPt(k, F[i + 1]), [k * XF[i + 1], floor(ZF[i + 1]), ZF[i + 1]], [k * XF[i], floor(ZF[i]), ZF[i]], EDGE, [0, -1, 0]);
+      // a ring frame every six metres: a web a quarter of a metre thick standing 1.1 m in from the skin on each side, and a beam
+      // under the forecastle joining the two. (They were single sheets, and from under the door they read as dark slivers.)
+      const FT = 0.125,
+        WEB = tint(IN, 0.8),
+        FACE = tint(IN, 0.68);
+      for (let z0 = CUT + 3; z0 < STEM - TH - 4; z0 += 6) {
+        if (spent(SL[26])) yield;
+        const f0 = floor(z0),
+          c0 = cy(z0);
+        if (hi2(z0, c0) < 2.4) break;
+        const xo = (y) => hi2(z0, y) + 0.12, // (its root is let into the skin)
+          xi = (y) => Math.max(0, hi2(z0, y) - 1.1);
+        for (const k of [1, -1]) {
+          for (let y = f0; y < c0 - 0.01; y += 2) {
+            const y1 = Math.min(c0, y + 2);
+            for (const [dz, out] of [
+              [-FT, -1],
+              [FT, 1],
+            ])
+              V.quad([k * xo(y), y, z0 + dz], [k * xi(y), y, z0 + dz], [k * xi(y1), y1, z0 + dz], [k * xo(y1), y1, z0 + dz], WEB, [0, 0, out]);
+            V.quad([k * xi(y), y, z0 - FT], [k * xi(y), y, z0 + FT], [k * xi(y1), y1, z0 + FT], [k * xi(y1), y1, z0 - FT], FACE, [-k, 0, 0]);
+          }
+          V.quad([k * xo(f0), f0, z0 - FT], [k * xo(f0), f0, z0 + FT], [k * xi(f0), f0, z0 + FT], [k * xi(f0), f0, z0 - FT], FACE, [0, -1, 0]);
+        }
+        const xb = xi(c0),
+          yb = c0 - 0.7;
+        for (const [dz, out] of [
+          [-FT, -1],
+          [FT, 1],
+        ])
+          V.quad([-xb, yb, z0 + dz], [xb, yb, z0 + dz], [xb, c0 + 0.02, z0 + dz], [-xb, c0 + 0.02, z0 + dz], WEB, [0, 0, out]);
+        V.quad([-xb, yb, z0 - FT], [xb, yb, z0 - FT], [xb, yb, z0 + FT], [-xb, yb, z0 + FT], FACE, [0, -1, 0]);
+      }
     }
     // the after edge: the face that shuts against the bulkhead, all the way round
     {
@@ -359,8 +539,8 @@ export function* buildStalwartSteps(floor, yw) {
           const y1 = Math.min(c, y + 2.4);
           V.quad([k * half(z, y), y, z], [k * hi2(z, y), y, z], [k * hi2(z, y1), y1, z], [k * half(z, y1), y1, z], EDGE, [0, 0, -1]);
         }
-        V.quad([k * hi2(z, c), c, z], [k * half(z, c), c, z], [k * half(z, t), t, z], [k * (half(z, t) - 0.3), t, z], EDGE, [0, 0, -1]);
-        V.quad([0, c, z], [k * hi2(z, c), c, z], [k * (half(z, t) - 0.3), sheer(z), z], [0, sheer(z), z], EDGE, [0, 0, -1]);
+        V.quad([k * hi2(z, c), c, z], [k * half(z, c), c, z], [k * half(z, t), t, z], [k * inner(z, t, BW), t, z], EDGE, [0, 0, -1]);
+        V.quad([0, c, z], [k * hi2(z, c), c, z], [k * inner(z, t, BW), sheer(z), z], [0, sheer(z), z], EDGE, [0, 0, -1]);
       }
     }
     s.add(V.hinge(LIFT, HINGE).build(), 0xffffff);

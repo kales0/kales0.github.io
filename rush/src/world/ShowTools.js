@@ -547,7 +547,13 @@ void main() {
 export const WHITE_C = new Color(0.95, 0.97, 1);
 export const DUSK_C = new Color(0.4, 0.47, 0.6),
   TMP_C = new Color();
-export function whiteout(S, sh, w) {
+export function whiteout(S, sh, w, sn = w, shade = 0) {
+  // (`w`: the fog, far off and round the eye. `sn`: the flakes in the air, which the avalanche lets outlast the fog; the same
+  //  unless given. `shade`: how far the place is shut off from the sky, 0 to 1: under the avalanche's roof it is in the snow's
+  //  shadow, and the owner asked for exactly that, 14 December: "the avalance darkens the tunnel". The sun's light all but
+  //  goes, the sky's is more than halved, and the snow in the air is the colour of snow in shade, a blue grey, not white.
+  //  What gives its own light is untouched, so lamps and lit things stand out, and the car's lamp shows as a beam in the snow
+  //  (render/PostFX.js `air`).)
   // (It was too much of all of it: visibility was a car length or two. The fog is now about half as thick, so there are forty
   // metres to see by. After dark it is not white either: snow in the air at night is the colour of the night, and white fog
   // all round the car looked floodlit from nowhere, behind the lamps as much as in front of them. The veil across the
@@ -569,26 +575,33 @@ export function whiteout(S, sh, w) {
         fog.density = sh.fog0.d;
         sh.fog0 = null;
       } else {
-        fog.color.copy(sh.fog0.c).lerp(night ? DUSK_C : WHITE_C, Math.min(1, w * 1.5));
+        // (snow in shade: about half as bright as in the open, and bluer. Settled by eye on the owner's card, 15 December.)
+        TMP_C.setRGB(WHITE_C.r * (1 - 0.5 * shade), WHITE_C.g * (1 - 0.44 * shade), WHITE_C.b * (1 - 0.34 * shade));
+        fog.color.copy(sh.fog0.c).lerp(night ? DUSK_C : TMP_C, Math.min(1, w * 1.5));
         fog.density = sh.fog0.d + (night ? 0.032 : 0.06) * w;
       }
     }
   }
   // (the roof takes a good deal less of it than the road does: it has to stay a shape you can just make out, moving, overhead)
   if (sh.sheet) sh.sheet.material.uniforms.uFog.value = w > 0 ? 0.03 * w : 0;
-  for (const m of sh.veil || []) {
-    m.visible = w > 0.004;
-    m.material.uniforms.uA.value = m.userData.a * w * thin;
+  // (the snow round the eye: it was two shells of haze drawn round the camera, which left a hard ring where each met the road;
+  //  it is now laid over the picture by depth, beginning at the eye: render/PostFX.js `air`)
+  if (S.gfx && S.gfx.air) {
+    const A = S.gfx.air;
+    A.k = Math.max(0, Math.min(1, w)) * 0.6 * thin;
+    A.len = 12;
+    if (fog && w > 0) A.col.copy(fog.color);
+    if (S.gfx.setShade) S.gfx.setShade(1 - 0.9 * shade, 1 - 0.55 * shade);
   }
   for (const [p, a] of sh.bliz || []) {
-    p.visible = w > 0.004 && !S.covered;
-    p.material.uniforms.uAlpha.value = a * Math.min(1, w * 1.4) * Math.min(1, thin + 0.2);
+    p.visible = sn > 0.004 && !S.covered;
+    p.material.uniforms.uAlpha.value = a * Math.min(1, sn * 1.4) * Math.min(1, thin + 0.2);
   }
   for (const p of S.weather || []) {
     const u = p.material && p.material.uniforms;
     if (!u || !u.uAlpha || !u.uSize || p.userData.own) continue;
     const b = p.userData.base || (p.userData.base = { a: u.uAlpha.value, s: u.uSize.value });
-    u.uAlpha.value = b.a * (1 + (night ? 0.8 : 1.3) * w);
-    u.uSize.value = b.s * (1 + (night ? 0.7 : 1.0) * w);
+    u.uAlpha.value = b.a * (1 + (night ? 0.8 : 1.3) * sn);
+    u.uSize.value = b.s * (1 + (night ? 0.7 : 1.0) * sn);
   }
 }

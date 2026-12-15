@@ -311,37 +311,9 @@ export const show = {
       bliz.push([layer(o), a]);
       yield;
     }
-    const veil = [
-      [9, 0.32],
-      [18, 0.44],
-    ].map(([r, a], i) => {
-      const m = new Mesh(
-        new SphereGeometry(r, 20, 12),
-        new ShaderMaterial({
-          vertexShader: VEIL_VERT,
-          fragmentShader: VEIL_FRAG,
-          side: BackSide,
-          transparent: true,
-          depthWrite: false,
-          blending: CustomBlending,
-          blendSrc: OneFactor,
-          blendDst: OneMinusSrcAlphaFactor,
-          uniforms: {
-            uNoise: sheet.material.uniforms.uNoise,
-            uTime: sheet.material.uniforms.uTime,
-            uA: { value: 0 },
-            uWind: { value: new Vector3(D.x * (26 + i * 9), -5, D.z * (26 + i * 9)) },
-          },
-        }),
-      );
-      m.frustumCulled = false;
-      m.renderOrder = 23 - i;
-      m.visible = false;
-      m.userData.a = a;
-      S.group.add(m);
-      return m;
-    });
-    return { u: (u0 + u1) / 2, u0, st, ice, sheet, blk, D, bliz, veil, nb: 0, rumble: 0, live: 0, T: -1, armed: true };
+    // (there were two shells of haze round the camera here, 9 m and 18 m out: each left a hard ring where it met the road.
+    //  The snow round the eye is laid over the picture by depth now: ShowTools.js `whiteout`, render/PostFX.js `air`.)
+    return { u: (u0 + u1) / 2, u0, st, ice, sheet, blk, D, bliz, nb: 0, rumble: 0, live: 0, T: -1, armed: true };
   },
   sleep(sh, S) {
     sh.ice.visible = false;
@@ -349,8 +321,8 @@ export const show = {
     sh.T = -1;
     sh.armed = true;
     for (const s of sh.st) s.hit = false;
-    if (sh.white) {
-      sh.white = 0;
+    if (sh.white || sh.snow || sh.shade) {
+      sh.white = sh.snow = sh.shade = 0;
       whiteout(S, sh, 0);
     }
   },
@@ -360,11 +332,23 @@ export const show = {
   tick(S, sh, fx, dt, P) {
     const d0 = P.ahead(sh.u0);
     // it lets go once the player is well inside the chute, from just ahead of where they are, and runs both ways from there
-    const fade = (to) => {
-      const was = sh.white || 0;
+    // (TWO THINGS FADE, NOT ONE. `white` is the fog and the veil round the camera: what hides the distance. `snow` is the
+    //  flakes in the air. The fog goes with the roof; the flakes outlast it. For an hour they were one number that outlasted
+    //  the roof, and the owner, 14 December: "I feel like I am well out of the avalanchut a few seconds before the distance
+    //  fog fades, it is lingering longer then it should".)
+    // (AND A THIRD: `shade`, how far the roof of snow overhead shuts out the sky. It follows the roof's body: full under the
+    //  solid roof, less under the streamers, none once it has gone. The owner, 14 December: "the avalance darkens the tunnel".)
+    const fade = (to, sn = to, shd = 0) => {
+      const was = sh.white || 0,
+        wasS = sh.snow || 0,
+        wasD = sh.shade || 0;
+      sh.shade = wasD + (shd - wasD) * Math.min(1, dt * (shd > wasD ? 1.1 : 0.8));
+      if (sh.shade < 0.004 && shd === 0) sh.shade = 0;
       sh.white = was + (to - was) * Math.min(1, dt * (to > was ? 1.8 : 0.7));
       if (sh.white < 0.004 && to === 0) sh.white = 0;
-      if (sh.white !== was) whiteout(S, sh, sh.white);
+      sh.snow = wasS + (sn - wasS) * Math.min(1, dt * (sn > wasS ? 1.8 : 0.7));
+      if (sh.snow < 0.004 && sn === 0) sh.snow = 0;
+      if (sh.white !== was || sh.snow !== wasS || sh.shade !== wasD) whiteout(S, sh, sh.white, sh.snow, sh.shade);
     };
     if (sh.T < 0) {
       fade(0);
@@ -383,12 +367,14 @@ export const show = {
       U = sh.sheet.material.uniforms;
     let under = null,
       any = false,
-      uI = 0;
+      uI = 0,
+      uSn = 0,
+      uSh = 0;
     sh.sheet.visible = true;
     U.uT.value = T;
     U.uS0.value = sh.s0;
     U.uTime.value = fx.time;
-    U.uLit.value.copy(fx.mat.uniforms.uLit.value);
+    U.uLit.value.copy(fx.mat.uniforms.uLit.value).multiplyScalar(1 - 0.3 * (sh.shade || 0)); // (seen from under it, in its own shade, the roof is the brightest thing there: the light comes through it)
     const clod = (x, y, z, vx, vy, vz, life, size, g) => {
       const b = sh.blk[sh.nb++ % sh.blk.length];
       b.p.set(x, y, z);
@@ -423,7 +409,9 @@ export const show = {
         // (the storm outlasts the roof: "right as soon as the overhead lets up but there is still snow", and of the current
         //  build, "once the top goes, no snow". The roof is gone 260 m before the chute's end; the snow in the air lessens
         //  from the same point as the roof but all the way to the end of the chute.)
-        uI = smooth(ts / 0.35) * (1 - smooth((ts - 11) / (FLOW - 11))) * (1 - 0.92 * smooth((s.s - (sEnd - 560)) / 560)) * (1 + (THIN - 1) * wk);
+        uSn = smooth(ts / 0.35) * (1 - smooth((ts - 11) / (FLOW - 11))) * (1 - 0.92 * smooth((s.s - (sEnd - 560)) / 560)) * (1 + (THIN - 1) * wk);
+        uI = I0 * (1 + (THIN - 1) * wk); // (the fog: gone where the roof is gone, 260 m before the chute's end)
+        uSh = I; // (the shade: the roof's own body over this station)
       }
       if (d < -30 || d > 230) continue;
       const fine = d < 110,
@@ -582,8 +570,7 @@ export const show = {
       }
     }
     // under it: a whiteout. The fog closes in, and the car is driving through loose snow thick enough to streak past the glass
-    fade(under ? uI : 0);
-    if (sh.white > 0 && P.cam) for (const m of sh.veil) m.position.copy(P.cam);
+    fade(under ? uI : 0, under ? uSn : 0, under ? uSh : 0);
     if (under && sh.white > 0.05) {
       const q = P.pos,
         tn = under.t,

@@ -189,6 +189,10 @@ export class Graphics {
     this._frameAvg = 1 / 60;
     this._resTimer = 0;
     this.exposure = 1;
+    // (see `render`: the snow in the air, and the lamp that shines in it)
+    this.air = { k: 0, len: 14, col: new Color(1, 1, 1) };
+    this.lamp = { p: new Vector3(), d: new Vector3(0, 0, -1), gain: 0 };
+    this._shade = [1, 1];
     this.fx = { boost: 0, speed: 0, blur: 0, fade: 1, flash: 0, impact: 0, roar: 0, roarX: 0.5, roarY: 0.5 };
     this._fwd = new Vector3();
     this._m = new Matrix4();
@@ -337,7 +341,7 @@ export class Graphics {
   /** (Re)create the sun for a shadow mode: cascades, one map, or none. Safe to call live. */
   _buildLights(q) {
     const r = this.renderer,
-      intensity = this.preset ? this.preset.intensity : 3.4;
+      intensity = (this.preset ? this.preset.intensity : 3.4) * (this._shade ? this._shade[0] : 1);
     if (this.csm) {
       for (const l of this.csm.lights) l.dispose();
       this.csm.remove();
@@ -424,6 +428,20 @@ export class Graphics {
     this.scene.environment = envMap;
   }
 
+  /**
+   * The scene's own light turned down, for a place that something has put in shade (the avalanche's roof of snow): the sun's
+   * light by `sun`, the sky's by `sky` (1 = as the preset has them). What gives its own light is not touched, which is the
+   * point: lamps and lit strips then stand out. Put back with setShade(1, 1).
+   */
+  setShade(sun = 1, sky = 1) {
+    if (this._shade[0] === sun && this._shade[1] === sky) return;
+    this._shade = [sun, sky];
+    const p = this.preset;
+    if (!p) return;
+    for (const l of this.csm ? this.csm.lights : [this.sun]) if (l) l.intensity = p.intensity * sun;
+    this.scene.environmentIntensity = p.envIntensity * sky;
+  }
+
   /** Apply a time-of-day preset's scene lighting (the sky itself is baked separately). */
   applyPreset(p, haze) {
     this.preset = p;
@@ -431,13 +449,13 @@ export class Graphics {
     const lights = this.csm ? this.csm.lights : [this.sun];
     for (const l of lights) {
       l.color.setRGB(p.light[0], p.light[1], p.light[2]);
-      l.intensity = p.intensity;
+      l.intensity = p.intensity * this._shade[0];
     }
     if (this.csm) this.csm.lightDirection.copy(SUN_DIR).negate();
     const hz = this._haze;
     this.scene.fog.color.setRGB(...(hz ? hz.color : p.fog));
     this.scene.fog.density = hz ? hz.density : p.fogDensity;
-    this.scene.environmentIntensity = p.envIntensity;
+    this.scene.environmentIntensity = p.envIntensity * this._shade[1];
     this.baseExposure = p.exposure;
   }
 
@@ -664,6 +682,14 @@ export class Graphics {
     post.setSun(cam, SUN_DIR);
     u.uExposure.value = this.exposure;
     u.uAO.value = this.q.ao || 0; // (the shade in corners: PostFX, `corners`)
+    // (snow in the air round the eye, and the car's lamp shining in it: PostFX, `air`. `this.air` is set by whatever fills the
+    //  air, the avalanche's whiteout; `this.lamp` by Game each frame. Both cost nothing while air.k is 0.)
+    u.uAir.value.set(this.air.k, this.air.len, this.air.k > 0.001 ? this.lamp.gain : 0, u.uTime.value);
+    if (this.air.k > 0.001) {
+      u.uAirCol.value.set(this.air.col.r, this.air.col.g, this.air.col.b);
+      u.uLampP.value.copy(this.lamp.p).applyMatrix4(cam.matrixWorldInverse);
+      u.uLampD.value.copy(this.lamp.d).transformDirection(cam.matrixWorldInverse);
+    }
     u.uCam.value.set(cam.near, cam.far, COCKPIT_DEPTH);
     u.uProjY.value = cam.projectionMatrix.elements[5];
     u.uBloom.value = this.q.bloom ? 0.3 * this.settings.get('bloom') * (1 + fx.boost * 0.5) : 0;
