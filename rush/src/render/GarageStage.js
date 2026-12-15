@@ -1148,7 +1148,7 @@ export class GarageStage {
     //  "when I do instant swap for planets btw, the stars should change.. they'd have a dif night sky")
     this.stars.rotation.set(i * 1.9 + 0.3, i * 2.7, i * 0.8);
     this.nebula.visible = i === 3;
-    this.nebula.material.uniforms.uFade.value = i === 3 ? 1 : 0;
+    this.nebula.material.uniforms.uFade.value = i === 3 ? 0.45 : 0; // (fainter than the sky's own: "bit too much nebula")
     this.world = i;
   }
   _lightNow(W) {

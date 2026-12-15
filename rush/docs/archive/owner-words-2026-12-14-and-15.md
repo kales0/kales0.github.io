@@ -195,3 +195,4 @@ are decisions about one thing, and which are feedback.
 - "could we add a faint nebula in the space background of Maelor maybe ?" / "we'd want this in all Maelor maps too"
 - "like it could be Maelor High Orbit  instead of just high orbit"
 - "loading screen can just be maelor" / "and menu"
+- "bit too much nebula"
