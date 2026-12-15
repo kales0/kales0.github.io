@@ -240,11 +240,11 @@ const SYSTEMS = [
       ringN: [0.28, 0.9, 0.33], // (Sky.js DEFAULT_PLANET: its bands and rings tipped to this, as over Solstice Circuit)
       spin: 0.0012, // (once round in about an hour and a half: "the ringed planet is super big and super far so hopefully really slow")
     },
-    { kind: 0, r: 490, at: [50, -535, 0], spin: 0.0035 },
+    { kind: 0, r: 490, at: [50, -535, 0], spin: 0.005 }, // (the world we orbit, a little quicker: "slightly speed up the rotation of the planet we are in orbit off")
   ],
   // Boreas, and its pale moon (Frostbite's sky)
   [
-    { kind: 1, r: 610, at: [10, -640, 0], spin: 0.003 },
+    { kind: 1, r: 610, at: [10, -640, 0], spin: 0.0043 },
     {
       kind: 3,
       r: 20, // (smaller than Kessra's, as their skies have them: 0.07 against 0.13; "kinda weird the moons are in the same spots and identical sizes")
@@ -262,7 +262,7 @@ const SYSTEMS = [
   ],
   // Kessra, and its rose moon (the Deeps' dusk)
   [
-    { kind: 2, r: 560, at: [30, -612, 0], spin: 0.0032 },
+    { kind: 2, r: 560, at: [30, -612, 0], spin: 0.0046 },
     {
       kind: 3,
       r: 28,
@@ -282,7 +282,7 @@ const SYSTEMS = [
       r: 1400,
       at: [-400, -1370, 0], // ("the big blue planet is massive, like neptune or something, so it can fill the window more")
       space: true, // (Starfall's `orbit` sky: seen from orbit, no air)
-      spin: 0.002, // (vast: very slow)
+      spin: 0.0028, // (vast: slow)
       sky: { dir: [0.1, -0.97, 0.16], az: 0.7, el: 0.5 },
       a: [0.2, 0.62, 0.72],
       b: [0.07, 0.2, 0.46],

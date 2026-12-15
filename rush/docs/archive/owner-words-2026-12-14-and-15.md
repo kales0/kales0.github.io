@@ -196,3 +196,4 @@ are decisions about one thing, and which are feedback.
 - "like it could be Maelor High Orbit  instead of just high orbit"
 - "loading screen can just be maelor" / "and menu"
 - "bit too much nebula"
+- "slightly speed up the rotation of the planet we are in orbit off, slightly"
