@@ -185,7 +185,7 @@ export const CARS = [
   { name: 'Sunchaser', world: 'Halcyon' },
   { name: 'Snowglobe', world: 'Boreas' },
   { name: 'Firebrand', world: 'Kessra' },
-  { name: 'Wishbone', world: 'High Orbit' },
+  { name: 'Wishbone', world: 'Maelor High Orbit' }, // ("like it could be Maelor High Orbit instead of just high orbit")
 ];
 const cyl = (r1, r2, h, x, y, z, rx = 0, rz = 0, seg = 10) => part(new CylinderGeometry(r1, r2, h, seg), x, y, z, rx, 0, rz);
 const ball = (r, x, y, z, color = null, sx = 1, sy = 1, sz = 1, ws = 10, hs = 8) => {

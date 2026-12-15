@@ -11,7 +11,7 @@ import { G_AIR } from '../constants.js';
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Dreadnought Run',
-  place: 'High orbit',
+  place: 'Maelor High Orbit',
   blurb: "Across a battleship's gun deck while it fires, round its hull, and out of the bow gun.",
   laps: 2,
   colors: ['#ff5a4a', '#ffc94a'],

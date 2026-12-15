@@ -11,7 +11,7 @@ import { DEG } from '../../core/math.js';
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Starfall Station',
-  place: 'High orbit',
+  place: 'Maelor High Orbit',
   blurb: 'Two roads wound round one axis, and a girder through the lattice.',
   laps: 2,
   colors: ['#b78bff', '#3fffd0'],

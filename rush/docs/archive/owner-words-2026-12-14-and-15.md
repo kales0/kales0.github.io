@@ -193,3 +193,5 @@ are decisions about one thing, and which are feedback.
 - (naming High Orbit's storm giant) "like hihg orbit is.. high orbit over a planet of some sort" / "Maelor"
 - (renaming Pyre) "pyre nees a better name too on the nose," / "Kessra"
 - "could we add a faint nebula in the space background of Maelor maybe ?" / "we'd want this in all Maelor maps too"
+- "like it could be Maelor High Orbit  instead of just high orbit"
+- "loading screen can just be maelor" / "and menu"

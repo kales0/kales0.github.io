@@ -23,7 +23,7 @@ export const HOMEWORLDS = [
   { name: 'Halcyon', light: 0xffb45a, second: 0x3fdcff },
   { name: 'Boreas', light: 0x8fe8ff, second: 0xb48cff },
   { name: 'Kessra', light: 0xff6a24, second: 0xffc247 },
-  { name: 'High Orbit', light: 0xa77bff, second: 0x3ff0d2 },
+  { name: 'Maelor High Orbit', light: 0xa77bff, second: 0x3ff0d2 },
 ];
 
 /** Exposure (ACES) and the strength of the studio's reflections in the paint. */

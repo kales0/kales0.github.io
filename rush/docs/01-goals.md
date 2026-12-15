@@ -116,7 +116,9 @@ unused. Cups must not be named after the game. Each cup has its own 3D trophy de
 racing car), Snowglobe (Boreas, a glass-ball cockpit on a sled), Firebrand (Kessra, three rocket
 engines in a triangle), Wishbone (High Orbit, a U with a wheel at each tip and one at the back).
 The volcanic world is KESSRA (it was Pyre; renamed by the owner, 15 December: "pyre nees a better name too on the nose", then
-"Kessra"). High Orbit is the station and fleet circling MAELOR, the storm giant (named by the owner, 15 December: "Maelor"; the name is
+"Kessra"). Shown to players as MAELOR HIGH ORBIT (the Wishbone's world, Starfall's and Dreadnought's labels: "like it could be Maelor
+High Orbit instead of just high orbit"), and as just MAELOR in the line of four worlds under the logo on the loading screen and
+the menu ("loading screen can just be maelor", "and menu"). The docs keep High Orbit for short. High Orbit is the station and fleet circling MAELOR, the storm giant (named by the owner, 15 December: "Maelor"; the name is
 not shown anywhere in the game yet).
 (The four names and worlds are `CARS` in `render/CarModel.js`. The shapes were not re-looked at. The car's shape, colours
 and cockpit nose are the owner's call only.)
