@@ -1198,6 +1198,8 @@ export class Game {
     }
     if (this.paused && this.state === 'race' && !this.pendingQuality && !this.pendingStart && (this._stillT = (this._stillT || 0) + real) < 0.25) {
       /* nothing has moved: the last picture stands */
+    } else if (this.ui.garageUp && this.ui.garageUp()) {
+      /* the garage's hangar bay covers the screen and has a renderer of its own: the race behind it is not drawn */
     } else {
       this._stillT = 0;
       gfx.render(real);

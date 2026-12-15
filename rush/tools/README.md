@@ -172,7 +172,8 @@ The screens round a race, the garage, the cups, the cars, and every menu on a ph
 
 - `ui-shot.mjs`: Stills of the screens round a race: `node tools/ui-shot.mjs` → dist/ui-*.png (main menu, results, award ceremony, the seat of each car)
 - `menu-shot.mjs`: The main menu, bottom-left corner enlarged: `node tools/menu-shot.mjs` → dist/tour.png
-- `garage-shot.mjs`: Garage at a few window sizes; drags the turntable; walks the buttons with the keys. `node tools/garage-shot.mjs`
+- `garage-shot.mjs`: Garage at a few window sizes; drags the turntable; walks the buttons with the keys. `node tools/garage-shot.mjs [q=high] [car]`
+- `garage-look.mjs`: One settled still of the garage's hangar bay for a given quality, car, paint and turntable angle. `node tools/garage-look.mjs [q] [car] [paint] [angle] [w] [h]` → `dist/garage-look.png`
 - `cup2-shot.mjs`: The cup grid and one cup's screen, with a trophy shown as won: `node tools/cup2-shot.mjs [cup id] [tier 0-3] [wait for track]` → dist/cup2.png
 - `standings-shot.mjs`: The screen after a cup race: its two tabs, the rows arriving, the cars turning. `node tools/standings-shot.mjs [w] [h]`
 - `cars-shot.mjs`: Renders the four car designs (three-quarter front, rear, and from above) to dist/cars.png. `node tools/cars-shot.mjs`

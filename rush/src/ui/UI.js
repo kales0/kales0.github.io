@@ -1,6 +1,7 @@
 // Menus and HUD. Plain DOM over the canvas; all navigation works with keyboard, gamepad
 // or pointer. Game logic stays out of here — screens call back through `handlers`.
 import { PAINTS, CARS, CarModel } from '../render/CarModel.js';
+import { GarageStage, HOMEWORLDS } from '../render/GarageStage.js';
 import { ACTIONS, DEFAULT_BINDS, mergeBinds, keyName, padName } from '../core/Input.js';
 import { QUALITY } from '../core/Settings.js';
 import { LORE } from '../game/districts.js';
@@ -589,11 +590,19 @@ export class UI {
         if (this.current === setup && this.mode === 'pointer') this._gridFocus(setup, -1, false, false);
       });
     });
-    // garage
-    const sw = el('div', 'garagepick'),
-      picks = el('div', 'carpicks'),
-      paints = el('div', 'swatches');
-    sw.append(picks, paints);
+    // GARAGE: a hangar bay of its own (render/GarageStage.js), the car on a pedestal, its home world through the viewport. Down
+    // the left: the cars as pictures in your paint, the paints as round chips; each a section of its own, so that more kinds
+    // of choice can be added as sections later. Bottom right: the chosen car's home world.
+    const hexs = (n) => '#' + n.toString(16).padStart(6, '0');
+    const sw = el('div', 'gpanel'),
+      carSec = el('div', 'gsec', '<div class="ghead"><span>Car</span></div>'),
+      picks = el('div', 'gcars'),
+      paintSec = el('div', 'gsec', '<div class="ghead"><span>Paint</span><em class="gpname"></em></div>'),
+      paints = el('div', 'gpaints');
+    carSec.appendChild(picks);
+    paintSec.appendChild(paints);
+    sw.append(carSec, paintSec);
+    this.paintName = paintSec.querySelector('.gpname');
     this.swatches = [];
     this.carBtns = [];
     const gcell = (d, i) => {
@@ -616,26 +625,37 @@ export class UI {
         if (this.current === g && this.mode === 'pointer') this._gridFocus(g, i, false, false);
       });
     };
-    // the cars are their own buttons: a picture of each, in your paint
+    // the cars are their own buttons: a picture of each, in your paint, on a strip of its world's colour
     CARS.forEach((c, i) => {
-      const d = el('div', 'carpick', `<span class="carface"></span><b>${c.name}</b><small>${c.world}</small>`);
+      const d = el('div', 'gcar', `<span class="carface"></span><b>${c.name}</b>`);
+      d.style.setProperty('--w', hexs(HOMEWORLDS[i].light));
+      d.style.setProperty('--w2', hexs(HOMEWORLDS[i].second));
+      d.style.setProperty('--n', i);
       gcell(d, i);
       picks.appendChild(d);
       this.carBtns.push(d);
     });
     PAINTS.forEach((p, i) => {
-      const d = el('div', 'swatch', p.name);
-      d.style.background = `linear-gradient(135deg, #${p.body.toString(16).padStart(6, '0')} 62%, #${p.accent.toString(16).padStart(6, '0')} 62%)`;
+      const d = el('div', 'gchip', '<i></i>');
+      d.style.setProperty('--b', hexs(p.body));
+      d.style.setProperty('--a', hexs(p.accent));
+      d.style.setProperty('--n', i);
+      d.title = p.name;
       gcell(d, CARS.length + i);
+      // the paint's name stands beside the heading while you look at it
+      d.addEventListener('pointerenter', () => (this.paintName.textContent = p.name));
+      d.addEventListener('pointerleave', () => (this.paintName.textContent = PAINTS[this.settings.get('paint')].name));
       paints.appendChild(d);
       this.swatches.push(d);
     });
     this._menu('garage', {
       title: 'Garage',
+      shade: 'garage',
       extra: sw,
       onBack: () => this.back(),
       onOpen: () => {
         this.screens.garage.grid.focus = S.get('car') || 0;
+        this._refreshSwatches();
         this._showroom();
         this._carFaces();
       },
@@ -667,8 +687,17 @@ export class UI {
         });
       });
     }
-    this.showroomEl = el('div', 'showroom');
-    this.screens.garage.el.appendChild(this.showroomEl);
+    this.showroomEl = el('div', 'showroom'); // (only if the bay cannot be drawn: the old turntable over the race)
+    {
+      const g = this.screens.garage.el;
+      this.garageHost = el('div', 'gstage');
+      g.insertBefore(el('div', 'gshade'), g.firstChild);
+      g.insertBefore(this.garageHost, g.firstChild);
+      // (the world's name only: the planet itself is in the viewport. The owner, 15 December, of a line under it and a small
+      //  planet beside it: "no bs like a world on fire, minimize descriptions", "the one on the right is redundant")
+      this.homePlate = el('div', 'gplate', '<b></b>');
+      g.append(this.showroomEl, this.homePlate);
+    }
     this._menu('options', {
       title: 'Options',
       onBack: () => this.back(),
@@ -879,14 +908,42 @@ export class UI {
     });
   }
 
-  /** Garage: your car on a turntable beside the menu, in the paint you are looking at. The race carries on behind. */
+  /**
+   * Garage: your car on the pedestal in the hangar bay (render/GarageStage.js), in the paint you are looking at. The race is not
+   * drawn while the bay is up (`garageUp`, read by Game._frame). Where the bay cannot be made (no second WebGL context), the
+   * old turntable beside the menu over the race.
+   */
   _showroom() {
     if (!this._car()) return;
     this._paintShowroom();
     const car = this._garageCar,
-      v = this.trophies.spin(this.showroomEl, car.group, CAR_VIEW);
+      q = this.settings.get('quality') || 'high',
+      sc = this.screens.garage;
+    if (this.garageStage && this.garageStage.tier !== q) {
+      this.garageStage.dispose();
+      this.garageStage = undefined;
+    }
+    if (this.garageStage === undefined) {
+      const st = new GarageStage(this.garageHost, q);
+      this.garageStage = st.ok ? st : null;
+      if (st.ok) st.isUp = () => sc.el.classList.contains('show');
+    }
+    const st = this.garageStage;
+    sc.el.classList.toggle('room', !!st);
+    if (st) {
+      st.setCar(car.group);
+      st.onFrame = (dt, t) => this._burners(car, t);
+      st.setWorld(this.settings.get('car') || 0, !st.live);
+      st.start();
+      return;
+    }
+    const v = this.trophies.spin(this.showroomEl, car.group, CAR_VIEW);
     // burners lit, so you can see what the others will see
     if (v) v.onFrame = (dt, t) => this._burners(car, t);
+  }
+  /** True while the hangar bay covers the screen: the race behind it need not be drawn. */
+  garageUp() {
+    return !!(this.garageStage && this.garageStage.live && this.screens.garage.el.classList.contains('show'));
   }
   /** A car shown off with its burners lit: the garage, the main menu, the winner's step. One look and one flicker for all of them. */
   _burners(car, t) {
@@ -909,7 +966,9 @@ export class UI {
       car.setPaint(paint);
       if (car.design !== i) car.setDesign(i);
       car.flames.visible = false;
-      const url = this.trophies.snapshotObject('face:' + i + ':' + paint, car.group, CAR_FACE, 480, 220, 2.25);
+      // (taken in the bay, lit as the car on the pedestal is; the menus' little stage only where the bay could not be made)
+      const st = this.garageStage,
+        url = (st && st.portrait(car.group, 480, 220, 2.25)) || this.trophies.snapshotObject('face:' + i + ':' + paint, car.group, CAR_FACE, 480, 220, 2.25);
       if (url) {
         face.innerHTML = `<img src="${url}" alt="">`;
         face.dataset.paint = String(paint);
@@ -965,6 +1024,7 @@ export class UI {
     this.h.sound('select');
     this.h.car(i);
     this._paintShowroom();
+    if (this.garageStage) this.garageStage.setWorld(i);
   }
   _pickPaint(i) {
     this.settings.set('paint', i);
@@ -979,6 +1039,19 @@ export class UI {
       c = this.settings.get('car') || 0;
     this.swatches.forEach((d, i) => d.classList.toggle('chosen', i === p));
     this.carBtns.forEach((d, i) => d.classList.toggle('chosen', i === c));
+    if (this.paintName) this.paintName.textContent = PAINTS[p] ? PAINTS[p].name : '';
+    if (this.homePlate) {
+      const W = HOMEWORLDS[c] || HOMEWORLDS[0],
+        hx = (n) => '#' + n.toString(16).padStart(6, '0');
+      this.homePlate.querySelector('b').textContent = CARS[c] ? CARS[c].name : ''; // (the car's name: the owner, 15 December, "why planet name top right why not car name")
+      this.homePlate.style.setProperty('--w', hx(W.light));
+      this.homePlate.style.setProperty('--w2', hx(W.second));
+      this.homePlate.dataset.world = String(c);
+      // (the plate comes in again when the world changes)
+      this.homePlate.classList.remove('swap');
+      void this.homePlate.offsetWidth;
+      this.homePlate.classList.add('swap');
+    }
   }
 
   // ── navigation ────────────────────────────────────────────────────────

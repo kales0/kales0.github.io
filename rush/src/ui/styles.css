@@ -46,13 +46,6 @@ h2.title { font-family: var(--display); font-weight: 900; font-size: clamp(26px,
 .hint kbd { font: inherit; background: rgba(255,244,224,.16); padding: 2px 8px; margin: 0 3px; border-radius: 3px; }
 .records { margin-top: 3vh; display: flex; gap: 26px; font-size: 16px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
 .records b { display: block; font-size: 26px; font-style: italic; font-weight: 800; color: var(--gold); letter-spacing: 0; }
-.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 2vh; }
-.swatch { height: 64px; transform: skewX(-12deg); cursor: pointer; border: 3px solid transparent; display: flex; align-items: flex-end; padding: 4px 8px; font-size: 14px; font-weight: 800; font-style: italic; text-transform: uppercase; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
-.swatch { transition: transform .12s ease, box-shadow .12s, border-color .12s; }
-.swatch.chosen { border-color: var(--cream); box-shadow: 0 0 0 3px rgba(255,255,255,.25), 0 10px 26px rgba(0,0,0,.5); }
-.swatch.active { transform: skewX(-12deg) translateY(-4px) scale(1.07); box-shadow: 0 12px 28px rgba(0,0,0,.6); z-index: 1; }
-.swatch.chosen::after { content: ''; position: absolute; right: 10px; top: 5px; width: 6px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(40deg); filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
-.swatch { position: relative; }
 .keys { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 22px; font-size: 18px; font-weight: 700; align-items: center; margin-bottom: 2vh; background: var(--panel); padding: 18px 24px; }
 .keys span:nth-child(3n+1) { color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-style: italic; font-weight: 800; }
 .keys span:nth-child(3n) { opacity: .7; }
@@ -161,7 +154,6 @@ h2.title { font-family: var(--display); font-weight: 900; font-size: clamp(26px,
   .table { font-size: 15px; padding: 6px 14px; margin-bottom: 1.2vh; }
   .records { margin-top: 1.6vh; } .records b { font-size: 20px; }
   .keys { font-size: 15px; padding: 10px 18px; gap: 4px 18px; }
-  .swatch { height: 44px; }
 }
 @media (max-width: 1150px) { .hint { display: none; } }
 @media (max-width: 900px) { #order, #district { display: none; } }
@@ -343,7 +335,6 @@ canvas.trophy.t0 { opacity: .9; }
 .tslot canvas.trophy.big { width: 100%; height: 100%; }
 @media (max-height: 760px) { .cup { min-height: 112px; } }
 
-/* ── garage: one car from each world ─────────────────── */
 /* ── controls ────────────────────────────────────────── */
 .bindhead, .item .val.binds { display: grid; grid-template-columns: 1fr 190px 190px; }
 .bindhead { font-size: 13px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; opacity: .7; margin: -1vh 0 6px; padding: 0 18px 0 22px; transform: skewX(-12deg); }
@@ -361,21 +352,7 @@ canvas.trophy.t0 { opacity: .9; }
 .tm { position: absolute; bottom: 9%; width: 15%; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,244,224,.6); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; letter-spacing: .06em; }
 .tm.tl { left: 5%; } .tm.tr { left: 23%; } .tm.tb { right: 5%; bottom: 40%; background: rgba(255, 79, 163, .45); } .tm.td { right: 23%; bottom: 40%; } .tm.tk { right: 5%; bottom: 72%; width: 11%; }
 
-/* garage: the cars are the buttons */
-.garagepick { margin-bottom: 2vh; }
-.carpicks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 12px; margin-bottom: 3.2vh; }
-.carpick { position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center; padding: 0 0 8px; color: #fff; filter: brightness(.66) saturate(.6); transition: transform .14s ease, filter .14s ease; }
-.carpick .carface { display: block; width: 100%; aspect-ratio: 480 / 200; overflow: hidden; }
-.carpick .carface img { display: block; width: 100%; height: 110%; margin-top: -3%; object-fit: contain; filter: drop-shadow(0 8px 7px rgba(0, 0, 0, .6)); }
-.carpick b { font-size: 18px; font-weight: 800; font-style: italic; text-transform: uppercase; line-height: 1; margin-top: -4px; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
-.carpick small { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; opacity: .75; }
-.carpick::after { content: ''; display: block; height: 3px; width: 44%; margin-top: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--orange), var(--pink)); transform: scaleX(0); transition: transform .16s ease; }
-.carpick.active { filter: none; transform: translateY(-3px) scale(1.05); z-index: 1; }
-.carpick.chosen { filter: none; }
-.carpick.chosen::after { transform: scaleX(1); }
-.carpick.chosen .carface img { filter: drop-shadow(0 0 16px rgba(255, 190, 110, .5)) drop-shadow(0 8px 7px rgba(0, 0, 0, .6)); }
 .showroom:active { cursor: grabbing; }
-@media (max-height: 690px), (max-width: 900px) { .carpicks { grid-template-columns: repeat(4, 1fr); gap: 0 6px; margin-bottom: 2vh; } .carpick b { font-size: 13px; } .carpick small { font-size: 9px; letter-spacing: .1em; } }
 
 /* cup: rounds on the left, the prize large on the right */
 .col.cupcol { max-width: 62vw; min-width: min(60vw, 96vw); padding-right: 1vw; }
@@ -509,7 +486,6 @@ canvas.menucar:hover { transform: scale(1.08); }
   .col > :first-child { margin-top: auto; } .col > :last-child { margin-bottom: auto; }
   #main .item.active { transform: skewX(-12deg) translateX(8px) scale(1.04); }
   .logo small { font-size: max(.2em, 10px); letter-spacing: .26em; }
-  .swatch.active { transform: skewX(-12deg) translateY(-2px) scale(1.03); }
 }
 
 /* ON ITS SIDE, A PHONE: 390 or so of height. Everything a size down, and the long lists in two columns. */
@@ -546,8 +522,6 @@ canvas.menucar:hover { transform: scale(1.08); }
 @media (max-width: 620px) {
   .col, .col.wide, .col.wide.center, .col.cupcol { min-width: 0; width: 100vw; max-width: 100vw; padding-left: 5vw; }
   .cup { min-height: 0; } .cupgrid { gap: 8px; }
-  .swatches { grid-template-columns: repeat(2, 1fr); gap: 8px 12px; padding-right: 8px; } .swatch { height: 48px; }
-  .carpick b { font-size: 11.5px; } .carpick small { font-size: 10.5px; letter-spacing: .04em; }
   .item { font-size: 17px; min-height: 42px; } .item .bar { width: 112px; } .item .val { min-width: 0; } .item .val em { min-width: 4.2em; }
   .result-sub { font-size: 17px; letter-spacing: .04em; } .result-sub .new { display: block; margin: 2px 0 0; }
   .st-row.rc { grid-template-columns: 26px 22px 1fr 70px 0; gap: 6px; padding-right: 8px; font-size: 14px; }
@@ -606,4 +580,82 @@ canvas.menucar:hover { transform: scale(1.08); }
   .table { max-width: calc(100vw - 5vw - 34px); padding: 8px 10px; font-size: 15px; }
   .table div { gap: 8px; min-width: 0; } .table div .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .table .carimg { width: 52px; height: 23px; flex: none; }
+}
+
+/* ── garage: the hangar bay (render/GarageStage.js) ─────────────────── */
+/* The bay is drawn behind everything on the screen; the controls stand down the left over a dark fall-off, the chosen car's
+   home world bottom right. Picked things are framed by corner brackets in their world's colour, never a box of gradient. */
+.screen.garage .gstage { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.screen.garage .gstage:active { cursor: grabbing; }
+.garage3d { width: 100%; height: 100%; display: block; }
+.gshade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(5, 5, 9, .8) 0%, rgba(5, 5, 9, .52) 26%, rgba(5, 5, 9, 0) 46%), linear-gradient(0deg, rgba(4, 4, 8, .5), rgba(4, 4, 8, 0) 24%); }
+.screen.garage:not(.room) { background: linear-gradient(100deg, rgba(20, 8, 18, .82) 0%, rgba(20, 8, 18, .55) 34%, rgba(20, 8, 18, 0) 62%); }
+.screen.garage:not(.room) .gstage, .screen.garage:not(.room) .gshade, .screen.garage:not(.room) .gplate { display: none; }
+.screen.garage.room .showroom { display: none; }
+.screen.garage .col { position: relative; z-index: 1; pointer-events: none; min-width: 0; width: min(560px, 40vw); max-width: none; }
+.screen.garage .col > * { pointer-events: auto; }
+.screen.garage h2.title { margin-bottom: 3.4vh; }
+.gpanel { display: flex; flex-direction: column; gap: 3.4vh; margin-bottom: 3.6vh; }
+.ghead { display: flex; align-items: baseline; gap: 16px; margin-bottom: 1.3vh; font-size: 13px; font-weight: 700; letter-spacing: .34em; text-transform: uppercase; color: rgba(255, 244, 224, .58); }
+.ghead span::before { content: ''; display: inline-block; width: 20px; height: 2px; margin-right: 10px; vertical-align: middle; background: currentColor; }
+.ghead em { font-style: italic; font-weight: 800; font-size: 17px; letter-spacing: .08em; color: var(--cream); }
+.gcars { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.gcar { --c: rgba(255, 244, 224, 0); position: relative; cursor: pointer; padding: 6px 10px 12px; background: rgba(12, 12, 18, .5); box-shadow: inset 0 0 0 1px rgba(255, 244, 224, .07);
+  transition: transform .16s ease, background .16s ease, box-shadow .16s ease; }
+.gcar .carface { display: block; width: 100%; aspect-ratio: 480 / 205; }
+.gcar .carface img { display: block; width: 100%; height: 100%; object-fit: contain; filter: brightness(.82) drop-shadow(0 8px 7px rgba(0, 0, 0, .6)); transition: filter .16s ease, transform .2s ease; }
+.gcar b { display: block; margin-top: 2px; font-size: 16px; font-weight: 800; font-style: italic; letter-spacing: .07em; text-transform: uppercase; color: rgba(255, 244, 224, .62); transition: color .16s; }
+/* its world's strip along the foot, and (chosen) corner brackets in its world's colour */
+.gcar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--w), var(--w2)); opacity: .3; transition: opacity .16s, box-shadow .16s; }
+.gcar::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .16s, inset .16s;
+  background: linear-gradient(var(--w), var(--w)) 0 0 / 16px 2px no-repeat, linear-gradient(var(--w), var(--w)) 0 0 / 2px 16px no-repeat,
+    linear-gradient(var(--w), var(--w)) 100% 0 / 16px 2px no-repeat, linear-gradient(var(--w), var(--w)) 100% 0 / 2px 16px no-repeat,
+    linear-gradient(var(--w), var(--w)) 0 100% / 16px 2px no-repeat, linear-gradient(var(--w), var(--w)) 0 100% / 2px 16px no-repeat,
+    linear-gradient(var(--w), var(--w)) 100% 100% / 16px 2px no-repeat, linear-gradient(var(--w), var(--w)) 100% 100% / 2px 16px no-repeat; }
+.gcar.chosen { background: rgba(14, 14, 22, .68); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w) 32%, transparent), inset 0 -26px 40px -26px color-mix(in srgb, var(--w) 40%, transparent); }
+.gcar.chosen::before { opacity: 1; box-shadow: 0 0 14px var(--w); }
+.gcar.chosen::after { opacity: 1; }
+.gcar.chosen .carface img, .gcar.active .carface img { filter: drop-shadow(0 8px 7px rgba(0, 0, 0, .6)); }
+.gcar.chosen b { color: var(--cream); }
+.gcar.active { transform: translateY(-3px); background: rgba(22, 22, 32, .7); }
+.gcar.active b { color: #fff; }
+.gcar.active .carface img { transform: scale(1.04); }
+.gpaints { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; max-width: 470px; }
+.gchip { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; cursor: pointer; transition: transform .14s ease; }
+.gchip i { position: absolute; inset: 6px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 38%), conic-gradient(from 200deg, var(--a) 0 22%, var(--b) 22% 100%);
+  box-shadow: inset 0 -5px 9px rgba(0, 0, 0, .38), 0 4px 10px rgba(0, 0, 0, .55); }
+.gchip::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 244, 224, 0); transition: border-color .14s, box-shadow .14s; }
+.gchip.chosen::before { border-color: var(--cream); box-shadow: 0 0 16px rgba(255, 244, 224, .35); }
+.gchip.active { transform: translateY(-3px) scale(1.08); }
+.gchip.active:not(.chosen)::before { border-color: rgba(255, 244, 224, .4); }
+/* the chosen car's home world */
+.gplate { position: absolute; right: 4vw; top: 7vh; z-index: 1; display: flex; flex-direction: row-reverse; align-items: center; gap: 20px; text-align: right; pointer-events: none; }
+.gplate b { display: block; font-family: var(--display); font-weight: 900; font-size: clamp(28px, 3.8vw, 62px); line-height: 1.02; letter-spacing: -.02em;
+  transform: skewX(-8deg); transform-origin: right; text-shadow: 0 0 34px color-mix(in srgb, var(--w) 45%, transparent), 0 4px 0 rgba(0, 0, 0, .35); }
+.gplate.swap { animation: gswap .7s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes gswap { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+/* things come in one after another when the garage opens */
+.screen.garage.show .gcar { animation: gin .5s calc(var(--n) * 55ms + 120ms) cubic-bezier(.2, .8, .2, 1) both; }
+.screen.garage.show .gchip { animation: gin .45s calc(var(--n) * 35ms + 340ms) cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes gin { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (max-height: 760px) { .gpanel { gap: 2.4vh; margin-bottom: 2.4vh; } .screen.garage h2.title { margin-bottom: 2vh; } }
+@media (max-height: 560px), (max-width: 900px) {
+  .screen.garage .col { width: min(500px, 54vw); padding-top: 3vh; padding-bottom: 3vh; }
+  .gcars { grid-template-columns: repeat(4, 1fr); gap: 6px; } .gcar { padding: 4px 4px 8px; } .gcar b { font-size: 11px; letter-spacing: .03em; }
+  .gpaints { gap: 5px; } .ghead { margin-bottom: .8vh; font-size: 11px; } .ghead em { font-size: 14px; }
+  .gplate { right: 3vw; top: 4vh; } }
+/* Held upright (phones, tablets): the car in the upper half, the menu along the bottom, title top left, car's name top right */
+@media (orientation: portrait) and (max-width: 1100px) {
+  .screen.garage .col { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; min-width: 0; max-width: none; max-height: 60dvh; overflow-y: auto;
+    justify-content: flex-end; padding: 0 5vw max(3vh, env(safe-area-inset-bottom)); }
+  .screen.garage .col > :first-child, .screen.garage .col > :last-child { margin-top: 0; margin-bottom: 0; }
+  .screen.garage h2.title { position: fixed; top: max(3vh, env(safe-area-inset-top)); left: 5vw; margin: 0; font-size: clamp(24px, 6vw, 46px); }
+  .gshade { background: linear-gradient(0deg, rgba(5, 5, 9, .92) 0%, rgba(5, 5, 9, .72) 40%, rgba(5, 5, 9, 0) 60%), linear-gradient(180deg, rgba(5, 5, 9, .6), rgba(5, 5, 9, 0) 16%); }
+  .gpanel { gap: 2vh; margin-bottom: 2.2vh; }
+  .gcars { grid-template-columns: repeat(4, 1fr); gap: clamp(5px, 1.4vw, 12px); } .gcar { padding: 4px 4px 8px; } .gcar b { font-size: clamp(10px, 2.5vw, 17px); letter-spacing: .03em; }
+  .gpaints { max-width: none; gap: clamp(5px, 1.6vw, 14px); }
+  .ghead { margin-bottom: 1vh; }
+  .gplate { top: max(3.4vh, env(safe-area-inset-top)); right: 5vw; } .gplate b { font-size: clamp(20px, 5.4vw, 44px); }
 }

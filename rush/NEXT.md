@@ -4,7 +4,7 @@ The entry point for a new chat. Then `docs/README.md` (what to read for which jo
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797338126-37c9` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797345907-beac` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.
@@ -62,6 +62,14 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
   market's stretched floor and Solstice's Lantern Parade squiggles; `docs/shared/road-pads-pipes.md`).
 - Cinder's temple fire burns in its top bowl (it burned inside the roof). Shared code no longer tests a circuit's name
   anywhere: gun launches, pipe fill and pipe glass are declared in each circuit's own file. The code's comments made true.
+- THE GARAGE, REBUILT (his ask of 15 December; seen ONLY in cloud stills, software rendering, so far). A hangar bay of its own with the race not drawn behind it; car on a lit pedestal; the chosen car's home world
+  through the viewport, the station swinging between worlds; car cards framed by brackets, round paint chips
+  (`docs/shared/ui-hud-audio.md`, GARAGE). To see on his card, Chrome AND Firefox: all four cars and the swing, drag, keys and
+  pad, the three tiers, bloom strength on his card (software shows none of the card's own look), frame rate at 2560 × 1440
+  and 200 % render scale. He is on a second PC (kaitlyn-laptop, same folder path, the folder a git checkout with Windows line
+  endings): its localhost served another server's 404 on 15 December; ask him to start XAMPP there before testing.
+- Exhaust: the flame's base fixed on the pipe's mouth (it drifted off it as the flame stretched); garage and menu flames steady;
+  every car's flame shorter (about 1.4 m) and hot from the mouth (`docs/shared/rendering-and-shaders.md`). Seen on his card.
 - Also never seen on his card: corner shading kept 9 to 18 m from the camera; point effects scaled with render scale; cockpit
   shaders built at load; the headlamp light ahead of the nose.
 

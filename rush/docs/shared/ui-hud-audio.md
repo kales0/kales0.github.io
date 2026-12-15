@@ -28,7 +28,38 @@ they belong in that circuit's file. The owner's taste for menus and copy is in `
   the grid scrolls when there are more rows than fit), the chosen circuit's card, then Mode (Standard race, Time trial), Laps
   (1 to 5), Difficulty, Start, Back. A click or the arrow keys choose; confirm on a picture goes to Start; the chosen circuit
   comes up behind the menu a moment after the choice settles. The card shows names only.
-- GARAGE: four cars as picture buttons in the current paint, eight paints as swatches, the car on a turntable.
+- GARAGE (rebuilt 15 December, his words in `render/GarageStage.js`): a hangar bay on the station where the four worlds meet,
+  drawn on its own renderer (`GarageStage`); the race is NOT drawn while it is up (`UI.garageUp`, read in `Game._frameEnd`). The
+  car turns on a lit pedestal over a polished floor (drag to turn it); through the bay's viewport hangs the chosen car's home
+  world as that world's own sky shows it in the circuits (`SYSTEMS`, colours from `Sky.js` presets, sizes to one another:
+  THE CIRCUITS' PLANETS ARE NOT REDESIGNED: the ringed giant, the moons and
+  the storm giant are drawn with Sky.js's own planetBands and planet shading, copied word for word into `PLANET_FS`, in their
+  presets' colours, each seen from the angle and under the sun its circuit gives it (`uToSky`, `uSkySun`); keep the two in step
+  if the sky's code changes ("I never tasked you to redesign the planet, just include it.. the planet design was established in
+  the starfall map already"). Halcyon a small ocean moon before its ringed giant, the giant far behind it ("the ringed planet
+  feels a bit too close right now compaired to it's size in the sky"); no shell of air round any of them ("are you trying to force
+  drawing a atmosphere layer on the panets? it is making thier shapes less crisp"); Boreas and Pyre each with a small moon far beyond them, banded as the
+  skies draw moons; High Orbit's storm giant alone filling the foot of the pane (a ring-city band round it was "a weird strip"); his words: "the planets would be dif sizes also some have moons refer to what we
+  did for skys in levelz"), and the bay's light takes that world's colours. Choosing another car swings the station round: the old world goes out left, the new comes in from the right, over
+  1.6 s. Down the left: sections (Car: four picture cards on a strip of their world's colour, the chosen one framed by corner
+  brackets, no box of gradient; Paint: eight round chips, the name beside the heading; the cards' pictures are taken on the bay's own stage, lit as the
+  pedestal's car is, `GarageStage.portrait`: "why do the car buttons look less vibrant then the car on the pedestal?"), built so more kinds of choice can be
+  added as further sections. Top right: the chosen CAR's name ("why planet name top right why not car name"), nothing more (he struck a line under it and a small planet
+  beside it: "no bs like a world on fire, minimize descriptions", "the one on the right is redundant"). Tiers: high has the floor's reflection, the
+  pedestal's shadow and bloom; medium the reflection smaller, no bloom; low none of them. Where a second WebGL context cannot be
+  had, the old turntable over the race (`.showroom`). Every screen shape ("this better work for pc but also mobile sizes, phone,
+  tablet, portrait and landscape"): wide screens put the car right of the menu (a view offset); upright ones put the car in the
+  upper half and the menu along the bottom (`@media (orientation: portrait)` in styles.css, the camera's own branch in
+  `GarageStage._frame`). `tools/garage-shot.mjs` takes all six shapes.
+  THE BAY'S FITTINGS (`render/garage/`: props.js, machines.js, arms.js, kit.js, screens.js; "the garage room needs alot more
+  stuff should lool spacy and functional, tools, machines, hoses, glowy shit", then "some of those machines better animate a
+  little, subtle, slow.. some lights on, some slow blinks, etc"): two six-joint service arms easing between poses (kept 0.22 m
+  outside a 4.2 m cylinder round the car below 2.4 m, checked when built), an overhead crane with a drifting trolley and hook,
+  charger and coolant units with gauges, fans, pump rods and screens, an energy-cell rack, tool walls, desks under the
+  viewport, crates, drums, an engine on a stand, hoses to the pedestal, a hazard ring, 54 status lights (steady, slow blinks,
+  breathing, some off), one shared screen texture redrawn a few times a second. Placed by measuring both framings (the near
+  corners are off screen in both). Cost at 1600 × 900, props on minus off: high +39 draws +237k triangles, medium +39 / +181k,
+  low +20 / +40k; on high and medium the floor's reflection draws them a second time (half of those figures). Stills: `tools/garage-look.mjs`, `tools/garage-shot.mjs`.
 - OPTIONS and CONTROLS: below. PAUSE: Resume, Restart, Options, Controls, Quit to menu; it names the circuit and its world, and
   the cup with "Race n of m" when it is one. A paused race redraws 4 times a second.
 - AFTER A RACE: single race, a results screen (Race again, Main menu). Cup race, the standings (two tabs, Next race; there is
