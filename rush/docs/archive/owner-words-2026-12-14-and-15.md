@@ -165,3 +165,5 @@ are decisions about one thing, and which are feedback.
 - "I don't get why you are changing the planet I never tasked you to redesign the planet, just include it.. the planet design was established in the starfall map already"
 - "the ringed planet feels a bit too close right now compaired to it's size in the sky when on the planet surface"
 - "are you trying to force drawing a atmosphere layer on the panets?  it is making thier shapes less crisp"
+- (with a still of the Wishbone window and a line drawn across it) "if I said I wanted to be closer to each planet, in orbit, wanna try?  also it'd be nice if it felt like they were ever so slowly rotating, not perfectly still..  also the big blue planet is massive, like neptune or something, so it can fill the window more kinda like this"
+- "the ringed planet is super big and super far so hopefully really slow"

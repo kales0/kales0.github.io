@@ -37,7 +37,10 @@ they belong in that circuit's file. The owner's taste for menus and copy is in `
   presets' colours, each seen from the angle and under the sun its circuit gives it (`uToSky`, `uSkySun`); keep the two in step
   if the sky's code changes ("I never tasked you to redesign the planet, just include it.. the planet design was established in
   the starfall map already"). Halcyon a small ocean moon before its ringed giant, the giant far behind it ("the ringed planet
-  feels a bit too close right now compaired to it's size in the sky"); no shell of air round any of them ("are you trying to force
+  feels a bit too close right now compaired to it's size in the sky"); the bay in orbit close over each world, the world filling the foot of the pane, High Orbit's giant a
+  vast slanting limb across it, everything turning very slowly ("if I said I wanted to be closer to each planet, in orbit, wanna
+  try?", "it'd be nice if it felt like they were ever so slowly rotating, not perfectly still", "the big blue planet is massive,
+  like neptune or something, so it can fill the window more"); no shell of air round any of them ("are you trying to force
   drawing a atmosphere layer on the panets? it is making thier shapes less crisp"); Boreas and Pyre each with a small moon far beyond them, banded as the
   skies draw moons; High Orbit's storm giant alone filling the foot of the pane (a ring-city band round it was "a weird strip"); his words: "the planets would be dif sizes also some have moons refer to what we
   did for skys in levelz"), and the bay's light takes that world's colours. Choosing another car swings the station round: the old world goes out left, the new comes in from the right, over

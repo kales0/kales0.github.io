@@ -131,6 +131,10 @@ const PLANET_FS = glsl`
       float limb = pow(clamp(1.0 - dot(n, -rd), 0.0, 1.0), 2.5);
       vec3 ax = normalize(uRingN), tx = normalize(cross(ax, vec3(0.3, 0.1, 0.9))), bz = cross(ax, tx);
       vec3 nl = vec3(dot(n, tx), dot(n, ax), dot(n, bz));
+      // (turning, ever so slowly, about its own axis: "it'd be nice if it felt like they were ever so slowly rotating, not
+      //  perfectly still". The skies hold theirs still; the window is near enough to see it go round.)
+      float ra = uTime * uSpin, cr = cos(ra), sr = sin(ra);
+      nl = vec3(cr * nl.x - sr * nl.z, nl.y, sr * nl.x + cr * nl.z);
       vec3 outc;
       if (uSpace > 0.5) {
         float day = smoothstep(-0.08, 0.30, ndl);
@@ -154,30 +158,32 @@ const PLANET_FS = glsl`
     vec3 n = normalize(vN), p = vec3(ca * n.x - sa * n.z, n.y, sa * n.x + ca * n.z);
     vec3 col; vec3 glow = vec3(0.0); float spec = 0.0;
     int w = int(uKind + 0.5);
+    // (seen close, from orbit: the pattern is drawn finer (q), so it holds its detail across the pane)
+    vec3 q = p * 2.4;
     if (w == 0) { // Halcyon: an ocean moon, island chains, weather
-      float h = fbm(p * 2.6 + 3.0);
+      float h = fbm(q * 2.6 + 3.0);
       float land = smoothstep(0.56, 0.6, h);
       vec3 sea = mix(vec3(0.02, 0.16, 0.3), vec3(0.04, 0.42, 0.55), smoothstep(0.3, 0.56, h));
       vec3 ground = mix(vec3(0.78, 0.68, 0.45), vec3(0.24, 0.42, 0.2), smoothstep(0.6, 0.7, h));
       col = mix(sea, ground, land);
       spec = (1.0 - land) * 0.6;
-      float cl = smoothstep(0.5, 0.78, fbm(p * 3.4 + vec3(uTime * 0.004, 0.0, 0.0) + fbm(p * 6.0) * 0.6));
+      float cl = smoothstep(0.5, 0.78, fbm(q * 3.4 + vec3(uTime * 0.004, 0.0, 0.0) + fbm(q * 6.0) * 0.6));
       col = mix(col, vec3(0.97), cl * 0.85);
-      glow = vec3(1.0, 0.72, 0.36) * land * (1.0 - cl) * smoothstep(0.6, 0.85, n3(p * 60.0)) * 0.9;
+      glow = vec3(1.0, 0.72, 0.36) * land * (1.0 - cl) * smoothstep(0.6, 0.85, n3(q * 60.0)) * 0.9;
     } else if (w == 1) { // Boreas: ice sheets, cracked; the aurora over the poles
-      float h = fbm(p * 3.2 + 7.0);
-      col = mix(vec3(0.62, 0.76, 0.9), vec3(0.93, 0.97, 1.0), smoothstep(0.35, 0.7, h));
-      float cr = 1.0 - smoothstep(0.0, 0.035, abs(fbm(p * 5.5 + 2.0) - 0.5));
+      float h = fbm(q * 3.2 + 7.0);
+      col = mix(vec3(0.62, 0.76, 0.9), vec3(0.8, 0.86, 0.92), smoothstep(0.35, 0.7, h));
+      float cr = 1.0 - smoothstep(0.0, 0.035, abs(fbm(q * 5.5 + 2.0) - 0.5));
       col = mix(col, vec3(0.28, 0.48, 0.72), cr * 0.7);
-      col = mix(col, vec3(1.0), smoothstep(0.62, 0.9, abs(p.y)) * 0.6);
+      col = mix(col, vec3(0.9), smoothstep(0.62, 0.9, abs(p.y)) * 0.5);
       spec = 0.35;
-      float band = exp(-pow((abs(p.y) - 0.78) * 9.0, 2.0)) * (0.6 + 0.4 * n3(p * 8.0 + uTime * 0.3));
+      float band = exp(-pow((abs(p.y) - 0.78) * 9.0, 2.0)) * (0.6 + 0.4 * n3(q * 8.0 + uTime * 0.3));
       glow = mix(vec3(0.2, 1.0, 0.6), vec3(0.65, 0.4, 1.0), smoothstep(0.7, 0.9, abs(p.y))) * band * 1.4;
     } else if (w == 2) { // Pyre: basalt and ash, rivers of fire
-      float h = fbm(p * 3.0 + 1.0);
+      float h = fbm(q * 3.0 + 1.0);
       col = mix(vec3(0.08, 0.06, 0.06), vec3(0.3, 0.22, 0.2), smoothstep(0.3, 0.7, h));
-      float r = 1.0 - smoothstep(0.0, 0.05, abs(fbm(p * 4.2 + 5.0) - 0.5));
-      float pools = smoothstep(0.66, 0.74, fbm(p * 2.2 + 9.0));
+      float r = 1.0 - smoothstep(0.0, 0.05, abs(fbm(q * 4.2 + 5.0) - 0.5));
+      float pools = smoothstep(0.66, 0.74, fbm(q * 2.2 + 9.0));
       float lava = max(r, pools);
       glow = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.75, 0.25), lava * lava) * lava * 2.2;
       col = mix(col, vec3(0.5, 0.12, 0.02), lava);
@@ -209,6 +215,8 @@ const RINGS_FS = glsl`
     gl_FragColor = vec4(c * a * uFade, a * uFade * 0.85);
   }`;
 /**
+ * (The bay is in orbit close over each world: the world fills the lower part of the pane. The owner, 15 December: "if I said
+ *  I wanted to be closer to each planet, in orbit, wanna try?")
  * WHAT HANGS IN THE VIEWPORT FOR EACH WORLD, from that world's own sky in the circuits (render/Sky.js presets) and in their
  * sizes to one another. The owner, 15 December: "the planets would be dif sizes also some have moons refer to what we did for
  * skys in levelz". Each body: kind (see PLANET_FS), radius, place in the group (x right, y up, z towards the bay), colours
@@ -220,7 +228,7 @@ const SYSTEMS = [
     {
       kind: 3,
       r: 150,
-      at: [-260, 20, -2900], // (far behind its moon: nearer, it "feels a bit too close right now compaired to it's size in the sky")
+      at: [-300, 120, -2900], // (far behind its moon: nearer, it "feels a bit too close right now compaired to it's size in the sky")
       a: [1.0, 0.8, 0.62],
       b: [0.93, 0.55, 0.42],
       c: [1.0, 0.93, 0.8],
@@ -228,16 +236,17 @@ const SYSTEMS = [
       rings: 'giant',
       sky: { dir: [-0.62, 0.52, -0.42], az: 0.34, el: 0.2 }, // (Solstice Circuit: the 'golden' sky and its DEFAULT_PLANET)
       ringN: [0.28, 0.9, 0.33], // (Sky.js DEFAULT_PLANET: its bands and rings tipped to this, as over Solstice Circuit)
+      spin: 0.0012, // (once round in about an hour and a half: "the ringed planet is super big and super far so hopefully really slow")
     },
-    { kind: 0, r: 58, at: [90, -35, 0] },
+    { kind: 0, r: 520, at: [40, -560, 0], spin: 0.016 },
   ],
   // Boreas, and its pale moon (Frostbite's sky)
   [
-    { kind: 1, r: 92, at: [-10, 0, 0] },
+    { kind: 1, r: 560, at: [20, -600, 0], spin: 0.014 },
     {
       kind: 3,
       r: 16,
-      at: [-230, 95, -500],
+      at: [-260, 190, -500],
       sky: { dir: [0.55, 0.36, 0.75], az: 2.2, el: 0.13 },
       a: [0.86, 0.94, 1.0],
       b: [0.56, 0.7, 0.86],
@@ -247,11 +256,11 @@ const SYSTEMS = [
   ],
   // Pyre, and its rose moon (the Deeps' dusk)
   [
-    { kind: 2, r: 82, at: [-10, -5, 0] },
+    { kind: 2, r: 560, at: [20, -600, 0], spin: 0.015 },
     {
       kind: 3,
       r: 19,
-      at: [-240, 70, -500],
+      at: [-260, 180, -500],
       sky: { dir: [0.3, 0.42, -0.86], az: 3.9, el: 0.16 },
       a: [1.0, 0.78, 0.86],
       b: [0.7, 0.4, 0.6],
@@ -264,9 +273,10 @@ const SYSTEMS = [
   [
     {
       kind: 3,
-      r: 900,
-      at: [120, -1020, -300],
+      r: 1400,
+      at: [-400, -1370, 0], // ("the big blue planet is massive, like neptune or something, so it can fill the window more")
       space: true, // (Starfall's `orbit` sky: seen from orbit, no air)
+      spin: 0.002, // (vast: very slow)
       sky: { dir: [0.1, -0.97, 0.16], az: 0.7, el: 0.5 },
       a: [0.2, 0.62, 0.72],
       b: [0.07, 0.2, 0.46],
@@ -545,7 +555,7 @@ export class GarageStage {
           uKind: { value: B.kind },
           uTime: time,
           uFade: fade,
-          uSpin: { value: B.spin ?? 0.012 },
+          uSpin: { value: B.spin ?? (B.kind === 3 ? 0.006 : 0.012) },
           uSpace: { value: B.space ? 1 : 0 },
           uRingN: { value: new Vector3(...(B.ringN || [0.28, 0.9, 0.33])) },
           uToSky: { value: new Matrix3() },
