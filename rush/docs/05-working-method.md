@@ -59,6 +59,11 @@ card while still trying things; no report written until the end, so the cut-off 
 6. Before a large batch, say roughly what it will cost; if the limit is low, run fewer at once and finish what is started
    before starting more.
 
+## On his laptop (kaitlyn-laptop)
+- ONE TAB at a time for testing there ("only test things in 1 tab at a time on this laptop for now I am on bettery").
+- Its card: RTX 4070 Laptop GPU, Direct3D 11 through ANGLE, screen 2486 × 1263 CSS pixels at twice the density.
+- If localhost shows another server's 404 page, XAMPP's Apache is not running: STOP and ask him to start it before testing.
+
 ## When his Chrome is not answering
 Ask him to reconnect it BEFORE starting a fix that must be judged on his card (anything visual, anything only a real card
 shows). Do not carry on in the cloud and judge it there: on 15 December an exhaust fix judged in the cloud looked right and on

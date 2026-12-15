@@ -410,3 +410,10 @@ the boost (0.35 to 1 of full), with the base fixed on the mouth.
 the car must only HIDE what is behind (depth, `colorWrite: false`) and see-through parts (the exhaust) must be left out: drawn
 black, they wrote alpha, and once blurred and added that put a dark smear round the car and the black box back round the
 menu car's flame ("why is the black outline back on the main menu?").
+
+### Trap: one shader holding many kinds of thing compiles slowly on the owner's card (15 December)
+On Direct3D through ANGLE (his RTX 3080 Ti and RTX 4070 laptop) a program is really compiled at its first draw, and a long
+shader with several branches of noise loops compiles slowly: the garage's planet shader, all four planet kinds in one, took
+2.1 s cold. Split by a define (`KIND`, one program per kind) it took 0.08 s; the whole garage went from 4.8 s to 2.7 s cold
+(0.5 s once the driver has it cached). `renderer.compileAsync` did not help there: the work still lands on the first draw.
+Measure a cold compile by giving every material a random define, then drawing (how: issues/reports or this note's history).

@@ -943,7 +943,12 @@ export class UI {
     if (this.garageStage === undefined) {
       const st = new GarageStage(this.garageHost, q);
       this.garageStage = st.ok ? st : null;
-      if (st.ok) st.isUp = () => sc.el.classList.contains('show');
+      if (st.ok) {
+        st.isUp = () => sc.el.classList.contains('show');
+        // (the player's options, read as a race reads them: render scale, dynamic resolution, super sampling, bloom)
+        st.settings = this.settings;
+        st.minScale = (QUALITY[q] || QUALITY.high).minScale;
+      }
     }
     const st = this.garageStage;
     if (st) {

@@ -124,7 +124,10 @@ const PLANET_FS = glsl`
     return mix(col, uStorm, spot * 0.8);
   }
   void main() {
-    if (uKind > 2.5) {
+    // (one program per kind, KIND set as a define: one shader holding all four took 2.1 seconds to compile on the owner's
+    //  laptop, Direct3D through ANGLE, the first time; each kind alone is a fraction of it)
+    #if KIND == 3
+    {
       // (turned into the sky's own frame: seen from the bay as the circuit sees it, lit by that circuit's sun)
       vec3 n = normalize(uToSky * vWN), rd = normalize(uToSky * -vV);
       float ndl = dot(n, uSkySun);
@@ -152,16 +155,16 @@ const PLANET_FS = glsl`
       gl_FragColor = vec4(outc * uFade, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      return;
     }
+    #else
     // the surface turns slowly about the body's own axis
     float ca = cos(uTime * uSpin), sa = sin(uTime * uSpin);
     vec3 n = normalize(vN), p = vec3(ca * n.x - sa * n.z, n.y, sa * n.x + ca * n.z);
     vec3 col; vec3 glow = vec3(0.0); float spec = 0.0;
-    int w = int(uKind + 0.5);
     // (seen close, from orbit: the pattern is drawn finer (q), so it holds its detail across the pane)
     vec3 q = p * 2.4;
-    if (w == 0) { // Halcyon: an ocean moon, island chains, weather
+    #if KIND == 0
+    { // Halcyon: an ocean moon, island chains, weather
       float h = fbm(q * 2.6 + 3.0);
       float land = smoothstep(0.56, 0.6, h);
       vec3 sea = mix(vec3(0.02, 0.16, 0.3), vec3(0.04, 0.42, 0.55), smoothstep(0.3, 0.56, h));
@@ -171,7 +174,9 @@ const PLANET_FS = glsl`
       float cl = smoothstep(0.5, 0.78, fbm(q * 3.4 + vec3(uTime * 0.004, 0.0, 0.0) + fbm(q * 6.0) * 0.6));
       col = mix(col, vec3(0.97), cl * 0.85);
       glow = vec3(1.0, 0.72, 0.36) * land * (1.0 - cl) * smoothstep(0.6, 0.85, n3(q * 60.0)) * 0.9;
-    } else if (w == 1) { // Boreas: ice sheets, cracked; the aurora over the poles
+    }
+    #elif KIND == 1
+    { // Boreas: ice sheets, cracked; the aurora over the poles
       float h = fbm(q * 3.2 + 7.0);
       col = mix(vec3(0.62, 0.76, 0.9), vec3(0.8, 0.86, 0.92), smoothstep(0.35, 0.7, h));
       float cr = 1.0 - smoothstep(0.0, 0.035, abs(fbm(q * 5.5 + 2.0) - 0.5));
@@ -180,7 +185,9 @@ const PLANET_FS = glsl`
       spec = 0.35;
       float band = exp(-pow((abs(p.y) - 0.78) * 9.0, 2.0)) * (0.6 + 0.4 * n3(q * 8.0 + uTime * 0.3));
       glow = mix(vec3(0.2, 1.0, 0.6), vec3(0.65, 0.4, 1.0), smoothstep(0.7, 0.9, abs(p.y))) * band * 1.4;
-    } else if (w == 2) { // Kessra: basalt and ash, rivers of fire
+    }
+    #else
+    { // Kessra: basalt and ash, rivers of fire
       float h = fbm(q * 3.0 + 1.0);
       col = mix(vec3(0.08, 0.06, 0.06), vec3(0.3, 0.22, 0.2), smoothstep(0.3, 0.7, h));
       float r = 1.0 - smoothstep(0.0, 0.05, abs(fbm(q * 4.2 + 5.0) - 0.5));
@@ -188,9 +195,8 @@ const PLANET_FS = glsl`
       float lava = max(r, pools);
       glow = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.75, 0.25), lava * lava) * lava * 2.2;
       col = mix(col, vec3(0.5, 0.12, 0.02), lava);
-    } else {
-      col = vec3(0.0); // (the circuits' own planets are drawn above)
     }
+    #endif
     vec3 L = normalize(uSun);
     float d = dot(normalize(vWN), L);
     float day = smoothstep(-0.08, 0.35, d);
@@ -201,6 +207,7 @@ const PLANET_FS = glsl`
     gl_FragColor = vec4(lit * uFade, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    #endif
   }`;
 // A giant's rings, as the circuits' skies draw them (Sky.js): banded, with a gap, from 1.28 to 2.45 of its radius.
 const RINGS_FS = glsl`
@@ -505,7 +512,7 @@ export class GarageStage {
   }
 
   _build() {
-    const hi = this.tier === 'high',
+    const hi = this.tier === 'high' || this.tier === 'ultra',
       lo = this.tier === 'low';
     const canvas = (this.canvas = document.createElement('canvas'));
     canvas.className = 'garage3d';
@@ -641,7 +648,7 @@ export class GarageStage {
         const body = new Group();
         body.position.set(...B.at);
         body.scale.setScalar(B.r);
-        body.add(new Mesh(ballGeo, new ShaderMaterial({ uniforms: u, vertexShader: PLANET_VS, fragmentShader: PLANET_FS })));
+        body.add(new Mesh(ballGeo, new ShaderMaterial({ uniforms: u, defines: { KIND: B.kind }, vertexShader: PLANET_VS, fragmentShader: PLANET_FS })));
         // (no shell of air round them: it blurred their outlines. The owner, 15 December: "are you trying to force drawing a
         //  atmosphere layer on the panets? it is making thier shapes less crisp")
         if (B.rings) {
@@ -1004,8 +1011,8 @@ export class GarageStage {
     this.pmrem = new PMREMGenerator(r);
     this.studio = carStudio();
 
-    // ── the picture ──
-    if (hi) {
+    // ── the picture: bloom on every tier but low, as in a race (its strength the player's 'bloom' setting, read each frame) ──
+    if (!lo) {
       const c = (this.composer = new EffectComposer(r));
       c.addPass(new RenderPass(scene, this.camera));
       this.bloom = new UnrealBloomPass(new Vector2(512, 512), 0.34, 0.45, 1.05); // (highlights on the paint below the threshold: only lamps bloom)
@@ -1189,22 +1196,24 @@ export class GarageStage {
       S.grp.visible = true;
       S.fade.value = 1;
     }
+    this.nebula.visible = true;
     try {
       this._last = performance.now();
       this._warming = true;
       if (this._size()) {
+        // (compiled here, at once: on Direct3D through ANGLE the real compiling happens at the first draw anyway, so compiling
+        //  "in parallel" first only added time, measured on the owner's laptop, 15 December. What made it short was one program
+        //  per planet kind: see PLANET_FS)
         this.renderer.compile(this.scene, this.camera);
-        this._frame(performance.now());
+        this._frame(performance.now()); // (and what only a drawn frame makes: the shadow's, the reflection's, the bloom's)
       }
     } catch (e) {
       console.warn('garage warm', e);
     }
     this._warming = false;
     this.systems.forEach((S, i) => (S.grp.visible = shown[i]));
-    if (this._swing) {
-      // (the world it is set to, back in its place)
-      this._place(this._swing.inc, 0, 1);
-    }
+    this.nebula.visible = this.world === 3;
+    if (this._swing) this._place(this._swing.inc, 0, 1);
     this.timing.warm = performance.now() - t0;
   }
 
@@ -1224,12 +1233,42 @@ export class GarageStage {
     cancelAnimationFrame(this._raf);
   }
 
+  /**
+   * THE PICTURE'S SIZE, BY THE PLAYER'S OPTIONS, AS IN A RACE (render/Graphics.js `_topScale`, `_dynamicRes`): the render scale
+   * (or, with dynamic resolution, the screen's own size, or twice it with super sampling), and with dynamic resolution on, the
+   * picture coming down under load to no less than the quality level's `minScale`, and back up when there is time. The owner,
+   * 15 December: "it would respect our dynamic render, rende scale, all the options we have".
+   */
+  _dyn() {
+    const S = this.settings;
+    if (!S) return 1;
+    const dyn = !!S.get('dynamicRes');
+    const top = dyn ? (S.get('superSample') ? 2 : 1) : +S.get('renderScale') >= 0.5 && +S.get('renderScale') <= 2 ? +S.get('renderScale') : 1;
+    if (this._scale === undefined || !dyn) this._scale = top;
+    const now = performance.now();
+    if (dyn && !this._warming && now - (this._resAt || 0) > 1500 && this._frameAvg !== undefined) {
+      this._resAt = now;
+      const ms = this._frameAvg * 1000,
+        floor = Math.min(this.minScale || 0.5, top);
+      let s = Math.min(this._scale, top);
+      const slow = s > 1.001 ? 8.5 : 19.5,
+        quick = s >= 0.999 ? 6.5 : 12.5;
+      if (ms > slow && s > floor) s = Math.max(floor, s - (ms > 26 ? 0.15 : 0.08));
+      else if (ms < quick && s < top) s = Math.min(top, s + 0.05);
+      this._scale = s;
+    }
+    return Math.min(this._scale, top);
+  }
+
   _size() {
     const r = this.renderer,
       // (behind the loading screen the menus are not laid out yet: the window's size, which is what the garage will have)
       w = this.canvas.clientWidth || (this._warming ? window.innerWidth : 0),
       h = this.canvas.clientHeight || (this._warming ? window.innerHeight : 0);
-    const pr = Math.min(2, window.devicePixelRatio || 1) * (this.tier === 'high' ? 1 : this.tier === 'medium' ? 0.85 : 0.7);
+    // (the size the picture is drawn at is the player's, as in a race: the screen's own density times the render scale they
+    //  chose, render/Graphics.js `_topScale`. Never capped and never cut by the quality level: the owner, 15 December, "why
+    //  would we cap? if someone has a 4k monitor they get a 4k game")
+    const pr = (window.devicePixelRatio || 1) * this._dyn();
     if (w < 2 || h < 2) return false;
     if (w !== this._w || h !== this._h || pr !== this._pr) {
       this._w = w;
@@ -1310,8 +1349,13 @@ export class GarageStage {
     else c.setViewOffset(w, h, 0, h * 0.1, w, h);
     c.updateProjectionMatrix();
 
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, c);
+    // the player's bloom: 0 is none at all (the picture drawn straight), as in a race
+    const bl = this.settings ? +this.settings.get('bloom') : 1;
+    if (this.composer && bl > 0) {
+      this.bloom.strength = 0.34 * bl;
+      this.composer.render(dt);
+    } else this.renderer.render(this.scene, c);
+    this._frameAvg = (this._frameAvg ?? dt) + (Math.min(dt, 0.05) - (this._frameAvg ?? dt)) * 0.05;
     if (tf) this.timing.first = performance.now() - tf; // (the first frame drawn: the shaders are compiled in it)
   }
 

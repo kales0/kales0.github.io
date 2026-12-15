@@ -70,7 +70,13 @@ they belong in that circuit's file. The owner's taste for menus and copy is in `
   MADE BEHIND THE FIRST LOADING SCREEN (`UI.warm` → `UI._bay`, `GarageStage.warm`: built, every program compiled, one frame
   drawn, the cards' pictures taken), so opening it only shows it ("clicking garage takes too long to load, add it to the main
   game loading before menu is shown"). Cloud figures (software rendering, so slow; `tools/garage-time.mjs`): build 380 ms of
-  which the fittings 330, light bake 20, first frame 2000, cards 930; opening afterwards 3 ms. Not yet measured on his card. Every screen shape ("this better work for pc but also mobile sizes, phone,
+  which the fittings 330, light bake 20, first frame 2000, cards 930; opening afterwards 3 ms. ON HIS LAPTOP (RTX 4070, Chrome, 15 December): opening 3 ms; the garage's share of the
+  loading 0.5 s with the driver's cache warm, 2.7 s cold (4.8 s before the planet shader was split by kind). The bay follows every
+  picture option as a race does (`GarageStage._dyn`, "it would respect our dynamic render, rende scale, all the options we
+  have"): render scale, dynamic resolution (down to the quality level's `minScale` under load, by the race's own thresholds),
+  super sampling, bloom (its strength; 0 is none; none on low), the quality level (ultra counts as high); never capped ("if
+  someone has a 4k monitor they get a 4k game"). On his laptop with dynamic resolution off and scale 1: 4972 × 2526, 21.5 ms
+  a frame on battery. Every screen shape ("this better work for pc but also mobile sizes, phone,
   tablet, portrait and landscape"): wide screens put the car right of the menu (a view offset); upright ones put the car in the
   upper half and the menu along the bottom (`@media (orientation: portrait)` in styles.css, the camera's own branch in
   `GarageStage._frame`). `tools/garage-shot.mjs` takes all six shapes.

@@ -198,3 +198,6 @@ are decisions about one thing, and which are feedback.
 - "bit too much nebula"
 - "slightly speed up the rotation of the planet we are in orbit off, slightly"
 - (menu car, black box round its flame again) "yo we worked on this earlier why is the black outline back on the main menu?"
+- "you should have chrome access moving forward but only test things in 1 tab at a time on this laptop for now I am on bettery"
+- "why would we cap?  if someone has a 4k monitor they get a 4k game"
+- "it would respect our dynamic render, rende scale, all the options we have"
