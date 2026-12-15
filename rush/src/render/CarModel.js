@@ -5,7 +5,6 @@ import {
   AddEquation,
   CustomBlending,
   OneFactor,
-  ZeroFactor,
   Box3,
   BoxGeometry,
   BufferAttribute,
@@ -240,7 +239,8 @@ const throats = (x = 0.32, z = 2.38) =>
 /** Where the exhaust of `nozzles` starts: [x, y, z of the throat, bore radius, length at full boost]. */
 // (the sixth and seventh: how far from the throat back to the nozzle's MOUTH, in metres, and the mouth's radius in bore radii:
 //  the flame is drawn from the mouth on, see ExhaustMaterial)
-const nozzleJets = (x = 0.32, z = 2.38, len = 2.6) => [-x, x].map((k) => [k, 0.42, z + 0.125 - NZ.depth + 0.008, NZ.lip, len, NZ.depth - 0.008, 1]);
+// (about 1.4 m of flame out of the mouth at full boost: 2.6 m was, the owner, 15 December, "much too long")
+const nozzleJets = (x = 0.32, z = 2.38, len = 1.5) => [-x, x].map((k) => [k, 0.42, z + 0.125 - NZ.depth + 0.008, NZ.lip, len, NZ.depth - 0.008, 1]);
 const FOUR = {
   front: [
     [-0.98, -1.5],
@@ -338,7 +338,7 @@ const DESIGNS = [
     ]; // the engines, seen from behind
     return {
       wheels: FOUR,
-      jets: E.map(([x, y]) => [x, y, 1.938, 0.2, 3.0, 2.45 - 1.938, 0.225 / 0.2]), // out of the glowing discs 0.5 m down each engine's pipe (its mouth at z 2.45, 0.225 m across inside)
+      jets: E.map(([x, y]) => [x, y, 1.938, 0.2, 2.0, 2.45 - 1.938, 0.225 / 0.2]), // (2.0: about 1.5 m out of the mouth, near the others) out of the glowing discs 0.5 m down each engine's pipe (its mouth at z 2.45, 0.225 m across inside)
       paint: [
         hull([
           [-2.45, 0.42, 0.24, 0.38, 1, 0.85],
@@ -592,16 +592,20 @@ function exhaustHull() {
 const EX_VS = /* glsl */ `
   attribute float seed;
   uniform vec2 uMouth;
-  varying vec3 vCam, vPos, vSc; varying float vS;
+  varying vec3 vCam, vPos, vSc; varying float vS, vMouth;
   void main() {
     mat4 m = modelMatrix * instanceMatrix;
+    // (the mouth is a fixed distance from the throat in METRES: the jet is stretched with the boost and flickers in the garage,
+    //  and a mouth that stretched with it stood off the end of the pipe, a gap that came and went)
+    float mouth = clamp(uMouth.x / max(length(m[1].xyz), 1e-4), 0.0, 0.8);
+    vMouth = mouth;
     vCam = (inverse(m) * vec4(cameraPosition, 1.0)).xyz;
     // THE HULL BEGINS AT THE NOZZLE'S MOUTH, as wide as the mouth, and opens out over its first fifth: nothing of it stands
     // beside the pipe or round its rim, where it would be drawn over them (see the fragment shader)
     float w = position.y / ${EX_LEN.toFixed(2)};
     vec3 p = position;
     p.xz *= mix(uMouth.y / ${(EX_K * 0.9 + 0.15).toFixed(3)}, 1.0, smoothstep(0.0, 0.2, w));
-    p.y = uMouth.x + w * (${EX_LEN.toFixed(2)} - uMouth.x);
+    p.y = mouth + w * (${EX_LEN.toFixed(2)} - mouth);
     vPos = p;
     float rr = max(length(m[0].xyz), 1e-4);
     vSc = vec3(1.0, length(m[1].xyz) / rr, length(m[2].xyz) / rr);
@@ -612,7 +616,7 @@ const EX_FS = /* glsl */ `
   uniform float uTime, uBoost, uDia;
   uniform vec2 uMouth;
   uniform vec3 uTint;
-  varying vec3 vCam, vPos, vSc; varying float vS;
+  varying vec3 vCam, vPos, vSc; varying float vS, vMouth;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
   float prof(float v) { return (0.9 + 0.3 * sin(min(1.0, v * 3.5) * 3.14159)) * exp(0.55 * log(max(1.0 - v, 1e-4))); }
@@ -629,7 +633,7 @@ const EX_FS = /* glsl */ `
     float qa = dot(d.xz, d.xz), qb = dot(vCam.xz, d.xz), qc = dot(vCam.xz, vCam.xz) - RB * RB, disc = qb * qb - qa * qc;
     if (qa > 1e-8 && disc > 0.0) t1 = min(t1, (-qb + sqrt(disc)) / qa);
     if (d.y > 1e-6) t1 = min(t1, (${EX_LEN.toFixed(2)} - vCam.y) / d.y);
-    else if (d.y < -1e-6) t1 = min(t1, (uMouth.x - vCam.y) / d.y); // (out through the mouth: into the pipe)
+    else if (d.y < -1e-6) t1 = min(t1, (vMouth - vCam.y) / d.y); // (out through the mouth: into the pipe)
     t1 = clamp(t1, 1.0, 1.0 + 8.0 * ${EX_LEN.toFixed(2)} / max(length(d), 1e-4));
     float beat = 1.0 + 0.06 * sin(t * 29.0 + s * 40.0) + 0.05 * sin(t * 61.0 + s * 17.0);
     float jit = hash(gl_FragCoord.xy);
@@ -638,10 +642,12 @@ const EX_FS = /* glsl */ `
     vec3 hot = mix(uTint, vec3(1.0), 0.5);
     for (int i = 0; i < 9; i++) {
       vec3 q = vCam + d * mix(t0, t1, (float(i) + jit) / 9.0);
-      float v = q.y / beat;
-      if (v < 0.0 || v > 1.0 || q.y < uMouth.x) continue;
+      // (the flame's own course, hot core to fading tip, is counted from the MOUTH: counted from the throat, a pipe as deep as the
+      //  Firebrand's held its hot first part inside, and once the flames were shortened only a dim tail came out of it)
+      float v = (q.y - vMouth) / max(1.0 - vMouth, 1e-3) / beat;
+      if (v < 0.0 || v > 1.0) continue;
       // no gas outside the hull it is drawn in: faded out before its wall, so the wall is never an edge in the glow
-      float hw = clamp((q.y - uMouth.x) / max(${EX_LEN.toFixed(2)} - uMouth.x, 1e-3), 0.0, 1.0), hsw = min(1.0, hw * 3.5);
+      float hw = clamp((q.y - vMouth) / max(${EX_LEN.toFixed(2)} - vMouth, 1e-3), 0.0, 1.0), hsw = min(1.0, hw * 3.5);
       float hr = ((0.9 + 0.3 * sin(hsw * 3.14159)) * exp(0.55 * log(max(1.0 - hw, 1e-4))) * ${EX_K.toFixed(2)} + hw * hw * (1.0 - hw) + 0.15)
         * mix(uMouth.y / ${(EX_K * 0.9 + 0.15).toFixed(3)}, 1.0, smoothstep(0.0, 0.2, hw)) * 0.95;
       float lim = 1.0 - smoothstep(0.7 * hr, hr, length(q.xz));
@@ -667,20 +673,25 @@ const EX_FS = /* glsl */ `
     vec3 sum = (accO * 2.4 * (0.45 + 0.9 * st) + accC * 5.5) * dl;
     // the throat: where the ray ends on the cap down in the nozzle, the metal there glows white-hot in the boost's colour
     vec3 pe = vCam + d * t1; // (where the ray leaves: on the mouth's plane if it looks into the pipe)
-    if (pe.y < uMouth.x + 0.002) { float r2 = dot(pe.xz, pe.xz) / max(uMouth.y * uMouth.y, 1e-4); sum += mix(hot * 1.0, uTint * 0.35, smoothstep(0.0, 0.55, r2)) * exp(-r2 * 3.2); } // (graded: hot in the middle, dull at the wall, never a flat lit disc)
+    if (pe.y < vMouth + 0.002) { float r2 = dot(pe.xz, pe.xz) / max(uMouth.y * uMouth.y, 1e-4); sum += mix(hot * 1.0, uTint * 0.35, smoothstep(0.0, 0.55, r2)) * exp(-r2 * 3.2); } // (graded: hot in the middle, dull at the wall, never a flat lit disc)
     float mx = max(sum.r, max(sum.g, sum.b));
     vec3 col = sum / (1.0 + mx / 2.2);
-    gl_FragColor = vec4(clamp(col * uBoost * 1.35 * (0.88 + 0.12 * sin(t * 43.0 + s * 30.0)), 0.0, 8.0), 1.0);
+    vec3 c = clamp(col * uBoost * 1.35 * (0.88 + 0.12 * sin(t * 43.0 + s * 30.0)), 0.0, 8.0);
+    // (alpha: as strong as the glow is, see ExhaustMaterial's blending)
+    gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0));
   }`;
 const _t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 /** A car's exhaust material. `opacity` is how hard it burns (0..1), `color` its tint; both are read live by the shader. */
 class ExhaustMaterial extends ShaderMaterial {
   constructor() {
-    // ADDED LIGHT THAT LEAVES THE PICTURE'S ALPHA ALONE (colour: one of this plus what is there; alpha: what is there). Plain
-    // AdditiveBlending also added the shader's alpha of 1 into the picture's alpha. In a race the picture is opaque and that
-    // changes nothing; the car pictures on the main menu and in the garage are drawn see-through (render/Trophy.js), and there
-    // the whole box the flame is walked in became opaque black round it (the owner, 15 December: "something broke the main
-    // menu car preview at the bottom, there is black outlines around the flame behind the car", and "same issue inside garage").
+    // ADDED LIGHT, AND AS MUCH ALPHA AS THERE IS LIGHT. Plain AdditiveBlending added an alpha of 1 for every pixel of the box
+    // the flame is walked in. In a race the picture is opaque and alpha means nothing; the car pictures on the main menu and in
+    // the garage are drawn see-through (render/Trophy.js), and there the whole box became opaque black round the flame (the
+    // owner, 15 December: "something broke the main menu car preview at the bottom, there is black outlines around the flame
+    // behind the car", and "same issue inside garage"). Adding NO alpha is wrong too: a see-through picture's colour may not
+    // exceed its alpha, and on his card the browser then dropped the glow wherever it lay over nothing but background, so only
+    // the part over the car's own body showed. So the shader gives alpha the glow's own strength: the faint edges of the flame
+    // barely cover what is behind them and the hot core does.
     super({
       vertexShader: EX_VS,
       fragmentShader: EX_FS,
@@ -691,7 +702,7 @@ class ExhaustMaterial extends ShaderMaterial {
       blendEquation: AddEquation,
       blendSrc: OneFactor,
       blendDst: OneFactor,
-      blendSrcAlpha: ZeroFactor,
+      blendSrcAlpha: OneFactor,
       blendDstAlpha: OneFactor,
       toneMapped: false,
     });
@@ -1116,7 +1127,7 @@ export class CarModel {
     // copy, and these were once set on the car's own only, so the garage's never had them)
     for (const mat of new Set([this.flameMat, f.material])) {
       mat.dia = J[0][4] / (2.2 * J[0][3]);
-      mat.mouth.set((J[0][5] || 0) / J[0][4], J[0][6] || 1);
+      mat.mouth.set(J[0][5] || 0, J[0][6] || 1); // (metres from the throat to the mouth; the mouth's radius in bore radii)
     }
   }
   /** Lights on / off. */

@@ -59,6 +59,12 @@ card while still trying things; no report written until the end, so the cut-off 
 6. Before a large batch, say roughly what it will cost; if the limit is low, run fewer at once and finish what is started
    before starting more.
 
+## When his Chrome is not answering
+Ask him to reconnect it BEFORE starting a fix that must be judged on his card (anything visual, anything only a real card
+shows). Do not carry on in the cloud and judge it there: on 15 December an exhaust fix judged in the cloud looked right and on
+his card lost most of the flame (a see-through picture's colour clamped to its alpha, which the cloud's renderer does not do).
+His words: "why did you not just ask for chrome before working ?".
+
 ## What the cloud cannot show
 - Firefox behaviour of any kind, and anything only his graphics card does. Black pixels with a glow halo on his card mean a
   NaN in a shader: guard every normalize, pow, sqrt and division.

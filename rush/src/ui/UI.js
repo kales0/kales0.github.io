@@ -894,7 +894,9 @@ export class UI {
     f.visible = true;
     f.material.opacity = 0.8;
     f.material.color.setRGB(0.2, 0.62, 1.25);
-    f.scale.z = 1.05 + 0.22 * Math.sin(t * 23) + 0.1 * Math.sin(t * 37.7);
+    // (a steady burn at full length, as in a race, with only a shimmer to it. It pumped by a third of its length 23 times a
+    //  second, and the owner, 15 December: "they feel like they are bouncing out too far from the car now")
+    f.scale.z = 1 + 0.025 * Math.sin(t * 23) + 0.012 * Math.sin(t * 37.7);
   }
   /** The four cars on their buttons, in the paint that is chosen. */
   _carFaces() {

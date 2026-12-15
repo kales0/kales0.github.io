@@ -373,7 +373,11 @@ More in `tools-and-testing.md` and `performance.md`.
 The car pictures on the main menu and in the garage are drawn see-through (`render/Trophy.js`, clear alpha 0). Three's plain
 `AdditiveBlending` adds the shader's alpha into the picture's alpha too, so a glow drawn in a box (the exhaust is walked inside a
 hull) made the whole box opaque black there, though a race (opaque picture) never showed it. Glows that are walked in a volume
-use `CustomBlending` with colour ONE + ONE and alpha ZERO + ONE (`CarModel.js` `ExhaustMaterial`, `Plume.js`). And `atan(0, 0)` is
+use `CustomBlending`, colour ONE + ONE. Alpha: the car's exhaust (`CarModel.js` `ExhaustMaterial`, which IS drawn on the see-through
+pictures) adds an alpha AS STRONG AS ITS GLOW (the shader writes it; ONE + ONE). Adding no alpha at all was tried and is wrong:
+a see-through picture's colour may not exceed its alpha, and on his card (Chrome, D3D11) the browser dropped every bit of glow
+that lay over nothing but background, so only the part over the car's own body showed; the cloud's software renderer kept it, so
+this shows only on a real card. The ships' exhaust (`Plume.js`, only ever in the race's opaque picture) adds none (ZERO + ONE). And `atan(0, 0)` is
 undefined: guard it where a ray can meet nothing (both exhaust shaders).
 
 ### The car's exhaust is drawn from OUTSIDE its hull, starting at the nozzle's mouth (15 December)
@@ -384,10 +388,19 @@ layered wrong"). Now the hull's near side is drawn and the ray walks on to where
 For that to hold, nothing of the hull may stand beside the pipe or round its rim: the hull BEGINS AT THE NOZZLE'S MOUTH, as wide
 as the mouth, and opens out over its first fifth; the gas fades before the hull's wall; looking into the pipe, the ray ends on
 the mouth's plane and the pipe's inside glows there. Each design's jets give the mouth: the sixth and seventh numbers of a jet
-(metres from the throat to the mouth, the mouth's radius in bore radii: `nozzleJets`, and the Firebrand's three pipes, whose
+(metres from the throat to the mouth, the mouth's radius in bore radii; the distance stays in METRES however the jet is stretched,
+by the boost or the garage's flicker, or the mouth stands off the pipe's end in a gap that comes and goes: `nozzleJets`, and the Firebrand's three pipes, whose
 mouths are 0.51 m beyond their throats). A new design's jets must give them too. The garage draws a COPY of the material, so the
 per-car values (`dia`, `mouth`) are set on the copy as well (`_jets`). Checked: all four cars in the garage and in a race from
 behind, the cockpit, a boosted Cinder lap, all eight circuits load; the ships' exhausts (`Plume.js`, the same blending and atan
 fixes only, their colour maths unchanged) compared with this morning's on Starfall: the same.
 
 
+
+### The car's flame: its length, and where its course is counted from (15 December)
+About 1.4 m of flame out of the mouth at full boost on the two-pipe cars (`nozzleJets` len 1.5), about 1.5 m on the Firebrand (2.0
+from its throat 0.5 m down the pipe). It was 2.6 and 3.0, and the owner: "much too long", then "if they are shorter they need to be
+visible". The flame's course (hot core near the start, fading tail) is counted from the MOUTH, not the throat, in `EX_FS`:
+counted from the throat, the Firebrand's deep pipes held the hot part inside, and a shortened flame came out as a dim tail.
+The garage and menu flames burn steady at full length with a slight shimmer (`UI._burners`); in a race the length still follows
+the boost (0.35 to 1 of full), with the base fixed on the mouth.
