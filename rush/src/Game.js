@@ -551,7 +551,8 @@ export class Game {
     }
     if (racing && p.evLaunch) {
       const f = this.track.featureAt(wrap(p.u + 3, this.track.count));
-      if (f && /Cannon|Eruption|Bow Gun|Updraft|Catapult/.test(f.name)) {
+      if (f && f.boom) {
+        // (a launch the circuit's own file declares a gun: `boom` on its `b.gap`. Not matched by name.)
         audio.cannon();
         this.rig.addTrauma(0.8);
         this.flashFx = 0.45;
@@ -983,7 +984,7 @@ export class Game {
     else this.streaks.mesh.visible = false;
     // headlamp: rides on the nose, aimed down the road
     {
-      const wo = (this.world.scenery && this.world.scenery.whiteout) || 0; // (in a whiteout the lamps are dipped, and the haze drawn in front of them is not drawn: both were only glare)
+      const wo = (this.world.scenery && this.world.scenery.whiteout) || 0; // (a whiteout, 0 to 1. AFTER DARK the lamps are dipped by it and the faint cone drawn in front of them is not drawn: both were only glare. BY DAY it turns the lamp ON at full strength: see the note below)
       // (LAMPS BY DAY, IN THE DARK. The owner, 14 December: "we really should be able to have headlamps on bright maps what
       //  fi I drive through a dark tunnel ?". By day the lamp comes on where the place is measured to be dark (`_dayLamp`), at
       //  full strength, and goes off again in the light. And under the avalanche, which says so itself (`scenery.whiteout`):

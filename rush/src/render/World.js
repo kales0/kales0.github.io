@@ -5,7 +5,7 @@ import { Sky, SKY_PRESETS } from './Sky.js';
 import { Ocean } from './Ocean.js';
 import { WaterInteraction } from './Water.js';
 import { Ground } from './Ground.js';
-import { TrackMesh, roadTexturesReady } from './TrackMesh.js';
+import { TrackMesh, roadTexturesReady, roadPlainReady, roadMayNeedPlain } from './TrackMesh.js';
 import { SUN_DIR } from './Graphics.js';
 
 export class World {
@@ -66,6 +66,7 @@ export class World {
     yield;
     st.at = 'road: paint';
     yield* roadTexturesReady(gfx.maxAnisotropy, theme.look); // (on a worker thread: see TrackMesh.roadTexturesReady)
+    if (roadMayNeedPlain(track)) yield* roadPlainReady(gfx.maxAnisotropy, theme.look); // (the ground of its open areas, likewise)
     st.at = 'road: new';
     st.trackMesh = new TrackMesh(track, this._roadCtx(theme), true);
     st.at = 'road: mesh';
@@ -221,6 +222,10 @@ export class World {
     {
       const g = roadTexturesReady(gfx.maxAnisotropy, theme.look);
       while (!g.next().done) yield [0.54, 'Laying tarmac', true];
+      if (roadMayNeedPlain(track)) {
+        const p = roadPlainReady(gfx.maxAnisotropy, theme.look); // (the ground of its open areas, likewise)
+        while (!p.next().done) yield [0.54, 'Laying tarmac', true];
+      }
     } // (painted on a worker thread, so the bar keeps moving)
     this.trackMesh = new TrackMesh(track, this._roadCtx(theme));
     this.trackMesh.setDetail(gfx.q.trackLod, gfx.q.railLights);

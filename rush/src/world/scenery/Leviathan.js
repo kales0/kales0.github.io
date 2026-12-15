@@ -409,7 +409,7 @@ function leviathanProps() {
         [1, 1, 1],
       );
     },
-    // (round 14, `mat: 'berghaze'`: the haze on it is held under a limit, see the material in `_landSteps`)
+    // (round 14, `mat: 'berghaze'`: the haze on it is held under a limit, see the material in `_land`)
     { lod: false, mat: 'berghaze' }, // (a landmark: a far version would swap while it filled the sky)
   );
   // ── Port Thaw ──
@@ -1371,7 +1371,7 @@ export class LeviathanScenery extends SceneryBase {
     if (spent()) yield;
     this.terrainMat.roughness = 0.42;
     this.terrainMat.envMapIntensity = 1.2;
-    // THE PALE STRIP (round 15; HANDOFF 4bh 'NOT DONE': "a straight pale band beside the road at s 5000-6750"). Found on the card by
+    // THE PALE STRIP (round 15; docs/archive 4bh 'NOT DONE': "a straight pale band beside the road at s 5000-6750"). Found on the card by
     // hiding things one at a time: it is the land's own faces where the shelf under the road falls to the floe (5 m over 24 m, in
     // 11 m cells): drawn flat-shaded, a cell tilted 15-20 degrees toward the low sun is half as bright again as the floe, so the
     // fall read as a pale ribbon 11 m wide, 25-50 m out, straight where the cells run straight. Turning the land's flat shading
@@ -1413,7 +1413,7 @@ export class LeviathanScenery extends SceneryBase {
         { s1: 0.05, s2: 0.19, alpha: 0.74 },
       ),
     };
-    // THE FAR BERGS' HAZE (round 14; HANDOFF 4bg 'NOT DONE': "far bergs pale through haze from the drone"). The air here is
+    // THE FAR BERGS' HAZE (round 14; docs/archive 4bg 'NOT DONE': "far bergs pale through haze from the drone"). The air here is
     // thick (fog 0.0011: by three's law 99 % at 2 km), and the bergs stand 1.9-4.6 km out, so each was drawn in the fog's own
     // colour: a flat lilac slab with no lit face, no shaded face, no foot on the sea. The land's far ranges have the same
     // answer (SceneryBase `_rangeMat`): the haze rises toward a limit with distance instead of to a wall. Here 0.6 at 1.5 km to

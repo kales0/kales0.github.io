@@ -1,4 +1,6 @@
-// THE WHALERS' GEAR ON THE ICE (Wake: props `sledge`, `harpoonrack`, `trypot`, `whaletent`; new in round 12).
+// THE WHALERS' GEAR ON THE ICE (Wake; new in round 12). The builders here, `sledge`, `harpoonRack`, `tryWorks` and `whaleTent`,
+// were each a prop of their own at first (eight draws a camp); they are now put together into ONE prop a camp, `whalecamp`,
+// and one for the gear by the grid, `quaygear` (props/floemarks.js `whaleCamp` and `quayGear`, defined in scenery/Wake.js).
 //
 // Why: NEXT.md's list of props below the bar names "Wake: quay furniture, whalers' gear" (issues/wake.md WAK-10), and the
 // floe beside the road reads empty for most of the lap (WAK-3..9). The owner's bar: "truly high quality detailed models ..
@@ -7,7 +9,7 @@
 // represents, what it is thematically, and if it's position makes sense".
 // The story: nobody has built a harbour on the Sound, but whalers have always come out on the ice after the leviathans (they
 // made the jaw gate over the grid). They work from camps on the floe near the leads: a tent, a try-works to boil down what they
-// take, the freight sledges they hauled it all out on, and racks of harpoons and lances. Wake `_camp` lays one out.
+// take, the freight sledges they hauled it all out on, and racks of harpoons and lances. scenery/Wake.js `_verge` sets the camps out.
 //
 // Each builder is (s, g, far): `far` leaves out lines, lashings, hoops and the small things, and turns round things with fewer
 // sides (never fewer than six where the outline shows), keeping every part that makes the outline at the same place.

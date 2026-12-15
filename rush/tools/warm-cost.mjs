@@ -1,7 +1,9 @@
 // The background preparation of the other circuits, as it runs behind the menu: every single step that takes over 3 ms, by circuit and by what
-// it was doing. A step cannot be interrupted, so anything over a frame's worth here is a stutter in the menu.   node tools/warm-cost.mjs [q] [limit ms, default 8] [why]
+// it was doing. A step cannot be interrupted, so anything over a frame's worth here is a stutter in the menu.   node tools/warm-cost.mjs [q] [limit ms, default 8] [why | alloc | survive] [function]
 // With `why`, the browser's profiler runs throughout, and each kind of step over the limit is followed by where its worst case spent the time:
-// the functions it was in, and the chain of calls down to the busiest of them.
+// the functions it was in, and the chain of calls down to the busiest of them. `alloc` in place of `why`: also where the memory was asked for;
+// `survive`: only what outlived a minor collection; a function's name after any of the three: the lines of it the run spent longest on.
+// With any of the three it opens the unminified build, which must be there: node tools/build.mjs src/main.js dist/dev.html --dev
 // (It is run here with a large budget per frame so that it finishes quickly; the steps are the same steps.)
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';

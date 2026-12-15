@@ -1,6 +1,7 @@
 # Solstice Rush
 
-Read `NEXT.md` first (short, current: state and open work), then `docs/README.md`, which says what to read next and HOW THE
+A helper (subagent): read `docs/helper-brief.md` and your task, nothing more. Otherwise: read `NEXT.md` first (short,
+current: state and open work), then `docs/README.md`, which says what to read next and HOW THE
 DOCUMENTATION IS KEPT. Keeping it current is part of every change: there is no log; the file for the thing you changed is
 edited so it says what is true now, before the check-in. `README.md` has the build commands and the list of headless test tools.
 
@@ -24,10 +25,10 @@ edited so it says what is true now, before the check-in. `README.md` has the bui
 
 ## What a frame costs here (round 14, measured on the owner's card)
 
-The frame is bound by SCRIPT: the draws the script issues (about a thousand a frame; one draw ≈ 8000 triangles), not by
-triangles or pixels. Before calling anything a performance gain, measure it with `__review.prof(n)` and
+The frame is bound by SCRIPT: the draws the script issues (several hundred to about nine hundred at a start line since
+round 15; one draw is worth about 8000 triangles), not by triangles or pixels. Before calling anything a performance gain, measure it with `__review.prof(n)` and
 `__review.feature(name, on)` in ONE loaded page (`docs/shared/performance.md`); two loads differ by ±0.3 ms and other live tabs ruin a
 timing. Fewer triangles is not faster on his card; fewer draws is.
 
-Decals: `s.decal(…)` / `g.decal(…)`; read agents/DECALS-READY.md first. A conversion is kept only if it looks the same or
+Decals: `s.decal(…)` / `g.decal(…)`; read `DECALS-READY.md` in the project folder first. A conversion is kept only if it looks the same or
 better from where the thing is seen, in a before/after pair on his card.

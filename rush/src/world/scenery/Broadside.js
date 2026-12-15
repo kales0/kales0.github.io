@@ -2817,7 +2817,7 @@ export class BroadsideScenery extends SceneryBase {
     this._weather({ count: 900, box: 520, color: [2.6, 2.2, 1.6], size: 0.5, vel: [3, 0.4, -9], sway: 2, additive: true, twinkle: 0.85, seed: 5 });
     if (spent()) yield;
     if (this.deckLights) this._chasers(this.deckLights, [0xffffff, 0xffb347], { size: 2.2, speed: 9, gap: 0.55 });
-    // the combat air patrol: three fighters round and round the anchorage
+    // the combat air patrol: five fighters round and round the anchorage, each on her own oval and at her own height
     if (spent()) yield;
     const c = this.carrier,
       S = this.ship,
@@ -2842,7 +2842,7 @@ export class BroadsideScenery extends SceneryBase {
         o.rotation.set(0, Math.atan2(vx, vz), -0.5);
       });
       g.scale.setScalar(2.2);
-      // her drive, burning: the game's own exhaust, hung on her (one draw for the three of them)
+      // her drive, burning: the game's own exhaust, hung on her (one draw for her three plumes)
       if (!this._capTime) this.timeUniforms.push((this._capTime = { value: 0 }));
       g.add(plumes(interceptorPlumes('fleet', true), this._capTime));
     }
@@ -2869,7 +2869,7 @@ export class BroadsideScenery extends SceneryBase {
   tick(dt, time, camera) {
     if (!this.flash) return;
     for (const g of this.guns) {
-      if (g.hold) continue; // a set piece has these (Shows.js `broadside`): they fire when it says
+      if (g.hold) continue; // a set piece has these (world/shows/broadside.js): they fire when it says
       g.t -= dt;
       if (g.t > 0) continue;
       g.t += g.period;

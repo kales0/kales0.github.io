@@ -1150,8 +1150,8 @@ export class Sky {
     N.tile++;
     return false;
   }
-  /** Put the prepared sky on screen in place of the current one (which is freed). Returns its preset. */
   /**
+   * Put the prepared sky on screen in place of the current one (which is freed, unless `keep` takes it). Returns its preset.
    * `keep`: an object to be given the sky that is coming down (`keep.sky`), whole, instead of its being thrown away: the world
    * that was lit by it is being put aside, not freed, and when it comes back `restore` puts its sky up again without baking it.
    */

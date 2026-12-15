@@ -1,5 +1,5 @@
-// A COMET (Starfall). The owner, of the old one, a rock with two glowing cones behind it: "they are just a glowing cone.. like
-// didn't even try". What a comet is, seen from a few kilometres: a small dark nucleus lost in its own COMA (a ball of gas,
+// A COMET (Starfall). The owner, of the old one, a rock with two glowing cones behind it: "just a glowing cone.. like didn't
+// even try". What a comet is, seen from a few kilometres: a small dark nucleus lost in its own COMA (a ball of gas,
 // green-white, squeezed on the sunward side and drawn out behind), and TWO tails, neither of them a shape with an edge:
 //   - the ION tail: thin, straight, blue, dead away from the sun, knots and kinks running down it;
 //   - the DUST tail: broad, pale cream, fanning out and curving off to the side the comet has come from, streaked.

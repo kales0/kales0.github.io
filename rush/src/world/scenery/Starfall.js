@@ -503,7 +503,7 @@ function starProps() {
     return geo;
   };
   // ── THE PARTS EVERY PIECE OF HARDWARE UP HERE IS MADE OF ──
-  // (The owner, 11 December: "basic polygonal shapes are not acceptable, things need smaller details .. mechanical stuff needs
+  // (The owner, 11 December: "basic polygonal shapes are not acceptable, things need smaller details .. mechanical stuff need
   //  to LOOK functional, and have layers and depth". These are the layers: a can is plated in rings with frames standing
   //  proud between them and handrails on standoffs; an engine is an open bell with its hot throat inside; a truss is round
   //  chords between cast nodes, braced; a window has a frame; a light has a housing.)
@@ -1721,7 +1721,7 @@ function starProps() {
     'crane',
     (s, g) => {
       // A CONSTRUCTION ARM AT WORK. It is its own small ship, clamped to the spar it is building out, and it welds the next node
-      // onto the spar's end: what it welds is there, in front of its torch (the owner, 12 December: "always consider narratives":
+      // onto the spar's end: what it welds is there, in front of its torch (the owner, 12 December: "always consider narritives":
       // a crane must reach what it serves; it was an arm welding empty space). The body: a drum with its bands, a drive at the
       // back and a quad of attitude jets on each quarter, two tanks strapped along its belly, and the two clamps that hold it on
       // the spar's top chords, each a yoke with its jaws and the ram that closes them. On its back the turret, the shoulder
@@ -2976,7 +2976,7 @@ function starProps() {
     s.surf('rock');
     // (r17, W2: one rock, all alike, a round potato that looked the same from every side whatever way it tumbled. Now a long
     //  rubble body with a second lump, three fracture faces and its darker basalt tones: tumbling at random, each copy shows a
-    //  different outline (end on a broken knob, side on a peanut, face on a flat scar). Each copy is tinted too (`_rockTint`).)
+    //  different outline (end on a broken knob, side on a peanut, face on a flat scar). Each copy is tinted too (`rockTint`).)
     s.add(
       craterRock(8, {
         seed: 5,
@@ -3353,8 +3353,8 @@ function starProps() {
     geo.computeVertexNormals();
     return geo;
   };
-  // A STATION FERRY, nose to +z: the small FREIGHTER (the owner's design, honed line by line: see the notes below and HANDOFF,
-  // "THE FERRY AGAIN" and after). An earlier lifting-body dart with leaf wings stood here and is GONE; the hull is a thick
+  // A STATION FERRY, nose to +z: the small FREIGHTER (the owner's design, honed line by line: see the notes below and
+  // docs/archive/log-2026-12-13.md, 'THE FERRY AGAIN' and after). An earlier lifting-body dart with leaf wings stood here and is GONE; the hull is a thick
   // bevelled slab built of `FERRYSEC` stations (FERRY_S of them along her length), her engines blocks of the hull, her
   // markings decals (`ferryDecals`), her drive's light plasma jets and a ribbon from the transom (put on by whoever flies her).
   // Parked (`gear`) she stands on six legs, her pads 5 m under her origin; flying, they are up.
@@ -3448,7 +3448,8 @@ function starProps() {
     if (far) {
       // HER FAR VERSION (the ships that fly are 500 m to 2 km off, where her pipes, vanes, lamps and slats are smaller than a
       // pixel and were being drawn all the same, 27,000 triangles a ship): her hull, her stripe, her engines as plain
-      // blocks, her glazing as a dark patch. About 800 triangles. scenery `tick` swaps it in beyond 700 m.
+      // blocks, her glazing as a dark patch. 696 triangles (measured 15 December; her near shape is 10,988 now, 12,690 with
+      // her glow and her markings). scenery `tick` swaps it in beyond 450 m (it was 700 m: see the note there).
       const LIGHT = [0.6, 0.61, 0.63],
         DK = [0.2, 0.205, 0.215],
         WHITE = [0.86, 0.87, 0.88],
@@ -4781,7 +4782,7 @@ export class StarfallScenery extends SceneryBase {
   }
   /** Props floating in a shell round a stretch of road (SceneryBase's, and each one given room of its own: see ROOM above). */
   // IS THE WAY CLEAR: no road within r of the line from o along d (a unit vector) for len metres. (What a dish looks at, what
-  // a docking port is approached along: the owner, 12 December, "always consider narratives".)
+  // a docking port is approached along: the owner, 12 December, "always consider narritives".)
   _lineClear(o, d, len, r = 8) {
     for (let t = 0; t <= len; t += 6) if (this.roadNear(o.x + d.x * t, o.y + d.y * t - r, o.y + d.y * t + r, o.z + d.z * t, r)) return false;
     return true;
@@ -4874,7 +4875,7 @@ export class StarfallScenery extends SceneryBase {
     // a gallery takes (46 m by 21: she is 27 by 14). (The owner: "just make some room for them next to the stands"; and of
     // the open apron on the pit side by the start gate: "why have you not stuck a ship in this completely unused open spot?")
     // (and of that apron: "this could fit 2, 3 ships easy.. maybe even at angles and ramp facing toward the road": so each
-    //  stands at 52 degrees to the road, her nose, and the ramp under it, towards the drivers.)
+    //  stands at about 54 degrees to the road (`a`, 0.95 rad), her nose, and the ramp under it, towards the drivers.)
     const park = (f, side, a = 0.95) => {
       const px = f.p.x + f.r.x * side * (f.hw + 22),
         pz = f.p.z + f.r.z * side * (f.hw + 22),
@@ -6078,8 +6079,9 @@ export class StarfallScenery extends SceneryBase {
           c.m.geometry = far ? c.far : c.near;
         }
       }
-    // (the freighters: beyond 700 m each is her far version, 800 triangles for 28,000, and neither her lamps' geometry nor the
-    //  ribbon from her transom is drawn: three draws a ship for five)
+    // (the freighters: beyond 450 m each is her far version, 696 triangles for 12,690 (measured 15 December), and neither her
+    //  glow, her markings nor the ribbon from her transom is drawn: near, a ship is those four draws; far, the whole fleet's
+    //  far shapes are one draw, below. Her jets and blinking lamps are the fleet's two draws either way: `_fleetPlace`.)
     if (this._ferries) {
       // (r15: the far ones are ONE batch of her far shape for the fleet, each copy put in it where she is, none behind the
       //  camera: it was a mesh a ship)

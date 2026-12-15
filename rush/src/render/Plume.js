@@ -4,10 +4,12 @@
 // wider than the gas, capped at the nozzle) whose BACK faces are drawn, one fragment for every ray that passes through it;
 // that fragment walks its ray through the column in the plume's own frame and adds up the glow of a soft gaussian column
 // (the plume) and a narrower one inside it (the hot core). Nothing of the hull is ever seen: the gas is gone long before its
-// edge, so there are no rings, no facets and no outline from any side, astern included (the owner, of exhaust: "low effort
-// .. polygon cones" are not acceptable). The core takes the plume's tint, pale and hot, never a clipped white disc: the sum is
+// edge, so there are no rings, no facets and no outline from any side, astern included (the owner, 13 December, of the
+// fighters' flame tongues, which were modelled: "low effort and unfinished, why is it just some polygon cones? it even is
+// clipping through the engines"). The core takes the plume's tint, pale and hot, never a clipped white disc: the sum is
 // eased toward a ceiling keeping its hue. Lit by nothing, added to the picture; everything that moves is done in the
-// shader; every engine in a world is one draw call.
+// shader; every engine in one list is one draw call (a world's standing engines are one `plumes` call; a craft that flies
+// carries its own, one draw for all of her engines).
 //
 //   plumes(list, uTime) -> Mesh        list: [{ p: Vector3 (the nozzle), d: Vector3 (unit, the way the gas goes), r, len, tint?, x?, r2? }]
 import {

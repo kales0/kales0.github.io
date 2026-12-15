@@ -1,5 +1,5 @@
 // SOFT FIRE FOR EVERY FLAME IN THE GAME (r16). The owner's standing rule: "No fire, smoke or exhaust as polygons". Every flame in
-// a prop was a twisted lathe of glow (Geo.js `flameGeo`): an opaque cone of light with five or six facets. Now a flame is a
+// a prop was a twisted lathe of glow (Geo.js `flameGeo`, since removed): an opaque cone of light with five or six facets. Now a flame is a
 // VOLUME, drawn as the firebirds and the engines' exhaust are (props/firebird.js, render/Plume.js): a small box round each
 // flame whose fragments walk their ray through it in the flame's own frame and add up the light of the fire they pass:
 //   - a bright core low down, white-hot where the fire is thickest, cooling through yellow and orange to a dull red at the tips;
@@ -57,7 +57,6 @@ export function flameSpots(prop, list, { global = false } = {}) {
   if (booting || global) SPOTS.set(prop, list);
   else PENDING.push({ prop, list, at: now() });
 }
-export const hasFlames = (prop) => SPOTS.has(prop) || PENDING.some((e) => e.prop === prop);
 /** The spots of this load (taken: no other circuit sees them), newest first per name; then the global ones under them. */
 function takeSpots() {
   const newest = PENDING.reduce((m, e) => Math.max(m, e.at), -Infinity),

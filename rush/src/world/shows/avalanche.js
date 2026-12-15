@@ -69,7 +69,6 @@ import {
   ROWS,
   S1,
   SHEET_FRAG,
-  SHEET_VERT,
   SNOW,
   STREAK,
   TMP_C,
@@ -78,8 +77,6 @@ import {
   V2,
   V3,
   VEIL,
-  VEIL_FRAG,
-  VEIL_VERT,
   WARP,
   WHITE,
   WHITE_C,
@@ -102,7 +99,8 @@ import {
 // before the slide's end the roof tears into round 13's streamers (BODY of its mass left) and the whiteout eases to THIN, and
 // holds there; then at 560 m before the end, the old file's point, the roof thins away as it always did (gone at 260 m)
 // and the snow in the air lessens slowly, to the chute's end.
-// The roof's own vertex shader below is the shared one (ShowTools.js SHEET_VERT) with that one factor more.
+// The roof's vertex shader below is the old shared one with that one factor more. (The shared one, ShowTools.js SHEET_VERT,
+// was used by nothing else and has been removed; the fragment shader is still ShowTools.js SHEET_FRAG.)
 const WISP0 = 960,
   WISP1 = 710,
   BODY = 0.42,
@@ -286,8 +284,8 @@ export const show = {
       M.makeScale(0, 0, 0);
       ice.setMatrixAt(i, M);
     }
-    // the blizzard under it: twelve thousand flakes in a box that wraps round the camera, blown the way the avalanche
-    // runs. All of it is done on the graphics card with the shader the falling snow already uses, and it is not drawn at
+    // the blizzard under it: thirty-five thousand flakes in three layers (below), each layer in a box that wraps round the
+    // camera, blown the way the avalanche runs. All of it is done on the graphics card with the shader the falling snow already uses, and it is not drawn at
     // all until the whiteout begins
     const layer = (o) => {
       const p = S._weather(o);
@@ -298,9 +296,9 @@ export const show = {
     // (one layer to a slice: each is thousands of flakes given their places, and three at a go was a dropped frame)
     const bliz = [];
     for (const [o, a] of [
-      // (THE FLAKES ARE AS THEY WERE. For an hour on 14 December they were short fat dashes (saved as /tmp/avalanche-dashes.js in the
-      //  workspace; HANDOFF has the numbers): the owner had been at 200 % render scale, where every flake was half size, and
-      //  that is put right in the shader (core/Px.js). His question, "you put the snowflake changes back, just kept the res
+      // (THE FLAKES ARE AS THEY WERE. For an hour on 14 December they were short fat dashes (the dash version's numbers are in
+      //  docs/archive/log-2026-12-14.md, 'avalanche flakes back to the original'): the owner had been at 200 % render scale,
+      //  where every flake was half size, and that is put right in the shader (core/Px.js). His question, "you put the snowflake changes back, just kept the res
       //  scale fix?", was the instruction.)
       [{ count: 22000, box: 52, color: [1.7, 1.8, 2.0], size: 0.7, vel: [D.x * 24, -8, D.z * 24], sway: 1.6, alpha: 0, seed: 9, streak: 0.007 }, 0.95],
       [{ count: 4000, box: 150, color: [1.6, 1.7, 1.9], size: 1.6, vel: [D.x * 30, -6, D.z * 30], sway: 4, alpha: 0, seed: 12, streak: 0.012 }, 0.7],
@@ -332,7 +330,8 @@ export const show = {
   tick(S, sh, fx, dt, P) {
     const d0 = P.ahead(sh.u0);
     // it lets go once the player is well inside the chute, from just ahead of where they are, and runs both ways from there
-    // (TWO THINGS FADE, NOT ONE. `white` is the fog and the veil round the camera: what hides the distance. `snow` is the
+    // (TWO THINGS FADE, NOT ONE. `white` is the fog, far off and round the eye (ShowTools.js `whiteout`: the world's fog, and
+    //  the snow laid over the picture by depth that replaced the veil's two shells): what hides the distance. `snow` is the
     //  flakes in the air. The fog goes with the roof; the flakes outlast it. For an hour they were one number that outlasted
     //  the roof, and the owner, 14 December: "I feel like I am well out of the avalanchut a few seconds before the distance
     //  fog fades, it is lingering longer then it should".)

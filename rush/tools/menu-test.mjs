@@ -1,4 +1,4 @@
-// Headless: the two menu input modes. Mouse lights a row only while over it; keys reveal and move a selection.
+// Headless: the two menu input modes. Mouse lights a row only while over it; keys reveal and move a selection.   node tools/menu-test.mjs
 import { chromium } from 'playwright';
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome',

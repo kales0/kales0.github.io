@@ -1,5 +1,6 @@
 // The course select screen: pictures in rows by cup. A click or the arrow keys choose; the chosen circuit comes up behind the menu;
 // down from the pictures reaches the options, up goes back to the chosen picture; confirm on a picture goes to Start; Start races the chosen circuit.
+//   node tools/course-test.mjs
 import { chromium } from 'playwright';
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome',

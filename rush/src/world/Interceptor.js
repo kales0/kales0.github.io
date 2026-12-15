@@ -311,7 +311,8 @@ export function interceptor(s, g, o = {}) {
     S(box(2.4, 0.62, 0.06, 0, y, 6.72), 0x0c0d10);
     // (cold: a dull line of the drive's own colour low in the slot. Alight: the slot full of it from side to side with a white
     //  core. What comes OUT of it is not modelled here: it is the game's engine exhaust, render/Plume.js, hung on the craft
-    //  where it flies: see `interceptorPlumes`. The owner, of flame tongues modelled here: "low effort .. polygon cones".)
+    //  where it flies: see `interceptorPlumes`. The owner, of flame tongues modelled here: "low effort and unfinished, why
+    //  is it just some polygon cones? it even is clipping through the engines".)
     if (gear) G(box(2.2, 0.1, 0.05, 0, y - 0.2, 6.77), C.idle);
     else {
       G(box(2.36, 0.56, 0.05, 0, y, 6.77), C.drive);

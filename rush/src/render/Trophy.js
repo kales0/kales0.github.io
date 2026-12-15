@@ -258,7 +258,7 @@ function outlandsTrophy(M) {
 }
 
 /**
- * THE TWO ROADS (in hand for the next cup; first drawn for the Crossroads Cup). Two roads leave one plinth, wind round each other all the way up, and part at the top; what they
+ * THE TWO ROADS (the Frontier Cup's; first drawn for the Crossroads Cup). Two roads leave one plinth, wind round each other all the way up, and part at the top; what they
  * were both going to hangs between them. A signpost with too many arms stands where they part.
  */
 function crossroadsTrophy(M) {
@@ -348,7 +348,9 @@ function crossroadsTrophy(M) {
 
 /** One design per cup. A new cup gets a new function here; until it has one it borrows the first. */
 // The designs, by name. A cup says which it is played for (`trophy` in track/cups.js); a cup that names none, or one that is
-// not here, gets the chalice. 'tworoads' was drawn for the Crossroads Cup and is in hand for the next cup to be designed.
+// not here, gets the chalice. As track/cups.js stands: the Crossroads Cup is played for the chalice and the Frontier Cup
+// for 'tworoads' (which was first drawn for the Crossroads Cup). 'outlands' was the Outlands Cup's: that cup is gone and no
+// cup names the design, which is kept on purpose (see cups.js).
 export const TROPHY_DESIGNS = { chalice: solsticeTrophy, outlands: outlandsTrophy, tworoads: crossroadsTrophy };
 
 /** How a trophy sits on its turntable: a slow turn, a slower bob, a slight lean. */
@@ -357,12 +359,13 @@ export const TROPHY_DESIGNS = { chalice: solsticeTrophy, outlands: outlandsTroph
 export const TROPHY_VIEW = { pad: 1.3, fov: 26, cam: [0, 1.7, 6.9 * 1.52], look: [0, 1.34, 0], speed: 0.42, bob: 0.035, bobRate: 0.7, lean: 0.07 };
 /** Framing for a car on the same turntable (the garage). */
 export const CAR_VIEW = { fov: 24, cam: [0, 3.0, 15], look: [0, 0.95, 0], speed: 0.24, bob: 0.07, bobRate: 0.9, tilt: 0.04, start: 0.7 };
-/** Framing for the little car portraits in results tables. */
 /** The cars on the garage buttons: tighter, and room for the tall ones. */
 export const CAR_FACE = { fov: 17, cam: [0, 1.8, 8.2], look: [0, 0.62, 0], speed: 0 };
 /** The cars down the side of a results table: all turning together. */
 export const CAR_ROW = { fov: 20, cam: [0, 1.7, 8.2], look: [0, 0.5, 0], speed: 0.85, start: 2.2, aspect: 288 / 132 };
+/** The car under the main menu and the cars on the podium: turning, with a bob and a lean. */
 export const CAR_POD = { fov: 20, cam: [0, 1.7, 8.2], look: [0, 0.5, 0], speed: 0.9, start: 2.2, bob: 0.05, bobRate: 1.3, lean: 0.05 };
+/** A still of a car: the small picture of a car in a given paint (UI `_carImg`). */
 export const CAR_SHOT = { fov: 20, cam: [0, 1.7, 8.2], look: [0, 0.5, 0], speed: 0 };
 
 /**

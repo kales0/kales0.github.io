@@ -31,13 +31,14 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import { heatGlow, LAVA, lavaFallMaterial, lavaFlowMaterial, mistMaterial } from '../../render/Lava.js';
+import { heatGlow, LAVA, LAVA_PLATES, lavaFallMaterial, lavaFlowMaterial, mistMaterial } from '../../render/Lava.js';
 import { lavaCascade, joinRuns } from '../LavaRun.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 import { TrackFrame } from '../../track/Track.js';
 import { START_U } from '../../game/Race.js';
 import { NarrowsScenery, NARROWS, deepsSurf, farFrom, keepShape } from './Narrows.js';
 import { sled } from '../props/sled.js';
+import { rugAtlas, rugMaterial, RUG_DYES } from '../props/rugs.js';
 import { wallpipe, pipeclamp, pipevalve, cablestation, gondola, cablelamp } from '../props/wallworks.js';
 import { propKit } from '../SceneryBase.js';
 import { landColour } from '../Terrain.js';
@@ -5786,7 +5787,8 @@ export class DeepsScenery extends NarrowsScenery {
     ])
       if (P[k]) P[k].reach = r;
     // (and nothing up on the canyon walls throws a shadow that anybody can see at dusk, at a cost of three more draws of every square of it)
-    for (const k of ['cliffhouse', 'cliffhall', 'clifftower', 'adobe', 'slab', 'awning', 'viahead', 'hoist']) if (P[k]) P[k].cast = false;
+    for (const k of ['cliffhouse', 'cliffhall', 'cliffhall_b', 'clifftower', 'clifftower_b', 'adobe', 'slab', 'awning', 'viahead', 'hoist'])
+      if (P[k]) P[k].cast = false;
     return P;
   }
   steps() {
@@ -7751,82 +7753,28 @@ export class DeepsScenery extends NarrowsScenery {
     this.group.add(roof);
     if (spent()) yield;
     yield;
-    // THE FALL. The same lava that lies on the brow (below), going over: the sheet begins UNDER the flow two metres back from
-    // the lip, swells up through it, rolls over the edge a metre thick and goes down in front of the lip's face (the owner, of a
-    // curtain of thin bright fire that began under the lip and had nothing to do with what was running above it: "why is the lava
-    // coming down as falls different still?").
-    const S = { pos: [], nrm: [], uv: [], fq: [], idx: [] },
-      rows = 14,
-      ROLL = [
-        [-2.4, 2.9, -0.5, 0.87],
-        [-1.2, 3.95, -0.2, 0.98],
-        [0.0, 3.92, 0.3, 0.95],
-        [0.95, 3.45, 0.8, 0.6],
-        [1.4, 2.5, 1, 0.1],
-      ],
-      RL = [0];
-    for (let k = 1; k < ROLL.length; k++) {
-      if (spent(SL[73])) yield;
-      RL.push(RL[k - 1] + Math.hypot(ROLL[k][0] - ROLL[k - 1][0], ROLL[k][1] - ROLL[k - 1][1]));
-    }
-    if (spent()) yield;
-    const sRoll = RL[RL.length - 1],
-      NV = ROLL.length + rows;
-    this.firefall = { feet: [], u0: f.u0, u1: f.u1 };
-    let along = 0;
-    for (let i = 0; i < st.length; i++) {
-      if (spent(SL[27])) yield;
-      const s = st[i],
-        L = out(s),
-        lipAt = (q) => [q.p.x + q.a.x * (out(q) + 1.4), q.p.z + q.a.z * (out(q) + 1.4)],
-        [x, z] = lipAt(s),
-        y0 = s.p.y + s.U + 2.5 + s.dl,
-        H = y0 - 0.3,
-        edge = Math.min(1, i / 3, (st.length - 1 - i) / 3);
-      if (i) {
-        const [px, pz] = lipAt(st[i - 1]);
-        along += Math.hypot(x - px, z - pz);
-      }
-      for (let k = 0; k < ROLL.length; k++) {
-        if (spent(SL[74])) yield;
-        const [a, b, nx, ny] = ROLL[k];
-        S.pos.push(s.p.x + s.a.x * (L + a), s.p.y + s.U + b + s.dl, s.p.z + s.a.z * (L + a));
-        S.nrm.push(s.a.x * nx, ny, s.a.z * nx);
-        S.uv.push(along, RL[k]);
-        S.fq.push(edge, 1.7);
-      }
-      for (let r = 1; r <= rows; r++) {
-        if (spent(SL[25])) yield;
-        const d = H * Math.pow(r / rows, 1.3),
-          k = 3.2 * Math.sqrt(d / H);
-        S.pos.push(x + s.a.x * k, y0 - d, z + s.a.z * k);
-        S.nrm.push(s.a.x, 0, s.a.z);
-        S.uv.push(along, sRoll + d);
-        S.fq.push(edge, 1.7);
-      }
-      if (i)
-        for (let r = 0; r < NV - 1; r++) {
-          if (spent(SL[26])) yield;
-          const A = (i - 1) * NV + r,
-            B = A + NV;
-          S.idx.push(A, A + 1, B, A + 1, B + 1, B);
-        }
-      if (i % 4 === 2) this.firefall.feet.push({ x: x + s.a.x * 3.2, y: 0.3, z: z + s.a.z * 3.2, w: 12, h: H });
-    }
-    if (spent()) yield;
-    this.firefall.mesh = this._fallMesh(S, this._fallMat({ tear: 15, lip: 3, wobble: 0.2, roll: sRoll }));
-    if (spent()) yield;
-    // WHERE IT COMES FROM. (The owner, of the curtain alone: "I cannot see where it is coming from, should it not be pouring down the
-    // top too, it kinda appears from nowhere"; and of the first answer, a flat sheet laid half a metre over the rock with five flat
-    // ribbons ending square on it: "it is floating over the rock .. it has no thickness, lava is gloopy .. this is paper thin ..
-    // a perfectly flat edge where the smaller lava falls come down .. needs some glowing rocks at the edges .. the flowing lava down
-    // the different levels needs to be more continuous visually and have better texturing .. it looks all disconnected".)
-    // So: FIVE FLOWS, each ONE body from the top of the cliff to the lip. It comes down the cliff as a river ten metres wide, and
-    // where it reaches the brow it spreads into a fan that runs into its neighbours before the lip, so that the lip is fed along
-    // its whole length and there is bare rock between the fans at the back. Each is a mound, not a sheet (over a metre thick in
-    // the middle on the brow, its margins sunk into the rock), with lobed margins, and its pattern runs unbroken from top to lip
-    // (`lavaFlowMaterial`: plates of crust riding down on it, fire in the cracks, a black rind at its edges). Rocks stand in its
-    // margins with the fire showing between them.
+    // THE LAVA HERE IS ONE BODY: five flows down the cliff, one sheet of it over the lip, one fall. (The owner, of a curtain of thin
+    // bright fire that began under the lip and had nothing to do with what was running above it: "why is the lava coming down as
+    // falls different still?"; and, 14 December, of what was built in answer, a fall whose own sheet began under the flow two metres
+    // back from the lip and swelled up through it: "anything we can do to not have this visible seam where the lava transitions into
+    // the waterfall ? .. like somehow align the textures better". Measured on his card, what met in that line: the flow drew its
+    // plates in metres from each fan's own middle and from the cliff top, with a number of its own, and the fall in metres along
+    // the lip and from its own first row, with another: not one plate went over the edge; the sheet came up through the flow at
+    // sixty degrees, a ridge the length of the lip; and the fall's ropes stood still while its plates ran down them.)
+    // So that there is no line:
+    //   · ONE PATTERN. Every flow and the fall give the lava's plates the same place: metres along the lip (`across`), metres
+    //     still to go to the lip along the rock (`toLip`), one number (`SEED`). A plate that reaches the lip is the plate that
+    //     goes over it, at the speed it came (both creep at render/Lava.js V0), and is drawn out below as it gathers speed.
+    //   · ONE SURFACE. Near the lip every fan has a point of its mesh AT every station of the rock (`colsOf`), so two fans that
+    //     have run together, and the fall, are the same surface between the same points, not three that cut each other's corners.
+    //     The fall's first row IS the last row of whichever fan is uppermost there (`topAt`), point for point; and every fan has
+    //     one row more, turned down under the lip into the rock's corner, so that nothing can be seen between the two meshes from
+    //     above, and from below the body is closed where it leaves the rock.
+    //   · A ROUNDED LIP. From that row the body turns over the edge on an arc about a line just inside the rock's corner, as thick
+    //     as the flow that reached it (a metre; where two fans have met a little less; at the two ends of the lip nothing), until
+    //     it is going down 22° out of plumb, and falls from there on the curve a thing thrown at that slope would take.
+    //   · NO LINE IN ITS LIGHT. The skin is as closed at the last row of the flow as at the first of the fall (`open` 0.1 both), and
+    //     at the two ends of the lip the fall has a flow's dark margins (`rind`).
     const TOP = (i) => st[i].top, // the top of the rock at station i (whole), as the rock's own profile has it
       // a point of the rock: station `fi` (may be a fraction), `t` of the way from the cliff top (0) to the lip (1); and the way out of it
       rock = (fi, t) => {
@@ -7849,13 +7797,232 @@ export class DeepsScenery extends NarrowsScenery {
           B = pt(i + 1);
         return { p: A.p.lerp(B.p, w), n: A.n.lerp(B.n, w).normalize() };
       },
-      F2 = { pos: [], nrm: [], uv: [], fq: [], idx: [] },
+      // how far along its top each station's rock has come at each point of its profile, from the cliff top…
+      topRun = st.map((s) => {
+        const L = [0];
+        for (let j = 1; j < s.top.length; j++) L.push(L[j - 1] + Math.hypot(s.top[j][0] - s.top[j - 1][0], s.top[j][1] - s.top[j - 1][1]));
+        return L;
+      }),
+      // …and so how many metres of rock the lava at (`fi`, `t`) still has to cross before the lip
+      toLip = (fi, t) => {
+        const i = Math.max(0, Math.min(st.length - 2, Math.floor(fi))),
+          w = Math.max(0, Math.min(1, fi - i)),
+          f = Math.max(0, Math.min(NT - 1e-4, t * NT)),
+          j = Math.floor(f),
+          u = f - j,
+          at = (ii) => topRun[ii][NT] - topRun[ii][j] - (topRun[ii][j + 1] - topRun[ii][j]) * u;
+        return at(i) + (at(i + 1) - at(i)) * w;
+      },
+      // metres along the lip, station by station (it wanders: the distance is the lip's own)
+      lipS = (() => {
+        const L = [0];
+        for (let i = 1; i < st.length; i++) {
+          const A = rock(i - 1, 1).p,
+            B = rock(i, 1).p;
+          L.push(L[i - 1] + Math.hypot(B.x - A.x, B.z - A.z));
+        }
+        return L;
+      })(),
+      lipAt = (fi) => {
+        const i = Math.max(0, Math.min(st.length - 2, Math.floor(fi)));
+        return lipS[i] + (lipS[i + 1] - lipS[i]) * (fi - i);
+      },
+      fans = [0.09, 0.28, 0.5, 0.7, 0.91].map((fr, k) => ({ c: (st.length - 1) * fr, k })),
+      // WHERE ACROSS THE PATTERN a station is: metres along the lip, but the pattern drawn a little wide or narrow between one
+      // fan's middle and the next (fourteen parts in a hundred at most, here), so that each river is a fifth of the pattern's
+      // width on from its neighbour. (One pattern for all five flows has this against it: the plates come round again every
+      // 29.4 m across, and the rivers stand 54 to 62 m apart along the lip, two turns of it to within three metres. Left as
+      // metres, every river on the cliff showed the plates its neighbours showed at the same height.)
+      nudge = (() => {
+        const N = [0];
+        for (let k = 1; k < fans.length; k++) {
+          const want = lipAt(fans[0].c) - (k * LAVA_PLATES) / 5 - lipAt(fans[k].c) - N[k - 1],
+            turn = want - Math.round(want / LAVA_PLATES) * LAVA_PLATES; // (the least that brings it there: less than half the pattern either way)
+          N.push(N[k - 1] + turn);
+        }
+        return N;
+      })(),
+      across = (fi) => {
+        let k = 0;
+        while (k + 2 < fans.length && fi > fans[k + 1].c) k++;
+        const w = Math.max(0, Math.min(1, (fi - fans[k].c) / (fans[k + 1].c - fans[k].c)));
+        return lipAt(fi) + nudge[k] + (nudge[k + 1] - nudge[k]) * w;
+      },
+      SEED = 1.7, // (the one number all of it has: see render/Lava.js `lavaBody`. The fall adds 37 times it to its own uv.x; so do the flows, below)
+      S0 = 1, // (the fall's uv.y at the lip of the rock)
+      F2 = { pos: [], run: [], uv: [], fq: [], idx: [] },
       TB = NC / NT, // (where the cliff ends and the brow begins)
       NTS = 40,
-      NX = 12,
+      NX = 18,
       FANW = 0.15, // (half the width a fan has spread to at the lip, as a part of the brow's length: they run into each other there)
       halfW = (t) => 0.85 + (t < TB ? 0 : Math.pow((t - TB) / (1 - TB), 0.75)) * st.length * FANW,
-      fans = [0.09, 0.28, 0.5, 0.7, 0.91].map((fr, k) => ({ c: (st.length - 1) * fr, k }));
+      // row `a` of a fan is this far from the cliff top to the lip (more of its length is spent on the brow, where it is looked at)
+      tOf = (a) => (a < 12 ? (TB * a) / 12 : TB + ((1 - TB) * (a - 12)) / (NTS - 12)),
+      // a fan at `t`: half its width each side, in stations (six metres each: a river on the cliff, a fan on the brow, and each
+      // margin wanders on its own), how thick it is in the middle, and how flat-topped
+      rowOf = (fan, t) => {
+        const k = fan.k,
+          spread = t < TB ? 0 : Math.pow((t - TB) / (1 - TB), 0.75),
+          w0 = 0.85 + 0.2 * Math.sin(k * 2.3 + t * 9) + spread * st.length * FANW;
+        return {
+          wl: w0 * (1 + 0.2 * Math.sin(t * 19 + k * 3.1) + 0.1 * Math.sin(t * 47 + k)),
+          wr: w0 * (1 + 0.2 * Math.sin(t * 23 + k * 1.7 + 2) + 0.1 * Math.sin(t * 53 + k * 5)),
+          thick: t < TB ? 0.75 : 0.9 + 0.5 * Math.sin(Math.PI * Math.min(1, spread * 1.15)),
+          pw: 0.6 - 0.34 * smoothstep((t - 0.8) / 0.2),
+        };
+      },
+      // The points across a fan's row: [{ fi: the station it is at (may be a fraction), h: how far it stands off the rock, q: 0 at a
+      // margin … 1 }]. On the cliff and the upper brow they are spread evenly from margin to margin. Down the last slope of the
+      // brow (its last ten metres, `t` over 9/11, where the rock's lip wanders by a metre from one station to the next) they are
+      // AT the stations of the rock, one each for eight either side of the fan's middle, and its two margins never more than a
+      // station outside those (what that cuts off a wide fan is under its neighbour); above that slope they slide from the one
+      // to the other. A fan whose points lay between stations cut the rock's corners, each fan different ones: where two fans
+      // crossed, or a fan and the fall, the same plate was half a metre apart on the two, and one came through the other in
+      // slivers.
+      colsOf = (fan, t) => {
+        const R = rowOf(fan, t),
+          lo = fan.c - R.wl,
+          hi = fan.c + R.wr,
+          mid = Math.round(fan.c),
+          // (…and wherever a margin has come within a station of an end of the brow, so that the lava's edge there, which goes
+          //  into the rock between the last two stations, is the same line from one row to the next and not a row of teeth)
+          m = Math.max(smoothstep((t - 0.76) / (9 / 11 - 0.76)), smoothstep(1.5 - lo), smoothstep(hi - (st.length - 2.5))),
+          C = [];
+        for (let b = 0; b <= NX; b++) {
+          const x0 = (b / NX) * 2 - 1,
+            even = fan.c + x0 * (x0 < 0 ? R.wl : R.wr),
+            onSt = Math.max(lo, Math.min(hi, mid - NX / 2 + b)),
+            fi = Math.max(0.5, Math.min(st.length - 1.5, m >= 1 ? onSt : even + (onSt - even) * m)),
+            x = Math.max(-1, Math.min(1, (fi - fan.c) / (fi < fan.c ? R.wl : R.wr))),
+            // (the two ends of the brow are margins too. The outermost fans were cut off square there, a wall of lava a metre
+            //  high along the last station: now they go down into the rock over their last nine metres, as every margin does)
+            end = Math.min(fi - 0.5, st.length - 1.5 - fi),
+            sunk = Math.abs(x) > 0.99 || end < 1e-6;
+          // a mound: thickest in the middle, down INTO the rock at its margins (nothing of it floats)
+          C.push({
+            fi,
+            h: R.thick * Math.pow(Math.max(0, 1 - x * x), R.pw) * Math.pow(smoothstep(end / 1.5), 0.6) - (sunk ? 0.35 : 0),
+            q: Math.min(1 - Math.abs(x), end / 2.5),
+          });
+        }
+        return C;
+      },
+      // the uppermost fan at a station (or a fraction of one) at `t`: how far its top stands off the rock there, and its `q`
+      topAt = (fi, t) => {
+        const o = { h: -0.35, q: 0 };
+        for (const fan of fans) {
+          const C = colsOf(fan, t);
+          for (let b = 0; b < NX; b++) {
+            const A = C[b],
+              B = C[b + 1];
+            if (fi < A.fi || fi > B.fi) continue;
+            // (at a point of the fan's own, the very number the fan's mesh has: the fall's first row is laid on those points)
+            const w = B.fi > A.fi ? (fi - A.fi) / (B.fi - A.fi) : 0,
+              h = fi === A.fi ? A.h : fi === B.fi ? B.h : A.h + (B.h - A.h) * w;
+            if (h > o.h) {
+              o.h = h;
+              o.q = fi === A.fi ? A.q : fi === B.fi ? B.q : A.q + (B.q - A.q) * w;
+            }
+          }
+        }
+        return o;
+      };
+    if (spent()) yield;
+    // THE FALL: the lip and what goes over it, one sheet, a column of it at every station the flows reach (the brow's first and last
+    // stations have no lava: its two end columns are half a station in from them, where the outermost fans go into the rock).
+    const S = { pos: [], nrm: [], uv: [], fq: [], idx: [] },
+      NA = 4, // (pieces in the arc of the lip: ten degrees each)
+      NR = 14, // (rows of the fall below it)
+      NV = 1 + NA + NR,
+      TURN = (22 * Math.PI) / 180, // (where the arc ends, as the angle of the way out of the body there: it leaves going down and out, 22° out of plumb)
+      ROLL = S0 + 1.15 * (Math.atan2(2, 1) - TURN), // (the fall's uv.y where the arc ends: the arc of a body 0.9 m thick is that long)
+      tLip = tOf(NTS);
+    this.firefall = { feet: [], u0: f.u0, u1: f.u1 };
+    const column = (fi) => {
+      const K = rock(fi, tLip), // the rock's corner, and the way out of the rock there
+        nh = Math.hypot(K.n.x, K.n.z) || 1,
+        ax = K.n.x / nh, // (level, out over the lip)
+        az = K.n.z / nh,
+        top = topAt(fi, tLip),
+        u = across(fi),
+        put = (x, y, z, nx, ny, nz, v) => {
+          S.pos.push(x, y, z);
+          S.nrm.push(nx, ny, nz);
+          S.uv.push(u, v);
+          S.fq.push(top.q, SEED);
+        };
+      // the last row of the flow: the same point
+      put(K.p.x + K.n.x * top.h, K.p.y + K.n.y * top.h, K.p.z + K.n.z * top.h, K.n.x, K.n.y, K.n.z, S0 - toLip(fi, tLip));
+      // over the edge: an arc about a line a quarter of a metre inside the rock's corner
+      const R = Math.max(0.12, top.h + 0.25),
+        cx = K.p.x + K.n.x * (top.h - R),
+        cy = K.p.y + K.n.y * (top.h - R),
+        cz = K.p.z + K.n.z * (top.h - R),
+        a0 = Math.atan2(K.n.y, nh);
+      let ea = 0,
+        ey = 0;
+      for (let j = 1; j <= NA; j++) {
+        const an = a0 + ((TURN - a0) * j) / NA,
+          c = Math.cos(an),
+          s = Math.sin(an);
+        put(cx + ax * R * c, cy + R * s, cz + az * R * c, ax * c, s, az * c, S0 + ((ROLL - S0) * j) / NA);
+        ea = (cx - K.p.x) * ax + (cz - K.p.z) * az + R * c; // (how far out from the rock's corner the arc ends, and how high)
+        ey = cy + R * s;
+      }
+      // and down: the curve of a thing thrown from there at that slope (a parabola), to where the fall has always come down, 4.6 m
+      // out from the lip (the show's fire at its foot is there)
+      const H = Math.max(1, ey - 0.3),
+        slope = Math.tan(TURN),
+        want = Math.max(0.2, 4.6 - ea) / (2 * slope * H);
+      let r0 = 0,
+        r1 = 4;
+      for (let k = 0; k < 40; k++) {
+        const r = (r0 + r1) / 2;
+        if (r * (Math.sqrt(1 + r * r) - r) < want) r0 = r;
+        else r1 = r;
+      }
+      let path = 0,
+        pa = ea,
+        py = ey;
+      for (let r = 1; r <= NR; r++) {
+        const d = H * Math.pow(r / NR, 1.3),
+          a = ea + 2 * slope * H * r0 * (Math.sqrt(d / H + r0 * r0) - r0),
+          y = ey - d;
+        path += Math.hypot(a - pa, y - py);
+        pa = a;
+        py = y;
+        put(K.p.x + ax * a, y, K.p.z + az * a, ax, 0, az, ROLL + path);
+      }
+      return { x: K.p.x + ax * 4.6, y: 0.3, z: K.p.z + az * 4.6, w: 12, h: K.p.y - 0.4 };
+    };
+    st.forEach((s, i) => {
+      const foot = column(i === 0 ? 0.5 : i === st.length - 1 ? st.length - 1.5 : i);
+      if (i)
+        for (let r = 0; r < NV - 1; r++) {
+          const A = (i - 1) * NV + r,
+            B = A + NV;
+          S.idx.push(A, A + 1, B, A + 1, B + 1, B);
+        }
+      if (i % 4 === 2) this.firefall.feet.push(foot);
+    });
+    if (spent()) yield;
+    // (its ropes and the gaps between them go down WITH it, `adv`: the owner, of the canyon's falls when theirs stood still: "it is
+    //  not flowing down .. the lava parts phase in and out of existence". This one's stood still until now, with holes running
+    //  down them. `part` 0.4 keeps it as full a sheet as it was then, and `skew` keeps it from thickening and thinning along its
+    //  whole length at once: render/Lava.js says what each is and how its number was come by.)
+    this.firefall.mesh = this._fallMesh(S, this._fallMat({ tear: 15, lip: 3, wobble: 0.2, roll: ROLL, adv: 1, open: 0.1, rind: true, skew: 0.08, part: 0.4 }));
+    if (spent()) yield;
+    // WHERE IT COMES FROM. (The owner, of the curtain alone: "I cannot see where it is coming from, should it not be pouring down the
+    // top too, it kinda appears from nowhere"; and of the first answer, a flat sheet laid half a metre over the rock with five flat
+    // ribbons ending square on it: "it is floating over the rock .. it has no thickness, lava is gloopy .. this is paper thin ..
+    // a perfectly flat edge where the smaller lava falls come down .. needs some glowing rocks at the edges .. the flowing lava down
+    // the different levels needs to be more continuous visually and have better texturing .. it looks all disconnected".)
+    // So: FIVE FLOWS, each ONE body from the top of the cliff to the lip. It comes down the cliff as a river ten metres wide, and
+    // where it reaches the brow it spreads into a fan that runs into its neighbours before the lip, so that the lip is fed along
+    // its whole length and there is bare rock between the fans at the back. Each is a mound, not a sheet (over a metre thick in
+    // the middle on the brow, its margins sunk into the rock), with lobed margins, and its pattern runs unbroken from top to lip
+    // and over it (`lavaFlowMaterial`: plates of crust riding down on it, fire in the cracks, a black rind at its edges). Rocks
+    // stand in its margins with the fire showing between them.
     if (spent()) yield;
     for (const fan of fans) {
       if (spent(SL[84])) yield;
@@ -7868,31 +8035,28 @@ export class DeepsScenery extends NarrowsScenery {
       if (spent()) yield;
       const base = F2.pos.length / 3,
         k = fan.k;
-      let along = 0,
-        last = null;
-      for (let a = 0; a <= NTS; a++) {
+      for (let a = 0; a <= NTS + 1; a++) {
         if (spent(SL[71])) yield;
-        // (more of its length is spent on the brow, where it is looked at)
-        const t = a < 12 ? (TB * a) / 12 : TB + ((1 - TB) * (a - 12)) / (NTS - 12),
-          spread = t < TB ? 0 : Math.pow((t - TB) / (1 - TB), 0.75),
-          // half its width, in stations (six metres each): a river on the cliff, a fan on the brow; and each margin wanders on its own
-          w0 = 0.85 + 0.2 * Math.sin(k * 2.3 + t * 9) + spread * st.length * FANW,
-          wl = w0 * (1 + 0.2 * Math.sin(t * 19 + k * 3.1) + 0.1 * Math.sin(t * 47 + k)),
-          wr = w0 * (1 + 0.2 * Math.sin(t * 23 + k * 1.7 + 2) + 0.1 * Math.sin(t * 53 + k * 5)),
-          thick = t < TB ? 0.75 : 0.9 + 0.5 * Math.sin(Math.PI * Math.min(1, spread * 1.15)),
-          mid = rock(fan.c, t).p;
-        if (last) along += mid.distanceTo(last);
-        last = mid;
-        for (let b = 0; b <= NX; b++) {
-          const x = (b / NX) * 2 - 1,
-            fi = fan.c + x * (x < 0 ? wl : wr),
-            q = rock(Math.max(0.5, Math.min(st.length - 1.5, fi)), t),
-            // a mound: thickest in the middle, down INTO the rock at its margins (nothing of it floats)
-            h = thick * Math.pow(Math.max(0, 1 - x * x), 0.6 - 0.34 * smoothstep((t - 0.8) / 0.2)) - (Math.abs(x) > 0.99 ? 0.35 : 0);
-          F2.pos.push(q.p.x + q.n.x * h, q.p.y + q.n.y * h, q.p.z + q.n.z * h);
-          F2.nrm.push(q.n.x, q.n.y, q.n.z);
-          F2.uv.push(x * (x < 0 ? wl : wr) * 6, along);
-          F2.fq.push(1 - Math.abs(x), k * 1.37 + 0.4);
+        const t = tOf(Math.min(a, NTS)),
+          { wl, wr } = rowOf(fan, t);
+        for (const c of colsOf(fan, t)) {
+          const q = rock(c.fi, t),
+            run = toLip(c.fi, t),
+            u = across(c.fi);
+          if (a <= NTS) {
+            F2.pos.push(q.p.x + q.n.x * c.h, q.p.y + q.n.y * c.h, q.p.z + q.n.z * c.h);
+            F2.uv.push(u + 37 * SEED, S0 - run);
+          } else {
+            // (the row after its last: from the lip down and back into the rock's corner, inside the body that goes over)
+            const nh = Math.hypot(q.n.x, q.n.z) || 1,
+              x = q.p.x - (q.n.x / nh) * 0.15,
+              y = q.p.y - 0.2,
+              z = q.p.z - (q.n.z / nh) * 0.15;
+            F2.pos.push(x, y, z);
+            F2.uv.push(u + 37 * SEED, S0 - run + Math.hypot(x - q.p.x - q.n.x * c.h, y - q.p.y - q.n.y * c.h, z - q.p.z - q.n.z * c.h));
+          }
+          F2.run.push(run);
+          F2.fq.push(c.q, SEED);
         }
         if (a)
           for (let b = 0; b < NX; b++) {
@@ -7900,6 +8064,7 @@ export class DeepsScenery extends NarrowsScenery {
               B = A + NX + 1;
             F2.idx.push(A, A + 1, B, A + 1, B + 1, B);
           }
+        if (a > NTS) continue;
         // rocks in its margins, on the brow: every few metres, each side, some of them alight inside
         if (t > TB + 0.02 && a % 2 === 0)
           for (const sg of [-1, 1]) {
@@ -7964,11 +8129,25 @@ export class DeepsScenery extends NarrowsScenery {
     {
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(new Float32Array(F2.pos), 3));
-      g.setAttribute('normal', new BufferAttribute(new Float32Array(F2.nrm), 3));
       g.setAttribute('uv', new BufferAttribute(new Float32Array(F2.uv), 2));
       g.setAttribute('fq', new BufferAttribute(new Float32Array(F2.fq), 2));
       g.setIndex(F2.idx);
       g.computeVertexNormals();
+      // (The flow's material reads only one thing from these: how steep it lies, which is how far its skin is torn. Over its last
+      //  two and a half metres it is told it lies level, so that its skin is as closed where it reaches the lip as the fall's is
+      //  where it leaves it (`open` 0.1 both: no line in its brightness there). And a point that is in no triangle with any
+      //  area, as the points gathered at a margin can be, is given a way up: a normal of no length is not a number on the card.)
+      ((N) => {
+        for (let v = 0; v < N.count; v++) {
+          const l = Math.hypot(N.getX(v), N.getY(v), N.getZ(v)),
+            lvl = 1 - smoothstep(F2.run[v] / 2.5),
+            x = l > 1e-6 ? (N.getX(v) / l) * (1 - lvl) : 0,
+            y = l > 1e-6 ? Math.abs(N.getY(v) / l) * (1 - lvl) + lvl : 1,
+            z = l > 1e-6 ? (N.getZ(v) / l) * (1 - lvl) : 0,
+            n = Math.hypot(x, y, z) || 1;
+          N.setXYZ(v, x / n, y / n, z / n);
+        }
+      })(g.attributes.normal);
       g.computeBoundingSphere();
       const uT = this._fallTime || (this._fallTime = { value: 0 });
       if (!this.timeUniforms.includes(uT)) this.timeUniforms.push(uT);
@@ -9168,14 +9347,17 @@ export class DeepsScenery extends NarrowsScenery {
     all.push(mine);
     return true;
   }
-  _houseExtra(prop, w, s, rng) {
+  _houseExtra(prop, w, s, rng, turned = false) {
     const sn = Math.sin(w.ry),
       cs = Math.cos(w.ry),
       at = (x, y, z) => [w.x + (x * cs + z * sn) * s, w.y + y * s, w.z + (-x * sn + z * cs) * s],
       [x, y, z] = at(...(prop === 'cliffhouse' ? [-1, 12.4, -6.4] : prop === 'cliffhall' ? [(rng() - 0.5) * 16, 8.8, -6] : [0, 21.6, -4.4]));
     this.sc.add('geodecrown', x, y, z, rng() * 6.283, (prop === 'clifftower' ? 1.5 : 1) * s * (0.8 + rng() * 0.5), rng.pick(GEODE));
     if (prop !== 'clifftower') {
-      const [ex, ey, ez] = at(prop === 'cliffhouse' ? 3.3 : 11, prop === 'cliffhouse' ? 4.6 : 4.2, -1.3);
+      // (a hall's is its sign: in the bay of bare wall at one end of it, between the ledge and the hood built for it there
+      //  (Narrows.js `hallBuild`); `turned`: the hall built the other way round has that bay at its other end. It was at 11,
+      //  half behind the arcade's last column and 0.6 m out past the end of the wall.)
+      const [ex, ey, ez] = at(prop === 'cliffhouse' ? 3.3 : turned ? -10 : 10, prop === 'cliffhouse' ? 4.6 : 4.4, -1.3);
       this.sc.add('geodeeye', ex, ey, ez, w.ry, s * 0.9, rng.pick(GEODE));
     }
   }
@@ -9392,18 +9574,26 @@ export class DeepsScenery extends NarrowsScenery {
 
   // ── the market's floor, and the sign over the way in ─────────────────────
   // (The owner: "can the market road get rugs, carpets, and other colourful things to fill it out more, nothing we would drive
-  // through, just stuff in the ground".) RUGS laid in the streets, every thirty metres or so of every street: bordered ones with
-  // a field and three lozenges down the middle, long striped runners along the edges, round ones with rings; and bands of
-  // coloured tile across the street between them. All of it is one mesh of flat colour ON the road's surface (five centimetres
-  // up, in layers a centimetre apart): nothing a wheel can feel, nothing to drive through.
+  // through, just stuff in the ground".) RUGS laid at the shops' doors: long ones with a border, a field and medallions down the
+  // middle, runners along the walls, round ones. They were flat colour drawn unlit, in layers a centimetre apart ("the rugs are
+  // weirdly neon and untextured next to the builds and other things now"); they are woven cloth now, patterned, worn and
+  // dusty, lit by the street's light (world/props/rugs.js has all of that). Here: where each one lies, how big, which design
+  // in which wools. One mesh in ONE layer five centimetres over the road: nothing a wheel can feel, nothing to drive through,
+  // and nothing of it that can fight another part of it.
   *_marketFloor() {
     const baz = this.feature('The Bazaar');
     if (!baz) return;
     const rng = makeRng(8086),
+      look = makeRng(4477), // (which design, which wools, how old: its own numbers, so that WHERE the rugs lie is as it was)
       ds = this.track.ds,
       Z = BAZAAR,
+      A = rugAtlas(),
       P = [],
-      C = [],
+      Nn = [],
+      UV = [],
+      RG = [],
+      SH = [],
+      DY = [[], [], [], [], []], // (the four wools and the colour from far off)
       I = [],
       col = (hex, k = 0.62) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255].map((v) => v * v * k), // (to light, and not glaring)
       PAL = BRIGHT.concat(
@@ -9412,40 +9602,36 @@ export class DeepsScenery extends NarrowsScenery {
       ),
       pick = () => col(PAL[Math.floor(rng() * PAL.length)]);
     let f = null,
-      ca = 1,
-      sa = 0;
-    // a flat shape at (s along, a across) from the middle of the piece being laid, turned with it, on layer `ly`
-    const pt = (s, a, ly) => {
-        const s2 = s * ca - a * sa,
-          a2 = s * sa + a * ca;
-        P.push(f.p.x + f.t.x * s2 + f.r.x * a2, f.p.y + f.t.y * s2 + f.r.y * a2 + 0.05 + ly * 0.011, f.p.z + f.t.z * s2 + f.r.z * a2);
-      },
-      poly = (pts, c, ly) => {
-        const b = P.length / 3;
-        for (const [s, a] of pts) {
-          pt(s, a, ly);
-          C.push(c[0], c[1], c[2]);
-        }
-        for (let i = 1; i < pts.length - 1; i++) I.push(b, b + i + 1, b + i);
-      },
-      rect = (s0, s1, a0, a1, c, ly) =>
-        poly(
-          [
-            [s0, a0],
-            [s1, a0],
-            [s1, a1],
-            [s0, a1],
-          ],
-          c,
-          ly,
-        ),
-      disc = (s, a, r, c, ly, n = 14) =>
-        poly(
-          Array.from({ length: n }, (_, i) => [s + Math.cos((i / n) * 6.2832) * r, a + Math.sin((i / n) * 6.2832) * r]),
-          c,
-          ly,
-        ),
-      void0 = 0;
+      rug = null;
+    // a corner of the rug being laid, (s along, a across) metres from its middle, at (u, v) of the picture
+    const pt = (s, a, u, v) => {
+      P.push(f.p.x + f.t.x * s + f.r.x * a, f.p.y + f.t.y * s + f.r.y * a + 0.05, f.p.z + f.t.z * s + f.r.z * a);
+      Nn.push(f.n.x, f.n.y, f.n.z);
+      UV.push(u, v);
+      RG.push(s, a, rug.seed[0], rug.seed[1]);
+      SH.push(rug.body, rug.round, rug.age, rug.wall);
+      for (let k = 0; k < 5; k++) DY[k].push(rug.dye[k][0], rug.dye[k][1], rug.dye[k][2]);
+      return P.length / 3 - 1;
+    };
+    // a strip across the rug from s0 to s1 (the picture's v0 to v1): its edge, its middle, its other edge, the picture mirrored
+    const strip = (s0, s1, v0, v1, hw, u0, u1) => {
+      const b = P.length / 3;
+      for (const [s, v] of [
+        [s0, v0],
+        [s1, v1],
+      ])
+        for (const [a, u] of [
+          [-hw, u0],
+          [0, u1],
+          [hw, u0],
+        ])
+          pt(s, a, u, v);
+      for (let c = 0; c < 2; c++) {
+        const q = [b + c, b + 3 + c + 1, b + 3 + c, b + c, b + c + 1, b + 3 + c + 1];
+        if (f.flip) q.reverse();
+        I.push(...q);
+      }
+    };
     // EVERY RUG LIES AT A SHOP'S DOOR. (They were laid along the edges of the streets as the plan has them, and where the
     // streets have not yet parted, or run two abreast, the "edge" of one is the middle of the road. The owner, twice: "the
     // rugs you added should be more up against shop store fronts"; "I see many rugs in the middle of the road still and
@@ -9473,11 +9659,12 @@ export class DeepsScenery extends NarrowsScenery {
       const kind = rng() < 0.3 ? 1 : rng() < 0.3 ? 2 : 0,
         L = kind === 1 ? 4.5 + rng() * 2.5 : kind === 2 ? 1.6 + rng() * 0.9 : 2.2 + rng() * 1.6,
         Wd = kind === 1 ? 1.3 : kind === 2 ? L : 1.3 + rng() * 0.8,
-        c = fr.p.clone().addScaledVector(fr.Zv, Wd + 0.9),
-        A = pick(),
-        B = pick(),
-        D = pick(),
-        E = pick();
+        c = fr.p.clone().addScaledVector(fr.Zv, Wd + 0.9);
+      // (four numbers the flat rugs drew their colours with: drawn still, so that every rug after this one lies where it lay)
+      pick();
+      pick();
+      pick();
+      pick();
       // (on the street itself, at its own height: not at a front on a roof, nor one whose doorstep is a ramp)
       if (!this.roadNear(c.x, c.y - 0.5, c.y + 0.5, c.z, 0.5)) continue;
       // (…nor where a ramp or a roof comes down over it: the owner, "exit ramp and a rug are clipping")
@@ -9500,56 +9687,86 @@ export class DeepsScenery extends NarrowsScenery {
       }
       if (laid.some((o) => Math.hypot(o.x - c.x, o.z - c.z) < o.r + L + 0.8)) continue;
       laid.push({ x: c.x, z: c.z, r: L });
-      f = { p: c, t: fr.X, r: fr.Zv };
-      ca = 1;
-      sa = 0;
-      if (kind === 0) {
-        // a rug: a border, a field, three lozenges, a band at each end, a fringe
-        rect(-L - 0.4, L + 0.4, -Wd * 0.94, Wd * 0.94, [0.5, 0.46, 0.4], 0);
-        rect(-L, L, -Wd, Wd, A, 1);
-        rect(-L + 0.45, L - 0.45, -Wd + 0.45, Wd - 0.45, B, 2);
-        for (const e of [-1, 1]) {
-          if (spent(SL[134])) yield;
-          rect(e * (L - 1.2) - 0.28, e * (L - 1.2) + 0.28, -Wd + 0.45, Wd - 0.45, D, 3);
-        }
-        for (const m of [-0.5, 0, 0.5]) {
-          if (spent(SL[135])) yield;
-          poly(
-            [
-              [m * L * 1.1 - Wd * 0.42, 0],
-              [m * L * 1.1, -Wd * 0.5],
-              [m * L * 1.1 + Wd * 0.42, 0],
-              [m * L * 1.1, Wd * 0.5],
-            ],
-            m ? D : E,
-            3,
-          );
-        }
-      } else if (kind === 1) {
-        // a runner along the wall: stripes
-        rect(-L, L, -Wd, Wd, A, 1);
-        for (let i = 0, m = Math.floor(L / 1.1); i < m; i++) {
-          if (spent(SL[136])) yield;
-          rect(-L + 0.5 + i * 2.2, -L + 1.5 + i * 2.2, -Wd + 0.35, Wd - 0.35, i % 2 ? B : D, 2);
-        }
+      // ITS WOOLS: one of the colourways, ground and border sometimes changed about; an old rug is faded (every dye a little
+      // toward grey) and more worn. And what it comes to from far off: each wool by its share of the design.
+      const way = RUG_DYES[Math.floor(look() * RUG_DYES.length)],
+        swap = look() < 0.35,
+        age = look(),
+        fade = (c3) => {
+          const g = (c3[0] + c3[1] + c3[2]) / 3;
+          return c3.map((v) => v + (g * 1.15 - v) * 0.3 * age);
+        },
+        dye = [fade(way[swap ? 1 : 0]), fade(way[swap ? 0 : 1]), fade(way[2]), way[3]],
+        seed = [look(), look()],
+        which = look();
+      // (the face it lies on: the street's, by the way the shop's wall runs and the way it looks)
+      const n = new Vector3().crossVectors(fr.Zv, fr.X).normalize(),
+        flip = n.y < 0;
+      if (flip) n.negate();
+      const far = (mean) => [0, 1, 2].map((k) => mean[0] * dye[3][k] + mean[1] * dye[0][k] + mean[2] * dye[1][k] + mean[3] * dye[2][k]);
+      if (kind === 2) {
+        // a round one: a quarter of the picture, mirrored both ways
+        const D = A.round[Math.floor(which * A.round.length)];
+        f = { p: c, t: fr.X, r: fr.Zv, n, flip };
+        rug = { seed, age, round: 1, body: L * (1 - A.rfringe), wall: L + 0.9, dye: [...dye, far(D.mean)] };
+        const b = P.length / 3;
+        for (const [s, u] of [
+          [-L, D.u0],
+          [0, D.u1],
+          [L, D.u0],
+        ])
+          for (const [a, v] of [
+            [-L, D.v0],
+            [0, D.v1],
+            [L, D.v0],
+          ])
+            pt(s, a, u, v);
+        for (let i = 0; i < 2; i++)
+          for (let j = 0; j < 2; j++) {
+            const q = [b + i * 3 + j, b + (i + 1) * 3 + j, b + (i + 1) * 3 + j + 1, b + i * 3 + j, b + (i + 1) * 3 + j + 1, b + i * 3 + j + 1];
+            if (!flip) q.reverse();
+            I.push(...q);
+          }
       } else {
-        // a round one: rings
-        disc(0, 0, L, A, 1);
-        disc(0, 0, L * 0.78, B, 2);
-        disc(0, 0, L * 0.5, D, 3);
-        disc(0, 0, L * 0.2, E, 4, 8);
+        // a long one (a runner is the same, narrow): an end with its fringe, its medallion as many times as its length
+        // wants, the other end. Never wider than four fifths of its half length, so a short rug's medallion is not squashed
+        // flat; it keeps the side it has against the shop.
+        const tip = kind === 1 ? L : L + 0.4, // (how far its fringe reaches, as before)
+          hw = Math.min(Wd, 0.8 * L),
+          D = A.long[Math.floor(which * A.long.length)],
+          cap = A.cap * hw,
+          n1 = Math.max(1, Math.round((2 * (tip - cap)) / (A.unit * hw))),
+          step = (2 * (tip - cap)) / n1;
+        f = { p: c.clone().addScaledVector(fr.Zv, hw - Wd), t: fr.X, r: fr.Zv, n, flip };
+        rug = { seed, age, round: 0, body: tip - A.fringe * hw, wall: hw + 0.9, dye: [...dye, far(D.mean)] };
+        strip(-tip, -tip + cap, D.cap[0], D.cap[1], hw, D.u0, D.u1);
+        for (let i = 0; i < n1; i++) {
+          if (spent(SL[134])) yield;
+          strip(-tip + cap + i * step, -tip + cap + (i + 1) * step, D.unit[0], D.unit[1], hw, D.u0, D.u1);
+        }
+        strip(tip - cap, tip, D.cap[1], D.cap[0], hw, D.u0, D.u1);
       }
     }
     this.stats.rugs = laid.length;
     if (I.length) {
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
-      g.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
+      const g = new BufferGeometry(),
+        put = (name, arr, size) => g.setAttribute(name, new BufferAttribute(new Float32Array(arr), size));
+      put('position', P, 3);
+      put('normal', Nn, 3);
+      put('aRugUv', UV, 2);
+      put('aRug', RG, 4);
+      put('aShape', SH, 4);
+      put('aDyeA', DY[0], 3);
+      put('aDyeB', DY[1], 3);
+      put('aDyeC', DY[2], 3);
+      put('aDyeD', DY[3], 3);
+      put('aFar', DY[4], 3);
       g.setIndex(I);
-      const m = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+      const m = new Mesh(g, rugMaterial(this.gfx, (this._lifeInstalls = this._lifeInstalls || [])));
       m.name = 'rugs and tile laid in the streets of the market';
       m.matrixAutoUpdate = false;
       m.renderOrder = 2;
+      m.receiveShadow = true; // (a shop's shadow falls on its rug as it does on the street)
       m.userData.liquid = true; // (laid on the road: not a thing that could float)
       m.userData.light = true; // (…nor one that is in the road: tools/full-audit.mjs)
       this.group.add(m);
@@ -9768,6 +9985,17 @@ export class DeepsScenery extends NarrowsScenery {
   // DOWNHILL over the land as it finds it (the steepest way, with a wander), widening, to the lake, or to within a few
   // metres of a road, where it thins away into the rock. The same lava as every flow here (render/Lava.js). The show keeps
   // the crater spitting (shows/deeps.js, `st.volc`).
+  // IT IS SOLID FROM OUTSIDE, AND THAT IS MEASURED. (The owner, 14 December, from the road below it: "this volcano I have
+  // xray vision up through it". A ray from his eye through the pool he saw met the crater's rock 29 m in front of the pool
+  // and was not stopped by it: the crater's triangles were wound facing DOWN and the rock is drawn from its front only, so
+  // from outside the near half of the crater was never drawn, and what looked like a crater from above was the inside of
+  // its far half.) The land's peak is a spike and the crater a drum 21 m in radius set over it, so under the crater's
+  // skin there is a hollow, more than fifty metres deep in places. Three things close it: the skin faces OUT; its lowest
+  // ring is sunk under the land AS IT IS DRAWN all the way along its edge (it was sunk under `_hAt`, the land smoothed: on
+  // a cliff the two are metres apart, and at two bearings of the forty the edge hung four and seven metres clear of the
+  // rock); and the pool has a brim that goes down into the rock (its flat edge stood up to 0.6 m over the floor of every
+  // notch: a slit into the hollow). `node tools/see-through-audit.mjs deeps ring <x,y,z of the pool>` (and `roads`) casts
+  // rays from 270 cameras round it and names every one that sees into something: run it after changing anything here.
   *_volcano() {
     this.volcano = null;
     const w0 = this.feature('The Weave'),
@@ -9833,67 +10061,12 @@ export class DeepsScenery extends NarrowsScenery {
         return smoothstep(Math.max(0, n));
       },
       crag = (a, k) => 0.5 + 0.3 * Math.sin(a * 5 + k) + 0.2 * Math.sin(a * 11 + k * 2.3),
-      RING = [RP - 1, RP + 1.2, RP + 4, RP + 9, RP + 16, RP + 25],
-      // the crater's rock, ring j at angle a: how high
-      ringY = (j, a) => {
-        const n = notch(a),
-          T = H(cx + Math.cos(a) * RING[j], cz + Math.sin(a) * RING[j]),
-          crest = lerp(yp + 5.5 + 3.5 * crag(a, 1), yp + 0.15, n);
-        return j === 0
-          ? yp - 1.8
-          : j === 1
-            ? lerp(yp + 1.3, yp - 0.4, n)
-            : j === 2
-              ? crest
-              : j === 3
-                ? Math.max(T + 1.6, crest - 7 - 2 * crag(a, 4))
-                : j === 4
-                  ? T + 0.7 + 0.8 * crag(a, 7)
-                  : T - 2.5;
-      };
-    // the crater
-    {
-      const pos = [],
-        col = [],
-        heat = [],
-        idx = [];
-      for (let j = 0; j < RING.length; j++) {
-        if (spent()) yield;
-        for (let i = 0; i < NA; i++) {
-          if (spent(SL[129])) yield;
-          const a = (i / NA) * 6.2832,
-            x = cx + Math.cos(a) * RING[j],
-            z = cz + Math.sin(a) * RING[j],
-            y = ringY(j, a),
-            n = notch(a);
-          pos.push(x, y, z);
-          col.push(...landColour('slate', x, y, z, j < 2 || j === 3 ? 1.4 : 0.4, 300));
-          heat.push(j < 2 ? 1 : j === 2 ? 0.3 + 0.6 * n : j === 3 ? 0.75 * n : j === 4 ? 0.4 * n : 0);
-          if (j) {
-            const A = (j - 1) * NA + i,
-              B = (j - 1) * NA + ((i + 1) % NA);
-            idx.push(A, A + NA, B, B, A + NA, B + NA);
-          }
-        }
-      }
-      let g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-      g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-      g.setAttribute('heat', new BufferAttribute(new Float32Array(heat), 1));
-      g.setIndex(idx);
-      if (g.index) g = g.toNonIndexed();
-      g.computeVertexNormals();
-      const m = new Mesh(g, this.rockMat || this.terrainMat);
-      m.name = "the crater on the Trident's island";
-      m.matrixAutoUpdate = false;
-      m.receiveShadow = true;
-      this.group.add(m);
-    }
-    // THE ROCK AS IT IS DRAWN. (The flows were laid on `_hAt`, which is the land's heights smoothed between its corners: the
-    // land as drawn is flat facets ten metres and more across, and on a slope as steep as this the two are metres apart. The
-    // owner: "lava flows are clipping into the rock".) Every triangle of the land and of the crater within reach of the
-    // island is taken, sorted into squares of eight metres, and the height under a place is the highest of the triangles
-    // it is over: the surface itself, exactly.
+      RING = [RP - 1, RP + 1.2, RP + 4, RP + 9, RP + 16, RP + 25];
+    // THE ROCK AS IT IS DRAWN. (`_hAt` is the land's heights smoothed between its corners: the land as drawn is flat facets
+    // ten metres and more across, and on a slope as steep as this the two are metres apart. The owner: "lava flows are
+    // clipping into the rock".) Every triangle of the land within reach of the island is taken, sorted into squares of
+    // eight metres, and the height under a place is the highest of the triangles it is over: the surface itself, exactly.
+    // The crater is set on it, and then the crater's own triangles are taken too, for the flows to lie on.
     const REACH = 420,
       CELL = 8,
       T = [],
@@ -9901,9 +10074,7 @@ export class DeepsScenery extends NarrowsScenery {
       va = new Vector3(),
       vb = new Vector3(),
       vc = new Vector3();
-    this.group.updateWorldMatrix(true, true);
-    this.group.traverse((o) => {
-      if (!o.isMesh || (o.material !== this.terrainMat && o.material !== this.rockMat)) return;
+    const take = (o) => {
       const P = o.geometry.attributes.position,
         ix = o.geometry.index,
         n = ix ? ix.count : P.count;
@@ -9925,6 +10096,10 @@ export class DeepsScenery extends NarrowsScenery {
             L.push(k);
           }
       }
+    };
+    this.group.updateWorldMatrix(true, true);
+    this.group.traverse((o) => {
+      if (o.isMesh && (o.material === this.terrainMat || o.material === this.rockMat)) take(o);
     });
     if (spent()) yield;
     const G = (x, z) => {
@@ -9949,6 +10124,90 @@ export class DeepsScenery extends NarrowsScenery {
         }
       return best > -1e8 ? best : H(x, z);
     };
+    // THE CRATER'S FOOT IS UNDER THE ROCK, ALL THE WAY ROUND. Its lowest ring is a polygon of forty straight edges, and an
+    // edge that is under the land at both its ends can still stand clear of it between them. So each corner goes SINK
+    // metres under the LOWEST land there is under the two edges that meet at it (looked at every quarter of a metre). Then
+    // no point of the edge is over the land, nothing can be seen under the crater's skirt, and no part of it floats.
+    // (Measured on the finished mesh, 15 December, every three centimetres of the edge: nowhere less than 2.49 m under.)
+    const SINK = 2.5,
+      foot = [];
+    for (let i = 0; i < NA; i++) {
+      if (spent()) yield;
+      const a = (i / NA) * 6.2832,
+        x = cx + Math.cos(a) * RING[5],
+        z = cz + Math.sin(a) * RING[5];
+      let lo = G(x, z);
+      for (const sd of [-1, 1]) {
+        const b = ((i + sd) / NA) * 6.2832,
+          ex = cx + Math.cos(b) * RING[5] - x,
+          ez = cz + Math.sin(b) * RING[5] - z,
+          n = Math.ceil(Math.hypot(ex, ez) / 0.25);
+        for (let k = 1; k <= n; k++) lo = Math.min(lo, G(x + (ex * k) / n, z + (ez * k) / n));
+      }
+      foot.push(lo - SINK);
+    }
+    // (how steep the land is at a place, as the land itself reckons it when it chooses its colour: world/Terrain.js, over
+    //  one of its own squares either way, 10.5 m here: `_land`)
+    const LC = 10.5,
+      steep = (x, z) => Math.hypot(H(x + LC, z) - H(x - LC, z), H(x, z + LC) - H(x, z - LC)) / (2 * LC);
+    // the crater's rock, ring j at corner i (angle a): how high. (The three outer rings are set on the land as drawn, `G`.)
+    const ringY = (j, i, a) => {
+      const n = notch(a),
+        crest = lerp(yp + 5.5 + 3.5 * crag(a, 1), yp + 0.15, n);
+      if (j === 0) return yp - 1.8;
+      if (j === 1) return lerp(yp + 1.3, yp - 0.4, n);
+      if (j === 2) return crest;
+      if (j === 5) return foot[i];
+      const land = G(cx + Math.cos(a) * RING[j], cz + Math.sin(a) * RING[j]);
+      return j === 3 ? Math.max(land + 1.6, crest - 7 - 2 * crag(a, 4)) : land + 0.7 + 0.8 * crag(a, 7);
+    };
+    // the crater
+    {
+      const pos = [],
+        col = [],
+        heat = [],
+        idx = [];
+      for (let j = 0; j < RING.length; j++) {
+        if (spent()) yield;
+        for (let i = 0; i < NA; i++) {
+          if (spent(SL[129])) yield;
+          const a = (i / NA) * 6.2832,
+            x = cx + Math.cos(a) * RING[j],
+            z = cz + Math.sin(a) * RING[j],
+            y = ringY(j, i, a),
+            n = notch(a);
+          pos.push(x, y, z);
+          // (the land's colours, by the land's own sums: the throat and the wall under the crest are cliff, the crest a
+          //  crest; and the two rings that lie on the land are as steep as THE LAND is there, so the skirt is the colour
+          //  of the rock it goes into. Given a gentle slope, as they were, they are the pale colour of level ground, and
+          //  on this peak, which is cliff all round, the crater's foot showed as a pale band with a hard edge.)
+          col.push(...landColour('slate', x, y, z, j < 2 || j === 3 ? 1.4 : j === 2 ? 0.4 : steep(x, z), 300));
+          heat.push(j < 2 ? 1 : j === 2 ? 0.3 + 0.6 * n : j === 3 ? 0.75 * n : j === 4 ? 0.4 * n : 0);
+          if (j) {
+            // (WOUND TO FACE UP AND OUT. The rock is drawn from its front only, like all the land: wound the other way
+            //  round, as these were, the crater is drawn from underneath and from inside, and seen through from outside.)
+            const A = (j - 1) * NA + i,
+              B = (j - 1) * NA + ((i + 1) % NA);
+            idx.push(A, B, A + NA, B, B + NA, A + NA);
+          }
+        }
+      }
+      let g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+      g.setAttribute('heat', new BufferAttribute(new Float32Array(heat), 1));
+      g.setIndex(idx);
+      if (g.index) g = g.toNonIndexed();
+      g.computeVertexNormals();
+      const m = new Mesh(g, this.rockMat || this.terrainMat);
+      m.name = "the crater on the Trident's island";
+      m.matrixAutoUpdate = false;
+      m.receiveShadow = true;
+      this.group.add(m);
+      m.updateWorldMatrix(true, false);
+      take(m); // (the flows lie on the crater where it is the higher)
+    }
+    if (spent()) yield;
     // the pool, and the flows out of it
     const FL = { pos: [], uv: [], fq: [], idx: [] },
       feet = [],
@@ -9965,6 +10224,21 @@ export class DeepsScenery extends NarrowsScenery {
         FL.uv.push(RP + Math.cos(a) * RP, RP + Math.sin(a) * RP);
         FL.fq.push(0.35, 3.3);
         FL.idx.push(b, b + 1 + ((i + 1) % NA), b + 1 + i);
+      }
+      // ITS BRIM. (The pool was a flat sheet that stopped at its edge. Round most of the crater that edge is inside the
+      //  rock; in the floor of a notch, which is 0.4 m under the pool for the lava to run out over, it stood up to 0.6 m
+      //  clear of the rock on either side of the flow: a sheet with nothing under it, and a slit into the hollow of the
+      //  mountain for an eye looking in along the notch.) The lava's edge turns down: a metre lower, 0.7 m further out,
+      //  which is 0.7 m or more under the rock all the way round. In a notch it is the rounded lip of a thick body lying
+      //  on the rock, cooled to its dark rind with the seam of fire where it touches (`fq` 0: render/Lava.js); everywhere
+      //  else it is inside the rock, unseen.
+      for (let i = 0; i < NA; i++) {
+        const a = (i / NA) * 6.2832,
+          k = (RP + 1.6) / (RP + 0.9);
+        FL.pos.push(cx + Math.cos(a) * (RP + 1.6), yp - 1, cz + Math.sin(a) * (RP + 1.6));
+        FL.uv.push(RP + Math.cos(a) * RP * k, RP + Math.sin(a) * RP * k);
+        FL.fq.push(0, 3.3);
+        FL.idx.push(b + 1 + i, b + 1 + ((i + 1) % NA), b + 1 + NA + i, b + 1 + ((i + 1) % NA), b + 1 + NA + ((i + 1) % NA), b + 1 + NA + i);
       }
     }
     for (const [f, fl] of flows.entries()) {
@@ -10646,7 +10920,7 @@ export class DeepsScenery extends NarrowsScenery {
     let gone = 0;
     // …and whatever of the town on the walls has been built where a chute of lava comes out (the owner, with a picture of a
     // tower standing in one: "building inside this chute"): the houses went up before the falls were led out past them
-    const TOWN = /^(cliffhouse|cliffhall|clifftower|awning|geodecrown|geodeeye|hoist|floodrig|floodhead)$/,
+    const TOWN = /^(cliffhouse|cliffhall(_b)?|clifftower(_b)?|awning|geodecrown|geodeeye|hoist|floodrig|floodhead)$/,
       inChute = (x, y, z, up) => {
         for (const c of this.chutes || []) {
           const dx = c.x1 - c.x0,

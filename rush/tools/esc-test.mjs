@@ -1,4 +1,4 @@
-// Escape around the end of a cup race: during the finish banner, and on the standings. Neither may lose the score screen.
+// Escape around the end of a cup race: during the finish banner, and on the standings. Neither may lose the score screen.   node tools/esc-test.mjs
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const browser = await chromium.launch({

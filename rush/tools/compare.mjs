@@ -1,4 +1,6 @@
-// Draw-call / triangle comparison of two builds from identical viewpoints.
+// Draw calls and triangles of two builds, at High and at Low, from four viewpoints (the grid, the chase view, 700 m and 7480 m round the lap):
+//   node tools/compare.mjs a.html b.html [more.html …]
+// IT NAMES NO CIRCUIT, and the game now starts on one chosen at random: two builds are only compared like for like if they came up on the same one.
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const files = process.argv.slice(2);

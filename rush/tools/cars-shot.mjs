@@ -1,4 +1,4 @@
-// Renders the four car designs (three-quarter front, rear, and from above) to dist/cars.png.
+// Renders the four car designs (three-quarter front, rear, and from above) to dist/cars.png.   node tools/cars-shot.mjs
 import { chromium } from 'playwright';
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome',

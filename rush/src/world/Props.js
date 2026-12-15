@@ -4586,7 +4586,7 @@ export function buildProps() {
       // (the sides: a plate let into each bay between the ribs, a few centimetres proud and a shade darker, so the pod reads in
       //  panels and two tones whatever its livery; the stencilled code on the end bays; a red belt round the door end)
       for (const k of [-1, 1]) {
-        // (r14 decals: the bay plates were boxes 2 cm proud (they flickered far off: HANDOFF, distance flicker) and the code a black
+        // (r14 decals: the bay plates were boxes 2 cm proud (they flickered far off: docs/shared/rendering-and-shaders.md, 'Why far things flicker') and the code a black
         //  box: a pressed 'panel' in each bay and a 'stencil4' code now, on the side itself)
         for (const x of [-4.5, -1.5, 1.5, 4.5]) s.decal('panel', 2.5, 1.6, x, 1.3, k * 1.18, { n: [0, 0, k], col: 0xc4ccd4 });
         s.decal('stencil4', 1.1, 0.275, 4.5 * k, 1.96, k * 1.18, { n: [0, 0, k], col: 0x30343a, lift: 0.03 });

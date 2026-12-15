@@ -2229,7 +2229,7 @@ function monsoonProps() {
     s.add(hipGeo(1.5, 1.5, 0.6, 0), P.dteak, 0, 16.12, 0.1);
     if (!far) for (const x of [-0.5, 0.5]) s.box(0.1, 0.5, 0.1, x, 15.7, 0.65, P.dteak);
     // the ladder up to the veranda, through the gap in its rail: its foot let into the ground (the house is turned where it
-    // stands so that the ground under the ladder is at its foot: Monsoon.js `_stiltTurn`), its rails standing on past the floor as
+    // stands so that the ground under the ladder is at its foot: Monsoon.js `_stiltSteps`), its rails standing on past the floor as
     // handholds
     for (const x of [-0.42, 0.42]) {
       rod(s, P.bamboo, [x + 3.0, -2.2, 9.97], [x + 3.0, 6.9, 5.6], 0.12);

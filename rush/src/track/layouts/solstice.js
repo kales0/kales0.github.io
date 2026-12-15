@@ -6,7 +6,7 @@ import { DEG } from '../../core/math.js';
 import { G_AIR } from '../constants.js';
 
 // What the game needs to know about this circuit, all of it here: delete this file and the circuit is gone, copy it under a
-// new name and there is another. `world` names the scenery and sky it is dressed in (world/themes.js); `theme` is anything
+// new name and there is another. `world` names the scenery and sky it is dressed in (a file in world/scenery, by its name in lower case); `theme` is anything
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Solstice Circuit',
@@ -19,7 +19,7 @@ export const meta = {
 };
 function layout(flex) {
   const b = new TrackBuilder({ step: 1, halfWidth: W });
-  const jump = (h, v0, name) => b.gap(h, { v0, g: G_AIR, name });
+  const jump = (h, v0, name, boom = false) => b.gap(h, { v0, g: G_AIR, name, boom });
   b.start(0, 275, 0, 0);
   b.straight(230, { name: 'grid' });
   b.straight(80);
@@ -76,7 +76,7 @@ function layout(flex) {
   b.straight(150, { launch: 128, gates: true, magnet: true, hw: 8 }); // the barrel: two cars wide
   b.slope(115, 34, { launch: 128, magnet: true });
   b.straight(30, { launch: 128, magnet: true });
-  jump(380, 128, 'The Cannon');
+  jump(380, 128, 'The Cannon', true);
   b.straight(140, { hw: 30, wide: true, rail: false, noRespawn: true });
   b.slope(200, -b.pitchDeg(), { hw: 38, wide: true });
   // THE LANTERN PARADE. The landing runs out on to the festival quay, a hundred metres wide and a third of a mile long, and

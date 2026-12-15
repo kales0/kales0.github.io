@@ -1,4 +1,4 @@
-// Console errors (shader compile errors among them) from loading one circuit and driving a stretch: node tools/console-check.mjs <track> [s] [seconds]
+// Console errors (shader compile errors among them) from loading one circuit and driving a stretch: node tools/console-check.mjs <track> [s] [seconds] [js to run in the page and print]
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const [, , track, s0 = '0', secs = '6', expr = ''] = process.argv;

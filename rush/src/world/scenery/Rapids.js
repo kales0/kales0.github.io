@@ -1602,7 +1602,7 @@ export class RapidsScenery extends MonsoonScenery {
   *_weir() {
     if (spent()) yield;
 
-    // (it lets the frame go every few milliseconds inside its loops: see tools/add-yields.py)
+    // (it lets the frame go every few milliseconds inside its loops: see tools/auto-yield.mjs, which put the checks in, and core/Slice.js)
     if (spent()) yield;
     const S = this;
     const t = this.track,
@@ -1670,7 +1670,7 @@ export class RapidsScenery extends MonsoonScenery {
     }
   }
 
-  /** Every strip of water in this world is the moving water of render/Water.js. */
+  // (Every strip of water in this world is the moving water of render/Water.js.)
   /**
    * Where the river lies, for the parent's terrain and for the water. Where the road is in the river it is the road's own
    * surface (level water, and on a slope or up a fall the water follows it). Where the road has left the water (rolled on to
@@ -1851,7 +1851,7 @@ export class RapidsScenery extends MonsoonScenery {
   *_veil() {
     if (spent()) yield;
 
-    // (it lets the frame go every few milliseconds inside its loops: see tools/add-yields.py)
+    // (it lets the frame go every few milliseconds inside its loops: see tools/auto-yield.mjs, which put the checks in, and core/Slice.js)
     if (spent()) yield;
     const sc = this.sc.group('veil'),
       f = this.feature('Veil Wall'),
@@ -2021,7 +2021,7 @@ export class RapidsScenery extends MonsoonScenery {
   *_banks() {
     if (spent()) yield;
 
-    // (it lets the frame go every few milliseconds inside its loops: see tools/add-yields.py)
+    // (it lets the frame go every few milliseconds inside its loops: see tools/auto-yield.mjs, which put the checks in, and core/Slice.js)
     if (spent()) yield;
     const sc = this.sc.group('banks'),
       rng = makeRng(207),

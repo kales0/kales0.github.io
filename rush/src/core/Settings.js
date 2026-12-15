@@ -2,6 +2,9 @@
 const KEY = 'solstice-rush:v1';
 
 // Each tier is a complete budget. Everything here except the sky bake can be switched live.
+// (THE SIZE OF THE PICTURE IS NOT HERE. Each level used to force one, `scale`, and cap it, `maxPixels`: since 14 December the
+// size is the player's own (`renderScale`, `dynamicRes` and `superSample` below; render/Graphics.js `_topScale` and `resize`),
+// nothing read those two any more, and they are gone. `minScale` is how far dynamic resolution may take the picture down.)
 export const QUALITY = {
   low: {
     label: 'Low',
@@ -18,13 +21,11 @@ export const QUALITY = {
     blurSamples: 0,
     bloom: false,
     rays: false,
-    scale: 0.75,
     minScale: 0.4,
     scenery: 0.5,
     crowd: 0.4,
     trackLod: 220,
     railLights: 0.5,
-    maxPixels: 1280 * 720,
   },
   medium: {
     label: 'Medium',
@@ -40,13 +41,11 @@ export const QUALITY = {
     blurSamples: 8,
     bloom: true,
     rays: true,
-    scale: 0.9,
     minScale: 0.5,
     scenery: 0.8,
     crowd: 1,
     trackLod: 420,
     railLights: 1,
-    maxPixels: 1920 * 1080,
   },
   high: {
     label: 'High',
@@ -62,13 +61,11 @@ export const QUALITY = {
     blurSamples: 10,
     bloom: true,
     rays: true,
-    scale: 1.0,
     minScale: 0.55,
     scenery: 1.0,
     crowd: 1,
     trackLod: 700,
     railLights: 1,
-    maxPixels: 2560 * 1440,
   },
   ultra: {
     label: 'Ultra',
@@ -84,13 +81,11 @@ export const QUALITY = {
     blurSamples: 12,
     bloom: true,
     rays: true,
-    scale: 1.0,
     minScale: 0.6,
     scenery: 1.0,
     crowd: 1,
     trackLod: 1200,
     railLights: 1,
-    maxPixels: 3840 * 2160,
   },
 };
 export const TIERS = ['low', 'medium', 'high', 'ultra'];
@@ -113,15 +108,15 @@ const DEFAULTS = {
   car: 0, // which world's car (visual only; see render/CarModel.js CARS)
   track: 'solstice', // last course picked in Select Course
   binds: null, // custom key / controller bindings (null = defaults, see core/Input.js)
-  courseMode: 'race',
-  cupLaps: 1, // 'race' | 'timeattack' (shown as Time trial)
+  courseMode: 'race', // 'race' | 'timeattack' (shown as Time trial)
+  cupLaps: 1, // laps a round of a cup
   sky: 'golden',
   difficulty: 1, // 0 easy, 1 normal, 2 hard
   units: 'kmh',
   camera: 'cockpit',
   paint: 0,
   autoAccel: false,
-  records: {}, // { bestLap, bestRace, bestScore }
+  records: {}, // { tracks: { <circuit>: { bestLap, bestPos, bestScore } }, cups, cupsBy: { <difficulty>: { <cup>: rank } } } (game/Loading.js `_migrateRecords`)
 };
 
 export class Settings {

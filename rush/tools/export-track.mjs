@@ -1,4 +1,6 @@
-// Dumps the sampled circuit plus validation data for plotting.
+// Dumps the sampled circuit plus validation data for plotting. No browser: the layout is built here.
+//   node tools/export-track.mjs <id, default solstice>   → dist/track.json; prints the length, the solved flex, the closure, the feature table,
+//   each route's length and fit, whether the road clears itself (CLEARANCE FAIL if not) and the tightest bend
 import { writeFileSync } from 'node:fs';
 import { TRACKS } from '../src/track/tracks.js';
 import { buildRoutes } from '../src/track/Routes.js';

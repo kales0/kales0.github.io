@@ -1,4 +1,4 @@
-// A still of a moving thing from behind and to one side: node /tmp/chase.mjs <track> <prop> [dist]
+// A still of a MOVING PROP (one of the world's movers) from behind and to one side, the camera following it: node tools/chase-shot.mjs <track> <prop> [dist=34]  → dist/chase.png
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const [, , id, prop, dist = '34'] = process.argv;

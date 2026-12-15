@@ -6,7 +6,7 @@ import { G_AIR } from '../constants.js';
 import { DEG } from '../../core/math.js';
 
 // What the game needs to know about this circuit, all of it here: delete this file and the circuit is gone, copy it under a
-// new name and there is another. `world` names the scenery and sky it is dressed in (world/themes.js); `theme` is anything
+// new name and there is another. `world` names the scenery and sky it is dressed in (a file in world/scenery, by its name in lower case); `theme` is anything
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Cinder Crown',
@@ -70,7 +70,7 @@ function layout(flex) {
   b.straight(120, { launch: 100, hw: 8.5, gates: true, magnet: true });
   b.slope(120, 65, { launch: 100, magnet: true });
   b.straight(20, { launch: 100, magnet: true });
-  b.gap(220, { v0: 100, g: G_AIR, name: 'Eruption' });
+  b.gap(220, { v0: 100, g: G_AIR, name: 'Eruption', boom: true });
   b.straight(60, { hw: 26, wide: true, rail: false, noRespawn: true, magnet: true });
   b.slope(210, -b.pitchDeg(), { hw: W, wide: true, noRespawn: true, magnet: true });
   b.straight(50);

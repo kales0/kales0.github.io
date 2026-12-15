@@ -503,35 +503,10 @@ function wakeProps() {
   // (the same arch over a whalers' camp out on the floe, 20 m across (round 12, `_verge`): drawn only within 900 m, as the camp is)
   def('campgate', (s, g) => ribarch(s, g, false), { cast: true, glowAnim: 'flicker', reach: 900, far: (s) => ribarch(s, null, true) });
   def('vertebra', (s) => vert(s, 0, 0, 0), { cast: true, far: vertFar });
-  // the Colossus's own: an eye (looking along +Z), a flank light, a knuckle of spine, and the flukes (hinged at the origin, lying back along −Z)
-  def('coleye', (s, g) => {
-    s.ball(1, 0, 0, -0.6, LEVI.dark, 3.4, 2.6, 1.2, 9);
-    g.ball(1, 0, 0, 0.2, [0.5, 2.6, 3.0], 2.3, 1.7, 0.6, 9);
-    s.ball(1, 0, 0, 0.75, 0x06090f, 0.8, 1.5, 0.3, 7);
-  });
-  def(
-    'colspot',
-    (s, g) => {
-      g.ball(1, 0, 0, 0, LEVI.glow, 1.3, 0.8, 0.3, 6);
-      g.ball(0.5, 0, -2.4, 0, LEVI.glow2, 1, 1, 0.4, 5);
-    },
-    { glowAnim: 'throb' },
-  );
-  def(
-    'colknob',
-    (s) => {
-      s.add(new ConeGeometry(2.4, 5.4, 5), LEVI.dark, 0, 2.2, 0, 0, 0, 0, 1, 1, 1.5);
-      s.ball(2.6, 0, 0, 0, LEVI.hide, 1, 0.6, 1.5, 6, LEVI.dark);
-    },
-    { cast: true },
-  );
-  def('colfluke', (s) => {
-    s.add(new Geo().cyl(2.4, 5, 30, 0, 0, 0, LEVI.hide, 8).build(), [1, 1, 1], 0, 0, 2, -Math.PI / 2, 0, 0);
-    for (const k of [-1, 1]) {
-      s.ball(1, k * 15, 0, -30, LEVI.hide, 16, 1.6, 9, 9, LEVI.dark);
-      s.add(new ConeGeometry(5, 16, 4), LEVI.dark, k * 30, 0, -35, 0, 0, k * 1.35, 1, 1, 0.25);
-    }
-  });
+  // (The Colossus's own props stood here, `coleye`, `colspot`, `colknob` and `colfluke`: an eye, a flank light, a knuckle of
+  //  spine and the flukes, from when the animal was put together out of placed props. It is one model built by
+  //  world/Colossus.js now; nothing placed any of the four, and they were taken out on 15 December (shelved in
+  //  attic/2026-12-15-dead-code.js).)
   // The head: nose to +Z, seventy metres of it, lying where it fell. (THE REVIEW: a lump, a box and a cone, with two more for
   // tusks.) The braincase, a broad low vault, rounded at the back over the two knuckles the spine hung from; the wings of bone
   // swept out over the eyes, and the sockets dark under them; the paired nostrils on the crown, where it breathed; the long
@@ -821,7 +796,7 @@ function wakeProps() {
   //  thickens toward the edge and white at the rim; brash ice afloat in it; the wash white round the head where it breaks
   //  the surface; its lights under the skin of the water, flattened, not standing out of it as beads.)
   // (the colours lighter than deep water is seen from above: from the road it is seen at a low angle, giving back the sky)
-  // (round 14, HANDOFF 4bg 'NOT DONE': "blowhole dark". Seen on the card from 16 m off: a black pit with a pale lip, the head lost
+  // (round 14, docs/archive 4bg 'NOT DONE': "blowhole dark". Seen on the card from 16 m off: a black pit with a pale lip, the head lost
   //  in it, the swell rings and the slush gone: these are vertex colours given in sRGB and drawn in linear light, where
   //  0x1a3a46 is all but black; and the slush rings lay past r 4.4, under the slabs and the snow round the hole. Now the water
   //  gives back the lilac sky as open water does at the angles it is seen at, slate-teal, darker to the middle, the bands of
@@ -1326,7 +1301,7 @@ export class WakeScenery extends LeviathanScenery {
   *_stalwart() {
     if (spent()) yield;
 
-    // (it lets the frame go every few milliseconds inside its loops: see tools/add-yields.py)
+    // (it lets the frame go every few milliseconds inside its loops: see tools/auto-yield.mjs, which put the checks in, and core/Slice.js)
     if (spent()) yield;
     this.sc.group('stalwart');
     if (spent()) yield;
@@ -1395,7 +1370,7 @@ export class WakeScenery extends LeviathanScenery {
   // road is on, floes adrift beyond it, and open water. Where the road has nothing particular to stand on (no esses on
   // the ice, no stands, no ramp) the leads go straight under it and it crosses them on its piers.
   *_land() {
-    // (it lets the frame go every few milliseconds inside its loops: see tools/add-yields.py)
+    // (it lets the frame go every few milliseconds inside its loops: see tools/auto-yield.mjs, which put the checks in, and core/Slice.js)
     if (spent()) yield;
     const t = this.track,
       pts = [],
@@ -1915,7 +1890,7 @@ export class WakeScenery extends LeviathanScenery {
       ds = t.ds,
       // (in samples, u = s / ds: the stretches the list names; the corkscrew and the ramp's banks last)
       RUNS = [
-        // (s 240-480, WAK-7, is dressed in `_grid`: in full view from the grid, it has its own budget)
+        // (s 240-480, WAK-7, is dressed further down this method, at '5b': in full view from the grid, it has its own budget)
         [2040, 2600],
         [3060, 3320],
         [3720, 4270],
@@ -2152,7 +2127,7 @@ export class WakeScenery extends LeviathanScenery {
           }
         }
     }
-    // 3d · (round 14, HANDOFF 4bg 'NOT DONE': "s 1200-1250 sparse (place what belongs, intentionally)". Measured on the card: from
+    // 3d · (round 14, docs/archive 4bg 'NOT DONE': "s 1200-1250 sparse (place what belongs, intentionally)". Measured on the card: from
     //     the landing (s 1150) the road comes down a ramp twenty to thirty metres over an OPEN LEAD, water out to thirty metres
     //     either side, the floe beyond, and reaches the floe at s 1230; the road's corridor in Occupancy keeps any berg seventy
     //     metres off, and the two that 3c placed (97 and 125 m out) stand on the floe twenty-five metres under the deck, below the
@@ -2373,7 +2348,7 @@ export class WakeScenery extends LeviathanScenery {
   }
   // ── everywhere else ───────────────────────────────────────────────────
   *_sea() {
-    // (it lets the frame go every few milliseconds inside its loops: see tools/add-yields.py)
+    // (it lets the frame go every few milliseconds inside its loops: see tools/auto-yield.mjs, which put the checks in, and core/Slice.js)
     if (spent()) yield;
     this.sc.group('sea');
     if (spent()) yield;
@@ -2569,7 +2544,7 @@ export class WakeScenery extends LeviathanScenery {
 export const WORLD = {
   ...LEVIATHAN,
   Scenery: WakeScenery,
-  look: { ...LEVIATHAN.look, packIce: true },
+  look: { ...LEVIATHAN.look, packIce: true, pipeFill: 0.03 }, // (pipeFill: the Blue Room's road is dark, as the owner asked on 14 December)
   districts: [
     { id: 'boneyard', name: 'The Boneyard', blurb: 'The grid is under its ribs. It was here before the ice was.', anchor: null, lead: 0 },
     { id: 'thin', name: 'Thin Ice', blurb: 'A hand of sea ice, and esses. The buoys are a suggestion.', anchor: 'Thin Ice', lead: 60 },

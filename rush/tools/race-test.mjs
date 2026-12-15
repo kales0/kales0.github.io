@@ -1,4 +1,6 @@
-// Headless full race: autopilot player vs the AI field. Checks balance and race flow.
+// Headless full race: autopilot player vs the AI field. Checks balance and race flow. No browser: the race is run here.
+//   node tools/race-test.mjs <id, default solstice>   four two-lap races against seven rivals (difficulty 0 and 1 with boost, 1 without, 2 with):
+//   where the player finished, the laps, the standings and which routes were taken
 import { TRACKS, makeTrack } from '../src/track/tracks.js';
 const ID = process.argv[2] || 'solstice';
 import { Track } from '../src/track/Track.js';

@@ -7,7 +7,7 @@ import { G_AIR } from '../constants.js';
 import { DEG } from '../../core/math.js';
 
 // What the game needs to know about this circuit, all of it here: delete this file and the circuit is gone, copy it under a
-// new name and there is another. `world` names the scenery and sky it is dressed in (world/themes.js); `theme` is anything
+// new name and there is another. `world` names the scenery and sky it is dressed in (a file in world/scenery, by its name in lower case); `theme` is anything
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: "Leviathan's Wake",
@@ -65,19 +65,23 @@ function layout(flex) {
   b.turn(-40, 220, { bank: 18, magnet: true });
   b.straight(30 + flex.B, { flex: 'B' });
   dress(b, 30 + flex.B);
-  // 3½ — THE COLOSSUS. An old bull asleep on the surface, and the floe frozen round it: it was here before the Sound had a
-  // name. There is no way round it, so the road goes over: up its tail, along its back over the knuckles of its spine, and
-  // off its brow between the tusks, a long way through the air and down on to the pack. (The animal is built to the road,
-  // not the road to the animal: see `_colossus` in the scenery.)
+  // 3½ — THE COLOSSUS. A viaduct on its own piers over thin ice: a climb of twenty-odd metres, three rollers, and a launch
+  // a long way through the air (The Tusks) and down on to the pack. What is there to see is the leviathan lying through
+  // those piers, mostly beside the road, awake and watching the cars come (world/Colossus.js, built by `_colossus` in
+  // scenery/Wake.js). (THIS WAS FIRST WRITTEN AS A ROAD ON THE ANIMAL: an old bull asleep on the surface with the floe frozen
+  // round it, the road going up its tail, along its back over the knuckles of its spine and off its brow between the tusks.
+  // That is overturned: the road is not built on it, and the animal came afterwards and lay down through the piers. The
+  // names of the road's parts below, and of the features, are from the first idea. The animal is built to the road, not
+  // the road to the animal.)
   b.mark('growlA');
   b.straight(30);
   {
     const y0 = b.pos.y;
     b.slope(70, 10);
     b.straight(64);
-    b.slope(70, -10); // the tail: up twenty-odd metres
-    b.seg(190, { bumps: [3, 2.2], feature: 'rollers', name: 'The Colossus' }); // the back: three knuckles of spine
-    b.straight(50, { launch: 110, gates: true, hw: 8.5 }); // the brow
+    b.slope(70, -10); // the climb, up twenty-odd metres (it was 'the tail')
+    b.seg(190, { bumps: [3, 2.2], feature: 'rollers', name: 'The Colossus' }); // three rollers (they were the knuckles of its spine)
+    b.straight(50, { launch: 110, gates: true, hw: 8.5 }); // the launch (it was 'the brow')
     b.slope(56, 9, { launch: 110 });
     b.straight(18, { launch: 110 });
     b.gap(180, { v0: 110, g: G_AIR, name: 'The Tusks' });

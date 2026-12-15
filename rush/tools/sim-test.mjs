@@ -1,6 +1,8 @@
 // Headless lap simulation: an autopilot drives the real physics around the circuit.
 // Catches broken jumps, magnet zones that drop the car, and bad closures before anyone
-// has to find them at 400 km/h.
+// has to find them at 400 km/h. No browser: the circuit is built and driven here, without the shows (tools/lap-test.mjs runs those).
+//   node tools/sim-test.mjs <id, default solstice>   the middle, the middle boosting, each lane, weaving, half throttle, then one lap by every
+//   route; each prints PASS or FAIL, with the seconds by each route against the circuit; exit code 1 if any failed
 import { TRACKS, makeTrack } from '../src/track/tracks.js';
 const ID = process.argv[2] || 'solstice';
 import { Track, FLAG } from '../src/track/Track.js';

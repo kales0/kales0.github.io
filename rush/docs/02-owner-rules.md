@@ -17,7 +17,9 @@ IF UNSURE WHICH PART A REMARK BELONGS IN, IT IS PART C. Never promote a remark t
 How to talk to him
 - "talk less". Never refer to him by the time of day, never mention the time of day. (His saved preferences.)
 - "I do not like repeating myself."
-- Short replies, bottom line first; do not bring him technical trade-offs he cannot see. (carried)
+- Short replies, bottom line first. (carried)
+- Do not bring him technical trade-offs he cannot see: decide them. His words when asked whether the dash should be drawn
+  one way or another: "the cockpit is mine what does that even mean, you made this entire game.. just make a decision here".
 - Do not send previewing HTML files into the chat. (carried)
 - Subagents: USE THEM (15 December: "we got limitless tokens again, get back to work and cut no corners do your job, and use
   subagents, and you know I will reject work below our quality level"). The coordinator stays answerable for every line a helper
@@ -39,22 +41,31 @@ How to work
   ways there are. If one truly is closed, say what was tried and what is needed, not "can't".
   The same fault, his words: "this is like when you kept saying you can't see changes cause you just blatently refused to load
   up and look at those maps, why you so dimissive latelyt?" If a place was changed, load it and look.
-- "you do not come back to me with I don't know, you trace that code through."
+- "you do not come back to me with I don;t know, you trace that code through". And when a fault of the same family turns up
+  while fixing one, it is fixed then, not noted: "so fix it? stop being like I saw my code was shit but I thought hey this is
+  fun lets keep it".
 - FIREFOX, WHEN DEBUGGING. "you should ALWAYS refer to firefox behavior when debugging, I am testing primairly on firefox"; "I
   wanted you to reference firefox documentation and uniqu requirements ofr webgl instead of just igoring it exists"; "it si absurd
   when I have a issue and you keep saying cannot reproduce, but you just are not even thinking about firefox". And the balance,
   15 December: "you don't need to explicitly check firefox for every change we do, I need it working in chrome too. Just, when
   we are debugging a issue firefox must immediately be considered". `docs/shared/firefox.md`.
 - Take real stills before claiming a fix. (carried) And: "like, you could? would be easy for you", about looking at a place a change touched.
-- Do what was asked and no more; notes must not list the assistant's ideas as his tasks. (carried)
+- Do what was asked and no more: "I only asked engine, you seem to have darkened other things" (13 December, of a parked
+  ship). Notes must not list the assistant's ideas as his tasks. (carried)
+- WHAT HE SAYS ABOUT ONE THING IS ABOUT THAT THING: "that was rules for this ship, stop mistaking things as a project rule"
+  (13 December). This is why this file has three parts.
 - "you said you would grey them": something the assistant offered and he did not refuse is expected to be done.
 - "just be very careful you don't get confused and think the old sourse is our current code".
 - "you are supposed to be keeping our documentation up to date it is equally there for you as it is for other agents".
+- DECALS AND TEXTURES BEFORE GEOMETRY (13 December; the log of that day records it as said in general): "I expect decals and
+  textures to be used to keep our models' performance good, if you have been using geometry when a decal would have looked the
+  same if not better, you better fix that when we do our next passes". And its limit: "it is important the decal versions are
+  of similar quality to the original, that we don't lose too much".
 - "Performance is king." Frame rate must not change behaviour. (carried)
 
 How the code is shaped
 - "can you stop editing all pipes at ocne the maps are all different we cannot be fucking up unrelated maps doing changes like
-  this" / "stop editng pipes on all maps at the same time". Said about pipes. THE ASSISTANT'S READING, which he has not
+  this". Said about pipes. THE ASSISTANT'S READING, which he has not
   contradicted: do not change a look on circuits he is not talking about.
 - "why are we doing stupid logic by type of track section ... as bad as all the other bad implementation issue you keep making
   where you attach things to tracks that shouldn't be" / "section based logic is dumb what if I chose to move a thing to
@@ -71,14 +82,18 @@ Said of all maps
 - "boost pads are a gamy thing and should be neon holograms not mechanical or inconsistent"; he then checked "so no maps will
   have stupid geometry in place of boost strips now right?"
 - "none of the maps with big open areas should be forcing ugly roads down the middle like this itr defeats the whole point, it
-  should feel like a open area to drive and chose your own path".
+  should feel like a open area to drive and chose your own path"; "it feels like all the open areas of maps got roads forced
+  into them, when I explicitly wanted open areas with no obvious road". (This overturns the early-December notes further down
+  that ask for the ideal line to be marked with studs in open areas.)
 - "the fun of a night map is it being kind dark but there being lights in the level design making it bright in areas, a general
   ambient brightness is lazy and terrible game design". He added: "maybe there is am middle ground it it was too dark but we
   went too far".
 
 Every circuit has a story, and the props come from it (he confirmed on 14 December that this IS a rule)
 - "this is a rule, every level needs a narritive and all prop decisions stem from it". Of the painted bands in Frostbite's chute:
-  "it added nothing narritively and it made this section not fit with the rest of the course".
+  "it added nothing narritively and it made this section not fit with the rest of the course". Earlier, 12 December, of a
+  rocket standing under a road: "this rocket is positioned to launch up THROUGH the road, makes no sense logically, always
+  consider narritives when choosing prop placements".
 - Each circuit's story is the first thing in its file (`circuits/<id>.md`, "The story of this place"). Before adding, moving
   or dressing anything, say what it adds to that story; if nothing, it does not go in. If the story is not clear enough to
   decide by, ask him: do not invent one.
@@ -94,26 +109,40 @@ Animals and crowds (he confirmed on 14 December that these ARE rules, after the 
   So assume an animal in the game fails until it has been looked at in motion and passes. The three he named (Wake's whale and
   serpent, Frostbite's mammoths) are examples, not the list. See `shared/animals.md`.
 - CROWDS AND FIGURES ARE NOT HUMANS ONLY: this world's people are many species (he asked for aliens among Frostbite's skaters).
+  Where it began, 12 December: "this is a scifi narritive, so the crowds of people and spectators in maps needs to include an
+  assortment of aliens too of various designs, humans are fine but their clothing needs to be scifiy".
 
 His call only, not to be changed unasked (carried: things he has said are his to decide)
 The car's shape, colours and cockpit nose. Speed lines and motion blur. The boost flash. Deeps' shaft walls. The lava lake's
 pattern. Solstice's ringed planet. The avalanche's design. The town street's width. Cinder's vents in the road. The design of
 Starfall's freighter.
 
+- HELPERS (subagents) RUN ON OPUS. Restated 15 December after nineteen helpers had run on Fable: "were the subagents used
+  earlier opus or fable subagents, cause my prior instructions was to use opus subagents".
+  And at once after: "well it can use a fable subagent if a task is complex enough it would need it but opus should be used
+  generally". So: Opus by default; Fable only for a task hard enough to need it, and say which and why when launching it.
+
 ## PART B. Decisions about one thing (true of that thing only)
 
 - HUD: remove trick popups, combo and score, the boost key reminder, the player list, the description under location names;
   put BOOST in the meter. "the code can stay at this time ... but these ui bits gotta go".
 - Options screen: dynamic resolution on/off; super sampling on/off when dynamic is on; a render scale choice when it is off;
-  "Low quality to maintain performance"; blur, bloom and shake on/off; no speed units; an info box for what each quality does.
+  a row the game labels "Lower quality to maintain performance"; blur, bloom and shake on/off; no speed units; an info box for what each quality does.
 - Launch ramps: holograms with chevrons, as the old ramps had; he is open to better holograms ("I am open to ideas").
 - Solstice: the monoliths go; the barrel's wall tinted, "forcefield or glass".
 - Wake: tunnel ice is ice, not glass, and clear from inside.
 - Frostbite's avalanche: the old build's style, then wispy, then the old fade; whiteout at the old strength; fog clears with
   the roof. Current state in `circuits/frostbite.md`.
-- Headlamps by day should follow "some measure of brightness for a area", not the kind of section. Baked or runtime: "you
-  decide the best path".
-- `rush-old.html`: a visual reference through his screenshots; he chose not to give its code.
+- Headlamps by day follow "some measure of brightness for a area", not the kind of section. Baked or runtime: "you decide the
+  best path". BUILT on 15 December as a runtime measure of the picture: `issues/headlamps-by-brightness.md`.
+- Frostbite's whiteout and the lamps: "the headlamps would be hitting the snowy fog so visiblity will be bad regardless"
+  (15 December, when told the day lamps light in the whiteout). And: "the avalance darkens the tunnel".
+- Car wakes in water (15 December, when the assistant filed them under one circuit and then under rendering only): "car wakes
+  in water is from Rapids", then "like other maps may get water so it is not rapids only". So: how the wakes work is a shared
+  mechanism (`shared/water-lava-ice.md`); that Rapids uses them, and how they should look there, is in `circuits/rapids.md`.
+- `rush-old.html`: a visual reference through his screenshots; he chose not to give its code: "I did not give you the code
+  cause I was afraid you may get confused what is current code vs old"; "we maybe did asthetic changes for a reason, still it
+  can be a good reference sometimes".
 - Lettering is an invented alphabet. (carried; where he said it is not known here)
 
 ## PART C. Feedback (his taste; not rules)
@@ -131,10 +160,34 @@ Starfall's freighter.
 - The lake: "it should not have a secondary texture trying to force road visibility".
 - An explanation that did not explain what he could see: "your explaination does not explain the bright rings".
 - On a changelog as documentation: "full logs of every change is a dumb way to establish our core goals and functionality".
+- "Not earth", softened (12 December): "don't force the 'not earth' too hard for everything, there can be some similarities -
+  but like the fighter jets could be spacey".
+- On designs that resemble something he showed (13 December, of the interceptor): "legally distinct means similar is allowed,
+  just don't try to duplicate things".
+- At 10 % of his tokens on 14 December: "just focus on priority things, and save checkpoints before working more". Overtaken on
+  15 December ("we got limitless tokens again"); the habit of checking in often stands ("do checkins so I can commit").
+- 10 December: "do a code cleanup and optimization pass once ALL other tasks are done". No note says it was closed; the review
+  of 11 December had code and performance as its first part. Listed in `NEXT.md` as a question for him.
 
 ---
 
 ## Earlier preference notes (early December; notes, not laws)
+
+WHERE THESE DISAGREE WITH PARTS A TO C ABOVE, THE PARTS ABOVE WIN: they are later and in his words. Known to be overturned or
+out of date, checked on 15 December:
+- "the ideal line marked on the ground" / "show the ideal line with studs" in OPEN AREAS: overturned by his open-areas words
+  of 14 December (Part A). Guide studs elsewhere on the road stand.
+- "Flames are particles (`FLAMES` in `Shows.js`)": fire on props is soft fire now (`world/props/softflame.js`); the rule that
+  fire must look like fire stands. See `shared/rendering-and-shaders.md`.
+- "a name and a one-line blurb" for sections: names only since 14 December (Part B, HUD).
+- "No records on the main menu": the menu's records line now holds only the camera toggle (`UI._refreshRecords`).
+- Guide studs on Mirror Lake: gone (his open-areas words). The strings of lanterns on masts still cross the lake road
+  (`Frostbite.js _lake` calls `_garland`); he has not spoken of the strings.
+- "The avalanche ... covers the whole chute": overturned by his three stretches of 14 December (`circuits/frostbite.md`).
+- `tools/near-audit.mjs` (named below) does not exist in `tools/` today.
+- "No network at runtime" (section 5): `src/ui/index.html` links two font families from Google Fonts, added with the
+  fonts-first loading he asked for on 14 December; the game runs without them (ten-second fallback). Whether the faces should
+  be carried inside the file instead has not been put to him.
 
 ## 4. Owner's preferences (notes, not laws)
 

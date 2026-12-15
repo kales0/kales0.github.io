@@ -1,6 +1,7 @@
 // The cup screen's backdrop previews: each round is built in the background and swapped in when ready.
 // Reports the size of the background work slices, frame times while building, and memory across swaps.
-//   node tools/cup-shot.mjs [quality]
+//   node tools/cup-shot.mjs [quality, default low] [circuits to wait for in turn, default frostbite,cinder,starfall,solstice,frostbite]   → dist/cup-b.png
+// (it opens the Crossroads Cup's screen, whatever is named)
 import { chromium } from 'playwright';
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome',

@@ -206,7 +206,7 @@ export class Rival {
     const room = pipe ? 6.5 : Math.max(1.5, hw - 1.6);
     let want = clamp((pd.line[i] * 0.55 + this.laneBias * 0.5) * room, -room, room);
     if (t.guide && !Number.isNaN(t.guide[i])) {
-      // through an open area: the painted line, more or less. Where there are other ways through (the market's alleys) the field shares
+      // through an open area: the guide line (the layout's `b.guide`), more or less. Where there are other ways through (the market's alleys) the field shares
       // itself out: the drivers who like the left of the road take the left alley, and so on
       const alt = t.guideAlt && Math.abs(this.laneBias) > 0.27 ? t.guideAlt[this.laneBias > 0 ? 1 : 0] : null;
       if (alt && !Number.isNaN(alt[i])) want = clamp(alt[i] + this.laneBias * 4, -room, room);

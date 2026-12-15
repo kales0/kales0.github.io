@@ -1,5 +1,5 @@
-// node tmpq/mover-shot.mjs <circuit> <prop> "ox,oy,oz[,lx,ly,lz]" ... [q]  (offsets in the mover's own frame, unscaled by it)
-// each view is shot 3 times, 1.0 s apart -> dist/mover.png (rows = views)
+// Stills of a moving prop from cameras fixed to it: node tools/mover-shot.mjs <circuit> <prop> "ox,oy,oz[,lx,ly,lz]" … [q=high]  → dist/mover.png
+// (where the camera stands and what it looks at are offsets in the mover's own frame, unscaled by it; each view is shot 3 times, 1.0 s apart; rows = views)
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const [, , id, prop, ...rest] = process.argv;

@@ -6,7 +6,7 @@ import { W, NARROW, pipePads, dress, chicane } from './kit.js';
 import { G_AIR } from '../constants.js';
 
 // What the game needs to know about this circuit, all of it here: delete this file and the circuit is gone, copy it under a
-// new name and there is another. `world` names the scenery and sky it is dressed in (world/themes.js); `theme` is anything
+// new name and there is another. `world` names the scenery and sky it is dressed in (a file in world/scenery, by its name in lower case); `theme` is anything
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Jade Rapids',

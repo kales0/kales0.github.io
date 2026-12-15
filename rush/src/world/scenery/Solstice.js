@@ -884,7 +884,7 @@ export class SolsticeScenery extends SceneryBase {
       },
     });
     if (spent()) yield;
-    // THE CLEFT'S WALLS (r14; HANDOFF 4bg "the cleft's walls on the Sky Ladder"): the north face's skin stops short of the road's
+    // THE CLEFT'S WALLS (r14; docs/archive 4bg "the cleft's walls on the Sky Ladder"): the north face's skin stops short of the road's
     // slot, so the two walls of the cleft the road climbs (x = +-25, z 100-215, up to 270 m) were the land's bare grid, smooth
     // brown faces either side of the driver all the way up. The same bedded skin on each, laid along the road looking out at it.
     const rc = makeRng(571);
@@ -905,7 +905,7 @@ export class SolsticeScenery extends SceneryBase {
     );
     if (spent()) yield;
     // (the flanks were skinned too, but that cost 4 % at the start line, which looks along the plateau: left out, r13)
-    // THE PLATEAU'S SOUTH END (r15, HANDOFF 4bh NOT DONE: "the red shapes at s 420-480": the road runs down this face to Lantern
+    // THE PLATEAU'S SOUTH END (r15, docs/archive 4bh NOT DONE: "the red shapes at s 420-480": the road runs down this face to Lantern
     // Bay, and either side of it the face was the land's bare grid, big flat dark red facets at nightfall, seen below the road
     // and from the bay). The same bedded skin, on five lines round the end's half circle (centre 0, -318), each looking in at
     // the face from 300 m out; the stations whose look crosses the road are skipped. Pieces cast no shadow and go beyond 1.1 km.
@@ -920,7 +920,7 @@ export class SolsticeScenery extends SceneryBase {
       const cx = i === 2 ? 0 : Math.sign(d.x) * 45;
       arc.push(line(V(cx + d.x * 300 - tg.x * half, -318 + d.z * 300 - tg.z * half), tg, d.clone().multiplyScalar(-1), 2 * half));
     }
-    // THE HOLLOW UNDER THE ROAD'S DESCENT (r16; HANDOFF 4bi NOT DONE: "the hollow each side of the road's descent is still flat dark
+    // THE HOLLOW UNDER THE ROAD'S DESCENT (r16; docs/archive 4bi NOT DONE: "the hollow each side of the road's descent is still flat dark
     // red land"). The road flies down the end's middle 100-120 m over a bowl in the face some 220 m across, and that bowl's face
     // leans at about 44 degrees: just under the 45 that cliffSkin counts as a wall (3 m up in 3 m), so every station looking at it
     // found no wall, and the middle line's stations near the road were skipped besides. One more line across the bowl from the
@@ -1719,7 +1719,7 @@ export class SolsticeScenery extends SceneryBase {
       this.stats.rockets = took.map((p) => [Math.round(p.x), Math.round(p.z), Math.round(p.gap)]);
     }
     if (spent()) yield;
-    // THE FLIGHT LINE (the review of 12 December, "always consider narratives"). The fighters were strewn like the containers,
+    // THE FLIGHT LINE (the review of 12 December, "always consider narritives"). The fighters were strewn like the containers,
     // one boxed in by fuel tanks, another nose to nose with a stack of crates: none of them could have gone anywhere. Now they
     // stand in two rows facing a taxiway that runs the length of the base beside the runway, and a link from the end of it to
     // the runway itself; nothing else is put down on the taxiway, the link or the stands. (Each jet's nose is to the taxiway.)
@@ -3711,7 +3711,7 @@ export const WORLD = {
   ground: 'ocean',
   sea: { height: 1, white: 0.5 }, // (a fair evening with a breeze on it: render/Ocean.js)
   floor: 1.5,
-  look: {}, // TrackMesh defaults
+  look: { pipeFill: 0.03, pipeField: true }, // (TrackMesh defaults, but for the Barrel: its road dark and its wall a tinted field, as the owner asked on 14 December)
   Scenery: SolsticeScenery,
   districts: SOLSTICE_DISTRICTS,
   labels: [

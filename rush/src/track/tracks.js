@@ -1,7 +1,7 @@
 // The circuits and the cups, gathered from where they are written down:
 //   a circuit is ONE file in track/layouts (its road, its routes and its `meta`), found by the build without being listed anywhere;
 //   the cups are track/cups.js.
-// Nothing else in the game names a circuit or a cup. To add, move or remove one, see "Circuits and cups" in HANDOFF.md.
+// Nothing else in the game names a circuit or a cup. To add, move or remove one, see docs/03-circuits-and-cups.md.
 import { Track } from './Track.js';
 import { buildRoutes } from './Routes.js';
 import { reviveTrack } from './Carry.js';

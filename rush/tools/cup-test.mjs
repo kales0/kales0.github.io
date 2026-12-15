@@ -1,4 +1,5 @@
 // Drives the whole Grand Prix flow headlessly, fast-forwarding each race, and screenshots every screen.
+//   node tools/cup-test.mjs [cup id, default crossroads-cup]   → dist/cup-*.png; prints what the renderer holds at each stage (to see a leak) and any errors
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const browser = await chromium.launch({

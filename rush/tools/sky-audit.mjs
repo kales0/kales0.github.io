@@ -1,4 +1,4 @@
-// Things that go UP from where they stand, with a road over them: node tools/sky-audit.mjs <track> "prop:radius,prop:radius"
+// Things that go UP from where they stand, with a road over them: node tools/sky-audit.mjs <track> "prop:radius,prop:radius" [quality=high]
 // (a rocket on its pad under the road is set to launch through it). Lists each instance with road above it within radius.
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';

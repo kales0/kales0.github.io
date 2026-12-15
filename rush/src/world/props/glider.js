@@ -160,7 +160,7 @@ export function gliderwing(s, g) {
  * (round 15, FEWER DRAWS: the nine gliders were each a body and two wings, each with its glow: six draws a glider, 54 a frame
  *  wherever the Updraft is in view, the town included.) THE WHOLE GLIDER IN ONE: the body and both wings, each wing where its
  *  hinge holds it (x = +-0.2, y = 0.2; the left one the right one mirrored), so that all nine are one instanced batch (Narrows.js
- *  `_gliderFleet`): two draws for the lot. The wings' flex (two degrees either way, a glider 300 m up) is the one thing left out.
+ *  `skyLife`): two draws for the lot. The wings' flex (two degrees either way, a glider 300 m up) is the one thing left out.
  */
 export function gliderset(s, g) {
   glider(s, g);

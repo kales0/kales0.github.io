@@ -1,4 +1,6 @@
-// Is anything touching nothing?  node tools/float-audit.mjs <track> [quiet]
+// Is anything touching nothing, in ONE STRIP of the world?  BN=4 BI=0 node tools/float-band.mjs <track> [quiet]   (then BI=1, 2, 3)
+// The audit of tools/float-audit.mjs for a world too big to do whole in memory: the world is cut into BN strips by x, and only the things
+// standing in strip BI are judged (whatever is within 40 m of the strip is still sampled, so what they touch is there). Without BN: the whole world.
 // The rule: every solid thing in a world touches something: the ground, the water, a road, a building, another prop that itself
 // touches something. Not "is there road near it": its own surface, flush (within about 0.4 m) to another surface, anywhere on
 // it: a stall stands, a sign is fixed by its back, a lantern hangs from its bracket, a house is built into the cliff.

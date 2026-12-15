@@ -1,7 +1,7 @@
 // The jobs: what a worker thread can do for the game (see core/Jobs.js). Each is a plain function of plain data, registered under
 // a name on the page and in the worker alike, so that whichever of them runs it the answer is the same.
 import { defineJob } from '../core/Jobs.js';
-import { paintRoadCanvases } from '../render/RoadPaint.js';
+import { paintRoadCanvases, paintRoadPlain } from '../render/RoadPaint.js';
 import { cutAll } from '../world/ContactCut.js';
 import { paintVeins } from '../world/VeinPaint.js';
 import { Occupancy } from '../world/Occupancy.js';
@@ -20,6 +20,9 @@ defineJob('roadPaint', ({ th }, inWorker) => {
   for (const k of ['alb', 'rgh', 'nrm']) { const c = made[k], f = new OffscreenCanvas(c.width, c.height), g = f.getContext('2d'); g.translate(0, c.height); g.scale(1, -1); g.drawImage(c, 0, 0); out[k] = f.transferToImageBitmap(); transfer.push(out[k]); }
   return { result: out, transfer };
 });
+
+// the ground of an open area: the road's asphalt with nothing painted on it (render/RoadPaint.js `paintRoadPlain`). Bytes, handed over.
+defineJob('roadPlain', ({ th }, inWorker) => { const d = paintRoadPlain(th); return inWorker ? { result: d, transfer: [d.buffer] } : { result: d }; });
 
 // every prop standing in water, cut by the water's surface (world/ContactCut.js)
 defineJob('contactCut', (payload) => { const r = cutAll(payload); return { result: r, transfer: [r.buffer] }; });

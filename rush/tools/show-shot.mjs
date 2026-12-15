@@ -1,5 +1,5 @@
 // A strip of stills as the car drives on from a point: node tools/show-shot.mjs <track> <s metres> [frames=6] [ms between=700] [speed=90] [cam: fp|chase]  → dist/tour.png
-// For looking at things that happen as you approach (the set pieces in world/Shows.js).
+// For looking at things that happen as you approach (the set pieces: one file each in src/world/shows, run by src/world/Shows.js).
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const [, , track, s0, frames = '6', gap = '700', speed = '90', cam = 'fp'] = process.argv;

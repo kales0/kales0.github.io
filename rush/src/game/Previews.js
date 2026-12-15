@@ -417,7 +417,6 @@ export const Previews = {
       Q.shift();
     }
   },
-  /** Menu backdrop: a rotating set of broadcast-style shots of the field. */
   /**
    * The camera while a cup's rounds are being shown behind its menu: there to show the place, not the cars. It rides high and
    * well back from the middle of the pack, swinging slowly from one side of the road to the other, on a wide lens, and
@@ -466,6 +465,7 @@ export const Previews = {
     cam.lookAt(A.look);
     this.gfx.setFov(58, 70);
   },
+  /** Menu backdrop: a rotating set of broadcast-style shots of the field. */
   _attractCam(dt) {
     const A = this.attract,
       race = this.race,

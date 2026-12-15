@@ -730,7 +730,8 @@ export class Scatter {
   }
   /**
    * Each frame: squares of small things too far off to see are not drawn (see `buildSteps`); and nothing further off than shadows
-   * are cast (SHADOW_FAR: the cascades end at 1100 m) is drawn into the shadow maps, whose own boxes are wide enough to take in
+   * are cast (SHADOW_FAR, 1200 m to the nearest edge of the batch: a margin over the 1100 m at which the cascades end,
+   * `maxFar` in render/Graphics.js) is drawn into the shadow maps, whose own boxes are wide enough to take in
    * things a long way beyond what they shade. Then every copy of a prop with a far version takes the shape its own distance
    * asks for (`_swap`).
    * (`cull` may be replaced by a scenery (Monsoon's `_lazyCull` does, and calls the plain one, `_cull`, for a few squares at a

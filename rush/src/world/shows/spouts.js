@@ -71,7 +71,6 @@ import {
   ROWS,
   S1,
   SHEET_FRAG,
-  SHEET_VERT,
   SNOW,
   STREAK,
   TMP_C,
@@ -80,8 +79,6 @@ import {
   V2,
   V3,
   VEIL,
-  VEIL_FRAG,
-  VEIL_VERT,
   WARP,
   WHITE,
   WHITE_C,
@@ -495,7 +492,7 @@ export const show = {
     const nx = ry * tz - rz * ty,
       ny = rz * tx - rx * tz,
       nz = rx * ty - ry * tx; // up off the water, whichever way up the water is
-    // (the wake on the water itself is the foam map every car writes into: Game.js and render/Water.js)
+    // (the wake on the water itself is the foam map every car writes into: game/Wakes.js `_stampWakes` and render/Water.js)
     const vx = tx * sp,
       vy = ty * sp,
       vz = tz * sp;

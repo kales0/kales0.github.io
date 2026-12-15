@@ -189,6 +189,7 @@ export class Track {
     this.features = builder.features.map((f) => ({
       type: f.type,
       name: f.name,
+      boom: !!f.boom, // (a launch its circuit declares a gun: TrackBuilder.gap)
       u0: srcIndex[Math.min(f.i0, m)],
       u1: srcIndex[Math.min(f.i1, m)],
     }));

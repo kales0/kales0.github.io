@@ -116,7 +116,9 @@ function ring(z, hw, y0, y1, k = 0.5, taper = 0.8, seg = 5) {
 
 // ── geometry kit ───────────────────────────────────────────────────────────
 // A car used to be ~28 separate meshes. Everything that shares a material is now merged,
-// so a rival costs 6 draw calls and one shadow caster instead of 28 of each.
+// so a car drawn by its own meshes costs 6 draw calls and one shadow caster instead of 28
+// of each. (The rivals in a race are no longer drawn so: since round 17 all of them are six
+// instanced draws together. See THE FLEET, below.)
 const _q = new Quaternion(),
   _e = new Euler(),
   _m = new Matrix4(),
@@ -203,7 +205,7 @@ const lampHoop = (R, t, x, y, z, rx, color) => part(new TorusGeometry(R, t, 6, 2
 /**
  * A pair of exhaust nozzles, z the middle of each. The same outer bell as always (0.2 m where it leaves the body, 0.16 m at
  * the lip), but OPEN: a lip ring, a bore lined on the inside (wound inwards, so it is seen from within) and, 7 cm deep, the
- * throat, which glows (the throat itself is in `throats`; the exhaust is drawn from it by `exhaustMesh`).
+ * throat, which glows (the throat itself is in `throats`; the exhaust is drawn from it by the `flames` mesh, whose hull is `exhaustHull`).
  */
 const NZ = { lip: 0.125, deep: 0.114, depth: 0.07 }; // (the throat stands 3.5 cm proud of the body's end at z 2.4: deeper, that end covered it; nearer, the two fought)
 const bore = (rLip, rDeep, depth, x, y, zLip) => {
@@ -530,7 +532,8 @@ function sharedGeo() {
 }
 
 // ── boost exhaust ─────────────────────────────────────────────────────────
-// No cones (the owner: no fire, smoke or exhaust as polygons, "low effort .. polygon cones"). The same idea as render/Plume.js:
+// No cones (the owner's rule: "No fire, smoke or exhaust as polygons"; and of the fighters' modelled flame tongues, "low
+// effort and unfinished, why is it just some polygon cones?"). The same idea as render/Plume.js:
 // each jet is one closed hull a good deal wider than the gas, and only its BACK faces are drawn: every such fragment walks its
 // ray through the jet in the jet's own frame (one bore radius wide, one jet long) and adds up a soft gaussian column with a
 // narrower, paler core inside it. The hull itself is never seen: no rings, no facets, no edge from any side, astern included.
@@ -716,7 +719,8 @@ function sharedMaterials(ctx) {
 // so a car 5 km from the world's centre is drawn with the precision it had as a mesh of its own. A car whose shadow cannot
 // reach the picture is left out. The player's car is drawn by its own meshes (its shapes differ: the front wheels steer, and
 // from the seat it is not drawn at all); the garage's cars are never in a fleet. The exhaust jets and headlamp beams are each
-// car's own as before (the jets only while boosting, the beams only at night).
+// car's own as before (the jets only while boosting; the beams only while the lamps are on, which is after dark and, by
+// day, where the place is dark: Game.js switches them).
 // `__review.feature('fleet', false)`: every car drawn by its own meshes again, to compare.
 // WHY THE ROUND-16 FLEET (three BatchedMeshes) COST TIME (r17, found by counting the WebGL calls a frame, which other tabs
 // cannot disturb, in one page at Solstice's start): (1) a fault in three r170: before each draw WebGLRenderer asks a BatchedMesh
@@ -1003,7 +1007,7 @@ export class CarModel {
     // (how far the bodywork reaches ahead of the car's middle, measured before the beams are hung on it: the headlamp's light
     //  is put just ahead of this, Game.js)
     this.front = -new Box3().setFromObject(this.exterior).min.z;
-    // headlamp beams: a soft additive cone, only switched on after dark
+    // headlamp beams: a soft additive cone, off until the game switches the lamps on (`setNight` after dark; by day, Game.js where the place is dark)
     this.beams = new Mesh(g.beam, S.beam);
     this.beams.visible = false;
     this.beams.renderOrder = 3;
@@ -1113,12 +1117,14 @@ export class CarModel {
   }
 
   /**
-   * THE DASH DRAWN ON A CANVAS IN MAIN MEMORY (r17, helper "fleet"; OFF unless asked: `__review.feature('dashSoft', true)` or
-   * `__perf.dashSoft` before loading). Sending the ordinary (accelerated) canvas to the card 20 times a second cost about 0.45 ms
-   * of the card's picture pass a frame at Cinder's start (six alternations in one page: 3.22 against 2.77 ms; script +0.08 ms):
-   * Chrome has to hand the picture across between the two contexts. Drawn in main memory it is a plain upload. NOT ON because
-   * it is not the same picture to the last bit: the figures' anti-aliased edges differ by at most 2 of 255 on about 0.7 % of
-   * the bytes (the owner's rule for his cockpit: not one pixel changed). For him to judge.
+   * THE DASH DRAWN ON A CANVAS IN MAIN MEMORY (r17, helper "fleet"). ON unless turned off: the constructor calls
+   * `dashSoft(true)` unless `__perf.dashSoft` is false before loading, and `__review.feature('dashSoft', false)` puts the old
+   * way back in a running page (a switch kept for measuring). Sending the ordinary (accelerated) canvas to the card 20 times
+   * a second cost about 0.45 ms of the card's picture pass a frame at Cinder's start (six alternations in one page: 3.22
+   * against 2.77 ms; script +0.08 ms): Chrome has to hand the picture across between the two contexts. Drawn in main memory
+   * it is a plain upload. It is not the same picture to the last bit: the figures' anti-aliased edges differ by at most 2 of
+   * 255 on about 0.7 % of the bytes, and his rule for the cockpit is not one pixel changed, so it was first left OFF for him
+   * to judge. Asked, he said "just make a decision here" (round 18), and the decision was ON.
    */
   dashSoft(on) {
     if (!this._dashGpu) return;

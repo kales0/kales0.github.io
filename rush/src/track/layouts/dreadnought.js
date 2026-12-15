@@ -7,7 +7,7 @@ import { W, NARROW, pipePads, dress } from './kit.js';
 import { G_AIR } from '../constants.js';
 
 // What the game needs to know about this circuit, all of it here: delete this file and the circuit is gone, copy it under a
-// new name and there is another. `world` names the scenery and sky it is dressed in (world/themes.js); `theme` is anything
+// new name and there is another. `world` names the scenery and sky it is dressed in (a file in world/scenery, by its name in lower case); `theme` is anything
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Dreadnought Run',
@@ -35,7 +35,7 @@ function layout(flex) {
   b.straight(100, { launch: 112, gates: true, hw: 8.5 });
   b.slope(60, 9, { launch: 112 });
   b.straight(20, { launch: 112 });
-  b.gap(170, { v0: 112, g: G_AIR, name: 'Catapult' });
+  b.gap(170, { v0: 112, g: G_AIR, name: 'Catapult', boom: true });
   b.straight(40, { hw: 20, wide: true, rail: false, noRespawn: true });
   b.slope(110, -b.pitchDeg(), { hw: W, wide: true, noRespawn: true });
   b.turn(90, 190, { bank: 32, magnet: true });
@@ -69,7 +69,7 @@ function layout(flex) {
   b.straight(120, { launch: 110, gates: true, magnet: true, hw: 8.5 });
   b.slope(80, 30, { launch: 110, magnet: true });
   b.straight(20, { launch: 110, magnet: true });
-  b.gap(260, { v0: 110, g: G_AIR, name: 'Bow Gun' });
+  b.gap(260, { v0: 110, g: G_AIR, name: 'Bow Gun', boom: true });
   b.straight(50, { hw: 22, wide: true, rail: false, noRespawn: true, magnet: true });
   b.slope(160, -b.pitchDeg(), { hw: W, wide: true, noRespawn: true, magnet: true });
   // 4 — Old Pockmark. You come down at the mouth of the Borehole, which the miners left: strips on the walls and the roof…

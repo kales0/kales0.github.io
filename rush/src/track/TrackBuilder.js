@@ -56,8 +56,8 @@ export class TrackBuilder {
     this.pads = []; // { i0, i1, a0, a1 } boost pads in dense-index / lateral coords
     this.flexDirs = {}; // name -> Vector3 direction of the flexible straight
     this.marks = {}; // name -> dense index: where routes leave and rejoin, where set pieces go
-    this.obstacles = [];
-    this.guides = []; // { i, a, r, kind, amp, period, phase } things standing (or sliding) on the road
+    this.obstacles = []; // { i, a, r, kind, amp, period, phase } things standing (or sliding) on the road
+    this.guides = []; // the line to drive through an open area: one list of { i, a } waypoints for each `guide()` call
     this.guidesAlt = []; // more lines through an open area, beside the guide: [left, right]
     this.holes = []; // { i, a, r, route } gaps in the surface that drop on to a route underneath
     this.length = 0;
@@ -265,7 +265,6 @@ export class TrackBuilder {
     this.features.push({ type: feature, name, i0, i1: this.points.length - 1 });
     return this;
   }
-  /** Boost pad starting `offset` metres ahead, `len` long, covering lateral range a0..a1. */
   /**
    * A corkscrew whose axis is not the road's own centre line but `radius` metres off to one `side` of it: the road rolls and
    * circles the axis at once. A second road the same distance the other side of the axis twists round with it (see Routes).
@@ -353,8 +352,11 @@ export class TrackBuilder {
     return this;
   }
   /**
-   * The line to drive through an open area, painted on the ground as running arrows: waypoints [metres back, place across −1…+1],
-   * furthest back first. Nothing stops a car leaving it.
+   * The line to drive through an open area: waypoints [metres back, place across −1…+1], furthest back first. It is the line
+   * the rivals take there (game/AI.js) and it is shown to the player as a row of lights set in the road, on open water a
+   * single line of marker lights (render/TrackMesh.js `_buildStuds`; it was painted on the ground as running arrows once).
+   * It is NOT drawn on a frozen lake, nor where the road is more than 110 m across (the Deeps' market), both by the
+   * owner's word (his words are in `_buildStuds`). Nothing stops a car leaving it.
    */
   guide(pts) {
     this.guides.push(
@@ -411,6 +413,7 @@ export class TrackBuilder {
     this.holes.push({ i, a: frac * (hw - r - 1), r, route });
     return this;
   }
+  /** Boost pad starting `offset` metres from here (negative: behind here, as the layouts use it), `len` long, covering lateral range a0..a1 in metres. */
   pad(offset, len, a0, a1) {
     const i0 = this.points.length - 1 + Math.round(offset / this.step);
     this.pads.push({ i0, i1: i0 + Math.round(len / this.step), a0, a1 });
@@ -420,6 +423,7 @@ export class TrackBuilder {
   toPipe(len, r, angleDeg, o = {}) {
     return this.seg(len, { ...o, hw: r * angleDeg * DEG, kc: 1 / r, magnet: true });
   }
+  /** And back to the builder's flat road at its own half width. */
   toFlat(len, o = {}) {
     return this.seg(len, { ...o, hw: this.baseHalfWidth, kc: 0, magnet: true });
   }
@@ -428,7 +432,9 @@ export class TrackBuilder {
    * pin every car to v0, so this centre-line *is* the flight path and the landing can be
    * placed with confidence however absurd the jump.
    */
-  gap(horizontal, { v0, g = 26, name = 'jump' }) {
+  // (`boom`: this launch is a GUN, and fires as one: the cannon's sound, shake, flash and rumble. Declared by the circuit here,
+  //  in its own file. The game once decided it by matching the feature's name, which the owner forbids in shared code.)
+  gap(horizontal, { v0, g = 26, name = 'jump', boom = false }) {
     const i0 = this.points.length - 1;
     const startY = this.pos.y;
     const origin = this.pos.clone();
@@ -452,7 +458,7 @@ export class TrackBuilder {
       if (Math.hypot(this.pos.x - origin.x, this.pos.z - origin.z) >= horizontal) break;
     }
     if (acc > 0) this._push(flags, Math.sqrt(Math.max(100, v0 * v0 - 2 * g * (this.pos.y - startY))));
-    this.features.push({ type: 'jump', name, i0, i1: this.points.length - 1 });
+    this.features.push({ type: 'jump', name, boom, i0, i1: this.points.length - 1 });
     return this;
   }
   /** Current pitch of the turtle in degrees (positive = climbing). */

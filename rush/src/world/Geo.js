@@ -14,7 +14,6 @@ import {
   Quaternion,
   SphereGeometry,
   TorusGeometry,
-  Vector2,
   Vector3,
 } from 'three';
 import { fbm3 } from '../core/math.js';
@@ -882,48 +881,9 @@ export function hipGeo(w, d, h, ridge = Math.max(0, w - d)) {
   return g;
 }
 
-/**
- * A TONGUE OF FLAME, standing on its origin: a belly low down, a waist, and a tip that leans over and curls (never a cone: the
- * owner, more than once: "no fire as cones"). `h` high, `r` across the belly, `lean` how far the tip is carried over (a part
- * of h, towards +X), `twist` radians of turn from foot to tip. Several of different heights, leans and colours, one inside
- * another, are a fire.
- */
-export function flameGeo(h = 3, r = 0.6, lean = 0.18, twist = 0.9, seg = 6, light = false) {
-  // (`light`: five rings and not eight, for a flame there are hundreds of)
-  const pts = (
-    light
-      ? [
-          [0.0, 0.0],
-          [1.0, 0.2],
-          [0.62, 0.52],
-          [0.24, 0.82],
-          [0.0, 1.0],
-        ]
-      : [
-          [0.0, 0.0],
-          [0.62, 0.05],
-          [1.0, 0.2],
-          [0.92, 0.36],
-          [0.6, 0.55],
-          [0.42, 0.7],
-          [0.2, 0.86],
-          [0.0, 1.0],
-        ]
-  ).map(([x, y]) => new Vector2(Math.max(0.0001, x * r), y * h));
-  const g = new LatheGeometry(pts, seg),
-    p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const t = p.getY(i) / h,
-      a = twist * t,
-      x = p.getX(i),
-      z = p.getZ(i),
-      c = Math.cos(a),
-      sn = Math.sin(a);
-    p.setXYZ(i, x * c - z * sn + lean * h * t * t, p.getY(i), x * sn + z * c + lean * h * 0.35 * t * t * t);
-  }
-  g.computeVertexNormals();
-  return g;
-}
+// (A TONGUE OF FLAME, `flameGeo`, stood here: a twisted lathe of glow, a belly, a waist and a tip that leaned over. Every flame
+//  in the game is soft fire now (props/softflame.js, round 16; the standing rule is "No fire, smoke or exhaust as polygons"),
+//  nothing called it any more, and it was removed on 15 December: it is shelved in attic/2026-12-15-dead-code.js.)
 
 // (the A/B switch above, readable and settable for the review: `__Geo.settleMode`)
 Geo.settleMode = SETTLE;

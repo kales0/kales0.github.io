@@ -1,10 +1,14 @@
 // HDR post-processing chain, hand-rolled so every pass earns its place:
 //
-//   scene (HDR, MSAA, depth) ─▶ camera motion blur ─▶ bloom pyramid ─▶ composite
+//   scene (HDR, MSAA, depth) ─▶ camera motion blur + far resolve ─▶ bloom pyramid ─▶ composite
 //
-// Composite folds god rays, lens ghosts, boost warp streaks, chromatic aberration,
-// vignette, exposure, filmic tone mapping, grading and dithering into one full-screen
-// draw. Everything renders with a single oversized triangle.
+// The blur pass also steadies far pixels against last frame (THE FAR RESOLVE, below) and is
+// drawn for that alone when the blur is off. Every eighth frame, when asked, one pixel is
+// drawn that measures how bright the place is (METER_FRAG: the headlamps by day).
+// Composite folds the shade in corners, snow in the air with the lamp's beam in it, the
+// roar, god rays, lens ghosts, boost warp streaks, chromatic aberration, vignette, exposure,
+// filmic tone mapping, grading and dithering into one full-screen draw. Everything renders
+// with a single oversized triangle.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -261,16 +265,18 @@ float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx
 float noise(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 
-// SNOW IN THE AIR, FROM THE EYE OUTWARD (the avalanche's whiteout). The world's fog is exponential-squared: next to nothing
-// for the first ten metres and then a wall, which is right for distance and wrong for standing inside blowing snow. For a
+// SNOW IN THE AIR, FROM THE EYE OUTWARD (the avalanche's whiteout). The world's fog is exponential-squared: thin close to
+// the eye and then a wall (at the whiteout's strength it hides a tenth of what is 5 m off, a third at 10 m, and all but
+// everything by 30 m), which is right for distance and wrong for standing inside blowing snow. For a
 // while two shells of haze were drawn round the camera, 9 m and 18 m out, to fill the near part in: where each shell met the
 // road it left a hard ring (seen on the owner's card with them on and off, 15 December). His words, 14 December: "if you
 // extend that fog to the camera or something, it makes no sense for it to hard cut off and make a line", "but like, make it
 // fade". So the near part is done here, from the depth of each pixel: it begins AT the eye and thickens smoothly with
 // distance, with no surface anywhere to cut anything. The driver's own cockpit is left clear.
 // AND THE LAMP SHINES IN IT. Light going through snow in the air is seen from the side, which fog on a surface cannot show.
-// Eight steps along each line of sight take the lamp's light where they stand in its cone and add it up: a beam hanging in
-// the snow ahead of the car. (He had always read the avalanche so: "it got darker, and the light part was the cars headlights".)
+// Twelve steps along each line of sight (see the loop: why twelve, and why not evenly spaced) take the lamp's light where
+// they stand in its cone and add it up: a beam hanging in the snow ahead of the car. (He had always read the avalanche so:
+// "it got darker, and the light part was the cars headlights".)
 vec3 air(vec3 col, vec2 p, float aspect) {
   float z = linD(texture(tDepth, p).x);
   if (z < 0.0) return col;
@@ -320,8 +326,9 @@ vec3 aces(vec3 c) {
 // that a post does not shade the hill a mile behind it). A flat floor running away from the eye is not a hollow: its
 // neighbours are one nearer and one further, and the pair cancels.
 // (EVERY DEPTH IS READ FROM A WHOLE TEXEL, and each pair of neighbours is the same whole number of texels either side of the
-//  pixel's own. They were read at places between texels, from a picture that is not always the size of the screen: it is
-//  drawn at nine tenths or three quarters of it when the machine is working hard. The depth a place between texels gets is
+//  pixel's own. They were read at places between texels, from a picture that is not always the size of the screen: it was
+//  drawn at nine tenths or three quarters of it then, by quality level; now its size is the player's render scale, half
+//  to twice the screen's, and dynamic resolution takes it down under load. The depth a place between texels gets is
 //  its nearest texel's, so on anything that slopes away, the sea above all, the two neighbours of a pair were not
 //  mirror images, the pair did not cancel, and the error came round again every ten rows or every four: dark lines across
 //  the sea, and a grid on every wall that was not square to the eye, at the distances where a texel is a big step in depth.

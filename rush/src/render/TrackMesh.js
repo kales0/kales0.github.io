@@ -36,7 +36,7 @@ import { FLAG, featureOf } from '../track/Track.js';
 import { START_U } from '../game/Race.js';
 import { waterMaterial } from './Water.js';
 import { makeRng, fbm3, clamp, smoothstep } from '../core/math.js';
-import { ROAD_TILE, paintRoadCanvases } from './RoadPaint.js';
+import { ROAD_TILE, paintRoadCanvases, paintRoadPlain } from './RoadPaint.js';
 import { roadDetail } from './RoadDetail.js';
 import { sectionPoint } from '../track/Section.js';
 import { awaitJob } from '../core/Jobs.js';
@@ -45,6 +45,13 @@ const SL = slots(47); // (one count for each loop below that asks whether its ti
 
 const OVER_GRID = new WeakMap(); // (see TrackMesh._overRoad)
 const CHUNK = 110; // samples per chunk (~220 m)
+// AN OPEN AREA is a flat stretch of road more than 48 m across (`OPEN_W`, a half width): plain ground, kerbed at its edges, with
+// no lanes (see `roadOpen`). A road no wider than the widest ordinary road, 26 m (`ROAD_W`), is the painted road and nothing
+// else. Between the two, ON THE WAY INTO AN OPEN AREA AND OUT OF IT (within `OPEN_REACH` m of one along the road), the lanes
+// fade out as the road widens. A wide road that leads to no open area is not touched.
+const OPEN_W = 24,
+  ROAD_W = 13,
+  OPEN_REACH = [120, 240];
 const FIX_CELL = 4000, // (m: the square a merged fixture mesh may span, see `_fixtureSteps`)
   _ID = new Matrix4();
 const RUN_N = 9, // (distance chunks merged into one run at most: see `_runSteps`)
@@ -260,6 +267,8 @@ const LAKE_FRAG = `#include <map_fragment>
 
 /** Default look (Solstice Circuit). Other worlds pass their own via ctx.theme — see world/themes.js. */
 export const TRACK_LOOK = {
+  pipeFill: 0.09, // (light topped up on the road inside a closed pipe; a world that wants its pipes darker says so in its own `look`)
+  pipeField: false, // (true: the pipes' glass is a tinted moving field, for pipes that stand in open sky)
   asphalt: '#9a8f86',
   wear: '40,34,32',
   kerb: ['#f4ecde', '#ff6a1f'],
@@ -317,6 +326,50 @@ export function* roadTexturesReady(maxAniso, theme) {
   if (ROAD_TEX.has(key)) return;
   const made = yield* awaitJob('roadPaint', { th });
   if (!ROAD_TEX.has(key)) ROAD_TEX.set(key, roadTexSet(maxAniso, made));
+}
+
+// ── the ground of an open area ─────────────────────────────────────────────
+// (the road's asphalt with nothing painted on it: render/RoadPaint.js `paintRoadPlain`, drawn by `roadOpen` below. Made only for a
+//  circuit that has such a place, once for each asphalt and kept, as the road's own textures are.)
+const ROAD_PLAIN = new Map();
+const plainKey = (maxAniso, th) => maxAniso + ':' + th.asphalt;
+function roadPlainSet(maxAniso, bytes) {
+  const t = new DataTexture(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), 1024, 1024, RGBAFormat, UnsignedByteType);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = maxAniso;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.colorSpace = SRGBColorSpace; // (the colour; the fourth channel, how rough, is kept as it is)
+  t.needsUpdate = true;
+  return t;
+}
+/** A look's open ground (painted here and now if nobody had it painted ahead: `roadPlainReady`). */
+export function roadPlainTexture(maxAniso, th) {
+  const key = plainKey(maxAniso, th);
+  if (!ROAD_PLAIN.has(key)) ROAD_PLAIN.set(key, roadPlainSet(maxAniso, paintRoadPlain(th)));
+  return ROAD_PLAIN.get(key);
+}
+/**
+ * Could this circuit have open ground (a flat stretch of road, its own or a route's, more than 48 m across)? A quick look at the
+ * road alone, for whoever is about to build it: a yes that turns out wrong costs a third of a second of a worker thread's
+ * time, a no that turns out wrong the same on the page. The road builder itself decides row by row (`_plainRows`).
+ */
+export function roadMayNeedPlain(track) {
+  for (const t of [track, ...(track.routes || [])]) {
+    if (t.hidden) continue;
+    for (let i = 0; i < t.count; i++)
+      if (t.halfWidth[i] > OPEN_W && !(t.kc[i] > 1e-4) && t.flags[i] & FLAG.SURFACE && !(t.flags[i] & (FLAG.ICE | FLAG.RIVER))) return true;
+  }
+  return false;
+}
+/** Have a look's open ground painted BEFORE its road is built, on a worker thread where there is one (as `roadTexturesReady`). */
+export function* roadPlainReady(maxAniso, theme) {
+  const th = { ...TRACK_LOOK, ...(theme || {}) },
+    key = plainKey(maxAniso, th);
+  if (ROAD_PLAIN.has(key)) return;
+  const bytes = yield* awaitJob('roadPlain', { th: { asphalt: th.asphalt } });
+  if (!ROAD_PLAIN.has(key)) ROAD_PLAIN.set(key, roadPlainSet(maxAniso, bytes));
 }
 
 const PAD_VERT = /* glsl */ `
@@ -497,6 +550,149 @@ function roadSpill(mat, ctx) {
   }
   const key = mat.customProgramCacheKey;
   mat.customProgramCacheKey = () => key.call(mat) + ':spill';
+  return mat;
+}
+
+/**
+ * THE GROUND OF AN OPEN AREA, AT ITS TRUE SIZE. The painted road is a picture eighteen metres across: kerb, edge line, three
+ * rubbered-in lanes, edge line, kerb. A road of another width keeps the kerbs their size and stretches the middle to fit,
+ * which is right for a road (26 m of it is the picture stretched by a half). An open area was given 3.1 m of that picture,
+ * mirrored about the centre, for its whole half width: at Solstice's Lantern Parade (92 m) it was stretched 14 times
+ * sideways, in the Deeps' market (160 m) 25 times. Its speckle became streaks across the road, its tyre marks, which wander
+ * a third of a metre, became waves ten metres wide, and the stones laid over it up close (render/RoadDetail.js, the same
+ * coordinate) were smeared the same way. The owner: "does the ground in the market seem kinda stetched? maybe it is just a
+ * different texture just the texture change is subtle and doesn't feel fully intentional"; "why does the road here have
+ * squiggles?". And at the row where the road passed 48 m the two ways of mapping met in one row of quads: a dark smear
+ * straight across the road on the way in and on the way out.
+ *
+ * Now the rows of an open area, and the rows that lead into and out of one, are drawn with this material (the road's own, with
+ * these lines added; every other row of every road keeps the road's material and its numbers, untouched). Its `uv` is the
+ * ground itself: metres across from the centre line and metres along the lap, over ROAD_TILE, the same both ways, whatever
+ * the width and however fast it changes. What is laid on it:
+ *   - THE OPEN GROUND (`uRoadPlain`, render/RoadPaint.js `paintRoadPlain`): the road's asphalt with nothing painted on it,
+ *     which repeats both ways without a seam. No mirror at the centre, no lanes, no lines along it, no joints across it.
+ *     So that eighteen metres of it is not seen over and over across a place 160 m by 800, the same picture seen from much
+ *     further off (65 m to the repeat, turned) lightens and darkens it in patches twenty metres and more across.
+ *   - THE PAINTED ROAD (`aLane.x` across, the same metres along), where it is still wanted: all of it on the kerb and the edge
+ *     line (the outer 1.07 m, at their true size and in their place, as on any road; not where another road joins that edge), and
+ *     inside them by how much of a ROAD the row still is: `aLane.y`, 0 where the road is no wider than an ordinary road, 1 where
+ *     it is an open area. On the way in, the lanes and joints fade out as the road widens, and the ground fades in under them.
+ * The stones up close are RoadDetail's own, at true size now because `uv` is. The road's own light (`roadSpill`) is given what
+ * it was given before (`aLane.w`), so an open area is lit as it was. Put on after the stones and the spill, and put back with them.
+ */
+function roadOpen(mat, ctx, plain) {
+  const T = (1 / ROAD_TILE).toFixed(6);
+  const ours = (sh) => {
+    sh.uniforms.uRoadPlain = { value: plain };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aLane;\nvarying vec4 vLane;\nvarying vec2 vOpenM;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  vLane = aLane;\n  vOpenM = uv * ${ROAD_TILE.toFixed(1)};`);
+    // (the stones up close, RoadDetail's: on the way in they go from the painted road's coordinate to the ground's with the
+    //  lanes, so they are the road's own stones where this material meets the road's, and true size on open ground)
+    const stones = `vRoadM = uv * ${ROAD_TILE.toFixed(1)};`;
+    if (!sh.vertexShader.includes(stones)) console.warn('roadOpen: not found in the road shader: ' + stones);
+    sh.vertexShader = sh.vertexShader.replace(stones, `vRoadM = mix(vec2(aLane.x, uv.y), uv, aLane.y) * ${ROAD_TILE.toFixed(1)};`);
+    const swap = (from, to) => {
+      // (a line of another hook's that this one rewrites: if that hook is ever reworded, say so rather than draw the old thing)
+      if (!sh.fragmentShader.includes(from)) console.warn('roadOpen: not found in the road shader: ' + from);
+      sh.fragmentShader = sh.fragmentShader.replace(from, to);
+    };
+    swap(
+      '#include <common>',
+      `#include <common>
+      uniform sampler2D uRoadPlain;
+      varying vec4 vLane;
+      varying vec2 vOpenM;
+      vec4 gOpenPlain; vec2 gOpenUv, gOpenDx, gOpenDy; float gOpenK, gOpenNx;`,
+    );
+    swap(
+      '#include <map_fragment>',
+      `{
+        vec2 gp = vOpenM * ${T};                                   // the ground: metres across and along, the same both ways
+        gOpenUv = vec2(vLane.x, gp.y);                             // the painted road: its own across, the same along
+        gOpenDx = dFdx(gOpenUv);
+        gOpenDy = dFdy(gOpenUv);
+        // how much of the painted road: all of it out to the inner side of the edge line, then by how much of a road this is
+        gOpenK = max(1.0 - smoothstep(1.07, 1.3, vLane.z), 1.0 - vLane.y);
+        // (the painted road's bumps lean less across where its picture is stretched across: as the road's own material has them)
+        gOpenNx = clamp(length(vec2(gOpenDx.x, gOpenDy.x)) / max(length(vec2(dFdx(gp.x), dFdy(gp.x))), 1e-9), 0.0, 1.0);
+        gOpenPlain = texture2D(uRoadPlain, gp);
+        // the same ground from far off, turned: patches of lighter and darker over tens of metres (its fine grain left out)
+        vec2 mp = vec2(gp.x * 0.829 + gp.y * 0.559, gp.y * 0.829 - gp.x * 0.559) * 0.2771 + vec2(0.37, 0.61);
+        vec2 mdx = dFdx(mp) * 1024.0, mdy = dFdy(mp) * 1024.0;
+        float ml = max(4.5, 0.5 * log2(max(max(dot(mdx, mdx), dot(mdy, mdy)), 1e-12)));
+        vec3 far = textureLod(uRoadPlain, mp, ml).rgb, mean = textureLod(uRoadPlain, mp, 10.0).rgb;
+        gOpenPlain.rgb *= mix(vec3(1.0), clamp(far / max(mean, vec3(1e-4)), 0.6, 1.6), 0.8 * vLane.y);
+      }
+      #ifdef USE_MAP
+      {
+        vec3 ground = gOpenPlain.rgb;
+        if (gOpenK > 0.002) ground = mix(ground, textureGrad(map, gOpenUv, gOpenDx, gOpenDy).rgb, gOpenK);
+        diffuseColor.rgb *= ground;
+      }
+      #endif`,
+    );
+    swap(
+      '#include <roughnessmap_fragment>',
+      `float roughnessFactor = roughness;
+      #ifdef USE_ROUGHNESSMAP
+      {
+        float rp = gOpenPlain.a;                                   // (the open ground's roughness rides in its picture's fourth channel)
+        if (gOpenK > 0.002) rp = mix(rp, textureGrad(roughnessMap, gOpenUv, gOpenDx, gOpenDy).g, gOpenK);
+        roughnessFactor *= rp;
+      }
+      #endif`,
+    );
+    // (the bumps: the road's own bump picture has no paint in it and repeats both ways, so the ground takes it at true size)
+    swap(
+      'void main() {',
+      `#ifdef USE_NORMALMAP_TANGENTSPACE
+      vec4 openBumps() {
+        vec4 n = texture2D(normalMap, vNormalMapUv);
+        if (gOpenK > 0.002) {
+          vec4 r = textureGrad(normalMap, gOpenUv, gOpenDx, gOpenDy);
+          r.x = 0.5 + (r.x - 0.5) * gOpenNx;
+          n = mix(n, r, gOpenK);
+        }
+        return n;
+      }
+      #endif
+      void main() {`,
+    );
+    swap('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = openBumps().xyz * 2.0 - 1.0;');
+    // (the road's own light: how far from the kerb it counts this point to be, and the road round it seen much smaller)
+    swap(`abs(vRoadM.x - ${(ROAD_TILE * 0.5).toFixed(2)})`, 'vLane.w');
+    swap('texture2D(map, vMapUv, 5.0).rgb', 'mix(texture2D(uRoadPlain, vMapUv, 5.0).rgb, texture2D(map, gOpenUv, 5.0).rgb, gOpenK)');
+  };
+  const install = () => {
+    const d = Object.getOwnPropertyDescriptor(mat, 'onBeforeCompile');
+    const below = d && d.get ? d : { get: () => (d ? d.value : null), set: () => {} };
+    const get = () => (sh, r) => {
+      const f = below.get();
+      if (f) f(sh, r);
+      ours(sh);
+    };
+    mat.userData.openGet = get;
+    Object.defineProperty(mat, 'onBeforeCompile', { configurable: true, get, set: (f) => below.set(f) });
+    mat.needsUpdate = true;
+  };
+  install();
+  if (ctx.rehooks) {
+    // (one hook for all three, in order, under the one name the material is forgotten by. If ours is still on top, nothing below it
+    //  was taken off either, and the spill's own test, which looks for ITSELF on top, must not be asked: it would go on twice.)
+    const prev = mat.userData.rehook;
+    if (prev) ctx.rehooks.delete(prev);
+    const all = () => {
+      const d = Object.getOwnPropertyDescriptor(mat, 'onBeforeCompile');
+      if (d && d.get && d.get === mat.userData.openGet) return;
+      if (prev) prev();
+      install();
+    };
+    ctx.rehooks.add(all);
+    mat.userData.rehook = all;
+  }
+  const key = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = () => key.call(mat) + ':open';
   return mat;
 }
 
@@ -734,6 +930,7 @@ export class TrackMesh {
       // a route: the same road, drawn with the circuit's own materials
       for (const k of ['roadMat', 'shellMat', 'iceMat', 'glowMat', 'glassMat', 'padMat', 'riverMat', '_riverLook']) this[k] = parent[k];
       this._main = parent.track || track;
+      this._parent = parent;
       // (a route may ask for its road in a colour of its own: `tint`, [r, g, b] times the circuit's, or a colour by name for a plain surface)
       if (track.tint) {
         this.roadMat = roadSpill(roadDetail(ctx.register(parent.roadMat.clone()), ctx), ctx);
@@ -770,8 +967,11 @@ export class TrackMesh {
         specularIntensity: 1.0,
       }),
     );
-    // (the tinted field is Solstice's, whose pipes stand in the open sky; a pipe shut inside ice or rock keeps clear glass: see glassLook)
-    glassLook(this.glassMat, ctx, track && track.id === 'solstice');
+    // (the tinted field is DECLARED by the world that wants it, `look.pipeField` in its own file: Solstice's, whose pipes stand in
+    //  the open sky. A pipe shut inside ice or rock keeps clear glass: see glassLook. This line once asked the circuit its name,
+    //  which the owner forbids in shared code: "section based logic is dumb ... would you edit the rule for that seciton and it
+    //  fucks over every map?" A difference between circuits is a value in the circuit's own file.)
+    glassLook(this.glassMat, ctx, !!look.pipeField);
     // a world whose road runs in a river: those rows are a strip of fast current lying on the river, fading out at its edges
     // (Its coordinates are metres across and metres along the lap, the same ones the river beside it is given by the scenery, so the
     // two are one sheet of water. `look.river.flip` names where the current turns round: see riverCoord.)
@@ -912,10 +1112,10 @@ export class TrackMesh {
   update(time, dt = 0, cam = null) {
     this.padMat.uniforms.uTime.value = time;
     GLASS_T.value = time;
-    // (THE PIPE ROAD'S FILL IS SET PER CIRCUIT, AND ONLY THE TWO HE HAS LOOKED AT ARE CHANGED: Solstice and Wake at 0.03, every
-    //  other circuit at the 0.09 it had. The owner: "can you stop editing all pipes at ocne the maps are all different we
-    //  cannot be fucking up unrelated maps doing changes like this".)
-    PIPE.value[3] = /^(solstice|wake)$/.test((this._main || this.track).id || '') ? 0.03 : 0.09;
+    // (THE PIPE ROAD'S FILL IS DECLARED PER WORLD, `look.pipeFill` in its own file, AND ONLY THE TWO HE HAS LOOKED AT ARE CHANGED:
+    //  Solstice and Wake say 0.03, every other world keeps the 0.09 it had. The owner: "can you stop editing all pipes at ocne
+    //  the maps are all different we cannot be fucking up unrelated maps doing changes like this".)
+    PIPE.value[3] = this.look.pipeFill;
     if (this.riverMat) this.riverMat.uniforms.uTime.value = time;
     if (!cam || (this._lodT -= dt) > 0) return;
     this._lodT = 0.2;
@@ -1180,6 +1380,13 @@ export class TrackMesh {
       uv = new Float32Array(rows * (K + 1) * 2),
       pipeL = new Float32Array(rows * (K + 1)); // (how far into a closed pipe: its glass and what lies round it light the road)
     const glassM = pipeGrid ? new Float32Array(rows * (K + 1)) : null; // (on the glass: metres from where it meets the road)
+    // (OPEN GROUND, and the way into and out of it: those rows are drawn with `roadOpen`, which wants the ground's own
+    //  coordinates, true size both ways, beside the painted road's. Only a chunk that has such rows carries them.)
+    const plain = this._plainRows();
+    let anyPlain = false;
+    if (plain) for (const j of idx) if (plain[j % n] > 0) anyPlain = true;
+    const uvT = anyPlain ? new Float32Array(rows * (K + 1) * 2) : null,
+      laneA = anyPlain ? new Float32Array(rows * (K + 1) * 4) : null;
     const wf = this.riverMat ? new Float32Array(rows * (K + 1)) : null; // (how steeply the road is climbing or dropping: its water is falling water there)
     const wp = this.riverMat ? new Float32Array(rows * (K + 1) * 3) : null,
       rc0 = wp ? riverCoord(this._main || t, this._riverLook) : null,
@@ -1230,6 +1437,24 @@ export class TrackMesh {
                 : a * (7.7 / (w - 1.3));
         uv[q] = at / ROAD_TILE + 0.5;
         uv[q + 1] = vCoord;
+        if (uvT) {
+          // `roadOpen`'s numbers. The ground: metres across from the centre line, metres along, the same scale both ways. The
+          // painted road beside it: as a ROAD of this width has it (kerbs their own size and each on its own side, the lanes
+          // stretched between them), never the squeezed mapping above; a row that is no part of this keeps what it had, so the
+          // row where the two materials meet is the same picture from both sides.
+          const P = plain[i],
+            atRoad = P > 0 && w > OPEN_W ? (edge < 1.3 ? Math.sign(a) * (joined ? 6.4 + edge : 9 - edge) : a * (7.7 / (w - 1.3))) : at,
+            // (the road's own light is given what it was given: on open ground the old squeezed distance from the kerb, so an
+            //  open area is lit exactly as it was; on the way in, from the one to the other as the lanes fade)
+            atOpen = edge < 1.3 ? (joined ? 6.4 + edge : 9 - edge) : 4.6 + (3.1 * Math.abs(a)) / Math.max(w - 1.3, 0.1),
+            o4 = (r * (K + 1) + k) * 4;
+          uvT[q] = a / ROAD_TILE + 0.5;
+          uvT[q + 1] = vCoord;
+          laneA[o4] = atRoad / ROAD_TILE + 0.5;
+          laneA[o4 + 1] = P;
+          laneA[o4 + 2] = joined ? 9 : edge; // (metres from the edge: where the kerb and its line are; none where another road joins)
+          laneA[o4 + 3] = Math.abs(atRoad) + (atOpen - Math.abs(atRoad)) * P;
+        }
         if (glassM) glassM[r * (K + 1) + k] = Math.max(0, Math.abs(a) - sw);
         if (inPipe) pipeL[r * (K + 1) + k] = Math.min(1, Math.max(0, (w * t.kc[i] - 0.8) / 1.6));
         if (wp) {
@@ -1241,6 +1466,7 @@ export class TrackMesh {
       }
     }
     const roadIdx = [],
+      openIdx = [],
       glassIdx = [],
       iceIdx = [],
       lakeIdx = [],
@@ -1285,7 +1511,9 @@ export class TrackMesh {
               ? iceIdx
               : river && t.flags[i] & FLAG.RIVER
                 ? riverIdx
-                : roadIdx
+                : uvT && (plain[i] > 0 || plain[idx[r + 1] % n] > 0)
+                  ? openIdx
+                  : roadIdx
         ).push(...(twistUp(A, B, C, D) ? [A, B, D, A, D, C] : [A, B, C, B, D, C]));
       }
     }
@@ -1309,6 +1537,24 @@ export class TrackMesh {
       m.receiveShadow = true;
       m.castShadow = false;
       m.matrixAutoUpdate = false; // the shell beneath casts for it
+      this.group.add(m);
+      made.push(m);
+    }
+    if (openIdx.length) {
+      // open ground and the way into it: the same vertices, with the ground's own coordinates for `uv` (see `roadOpen`)
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(pos, 3));
+      g.setAttribute('normal', new BufferAttribute(nor, 3));
+      g.setAttribute('uv', new BufferAttribute(uvT, 2));
+      g.setAttribute('aPipe', new BufferAttribute(pipeL, 1));
+      g.setAttribute('aLane', new BufferAttribute(laneA, 4));
+      g.setIndex(openIdx);
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+      const m = new Mesh(g, this._openMat());
+      m.receiveShadow = true;
+      m.castShadow = false;
+      m.matrixAutoUpdate = false;
       this.group.add(m);
       made.push(m);
     }
@@ -2076,6 +2322,56 @@ export class TrackMesh {
       i = j;
     }
     return s;
+  }
+  /**
+   * HOW PLAIN EACH ROW OF THIS ROAD IS: 0 the painted road, 1 the ground of an open area (see `roadOpen`), or null where this
+   * road has no open area at all (most roads: nothing about them changes). A row is open ground where it is flat road (not ice,
+   * a lake, a river, a pipe or the sliver a route begins as) more than 48 m across. Within reach of such a row along the road,
+   * a row wider than an ordinary road is part way there, by its width: the lanes fade as the road opens out. Measured from
+   * the road itself, here; nothing is asked of the circuit's name or of what kind of place it is.
+   */
+  _plainRows() {
+    if (this._plain !== undefined) return this._plain;
+    const t = this.track,
+      n = t.count,
+      solid = this._solidHalf(),
+      run = this._pipeRun;
+    void solid;
+    const road = (i) =>
+      (t.flags[i] & FLAG.SURFACE) !== 0 &&
+      t.halfWidth[i] >= 3 &&
+      !(t.kc[i] > 1e-4 && run[i]) &&
+      !this._isLake(i) &&
+      !(t.flags[i] & FLAG.ICE) &&
+      !(this.riverMat && t.flags[i] & FLAG.RIVER);
+    // metres along the road to the nearest row of open ground (round the lap, where the road is a lap)
+    const far = new Float32Array(n).fill(1e9);
+    let any = false;
+    for (let i = 0; i < n; i++)
+      if (road(i) && t.halfWidth[i] > OPEN_W) {
+        far[i] = 0;
+        any = true;
+      }
+    if (!any || !this.roadMat.map) return (this._plain = null); // (…nor a road drawn in one plain colour, which has no picture to stretch)
+    const lap = t.open ? 1 : 2;
+    for (let pass = 0; pass < lap; pass++) {
+      for (let i = 1; i < n; i++) far[i] = Math.min(far[i], far[i - 1] + t.ds);
+      if (!t.open) far[0] = Math.min(far[0], far[n - 1] + t.ds);
+      for (let i = n - 2; i >= 0; i--) far[i] = Math.min(far[i], far[i + 1] + t.ds);
+      if (!t.open) far[n - 1] = Math.min(far[n - 1], far[0] + t.ds);
+    }
+    const P = (this._plain = new Float32Array(n));
+    for (let i = 0; i < n; i++)
+      if (road(i))
+        P[i] = smoothstep((t.halfWidth[i] - ROAD_W) / (OPEN_W - ROAD_W)) * (1 - smoothstep((far[i] - OPEN_REACH[0]) / (OPEN_REACH[1] - OPEN_REACH[0])));
+    return P;
+  }
+  /** The material of open ground: this road's own material with `roadOpen` on it (a route drawn in the circuit's material shares the circuit's). */
+  _openMat() {
+    if (this._open !== undefined) return this._open;
+    if (this._parent && this._parent.roadMat === this.roadMat) return (this._open = this._parent._openMat());
+    const ctx = this._ctx;
+    return (this._open = roadOpen(roadSpill(roadDetail(ctx.register(this.roadMat.clone()), ctx), ctx), ctx, roadPlainTexture(ctx.maxAnisotropy, this.look)));
   }
   /**
    * Does another road (the circuit, or one of its routes) pass under this one here, between 5 and 45 m below? A grid of every

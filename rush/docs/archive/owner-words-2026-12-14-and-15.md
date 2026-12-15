@@ -1,0 +1,138 @@
+# The owner's messages, as typed, from the end of 14 December and from 15 December 2026
+
+These were said in the chat after the dated log (`log-2026-12-14.md`) stopped being added to. They are copied exactly, typos
+included, in the order he sent them, so that a quotation of his can be checked against a file. Where a message begins with
+words in single quotes, he is quoting the assistant back at it. "(image)" means the message came with a screenshot.
+Nothing here is an instruction by itself: `../02-owner-rules.md` says which of his words are standing instructions, which
+are decisions about one thing, and which are feedback.
+
+## 14 December, late: the old build, the chute's stripes, the avalanche
+- "do you have a copy of our html build from the 9th ?"
+- "just be very careful you don't get confused and think the old sourse is our current code"
+- "where cna I find this html file ?"
+- (image) "so whats with these weirdly drawn stripes in the chute, they are messy, squiggly, strange"
+- "the avalanche begins to dissipate before we reach the end of the chute, it could start to dissapate a little sooner since
+  there are props above the chute to see but while it is active the whiteout conditions are preferred .. just asking us to
+  adjust the timing"
+- "if you wanted to bring in the whispy snow and keep it at the end that the other build had, we can have that soo start -> [
+  my preferred style from old build ] [ transition / dissapate towards whispy from new build for a bit ] [THEN original
+  dissapate point from my old build where the avalance starts to reduce and snow storm slowly lessons]"
+- "if those lines were snow that whatever agent did this work simply did not understand the astehtic of the game, those blue
+  lines on the track were awful"
+- "'no painted bands or decorative stripes on road or wall surfaces' not sure if that is a rule, it just made no sense here at
+  all, it added nothing narritively and it made this section not fit with the rest of the course"
+- "if it WERE to be ice, it needed much better graphics, we've been going for high quality closer to realism feeling for
+  textures and surfaces"
+- (two images of the old build) "this is the original both during and right as soon as the overhead lets up but there is still
+  snow"
+- (image) "the current.. feels .. different"
+- "like I can see further"
+- "and there is less snow"
+- (image) "and here is current ocne the top goes, no snow"
+- "wait the snow on the whole map was reduced too, the falling snow ?"
+- "'Your "current" screenshots were from kaitlyncallow.com…' I don't need those quotes on current or the attitude, I deployed
+  the latest before testing, screw off"
+- (image) "why is it liek there is multiple cars .. like I am being blurred to have a few overlaid offset.. you can see it in
+  screenshot"
+- "also just not seeing the snow, are we walking the same thing, the snow particles? there was more in the old build and just
+  like nothing in this during the tunnel"
+- (image) "you knwo what this blur issue is not snow related"
+- (image) "here I am parked, it is like the most fucked up shadow"
+- "ok so it was a resolution scale issue? but youy said you changed the snow style too.. if you patched the scale issue would
+  that not have been enough ?"
+- "I was at 200%"
+- "so they would have been far too big on low res settings in the past?"
+- "similar quesiton, if someone adjusts the zoom level on your browser does that mess with the game at all?"
+- "and you put the snowfflake changes back, just kept the res scale fix?"
+- "when I toggle cameras mid race I find there is stutter when it switches to cockpit view, why is that?"
+- "I feel like I am well out of the avalanchut a few seconds before the distance fog fades, it is lingering longer then it
+  should"
+
+## 14 December, late: headlamps, the ring in the fog
+- "the snow seems better I think  an old issue that kinda persists is for some reason the car is being lit up by it's own
+  headlights which makes no sense, they should be shining in front of the car, maybe some reflective light coming back but the
+  lighting suggests we are projecting light from more center of the car instead of in front"
+- (image) "this earlier screenshot shows it"
+- "the car should be behind the lgiht, no ?"
+- "I always read that scene has the car entered the tunnel, avalanch started, it got darker, and the light part was the cars
+  headlights"
+- "we really should be able to have headlamps on bright maps what fi I drive through a dark tunnel ?"
+- (image) "'The fog is white' your explaination does not explain the bright rings, why is the fog not more uniform if that was
+  true?"
+- "it is clearly much darker behind the car"
+- "ok, and the avalance darkens the tunnel, and if you extend that fog to the camera or something, it makes no sense for it to
+  hard cut off and make a line"
+- "but like, make it fade"
+- "I doubt we have the tokens to do extensive changes here this may be too much to change"
+- "'The headlamps switch on by the kind of track section' why are we doing stupid logic by type of track section this
+  implementation is terrible and as bad as all the other bad implementation issue you keep making where you attach things to
+  tracks that shouldn't be, can't we just have some measure of brightness for a area and it turns on if it is not bright enogh
+  ?"
+- "like I guess it could be a value stored near or with track segments but not based on the type of segment"
+- "cause that makes no sense, it could be a value baked in ? like we calc and store it somehow.. or is runtime fine? what is
+  performant? you decide the best path"
+- "just make a plan for next time about this"
+- "well section based logic is dumb what if I chose to move a thing to suddenly be in a cave, would you edit the rule for that
+  seciton and it fucks over every map? think more about this, don't have a narrow view when planning"
+
+## 14 December, end: the documentation, rules against feedback, Firefox, animals
+- "is the handoff document good and up to date if I moved to a new chat>"
+- "'but it's 3,600 lines, too long for a new chat to read through' why? like why can't a chat just read it I got no limit to
+  tokens or time"
+- "so you are telling you you wrote a usel;ess handoff document"
+- "why not break it up to dif documents and organize it in a folder?"
+- "'and it has grown into a dated log of every change' full logs of every change is a dumb way to establish our core goals and
+  functionality, why is it a changelog?"
+- "you are supposed to be keeping our documentation up to date it is equally there for you as it is for other agents, you are
+  dropping the ball BIG TIME here"
+- "every time you condense you lose vital context if the documents are neglected you forget, how do you know you did not
+  forget thousands of things? fix your documents"
+- "'your rules, each once are you absolutely certain these are rules, not just things I said when giving feedback, but rules?"
+- "'always debug against Firefox' to be clear I wanted you to reference firefox documentation and uniqu requirements ofr webgl
+  instead of just igoring it exists, often you'ds be like oh surprise firefox works different, like why you neglecting such a
+  vital part of the web?"
+- "it si absurd when I have a issue and you keep saying cannot reproduce, but you just are not even thinking about firefox"
+- ""Animals must move as animals" and "crowds must not be humans only" these are rules, you cannot halfass animal animations
+  .. you keep giving me animals that are basically statues and it is pissing me off"
+- ""Dressing must add to the story" this is a rule, every level needs a narritive and all prop decisions stem from it"
+- "honestly like 90% of the animals fail that ruel today you have basically not even tried to do them properly"
+- "they may 'move' a little, but look stiff as hell, and not like real animals, you should be finding reference videos and
+  doing proper movements, how do animal legs move, how do wings move, stop giving me slop"
+- "'One limit you should know: I can't play video. 'find a way you say can't too much and fuck you for it, stop saying can't
+  you are just being lazy"
+- "you could look at every single frame of a video and check the movement cycles, other ai models are looking at video just
+  fine"
+- "this is like when you kept saying you can't see changes cause you just blatently refused to load up and look at those maps,
+  why you so dimissive latelyt?"
+- "ok so work lean = be ABSOLUTELY DOG SHIT AT YOUR JOB now? do better, stop forcing that"
+- "there is a balance, you were doing liek 30 min of testing for every change before when it could have been a simple check,
+  not full regression checks every time.. when I said lean.. but decided lean meant NEVER CHECK ANYTHING"
+- "so were you being lean just now when doing documentation is that how we got arguing so much?"
+- "ok you are forbidden from being like that you are useless to me if you cut corners or take cheap paths, why would I want a
+  junior dev when I said you are supposed to be a 10x high tier super engineer?"
+- "'daytime headlamps I published today switch on in the whiteout' yeah but the headlamps would be hitting the snowy fog so
+  visiblity will be bad regardless"
+- "car wakes in water is from Rapids"
+- "'and I've taken the line out of the rendering file where I'd wrongly put it' like other maps may get water so it is not
+  rapids only"
+
+## 15 December
+- "we got limitless tokens again, get back to work and cut no corners do your job, and use subagents, and you know I will
+  reject work below our quality level .. finish your documentation cleanup in full then get to work on finishing the
+  headlight work, the avalanch fixes, then whatever was priority next from our last session"
+- "I know this may be confusing but you don't need to explicitly check firefox for every change we do, I need it working in
+  chrome too. Just, when we are debugging a issue firefox must immediately be considered"
+- "chrome is now open and ready for subagents anytime too"
+- "Continue from where you left off."
+- "could I get a breakdown of tokens used and processing time for the last batch of work I did with the fable agent, I want to
+  understand how I used 50% of ym weekly limit in only 1 hour"
+- "'each reading 30–40 KB doc files, eleven reports and the source over and over' were they organizing the documents or was it
+  making every helper read all source in full ?"
+- "So this could have been managed better?"
+- "many helpers at ocne is fine if it is getting work done, I just wanted to know if the helpers were not using tokens
+  optimally.. obviously we need them to understand relevant context"
+- "ok can you make a plan for improving this, then rework the documents as needed and try to ensure we can be a bit more
+  effecient"
+- "were the subagents used earlier opus or fable subagents, cause my prior instructions was to use opus subagents"
+- "well it can use a fable subagent if a task is complex enough it would need it but opus should be used generally"
+- "ic, there is a high likelihood future maps will have other surface types"

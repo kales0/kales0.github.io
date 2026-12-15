@@ -1174,7 +1174,6 @@ export function* obstaclesStep(S) {
   yield;
 }
 
-/** Every gap gets something to jump: two coils of it across the flight path, its head off to one side, and spouts either side. */
 /**
  * One ring in a jump gap, the whole circle of it, round the line of flight. Each world's does something of its own: the
  * serpent turns with its tail in its mouth, the ice ring turns slowly and breathes, the basalt hoop stands still and burns,
@@ -1227,6 +1226,11 @@ function hoop(S, kit, k, p, X, T, R) {
       .addScaledVector(T, R * 0.05);
 }
 
+/**
+ * Every gap gets something to jump: two rings across the flight path (three over a gap of more than 260 m; a kit with no hoop
+ * of its own gets coils of the thing), its head off to one side of the take-off, and spouts either side unless the circuit
+ * says `noSpouts`.
+ */
 export function* gapsStep(S) {
   if (spent()) yield;
 

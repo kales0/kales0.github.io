@@ -118,6 +118,8 @@ const BODY = `
     col = mix(col, uMid, smoothstep(0.28, 0.62, heat));
     return mix(col, uHot, smoothstep(0.72, 1.0, heat));
   }`;
+/** Metres across the flow before `lavaBody`'s plates come round again (its 0.034: keep the two together). */
+export const LAVA_PLATES = 1 / 0.034;
 // THE COLOURS OF LAVA, for the whole game to take from (the owner: "adjust the lava hues throughout the level to be a bit more red,
 // feels kinda brown .. ensure we have a cohesive consistent lava coloring"). They are the lake's own (render/Ground.js: its seams
 // run from [2.6, 0.22, 0.02] to [4.6, 1.9, 0.35]). What made it brown was orange gone dim: a dim lava here is RED, and only the
@@ -177,8 +179,31 @@ export function lavaFlowMaterial({ hot = HOT, mid = MID, cool = COOL, speed = 1 
  *   uReach  how far down it has got (a fall that has just been let go has a front, and nothing below it)
  *   uGain   1: running. Towards 0 it is being shut off: the ropes thin, part and are gone
  *   open    how much of its skin is torn open to the fire while it is still one body (0.12: a crusted sheet; 0.35: a river going fast)
+ * WHERE A FLOW GOES OVER A LIP AND BECOMES A FALL (the Firefall of the Deeps; the owner: "anything we can do to not have this visible
+ * seam where the lava transitions into the waterfall ? .. like somehow align the textures better"). The flow on the rock is
+ * `lavaFlowMaterial` and the fall is this, and they are one body only if, at the line where one mesh ends and the other begins,
+ * both give `lavaBody` the same place, the same `open` and the same number, and do the same to its margins. The place and the number
+ * are the geometry's to give (the flow's `uv` is the fall's `uv` carried up the rock: the fall adds `fq.y * 37` to its `uv.x`, so the
+ * flow's `uv.x` has that added to it; both creep at V0). Three things are this material's, and none is on unless asked for (a fall
+ * that does not ask is drawn by the very shader it was drawn by before):
+ *   rind    true: while it is still one body (`lip` metres) its two side edges (`fq.x` towards 0) are a flow's margins: the same
+ *           dark rind and seam of fire, by the same law, so that the end of a lip is not a line either. It goes as the body
+ *           parts into ropes, which have dark edges of their own.
+ *   skew    for a sheet hundreds of metres long whose ropes go down with it (`adv` 1): the ropes and gaps are this much further
+ *           on in the flow for each metre along the lip (0.08: one turn of their slowest pattern in the Firefall's 285 m).
+ *           Without it every part of the lip is at the same place in that pattern at the same moment, and the whole sheet
+ *           thickens and thins together: half of it there, then all of it, every nine seconds. Only the ropes: the plates on
+ *           the body are not skewed (theirs would lean in the fall, every one the same way).
+ *   part    how far it comes apart once it has fallen `tear` metres (0.45 unless said: about a third of it gaps; 0.4: a fifth).
+ *           The Firefall's sheet had its ropes fixed in place (`adv` 0) and the places it happened to have were fuller than
+ *           the pattern is on the whole: four fifths of it there from eight metres down (worked out from the texture, the whole
+ *           lip, ten moments). With its ropes going down with it (`adv` 1) it shows the whole pattern in turn and was two thirds
+ *           there. 0.4 gives it back what it had.
  */
-export function lavaFallMaterial({ hot = HOT, mid = MID, cool = COOL, speed = 1, tear = 30, lip = 3, wobble = 0.35, roll = 0, adv = 0, open = 0.12 }, uTime) {
+export function lavaFallMaterial(
+  { hot = HOT, mid = MID, cool = COOL, speed = 1, tear = 30, lip = 3, wobble = 0.35, roll = 0, adv = 0, open = 0.12, skew = 0, rind = false, part = 0.45 },
+  uTime,
+) {
   const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
     {
@@ -192,12 +217,19 @@ export function lavaFallMaterial({ hot = HOT, mid = MID, cool = COOL, speed = 1,
       uOpen: { value: open },
       uGain: { value: 1 },
       uReach: { value: 1e6 },
+      uSkew: { value: skew },
+      uPart: { value: part },
     },
   ]);
   uniforms.uTime = uTime;
   uniforms.uLava = lavaTex();
+  const defines = {};
+  if (skew) defines.LAVA_SKEW = 1;
+  if (rind) defines.LAVA_RIND = 1;
+  if (part !== 0.45) defines.LAVA_PART = 1;
   return new ShaderMaterial({
     uniforms,
+    defines,
     fog: true,
     side: DoubleSide,
     vertexShader: `attribute vec2 fq; uniform float uTime, uRoll; uniform vec3 uS; varying vec2 vU, vQ;
@@ -209,6 +241,14 @@ export function lavaFallMaterial({ hot = HOT, mid = MID, cool = COOL, speed = 1,
         #include <fog_vertex>
       }`,
     fragmentShader: `precision highp float; uniform float uTime, uLip, uRoll, uGain, uReach, uAdv, uOpen; uniform vec3 uS; varying vec2 vU, vQ;
+      #ifdef LAVA_SKEW
+        uniform float uSkew;
+      #endif
+      #ifdef LAVA_PART
+        uniform float uPart;
+      #else
+        #define uPart 0.45
+      #endif
       #include <common>
       #include <fog_pars_fragment>
       ${BODY}
@@ -217,20 +257,30 @@ export function lavaFallMaterial({ hot = HOT, mid = MID, cool = COOL, speed = 1,
         float s = max(vU.y, 0.0), d = max(s - uRoll, 0.0), x = vU.x + vQ.y * 37.0;
         float v0 = ${V0.toFixed(1)} * uS.x, T = (sqrt(v0 * v0 + 16.0 * d) - v0) / 8.0;          // seconds since this left the lip
         float along = min(s, uRoll) + v0 * T - uTime * v0;                                    // where it is in the flow: the plates are fixed in that
+        #ifdef LAVA_SKEW
+          float ropes = along + uSkew * vU.x;                                                 // (where the ROPES are in it: see \`skew\`)
+        #else
+          #define ropes along
+        #endif
         float brk = smoothstep(0.0, 1.0, d / uS.y), solid = 1.0 - smoothstep(0.0, uLip, d);
         // the ropes: they keep their places (it pours where it poured), sway a little, and each is narrower the further it has come
         // (\`uAdv\` 1: the ropes and the gaps between them are IN the flow and go down with it, drawn out as it gathers speed. With
         //  the ropes fixed in place and only their sway changing, a fall seen moving did not fall: the owner, of the canyon's
-        //  falls: "it is not flowing down .. the lava parts phase in and out of existence". 0: as it was, for the Firefall.)
-        float sway = (texture2D(uLava, vec2(x * 0.011, mix(d * 0.009 - uTime * 0.02, along * 0.007, uAdv))).a - 0.5) * 4.0 * brk, xs = x + sway;
-        float r = texture2D(uLava, vec2(xs * 0.021, vQ.y * 0.31 + mix(d * 0.0015, along * 0.011, uAdv))).b * 0.62
-          + texture2D(uLava, vec2(xs * 0.06, 0.4 + mix(d * 0.004, along * 0.024, uAdv))).a * 0.38;
-        float gob = texture2D(uLava, vec2(xs * 0.04, along * 0.03)).b - 0.5;
-        float thr = mix(0.1, 0.45, pow(brk, 0.8)) + gob * 0.55 * brk * brk + (1.0 - smoothstep(0.0, 0.4, vQ.x)) * 0.5 + (1.0 - uGain) * 0.9 - solid;
+        //  falls: "it is not flowing down .. the lava parts phase in and out of existence". 0: as it was.)
+        float sway = (texture2D(uLava, vec2(x * 0.011, mix(d * 0.009 - uTime * 0.02, ropes * 0.007, uAdv))).a - 0.5) * 4.0 * brk, xs = x + sway;
+        float r = texture2D(uLava, vec2(xs * 0.021, vQ.y * 0.31 + mix(d * 0.0015, ropes * 0.011, uAdv))).b * 0.62
+          + texture2D(uLava, vec2(xs * 0.06, 0.4 + mix(d * 0.004, ropes * 0.024, uAdv))).a * 0.38;
+        float gob = texture2D(uLava, vec2(xs * 0.04, ropes * 0.03)).b - 0.5;
+        float thr = mix(0.1, uPart, pow(brk, 0.8)) + gob * 0.55 * brk * brk + (1.0 - smoothstep(0.0, 0.4, vQ.x)) * 0.5 + (1.0 - uGain) * 0.9 - solid;
         float m = r - thr;
         if (m < 0.0) discard;
         float heat;
         vec3 col = lavaBody(vec2(xs, along), mix(uOpen, 0.5, smoothstep(0.0, 0.8, brk)), vQ.y, heat);
+        #ifdef LAVA_RIND
+          // (the margins of a flow, by the flow's own law and numbers: lavaFlowMaterial, above. Only while it is one body.)
+          col = mix(col, vec3(0.04, 0.014, 0.018) + uCool * 0.3 * heat, (1.0 - smoothstep(0.0, 0.28, vQ.x)) * 0.85 * solid);
+          col += uMid * (1.0 - smoothstep(0.0, 0.09, vQ.x)) * 0.9 * solid;
+        #endif
         // what is thin has cooled: every rope is dark at its edge and red inside that (which is also what makes it look round)
         float rim = (1.0 - clamp(m / 0.1, 0.0, 1.0)) * (1.0 - solid);
         col = mix(col, vec3(0.05, 0.016, 0.02) + uCool * 0.6, rim * 0.8);

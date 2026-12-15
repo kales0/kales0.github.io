@@ -1318,7 +1318,8 @@ function cinderProps() {
       s.cyl(2.6, 1.6, 1.4, 0, 43.4, 0, P.iron, 8);
       s.surf('masonry');
       g.cyl(2.4, 2.4, 0.06, 0, 44.8, 0, G.lava, 8);
-      // (its fire is soft fire, laid on by the scenery: `_softFires`)
+      // (its fire is soft fire, not in the model: the `ziggurat` row of world/Shows.js `FLAMES`, which stands it IN this bowl
+      //  and keeps it under the roof. Until 15 December that row was at y 51.4, inside the roof, and the bowl was dark.)
       s.surf(null);
     },
     { cast: true, glowAnim: 'flicker' },
@@ -1951,8 +1952,9 @@ function cinderProps() {
     s.cyl(5.9, 5, 2.4, 0, 45.8, 0, P.iron, 9);
     ring(5.9, 0.25, P.iron, 9, 48.2);
     g.cyl(5.5, 5.5, 0.08, 0, 48.2, 0, G.lava, 9);
-    // (the fire on the crown is soft fire, laid on by the scenery (`_softFires`): nine metres of flame drawn as a solid read from
-    //  the road as "a smelter tower with an orange cone roof on its top", CIN-11)
+    // (the fire on the crown is soft fire: not in the model, but lit by world/Shows.js (`FLAMES`, `flameSoft`) in the circuit's
+    //  one draw of soft fire, `_fires`. Nine metres of flame drawn as a solid read from the road as "a smelter tower with an
+    //  orange cone roof on its top", CIN-11)
     // the bustle pipe round the waist, on brackets, and the tuyeres down from it into the hearth
     if (far) s.add(new TorusGeometry(7.9, 0.75, 4, 12), P.rust, 0, 8, 0, Math.PI / 2, 0, 0);
     else ring(7.9, 0.75, P.rust, 12, 8);
@@ -3728,7 +3730,7 @@ export class CinderScenery extends SceneryBase {
   }
 
   /**
-   * NOTHING GOES UP INTO THE ROAD. (The owner, 12 December, of a rocket on its pad under the road: "always consider narratives
+   * NOTHING GOES UP INTO THE ROAD. (The owner, 12 December, of a rocket on its pad under the road: "always consider narritives
    * when choosing prop placements".) What throws something up from where it stands needs open sky over it. Every placement of
    * a prop in `rule` ({ prop: [radius, rise] }, both at scale 1) that has any road within `radius` of it in plan, higher than
    * `rise` over its foot, at whatever height, is taken out. Done once everything is placed, so every other placement stays
@@ -3931,7 +3933,6 @@ export class CinderScenery extends SceneryBase {
     if (spent()) yield;
     yield;
   }
-  /** True inside the footprint of the cave, so nothing tall is planted through its roof. */
   /**
    * The road's piers (see `pier` in the props): wherever the road runs nine metres or more above the ground, every 24 samples,
    * a footing on the ground, the shaft, its collars up its height, and the head set square to the deck, the tops of its
@@ -4046,6 +4047,7 @@ export class CinderScenery extends SceneryBase {
     this.group.add(m);
     this._pools = [];
   }
+  /** True inside the footprint of the cave, so nothing tall is planted through its roof. */
   _inCave(x, z) {
     const c = this.caveLine;
     if (!c) return false;
@@ -5150,8 +5152,10 @@ export class CinderScenery extends SceneryBase {
     // FIRE DOWN THE INSIDE OF THE CRATER. The wall is two hundred metres of rock at sixty degrees: lava does not lie on that,
     // it FALLS down it, and it is drawn as the falls of the Deeps are (render/Lava.js `lavaFallMaterial`, LavaRun.js
     // `lavaCascade`): one body where it leaves its vent, its plates drawn out as it gathers speed, torn into ropes and gobs
-    // lower down. No two alike: three RIVERS a dozen metres wide that stay whole most of the way, five STREAMS that come
-    // apart half way down, and a handful of TRICKLES out of cracks lower in the wall that are ropes almost at once. Each
+    // lower down. No two alike: five RIVERS that stay whole most of the way, three STREAMS that come apart half way down,
+    // and five TRICKLES out of cracks lower in the wall that are ropes almost at once (`SOURCES` below: thirteen, less any
+    // the wall will not have at or near its place; `w0` is HALF a fall's width at the rim, so a river is 52 to 76 m across
+    // there, a stream 24 to 36 and a trickle 8 to 13, and each draws in as it goes down). Each
     // finds its own way: it goes where the wall is steepest under it (so two may come together in a gully), narrow where
     // it is steep and spreading on a ledge. Where one goes into the lake the lake boils white round it and throws sparks.
     // (They were fourteen copies of one prop, seven lit cylinders, stretched down the wall: the owner, 13 December: "what is

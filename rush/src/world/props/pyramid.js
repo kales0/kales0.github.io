@@ -1,7 +1,7 @@
 // THE PYRAMIDS IN THE SEA OF FIRE (Cinder's horizon: the props `farcone`, `pyramid_temple`, `pyramid_needle`, `pyramid_crown`,
 // and the causeway between them, `causeway`).
 //
-// The owner, 13 December: "I always interpreted these as kinda like.. weird lava pyramids .. and expected for detailed advanced
+// The owner, 13 December: "I always interpreted these as kinda like.. weird lava pyramids .. and expected detailed advanced
 // lava space pyramids .. let's do something more interesting with these". A review on his card at s 5160 then found stepped
 // dark pyramids whose tier faces were flat and plain with one thin glowing strip each, all one model, standing in rows.
 // What they are now: four kinds, each from a table of tiers (`SPECS`, which `_horizon` also reads to lay the stairs of fire

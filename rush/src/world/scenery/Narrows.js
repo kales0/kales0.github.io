@@ -9,6 +9,7 @@ import { spent, slots } from '../../core/Slice.js';
 import {
   BoxGeometry,
   BufferAttribute,
+  BufferGeometry,
   CircleGeometry,
   Color,
   ConeGeometry,
@@ -17,11 +18,13 @@ import {
   Group,
   InstancedMesh,
   Object3D,
+  PlaneGeometry,
   SphereGeometry,
   TorusGeometry,
   Vector3,
 } from 'three';
 import { decalMesh } from '../../render/DecalTex.js';
+import { prism, ringsGeo } from '../props/fronts.js';
 import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, withLod } from '../Geo.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
@@ -823,203 +826,739 @@ function narrowsProps() {
     // (far: the same builder, what cannot be seen from there left out: `farFrom`)
     far: farFrom(cliffhouseNear),
   });
-  const clifftowerNear = (s, g) => {
-    // A TOWER BUILT AGAINST THE WALL (tinted: the wash; its front is at z = -0.9). (REBUILT, 12 December: a box, a dome, a cone
-    // and four slabs. Now a tower of plastered brick on a stone plinth, leaning back a little as it rises, a band at every
-    // floor; at each of four floors a balcony of plank on three brackets with its rail round it (the second is what an awning
-    // hangs under); two windows a floor with their lintels, sills and shutters, and slits up the sides; a door at its foot; a
-    // corbelled cornice and parapet at the top, and a ribbed dome on a drum, open at its crown where the geode the scenery puts
-    // on every tower stands out of it, 21.6 up.)
-    s.surf('rock');
-    s.box(7.6, 0.7, 7.6, 0, -0.4, -4.4, P.dslate);
-    s.surf('plaster');
-    s.add(battered(7, 22, 7, 0.2, 3, 8), WALL, 0, 0, -4.4);
-    // (the band at every floor is lime wash, paler than the walls: it was a shade darker than them, and from across the canyon
-    //  the tower read as one dark shaft. Pale stone courses at its foot, either side of the door.)
-    for (let i = 1; i < 5; i++) s.box(7.1 - i * 0.04, 0.34, 7.1 - i * 0.04, 0, i * 4.6 - 0.66, -4.4, LIME);
+  // ── THE BASALT KIT: what the town's halls and towers are built with (15 December; the owner, of the cliff town's houses:
+  //    "Rebuild to the bar", and of this town: "all of the buildings .. look more like something from a maritime village than a
+  //    volcano planet .. I want us to have these people using geodes as a construction material"). The hall and the tower were
+  //    plaster arcades, pink pilasters and a copper dome. They are now built of the canyon's own stone, coursed and jointed
+  //    (`masonry`: the mortar is in the surface, no triangle is spent on it), with the town's pale dressed stone only where a
+  //    mason dresses stone: lintels, sills, copings, capitals, quoins. ──
+  const BASD = [0.07, 0.052, 0.084], // (the darker basalt of a column, a corbel, a plinth)
+    BASM = [0.094, 0.068, 0.106], // (between that and the walls: a cornice, a slab)
+    BRONZE = [0.2, 0.12, 0.05],
+    ROOMLIT = [1.5, 0.86, 0.34]; // (a lit room seen through an open arch: dimmer than a pane)
+  // a round shape with FLAT sides, each face lit by itself: a column of basalt is six-sided, as it cools
+  const flat = (geo) => {
+    const f = geo.index ? geo.toNonIndexed() : geo;
+    f.computeVertexNormals();
+    if (f !== geo) geo.dispose();
+    return f;
+  };
+  /**
+   * A WALL WITH ITS OPENINGS CUT IN IT (the bar: "depth at every opening"; a window laid on the face of a wall is a picture of
+   * a window). `at(u, v, d)` gives the point of the wall u across and v up, d metres IN from its face (so one maker serves a
+   * front, a side that looks along X, and a wall that leans). The face is a grid on the lines `us` by `vs` (every opening's
+   * edges must be among them: no corner of one panel lies on the edge of another, so no crack can show between them); a cell
+   * inside one of `holes` ([u0, v0, u1, v1]) is left out, and that opening is given its four reveals, `depth` deep, each shaded
+   * as the light reaches it (the head darkest, the sill lightest), and a dark back. `depth` 0: the plain grid, no openings (a
+   * wall that has none). THE FAR VERSION KEEPS ITS OPENINGS: a prop's lights are its near ones at every distance (the engine
+   * bakes the far ones of a whole district into one draw; a far version with lights of its own is a draw more a square: tried,
+   * and it took the towers from 11 draws to 28 in one view), and a lit pane at the back of a reveal would be behind a wall
+   * that had none. So the wall is the same near and far, and nothing in it moves at the swap. → the depth used.
+   */
+  const punched = (s, col, at, us, vs, holes, depth) => {
+    const P = [],
+      C = [],
+      quad = (a, b, c, d, k) => {
+        P.push(...a, ...b, ...c, ...a, ...c, ...d);
+        for (let i = 0; i < 6; i++) C.push(k, k, k);
+      },
+      inHole = (u, v) => holes.some(([u0, v0, u1, v1]) => u > u0 && u < u1 && v > v0 && v < v1);
+    for (let i = 0; i + 1 < us.length; i++)
+      for (let j = 0; j + 1 < vs.length; j++) {
+        if (depth && inHole((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)) continue;
+        quad(at(us[i], vs[j], 0), at(us[i + 1], vs[j], 0), at(us[i + 1], vs[j + 1], 0), at(us[i], vs[j + 1], 0), 1);
+      }
+    if (depth)
+      for (const [u0, v0, u1, v1, own] of holes) {
+        const dd = own || depth; // (an opening may say its own depth: a room open to the air is deeper than a window)
+        quad(at(u0, v0, 0), at(u0, v0, dd), at(u0, v1, dd), at(u0, v1, 0), 0.62);
+        quad(at(u1, v0, dd), at(u1, v0, 0), at(u1, v1, 0), at(u1, v1, dd), 0.62);
+        quad(at(u0, v1, dd), at(u1, v1, dd), at(u1, v1, 0), at(u0, v1, 0), 0.42);
+        quad(at(u0, v0, 0), at(u1, v0, 0), at(u1, v0, dd), at(u0, v0, dd), 0.8);
+        quad(at(u0, v0, dd), at(u1, v0, dd), at(u1, v1, dd), at(u0, v1, dd), 0.16);
+      }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(P), 3));
+    geo.setAttribute('color', new BufferAttribute(new Float32Array(C), 3));
+    geo.computeVertexNormals();
     s.surf('masonry');
-    for (const [x, w] of [
-      [-2.0, 2.6],
-      [2.25, 2.3],
-    ])
-      ashlar(s, x, w, -0.9, 0.2, 22, 0.4, 0.38, 0);
-    s.surf('plaster');
-    s.box(7.3, 0.35, 7.3, 0, 21.3, -4.4, LIME);
-    s.box(7.6, 0.35, 7.6, 0, 21.65, -4.4, [1.12, 1.1, 1.08]);
-    parapet(s, STONE[1], 0, 22, -4.4, 7.4, 7.4, 0.6, 0.3);
-    // (part 6: relief that carries across the canyon) pilasters up the front corners, leaning back with the wall, and the
-    // parapet's corners stepped up
-    for (const k of [-1, 1]) s.add(new BoxGeometry(0.8, 21.2, 0.6), STONE[0], k * 3.15, 10.6, -1.05, -0.0092, 0, 0);
-    for (const [x, z] of [
-      [-3.5, -0.9],
-      [3.5, -0.9],
-      [-3.5, -7.9],
-      [3.5, -7.9],
-    ])
-      s.box(0.8, 0.6, 0.8, x, 22.55, z, STONE[1]);
+    s.add(geo, col);
     s.surf(null);
-    ribbedDome(s, 3.0, 0, 22, -4.4, 1.15);
-    // the floors: windows, balconies
-    for (let i = 0; i < 4; i++) {
-      const y = 3 + i * 4.6;
-      opening(s, g, -1.4, y, -0.98, 1.2, 2.0);
-      opening(s, g, 1.6, y + 1.2, -0.98, 1.2, 2.0, 0, G.win, i % 2 ? P.sage : P.rose);
-      for (const k of [-1, 1]) {
-        const q = k * 3.42;
-        g.add(new BoxGeometry(0.2, 1.4, 0.4), G.win, q, y + 1.4, -4.4, 0, 0, 0);
-        if (!s.far) s.box(0.3, 1.6, 0.6, q, y + 0.6, -4.4, 0x1a1218); // (far: the lit slit; its dark reveal is under a pixel)
+    return depth;
+  };
+  // A LIT WINDOW at the back of its reveal (`c`: the middle of the opening there, `n`: the way the wall looks): the `window`
+  // decal, its frame in the town's dark timber, and its panes as light over it (each its own brightness: Geo `windowOf`)
+  const pane = (s, g, c, n, w, h, lit = G.win) => {
+    s.decal('window', w, h, c[0], c[1], c[2], { n, col: P.dwood });
+    g.decal('windowlit', w, h, c[0], c[1], c[2], { n, col: lit, lift: 0.03 });
+  };
+  // A DOOR OF PLANK in a reveal (`c`: the middle of the opening on the wall's face, `n` the way the wall looks, `d` how deep the
+  // reveal is): a leaf of boards 10 cm short of the back of the reveal, hung on two iron straps (`d` 0: the boards laid on
+  // the face of a wall that has no opening). `ry`: the wall's turn about Y.
+  const leaf = (s, c, n, w, h, d, ry = 0) => {
+    const back = d ? d - 0.1 : 0,
+      q = [c[0] - n[0] * back, c[1], c[2] - n[2] * back];
+    s.surf('wood');
+    if (d) s.add(new BoxGeometry(w, h, 0.08), P.wood, q[0] - n[0] * 0.04, q[1], q[2] - n[2] * 0.04, 0, ry, 0);
+    // (the boards stand upright: the cell, whose boards run across, is laid turned a quarter, so its `across` is the door's height)
+    s.decal('planks', h, w, q[0], q[1], q[2], { n: [n[0], 0, n[2]], rot: Math.PI / 2, rep: [h / 0.9, w / 0.75], col: P.wood, lift: d ? 0.012 : 0.02 });
+    s.surf('iron');
+    if (d)
+      for (const t of [0.22, 0.78])
+        s.add(new BoxGeometry(w * 0.86, 0.09, 0.03), P.iron, q[0] + n[0] * 0.02, c[1] + (t - 0.5) * h, q[2] + n[2] * 0.02, 0, ry, 0);
+    s.surf(null);
+  };
+  // A WALL LANTERN on an iron arm (the wall at `c` looking along `n`): the rose on the wall, the arm, the lantern hung from
+  // its end with a cap over the glass and a plate under it. Far: the glass alone (the near one's: `farFrom`).
+  const lantern = (s, g, c, n, out = 0.55) => {
+    const x = c[0] + n[0] * out,
+      z = c[2] + n[2] * out,
+      ry = Math.atan2(n[0], n[2]);
+    s.surf('iron');
+    if (!s.far) {
+      s.add(new BoxGeometry(0.07, 0.07, out + 0.1), P.iron, c[0] + (n[0] * out) / 2, c[1] + 0.42, c[2] + (n[2] * out) / 2, 0, ry, 0);
+      s.add(new BoxGeometry(0.07, 0.3, 0.07), P.iron, c[0] + n[0] * 0.02, c[1] + 0.3, c[2] + n[2] * 0.02, 0, ry, 0);
+      s.add(new ConeGeometry(0.26, 0.2, 4), P.iron, x, c[1] + 0.3, z, 0, ry + Math.PI / 4, 0);
+      s.box(0.26, 0.05, 0.26, x, c[1] - 0.24, z, P.iron, ry);
+    }
+    s.surf(null);
+    g.box(0.24, 0.4, 0.24, x, c[1] - 0.2, z, G.lamp, ry);
+  };
+  // A LANTERN HUNG ON A CHAIN from (x, y, z) down `drop`
+  const hung = (s, g, x, y, z, drop) => {
+    s.surf('iron');
+    if (!s.far) {
+      s.cyl(0.018, 0.018, drop, x, y - drop, z, P.iron, 3);
+      s.add(new ConeGeometry(0.24, 0.18, 4), P.iron, x, y - drop - 0.02, z, 0, Math.PI / 4, 0);
+      s.box(0.26, 0.05, 0.26, x, y - drop - 0.52, z, P.iron);
+    }
+    s.surf(null);
+    g.box(0.24, 0.38, 0.24, x, y - drop - 0.48, z, G.lamp);
+  };
+  // THE FIRE BELOW, AND WHAT IT LEAVES (the bar: "weathering and soot and heat staining that follow gravity and the lava's
+  // light"). This town hangs over a river of fire: what looks DOWN at it is lit by it and sooted by it. Every vertex of a face
+  // that looks down is warmed toward the fire's red (with `lamplit`, which gives back the paler colours as light, the
+  // underside of a gallery or a corbel reads as lit from below, not as a black slab) and every face darkened a little the
+  // more it is turned from the sky. No triangle is added. Call it before `bakeLamps`.
+  const fireBake = (s, st = 1) => {
+    const N3 = s.n,
+      C3 = s.c;
+    for (let i = 0; i < N3.length; i += 3) {
+      const d = -N3[i + 1];
+      if (d < 0.35) continue;
+      const k = st * Math.min(1, (d - 0.35) / 0.5);
+      C3[i] = C3[i] * (1 + 0.3 * k) + 0.045 * k;
+      C3[i + 1] = C3[i + 1] * (1 - 0.1 * k) + 0.012 * k;
+      C3[i + 2] = C3[i + 2] * (1 - 0.3 * k) + 0.003 * k;
+    }
+  };
+  /**
+   * A STAIR TOWER (tinted: the wash; its front is at z = -0.9 at its foot, 7 m square and 22 tall, the rest of it in the rock).
+   * WHAT IT IS, in this town's story: Hollowtown has no streets. Its houses stand one above another up two hundred metres of
+   * canyon wall, and the way between them is up: a tower is the town's STAIR, with a door on to a landing at each level where
+   * the galleries meet it, the stair's lights climbing its front from one side to the other as the flights turn inside; and
+   * its head is the town's BEACON: a watch room open on three sides where a lamp burns and the bell hangs, and over it, on
+   * a walk carried out on corbels, the great geode the scenery sets on every tower (0, 21.6, -4.4), which is what lights
+   * the wall round it ("if they have a crystal on the roof it should be emitting some light"): the way up is found by it.
+   * (REBUILT, 15 December, "Rebuild to the bar". It was a shaft of plaster with pink pilasters, four timber balconies (the
+   * lowest across its own door) and a copper dome the geode stood through.) Now coursed basalt leaning in as it rises from
+   * a battered foot, quoins of dressed stone up its front corners, every opening CUT in the wall (`punched`), landings of
+   * stone on corbels with the town's timber rails, a lantern by each door and its light and soot on the wall. `m`: -1 is
+   * the same tower built the other way round; `alt`: its head has merlons, not corner piers, and its watch room no bell.
+   * Kept where the scenery needs them: the landing at 6.6..6.9 with its front edge at z = 1.5 (an awning hangs under it).
+   */
+  const towerBuild = (m, alt) => (s, g) => {
+    const far = !!s.far, // (far: the same walls and openings; trims, rails and shutters left out, the corbel tables one stone each)
+      BAT = 0.3,
+      ZF = -0.9,
+      ZC = -4.4,
+      TOP = 21.3,
+      k = (v) => 1 - (BAT * v) / 77,
+      zf = (v) => ZF - (BAT * v) / 22,
+      F = (u, v, d = 0) => [u * k(v), v, zf(v) - d],
+      R = (u, v, d = 0) => [3.5 * k(v) - d, v, ZC - u * k(v)],
+      L = (u, v, d = 0) => [-3.5 * k(v) + d, v, ZC + u * k(v)],
+      B = (u, v, d = 0) => [-u * k(v), v, ZC - 3.5 * k(v) + d],
+      NF = [0, BAT / 22, 1],
+      NR = [1, BAT / 22, 0],
+      NL = [-1, BAT / 22, 0],
+      span = (a, b) => (m > 0 ? [a, b] : [-b, -a]),
+      D = 0.45,
+      DOORS = [0, 6.9, 11.6], // (the landings: each has a door, 1.5 by 2.6, in the middle of the front)
+      SLITS = [
+        [...span(1.3, 2.3), 3.6, 5.6],
+        [...span(-2.3, -1.3), 8.2, 10.2],
+        [...span(1.3, 2.3), 13.0, 15.0],
+      ], // (the stair's lights, climbing from one side to the other)
+      WATCH = [-1.3, 16.2, 1.3, 19.2, 0.9]; // (the watch room is cut deeper than a window)
+    // the foot: a battered block of the darker stone, two metres down the wall below the door
+    s.surf('masonry');
+    const ring = (y, hw, z1) => [
+      [-hw, y, ZC - 3.9],
+      [hw, y, ZC - 3.9],
+      [hw, y, z1],
+      [-hw, y, z1],
+    ];
+    s.add(ringsGeo([ring(-2.0, 4.0, ZF + 0.5), ring(-0.2, 3.62, ZF + 0.12)]), BASD);
+    // THE SHAFT, its openings cut in it
+    const vsF = [-0.3, 0, 2.6, 3.6, 5.6, 6.9, 8.2, 9.5, 10.2, 11.6, 13.0, 14.2, 15.0, 16.2, 19.2, TOP],
+      vsS = [-0.3, 3.6, 5.6, 8.2, 10.2, 13.0, 15.0, 16.2, 19.2, TOP],
+      holesF = [...DOORS.map((v) => [-0.75, v, 0.75, v + 2.6]), ...SLITS.map(([a, b, v0, v1]) => [a, v0, b, v1]), WATCH],
+      // (the side lights are toward the front, where the tower stands out of the rock; `R` runs back as u grows, `L` forward)
+      sideHoles = (sg) => {
+        const [a, b] = sg > 0 ? [-2.3, -1.3] : [1.3, 2.3];
+        return [[a, 3.6, b, 5.6], [a, 8.2, b, 10.2], [a, 13.0, b, 15.0], WATCH];
+      },
+      usS = [-3.5, -2.3, -1.3, 1.3, 2.3, 3.5];
+    punched(s, WALL, F, [-3.5, -2.3, -1.3, -0.75, 0.75, 1.3, 2.3, 3.5], vsF, holesF, D);
+    punched(s, WALL, R, usS, vsS, sideHoles(1), D);
+    punched(s, WALL, L, usS, vsS, sideHoles(-1), D);
+    punched(s, WALL, B, [-3.5, 3.5], vsS, [], 0);
+    // quoins up the two front corners, following the lean: of the darker basalt, not of pale stone (pale, they were the old
+    // tower's pink pilasters again, the first thing seen). They also close the corner, where the front's courses of panels
+    // and the sides' do not meet line for line
+    s.surf('masonry');
+    for (const sg of [-1, 1]) {
+      const q = (v, a) => {
+        const x = sg * 3.5 * k(v),
+          z = zf(v);
+        return [
+          [x - a, v, z - a],
+          [x + a, v, z - a],
+          [x + a, v, z + a],
+          [x - a, v, z + a],
+        ];
+      };
+      s.add(ringsGeo([q(-0.25, 0.36), q(20.4, 0.3)]), BASM);
+    }
+    s.surf(null);
+    // what is in the openings: doors on the landings, the stair's lights with a lintel, a sill and one shutter standing open,
+    // the side lights, the watch room
+    for (const v of DOORS) {
+      leaf(s, F(0, v + 1.3, 0), [0, 0, 1], 1.5, 2.6, D);
+      if (!far) {
+        s.surf('masonry');
+        s.add(new BoxGeometry(2.3, 0.42, 0.34), STONE[0], 0, v + 2.81, zf(v + 2.8) + 0.02);
+        s.surf(null);
       }
-      // the balcony: its deck of plank, three brackets under it, the rail round it
-      const by = y - 1;
+    }
+    for (const [a, b, v0, v1] of SLITS) {
+      const u = (a + b) / 2,
+        c = F(u, (v0 + v1) / 2, D);
+      pane(s, g, c, NF, 1.0, v1 - v0);
+      if (far) continue;
+      s.surf('masonry');
+      s.add(new BoxGeometry(1.5, 0.3, 0.3), STONE[0], c[0], v1 + 0.15, zf(v1) + 0.02);
+      s.add(new BoxGeometry(1.36, 0.16, 0.44), STONE[1], c[0], v0 - 0.08, zf(v0) + 0.06);
+      // (two leaves of board hung on the jambs, standing open: turned sixty degrees out from the wall)
       s.surf('wood');
-      s.box(8.4, 0.16, 2.6, 0, by + 0.24, 0.2, P.wood);
-      s.box(8.4, 0.24, 0.16, 0, by, 1.42, P.dwood);
-      for (const x of [-3.6, 0, 3.6]) {
-        if (!s.far) s.box(0.18, 0.24, 2.4, x, by, 0.2, P.dwood); // (far: hidden under the deck; the strut stays)
-        pipe(s, P.dwood, [x, by - 1.5, -1.0], [x, by + 0.05, 1.1], 0.09, s.far ? 3 : 4);
-      }
-      for (const x of [-4.1, -2.05, 0, 2.05, 4.1]) s.box(0.1, 1.0, 0.1, x, by + 0.4, 1.42, P.dwood);
-      for (const k of [-1, 1]) s.box(0.1, 1.0, 0.1, k * 4.1, by + 0.4, -0.9, P.dwood);
-      s.box(8.4, 0.08, 0.12, 0, by + 1.4, 1.42, P.dwood);
-      for (const k of s.far ? [] : [-1, 1]) s.box(0.12, 0.08, 2.5, k * 4.1, by + 1.4, 0.2, P.dwood); // (far: the front rail only)
+      for (const sd of [-1, 1])
+        s.add(new BoxGeometry(0.5, v1 - v0, 0.05), u * m > 0 ? P.sage : P.rose, c[0] + sd * 0.61, (v0 + v1) / 2, zf(v0) + 0.25, 0, -sd * 1.1, 0);
       s.surf(null);
     }
-    doorway(s, g, 0.2, 0.1, -0.92, 1.4, 2.5);
-    // a lantern on the front corner post of the first and third balconies, and their light on the tower and the balconies
-    const lit = [[0.2, 3.2, -0.5, 4.2, 1.0]];
-    for (const i of [0, 2]) {
-      const by = 3 + i * 4.6 - 1,
-        x = i ? -4.1 : 4.1;
-      s.box(0.3, 0.06, 0.3, x, by + 1.48, 1.42, P.iron);
-      g.box(0.22, 0.32, 0.22, x, by + 1.54, 1.42, G.lamp);
-      s.box(0.3, 0.06, 0.3, x, by + 1.86, 1.42, P.iron);
-      lit.push([x, by + 1.7, 1.3, 4.6, 0.9]);
+    for (const [at, n, sg] of [
+      [R, NR, 1],
+      [L, NL, -1],
+    ])
+      for (const [a, v0, b, v1] of sideHoles(sg).slice(0, 3)) {
+        const c = at((a + b) / 2, (v0 + v1) / 2, D);
+        pane(s, g, c, n, 1.0, v1 - v0);
+        if (far) continue;
+        s.surf('masonry');
+        const q = at((a + b) / 2, v0, -0.05);
+        s.add(new BoxGeometry(0.44, 0.16, 1.36), STONE[1], q[0], v0 - 0.08, q[2]);
+        s.surf(null);
+      }
+    // THE WATCH ROOM: open on three sides between colonnettes of basalt, a lamp burning in it; the bell hangs in the front
+    for (const [at, ry, front] of [
+      [F, 0, true],
+      [R, Math.PI / 2, false],
+      [L, -Math.PI / 2, false],
+    ]) {
+      const c = at(0, 17.7, 0.87);
+      g.add(new PlaneGeometry(2.56, 2.96), ROOMLIT, c[0], c[1], c[2], 0, ry, 0);
+      if (far) continue;
+      s.surf('masonry');
+      const q = at(0, 16.2, -0.1);
+      s.add(new BoxGeometry(3.1, 0.22, 0.6), STONE[1], q[0], 16.1, q[2], 0, ry, 0);
+      s.surf('rock');
+      for (const u of [-0.48, 0.48]) {
+        const p = at(u, 17.7, 0.14);
+        s.add(flat(new CylinderGeometry(0.14, 0.16, 3.0, 6, 1, true)), BASD, p[0], 17.7, p[2]);
+      }
+      if (front && !alt) {
+        const b = at(0, 18.2, 0.5);
+        s.surf('metal');
+        s.add(new CylinderGeometry(0.14, 0.42, 0.72, 8), BRONZE, b[0], 18.1, b[2]);
+        s.box(0.06, 0.76, 0.06, b[0], 18.44, b[2], P.iron);
+      }
+      s.surf(null);
     }
+    // THE LANDINGS: a slab of stone on corbels, the town's timber rail round it. The first two are as wide as the tower
+    // (the second is the one an awning hangs under); the third is half of it, to the side the stair has turned to.
+    const corbel = (x, y, z, len, deep) =>
+      s.add(
+        prism(
+          [
+            [-0.3, -deep],
+            [0.1, -deep],
+            [len, -0.16],
+            [len, 0],
+            [-0.3, 0],
+          ],
+          -0.24,
+          0.24,
+        ),
+        BASD,
+        x,
+        y,
+        z,
+        0,
+        -Math.PI / 2,
+        0,
+      );
+    for (const [y, x0, x1] of [
+      [0, -4.2, 4.2],
+      [6.9, -4.2, 4.2],
+      [11.6, ...span(-4.2, 1.1)],
+    ]) {
+      const zw = zf(y),
+        xm = (x0 + x1) / 2,
+        w = x1 - x0;
+      s.surf('masonry');
+      s.box(w, 0.3, 1.55 - zw + 0.05, xm, y - 0.3, (1.55 + zw - 0.05) / 2, BASM);
+      s.surf('rock');
+      for (const x of w > 6 ? (far ? [-3.2, 3.2] : [-3.2, 0, 3.2]) : [x0 + 0.9, x1 - 0.9]) corbel(x, y - 0.3, zw, 2.2, 1.5);
+      s.decal('ashlar', w, 0.3, xm, y - 0.15, 1.55, { rep: [w / 1.0, 1], col: STONE[1], lift: 0.012 });
+      if (far) continue;
+      s.surf('wood');
+      const n = w > 6 ? 5 : 4;
+      for (let i = 0; i < n; i++) s.box(0.1, 1.05, 0.1, x0 + 0.1 + ((w - 0.2) * i) / (n - 1), y, 1.45, P.dwood);
+      s.box(w, 0.08, 0.14, xm, y + 1.05, 1.45, P.dwood);
+      s.box(w - 0.1, 0.05, 0.05, xm, y + 0.52, 1.45, P.dwood);
+      for (const x of [x0 + 0.1, x1 - 0.1]) {
+        // (a rail back to the wall at each end)
+        s.box(0.1, 0.08, 1.45 - zw, x, y + 1.05, (1.45 + zw) / 2, P.dwood);
+        s.box(0.05, 0.05, 1.45 - zw, x, y + 0.52, (1.45 + zw) / 2, P.dwood);
+      }
+      s.surf(null);
+    }
+    // THE HEAD: a table of corbels on the three faces that show, the walk they carry, its parapet with a coping of dressed
+    // stone, and at its corners piers with pointed caps (or, `alt`, merlons along it). The geode stands in the middle of the walk.
+    const yc = 21.3,
+      xw = 3.5 * k(20.8),
+      zw = zf(20.8);
+    s.surf('rock');
+    // (far: a corbel is a pixel and a half there: one stone the length of each table, as deep as its corbels are at their middle)
+    if (far) {
+      s.box(6.0, 0.6, 0.5, 0, yc - 0.6, zw + 0.2, BASD);
+      for (const sg of [-1, 1]) s.box(0.5, 0.6, 5.6, sg * (xw + 0.2), yc - 0.6, -4.3, BASD);
+    }
+    for (const x of far ? [] : [-2.7, -1.35, 0, 1.35, 2.7]) corbel(x, yc, zw, 0.8, 1.0);
+    for (const sg of far ? [] : [-1, 1])
+      for (const z of [-1.9, -3.5, -5.1, -6.7])
+        s.add(
+          prism(
+            [
+              [-0.3, -1.0],
+              [0.1, -1.0],
+              [0.8, -0.16],
+              [0.8, 0],
+              [-0.3, 0],
+            ],
+            -0.24,
+            0.24,
+          ),
+          BASD,
+          sg * xw,
+          yc,
+          z,
+          0,
+          sg > 0 ? 0 : Math.PI,
+          0,
+        );
+    s.surf('masonry');
+    s.box(8.3, 0.4, 8.3, 0, yc, ZC, BASM);
+    s.decal('ashlar', 8.3, 0.4, 0, yc + 0.2, ZC + 4.15, { rep: [8, 1], col: STONE[1], lift: 0.012 });
+    for (const sg of [-1, 1]) s.decal('ashlar', 8.3, 0.4, sg * 4.15, yc + 0.2, ZC, { n: [sg, 0, 0], rep: [8, 1], col: STONE[1], lift: 0.012 });
+    const py = yc + 0.4;
+    for (const sg of [-1, 1]) {
+      s.box(8.3, 1.0, 0.4, 0, py, ZC + sg * 3.95, WALL);
+      s.box(0.4, 1.0, 7.5, sg * 3.95, py, ZC, WALL);
+      s.box(8.46, 0.14, 0.56, 0, py + 1.0, ZC + sg * 3.95, STONE[0]);
+      s.box(0.56, 0.14, 7.34, sg * 3.95, py + 1.0, ZC, STONE[0]);
+    }
+    if (alt) {
+      for (const x of [-3.0, -1.0, 1.0, 3.0]) s.box(1.1, 0.7, 0.44, x, py + 1.12, ZC + 3.95, WALL);
+      for (const sg of [-1, 1]) for (const z of [-2.2, 0, 2.2]) s.box(0.44, 0.7, 1.1, sg * 3.95, py + 1.12, ZC + z, WALL);
+    } else
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) {
+          s.box(0.84, 1.5, 0.84, sx * 3.83, py, ZC + sz * 3.83, STONE[1]);
+          s.add(new ConeGeometry(0.66, 0.5, 4), STONE[0], sx * 3.83, py + 1.75, ZC + sz * 3.83, 0, Math.PI / 4, 0);
+        }
+    s.surf(null);
+    // lanterns by the doors, each on the side the stair's light is not
+    const lit = [];
+    for (const [u, v] of [
+      [m * -1.55, 2.2],
+      [m * 1.55, 9.1],
+      [m * -1.55, 13.8],
+    ]) {
+      const c = F(u, v, 0);
+      lantern(s, g, c, [0, 0, 1]);
+      lit.push([c[0], c[1], c[2] + 0.55, 4.6, 1.0]);
+    }
+    lit.push([0, 17.7, zf(17.7) + 0.6, 3.4, 0.5]);
+    // WEATHER: rain runs down the front from under the landings and the watch room's sill, where no opening is; dust and
+    // splash above every landing and soot under the head (`weatherBake`); the fire's light and soot on what looks down
+    // (the `stain` cell is cut out, not soft: it reads as runs only at the size it was drawn for and in a colour near the wall's)
+    for (const [u, vT, w, t] of [
+      [m * -2.6, 6.5, 1.5, 3.0],
+      [m * 2.3, 11.2, 1.4, 2.8],
+      [m * -2.5, 16.0, 1.5, 2.6],
+    ])
+      s.decal('stain', w, t, u * k(vT), vT - t / 2, zf(vT - t / 2), { n: NF, col: 0x4a3a38 });
+    for (const [at, n, u] of [
+      [R, NR, 0.3],
+      [L, NL, -0.3],
+    ]) {
+      const c = at(u, 14.6, 0);
+      s.decal('stain', 1.5, 3.0, c[0], c[1], c[2], { n, col: 0x4a3a38 });
+    }
+    weatherBake(s, [
+      [-2, 0],
+      [0, 6.6],
+      [6.9, 11.3],
+      [11.6, 16.0],
+      [16.2, 21.3],
+      [21.7, 22.7],
+    ]);
+    fireBake(s);
     bakeLamps(s, lit);
   };
-  def('clifftower', clifftowerNear, {
-    cast: true,
-    mat: 'lamplit', // (scenery/Deeps.js: its paler colours and its baked lamplight glow a little at dusk)
-    // (far: the same builder, what cannot be seen from there left out: `farFrom`)
-    far: farFrom(clifftowerNear),
-  });
-  const cliffhallNear = (s, g) => {
-    // A LONG HOUSE WITH AN ARCADE (tinted; its front wall at z = -1.5, its gallery out over the drop on struts). (REBUILT, 12
-    // December: a box, a slab, six sticks of columns and lit rectangles. Now: the house of plastered brick, its roof a slab
-    // with a cornice and a parapet; in front of it an arcade of six columns, each with its base and capital, round arches
-    // springing from them, and the architrave over them (an awning hangs under it); windows behind the arches, a door in the
-    // middle; the gallery a deck of planks on six struts and their braces, with a rail of posts along its edge. The front wall
-    // by its right-hand end, x = 11, is left plain: the scenery sets a geode in it there.)
+  for (const [name, m, alt] of [
+    ['clifftower', 1, false],
+    ['clifftower_b', -1, true],
+  ]) {
+    const fn = towerBuild(m, alt);
+    def(name, fn, {
+      cast: true,
+      mat: 'lamplit', // (scenery/Deeps.js: its paler colours and its baked lamplight glow a little at dusk)
+      // (far: the same builder, what cannot be seen from there left out: `farFrom`)
+      far: farFrom(fn),
+    });
+  }
+  /**
+   * THE CUTTERS' HALL (tinted: the wash; its front wall at z = -1.5, 24 m long, 8 tall, the rest of it dug into the rock; a
+   * gallery of plank out over the drop in front of it).
+   * WHAT IT IS, in this town's story: these people build with geode ("I want us to have these people using geodes as a
+   * construction material"), so somebody cuts it. A hall is where the stone the canyon gives up is split, cut and sold: one
+   * long room behind a colonnade that gives the benches their light, a gallery where the stone is landed, a jib out over
+   * the gallery with its windlass on the roof to lift it there, and at one end a bay of bare wall kept for the hall's own
+   * sign, the cut geode the scenery sets in it (10, 4.4, -1.3), on a ledge of dressed stone under a hood. A stair of stone
+   * climbs the other end from the gallery to the roof, where the uncut geode the scenery sets on every roof stands on its
+   * bench (anywhere along z = -6).
+   * (REBUILT, 15 December, "Rebuild to the bar". It was a plaster arcade of round columns and four-sided arches with windows
+   * laid flat on the wall behind: the "maritime village" the owner did not want.) Now: columns of basalt, six-sided as it
+   * cools, on a step of stone, capitals of dressed stone, a beam of coursed basalt over them; every opening CUT in the wall
+   * (`punched`), with a lintel, a sill, shutters folded back, and the door's two leaves, one ajar on the light of the room;
+   * a cornice with its dentils, a parapet with a coping, chimneys (or, `alt`, the loft's lit windows along the back).
+   * `m`: -1 is the same hall built the other way round, so a row of them is not one stamp.
+   * Kept where the scenery needs them: the beam's face at z = 0, y 5.7..7 (an awning hangs on it); the roof at 8.8.
+   */
+  const hallBuild = (m, alt) => (s, g) => {
+    const far = !!s.far, // (far: the same walls and openings; lintels, sills, shutters, rails and the hoist's tackle left out)
+      D = 0.4,
+      ZW = -1.5,
+      X = (x) => m * x,
+      FW = (u, v, d = 0) => [u, v, ZW - d],
+      RW = (u, v, d = 0) => [12 - d, v, -6 - u],
+      LW = (u, v, d = 0) => [-12 + d, v, -6 + u],
+      BW = (u, v, d = 0) => [-u, v, -10.5 + d],
+      WINS = [-9.4, -5.4, 2.6, 6.3].map(X),
+      DX = X(-1.4),
+      COLS = [-11.4, -7.4, -3.4, 0.6, 4.6].map(X),
+      DIRT = 0x4a3a38, // (the rain runs' dirt, as the houses have it: `wallwear`)
+      // a corbel of stone under a slab: out from a face at z, `len` long, `deep` at its root
+      corbel = (x, y, z, len, deep) =>
+        s.add(
+          prism(
+            [
+              [-0.3, -deep],
+              [0.1, -deep],
+              [len, -0.16],
+              [len, 0],
+              [-0.3, 0],
+            ],
+            -0.26,
+            0.26,
+          ),
+          BASD,
+          x,
+          y,
+          z,
+          0,
+          -Math.PI / 2,
+          0,
+        );
+    // WHAT IT STANDS ON (round 13: seen from the road below, its underside was "a dead-flat dark rectangle tens of metres
+    // across with no beams or detail"): the step the columns stand on, of the canyon's rock; under it courses of basalt
+    // stepped back to the cliff as a corbel is built, and a corbel of stone under every column
     s.surf('rock');
-    s.box(24.6, 0.6, 9.6, 0, -0.5, -6, P.dslate);
-    // WHAT IT STANDS ON (round 13: seen from the road in the slot canyon, s 2940-3060, its underside was "a dead-flat dark
-    // rectangle tens of metres across with no beams or detail" against the sky). A house built out over a drop is carried by
-    // its footing: courses of dressed stone stepped back under the floor slab to the cliff behind, each course a hand's
-    // breadth in from the one above, as a corbel is built; and under the front edge of the slab, stone brackets every four
-    // metres, each three stones stepped out, that take the arcade's columns down into the footing.
+    s.box(24.6, 0.6, 11.0, 0, -0.5, -5.3, P.dslate);
     s.surf('masonry');
-    for (let i = 0; i < 4; i++) s.box(24.2 - i * 1.3, 0.92, 8.8 - i * 1.6, 0, -1.38 - i * 0.92, -6.4 - i * 0.8, STONE[i % 2]);
-    for (let x = -10; x <= 10; x += 4)
-      for (let i = 0; i < 3; i++) s.box(1.1 - i * 0.12, 0.7, 1.6 - i * 0.45, x, -1.15 - i * 0.7, -1.95 - i * 0.25, STONE[(i + 1) % 2]);
-    s.surf('plaster');
-    s.add(battered(24, 8, 9, 0.1, 12, 4), WALL, 0, 0, -6);
-    // (pale stone courses along its foot behind the arcade, either side of the door; the lime band under the cornice)
-    s.surf('masonry');
-    for (const [x, w] of [
-      [-6.55, 10.7],
-      [6.55, 10.7],
-    ])
-      ashlar(s, x, w, -1.5, 0.1, 8, 0.42, 0.4, 0);
-    s.surf('plaster');
-    s.box(25, 0.5, 10, 0, 8, -6, P.dplaster);
-    s.box(25.4, 0.3, 10.4, 0, 8.5, -6, P.dplaster);
-    parapet(s, LIME, 0, 8.8, -6.1, 24.6, 9.6, 0.5, 0.3);
-    // (part 6: relief that carries across the canyon) the parapet stepped up at its corners and over the door; two stepped
-    // buttresses against each end wall; the roof timbers' ends out through the end walls; a stair up the right-hand end to the roof
-    for (const [x, z, w] of [
-      [-12.0, -1.6, 0.9],
-      [12.0, -1.6, 0.9],
-      [-12.0, -10.6, 0.9],
-      [12.0, -10.6, 0.9],
-      [0, -1.6, 3.2],
-    ])
-      s.box(w, 0.5, 0.9, x, 9.25, z, LIME);
-    for (const k of [-1, 1])
-      for (const z of [-3.6, -8.6]) {
-        s.box(1.3, 3.4, 1.4, k * 12.35, 0, z, STONE[0]);
-        s.add(new BoxGeometry(1.3, 0.5, 1.4), STONE[0], k * 12.4, 3.45, z, 0, 0, k * 0.45);
-        s.box(0.8, 3.6, 1.0, k * 12.25, 3.4, z, STONE[0]);
-        s.add(new BoxGeometry(0.9, 0.4, 1.0), STONE[0], k * 12.3, 7.0, z, 0, 0, k * 0.5);
-      }
-    vigas(s, 2.4, 10, 7.5, 11.88, 4, Math.PI / 2);
-    vigas(s, -10, -2.4, 7.5, 11.88, 4, -Math.PI / 2);
+    for (let i = 0; i < 4; i++) s.box(24.2 - i * 1.3, 0.92, 8.8 - i * 1.6, 0, -1.38 - i * 0.92, -6.4 - i * 0.8, i % 2 ? BASD : BASM);
     s.surf('rock');
-    for (let i = 0; i < 12; i++) s.box(1.2, 0.3 + i * 0.7, 0.66, 13.68, -0.2, -10.0 + i * 0.66, P.dslate); // (each step its own depth, none overlapping the next: their sides would fight)
-    s.surf('plaster');
-    // the arcade: columns, arches, the architrave
-    for (let x = -10; x <= 10; x += 4) {
-      s.box(1.4, 0.4, 1.4, x, 0, -0.8, P.dplaster);
-      s.cyl(0.5, 0.6, 5.2, x, 0.4, -0.8, P.plaster, s.far ? 6 : 8); // (far: six sides; the flare of the capital left out)
-      s.box(1.3, 0.4, 1.3, x, 5.6, -0.8, P.dplaster);
-      if (!s.far) s.cyl(0.62, 0.5, 0.3, x, 5.3, -0.8, P.plaster, 8);
-      if (x < 10) s.add(new TorusGeometry(1.6, 0.3, s.far ? 3 : 4, s.far ? 6 : 8, Math.PI), P.dplaster, x + 2, 4.4, -0.8, 0, 0, 0, 1, 1, 2.4);
-    }
-    s.box(25, 1.2, 1.6, 0, 6, -0.8, LIME);
-    s.box(25.3, 0.18, 1.8, 0, 7.15, -0.8, P.plaster);
+    for (const x of [...COLS, X(8.0)]) corbel(x, -0.5, -2.0, 2.1, 1.7);
+    // THE WALLS, their openings cut in them: four windows and the door behind the colonnade
+    const holes = [...WINS.map((x) => [x - 0.8, 1.3, x + 0.8, 4.1]), [DX - 0.9, 0.1, DX + 0.9, 3.4]],
+      us = [...new Set([-12, 12, X(8.6), X(10.3), ...holes.flatMap((h) => [h[0], h[2]])])].sort((a, b) => a - b),
+      vs = [0.1, 1.3, 3.4, 4.1, 6.0, 8.0];
+    punched(s, WALL, FW, us, vs, holes, D);
+    punched(s, WALL, RW, [-4.5, 0, 4.5], vs, [], 0);
+    punched(s, WALL, LW, [-4.5, 0, 4.5], vs, [], 0);
+    punched(s, WALL, BW, [-12, 12], vs, [], 0);
+    // (three courses of the town's pale dressed stone along its foot, either side of the door, as the houses have; and a
+    //  course of it under the cornice, over the colonnade's roof)
+    s.surf('masonry');
+    for (const [x0, x1] of [
+      [-12, DX - 0.9],
+      [DX + 0.9, 12],
+    ])
+      for (let i = 0; i < 3; i++)
+        s.decal('ashlar', x1 - x0, 0.4, (x0 + x1) / 2, 0.3 + i * 0.4, ZW, { rep: [(x1 - x0) / 1.2, 1], rot: i % 2 ? Math.PI : 0, col: STONE[i % 2] });
+    s.decal('ashlar', 24, 0.42, 0, 7.62, ZW, { rep: [20, 1], col: STONE[1] });
     s.surf(null);
-    // windows behind the arches, a door in the middle
-    for (const x of [-8, -4, 4, 8]) opening(s, g, x, 1.4, -1.58, 1.6, 2.8, 0, G.win, x % 8 ? P.sage : P.rose);
-    doorway(s, g, 0, 0, -1.56, 1.8, 3.2);
-    // the gallery: its planks, its struts and braces, its rail
-    s.surf('wood');
-    s.box(26, 0.3, 4.4, 0, -0.5, 0, P.wood);
-    for (let x = -11; x <= 11; x += 5.5) {
-      lean(new BoxGeometry(0.3, 6, 0.3), P.dwood, x, -3.2, -0.6, 0.5, 0)(s);
-      if (!s.far) s.box(0.24, 0.3, 4.2, x, -0.8, 0, P.dwood); // (far: under the deck)
-    }
-    // (round 13: the deck's underside is seen from the road below: joists between the bearers, and two runners the length of it)
-    if (!s.far) {
-      for (let i = 0; i < 16; i++) {
-        const x = -12.2 + i * 1.63;
-        if (Math.abs(((x + 11) / 5.5) % 1) < 0.08) continue;
-        s.box(0.14, 0.2, 4.0, x, -0.86, 0, P.wood);
+    for (const [i, x] of WINS.entries()) {
+      pane(s, g, FW(x, 2.7, D), [0, 0, 1], 1.6, 2.8);
+      if (far) continue;
+      s.surf('masonry');
+      s.add(new BoxGeometry(2.3, 0.42, 0.32), STONE[0], x, 4.31, ZW + 0.03);
+      s.add(new BoxGeometry(2.0, 0.18, 0.44), STONE[1], x, 1.21, ZW + 0.08);
+      // the shutters: two leaves of slats each side, folded back flat a hand off the wall
+      s.surf('wood');
+      for (const k of [-1, 1]) {
+        s.add(new BoxGeometry(0.78, 2.8, 0.05), i % 2 ? P.sage : P.rose, x + k * 1.22, 2.7, ZW + 0.075);
+        s.decal('louvre', 0.78, 2.8, x + k * 1.22, 2.7, ZW + 0.1, { rep: [1, 3], col: i % 2 ? P.sage : P.rose, lift: 0.012 });
       }
-      for (const z of [-1.6, 1.6]) s.box(25.2, 0.22, 0.2, 0, -1.08, z, P.dwood);
+      s.surf(null);
     }
-
-    for (let i = 0; i < 14; i++) s.box(0.1, 1.0, 0.1, -12.6 + i * 1.94, -0.2, 2.1, P.dwood);
-    s.box(25.6, 0.1, 0.14, 0, 0.8, 2.1, P.dwood);
-    s.box(25.6, 0.05, 0.05, 0, 0.35, 2.1, P.dwood);
+    // the door: a lintel of one great stone, two leaves of plank on iron straps, the one on the hinge side of the hall ajar
+    // (it opens outward, as a door on a ledge must) and the light of the room in the gap
+    {
+      const PHI = 0.5,
+        hx = DX + m * 0.9,
+        cx = hx - m * 0.44 * Math.cos(PHI),
+        cz = ZW - (D - 0.1) + 0.44 * Math.sin(PHI);
+      leaf(s, [DX - m * 0.45, 1.75, ZW], [0, 0, 1], 0.88, 3.3, D);
+      s.surf('wood');
+      s.add(new BoxGeometry(0.88, 3.3, 0.08), P.wood, cx, 1.75, cz, 0, m * PHI, 0);
+      const n = [m * Math.sin(PHI), 0, Math.cos(PHI)];
+      s.decal('planks', 3.3, 0.88, cx + n[0] * 0.04, 1.75, cz + n[2] * 0.04, { n, rot: Math.PI / 2, rep: [3.3 / 0.9, 0.88 / 0.75], col: P.wood, lift: 0.012 });
+      s.surf('masonry');
+      if (!far) s.add(new BoxGeometry(2.7, 0.52, 0.36), STONE[0], DX, 3.66, ZW + 0.04);
+      s.surf(null);
+      g.add(new PlaneGeometry(1.76, 3.26), ROOMLIT, DX, 1.75, ZW - D + 0.03);
+    }
+    // THE COLONNADE: columns of basalt, six-sided, each on its block with a capital of dressed stone; at the sign's end a
+    // pier of the wall's own masonry; the beam over them, a course of dressed stone along its face, its roof of stone slabs
+    for (const x of COLS) {
+      s.surf('masonry');
+      s.box(1.3, 0.35, 1.3, x, 0.1, -0.75, BASM);
+      s.box(1.3, 0.42, 1.3, x, 5.3, -0.75, STONE[0]);
+      s.surf('rock');
+      s.add(flat(new CylinderGeometry(0.5, 0.55, 4.87, 6, far ? 1 : 2, true)), BASM, x, 2.88, -0.75, 0, 0.5236, 0);
+    }
+    s.surf('masonry');
+    s.box(1.2, 5.6, 1.6, X(8.0), 0.1, -0.8, WALL);
+    s.box(21, 1.3, 1.56, X(-1.9), 5.7, -0.78, WALL);
+    s.box(21.3, 0.2, 1.76, X(-1.9), 7.0, -0.72, STONE[0]);
+    s.surf(null);
+    const lit = [];
+    for (const x of [X(-9.4), DX, X(6.3)]) {
+      hung(s, g, x, 5.7, -0.5, 0.6);
+      lit.push([x, 4.75, -0.5, 5.4, 1.0]);
+    }
+    // THE ROOF: the cornice (a bed of basalt with its dentils, a corona of dressed stone), the parapet with its coping and its
+    // corners stepped up as the houses' are, the bench the geode stands on
+    s.surf('masonry');
+    s.box(24.4, 0.4, 9.4, 0, 8.0, -6, BASM);
+    s.decal('ribs', 24.4, 0.4, 0, 8.2, -1.3, { rep: [22, 1], col: BASM });
+    for (const k of [-1, 1]) s.decal('ribs', 9.4, 0.4, k * 12.2, 8.2, -6, { n: [k, 0, 0], rep: [8.5, 1], col: BASM });
+    s.box(25.0, 0.4, 10.0, 0, 8.4, -6, STONE[1]);
+    s.box(24.5, 0.5, 0.36, 0, 8.8, -1.43, WALL);
+    s.box(24.6, 0.12, 0.5, 0, 9.3, -1.43, BASM);
+    s.box(24.5, 0.5, 0.36, 0, 8.8, -10.57, WALL);
     for (const k of [-1, 1]) {
-      s.box(0.1, 1.0, 0.1, k * 12.9, -0.2, 0.0, P.dwood);
-      s.box(0.12, 0.1, 4.2, k * 12.9, 0.8, 0.0, P.dwood);
+      // (the side by the stair stops short of the back: that is where the stair comes on to the roof)
+      const short = k === -m,
+        len = short ? 7.3 : 8.78,
+        zc = short ? -5.26 : -6;
+      s.box(0.36, 0.5, len, k * 12.07, 8.8, zc, WALL);
+      s.box(0.5, 0.12, len, k * 12.07, 9.3, zc, BASM);
+      s.box(0.8, 0.95, 0.8, k * 12.0, 8.8, -1.5, STONE[1]);
+      if (!short) s.box(0.8, 0.95, 0.8, k * 12.0, 8.8, -10.5, STONE[1]);
+    }
+    s.box(19.5, 0.22, 3.2, 0, 8.8, -6, BASM); // (of the cornice's stone, not darker: seen from above a dark bench was a pit in the roof)
+    // rain spouts of stone through the parapet, and what has run down the stone under each
+    s.surf('masonry');
+    for (const x of [X(-7.4), X(0.6), X(10.9)]) if (!far) s.box(0.3, 0.2, 1.0, x, 8.86, -1.05, STONE[1]);
+    // (the `stain` cell is cut out, not soft: it reads as runs only at the size it was drawn for, 1.6 m by 2.5 to 3.5, and
+    //  in a colour near the wall's. So it is laid only on bare basalt that tall: down the sign's bay beside the geode.)
+    s.decal('stain', 1.5, 2.9, X(11.2), 5.93, ZW, { col: DIRT, lift: 0.03 }); // (its head under the course of dressed stone, not across it)
+    // chimneys of basalt at the back, their pots of fired clay; or (`alt`) one, and the cutting loft along the back, its
+    // windows lit over the parapet
+    const chimney = (x) => {
+      s.surf('masonry');
+      s.box(1.1, 1.5, 1.1, x, 8.8, -9.7, WALL);
+      s.box(1.36, 0.16, 1.36, x, 10.3, -9.7, STONE[1]);
+      if (far) return;
+      s.surf('plaster');
+      for (const k of [-1, 1]) s.cyl(0.19, 0.25, 0.5, x + k * 0.27, 10.46, -9.7, k > 0 ? 0xb9735a : 0x8a4f40, 7);
+    };
+    chimney(X(-9.3));
+    if (alt) {
+      s.surf('masonry');
+      s.box(11, 1.4, 1.5, X(2.5), 8.8, -9.66, WALL);
+      s.box(11.3, 0.14, 1.8, X(2.5), 10.2, -9.6, STONE[1]);
+      s.surf(null);
+      for (let i = 0; i < 5; i++) pane(s, g, [X(2.5) + (i - 2) * 2.1, 9.55, -8.91], [0, 0, 1], 1.3, 0.8);
+    } else chimney(X(3.5));
+    s.surf(null);
+    // THE SIGN'S BAY: the ledge the cut geode stands over, on two corbels, and the hood over it
+    s.surf('masonry');
+    s.box(3.7, 0.22, 0.5, X(10), 2.3, -1.3, STONE[1]);
+    s.box(3.9, 0.26, 0.56, X(10), 6.22, -1.27, STONE[0]);
+    if (!far) for (const k of [-1, 1]) s.box(0.3, 0.32, 0.36, X(10) + k * 1.3, 1.99, -1.36, STONE[1]);
+    s.surf(null);
+    // THE HOIST that lands the stone on the gallery: a jib of timber out over it from the roof, braced from the wall, a
+    // sheave hung at its end; the fall goes down to the hook (a stone in it) and back under the jib to the windlass
+    {
+      const hx = X(11.9);
+      s.surf('wood');
+      s.box(0.22, 0.24, 4.5, hx, 9.9, -0.85, P.dwood);
+      s.box(0.4, 0.48, 0.5, hx, 9.42, -1.43, P.dwood);
+      for (const k of [-1, 1]) s.box(0.14, 1.1, 0.3, hx + k * 0.45, 8.8, -2.3, P.dwood);
+      s.box(1.04, 0.16, 0.3, hx, 9.74, -2.3, P.dwood);
+      rod(s, P.dwood, [hx, 6.9, -1.45], [hx, 9.95, 0.6], 0.16);
+      if (!far) {
+        s.add(new CylinderGeometry(0.2, 0.2, 0.76, 6), P.wood, hx, 9.42, -2.3, 0, 0, Math.PI / 2);
+        s.surf('iron');
+        s.box(0.05, 0.5, 0.05, hx + m * 0.56, 9.2, -2.3, P.iron);
+        s.box(0.3, 0.05, 0.05, hx + m * 0.68, 9.68, -2.3, P.iron);
+        s.add(new CylinderGeometry(0.26, 0.26, 0.1, 8), P.iron, hx, 9.6, 1.15, 0, 0, Math.PI / 2);
+        s.box(0.16, 0.36, 0.05, hx, 9.56, 1.15, P.iron);
+        s.box(0.16, 0.34, 0.12, hx, 1.5, 1.41, P.iron);
+        s.surf('cloth');
+        s.held(() => {
+          s.box(0.036, 7.76, 0.036, hx, 1.84, 1.41, 0x8a7a5a);
+          s.box(0.036, 0.036, 3.2, hx, 9.62, -0.7, 0x8a7a5a);
+        });
+        s.rock(0.46, hx, 1.08, 1.41, BASD, 1, 0.85, 1, 7, 1, 0.3);
+      }
+      s.surf(null);
+    }
+    // and on the gallery under it, the next stone to be cut and the bench it is cut on
+    if (!far) {
+      s.rock(0.4, X(10.7), 0.1, 1.2, BASD, 1.1, 0.8, 1, 11, 1, 0.3);
+      s.surf('wood');
+      s.box(1.9, 0.1, 0.7, X(9.2), 0.62, 1.0, P.wood);
+      for (const k of [-1, 1]) s.box(0.1, 0.82, 0.6, X(9.2) + k * 0.75, -0.2, 1.0, P.dwood);
+      s.surf(null);
+    }
+    // THE STAIR up the other end, from the gallery to the roof: eighteen steps of stone on their own mass of masonry
+    {
+      const N = 18,
+        x0 = X(-12),
+        x1 = X(-13),
+        z0 = -1.6,
+        tr = 8 / N,
+        rise = 8.7 / N,
+        YB = -0.5,
+        Pp = [],
+        Cc = [],
+        q4 = (a, b, c, d, n, k) => {
+          const ux = b[0] - a[0],
+            uy = b[1] - a[1],
+            uz = b[2] - a[2],
+            vx = c[0] - a[0],
+            vy = c[1] - a[1],
+            vz = c[2] - a[2],
+            dot = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
+          if (dot < 0) Pp.push(...a, ...d, ...c, ...a, ...c, ...b);
+          else Pp.push(...a, ...b, ...c, ...a, ...c, ...d);
+          for (let i = 0; i < 6; i++) Cc.push(k, k, k);
+        };
+      for (let i = 0; i < N; i++) {
+        const za = z0 - i * tr,
+          zb = za - tr,
+          ya = 0.1 + i * rise,
+          yb = ya + rise;
+        q4([x0, ya, za], [x1, ya, za], [x1, yb, za], [x0, yb, za], [0, 0, 1], 0.8);
+        q4([x0, yb, za], [x1, yb, za], [x1, yb, zb], [x0, yb, zb], [0, 1, 0], 1.25);
+        q4([x1, YB, za], [x1, YB, zb], [x1, yb, zb], [x1, yb, za], [-m, 0, 0], 1);
+      }
+      q4([x0, YB, z0], [x1, YB, z0], [x1, 0.1, z0], [x0, 0.1, z0], [0, 0, 1], 0.8);
+      q4([x0, YB, z0 - 8], [x1, YB, z0 - 8], [x1, 8.8, z0 - 8], [x0, 8.8, z0 - 8], [0, 0, -1], 1);
+      q4([x0, YB, z0], [x1, YB, z0], [x1, YB, z0 - 8], [x0, YB, z0 - 8], [0, -1, 0], 1);
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new BufferAttribute(new Float32Array(Pp), 3));
+      geo.setAttribute('color', new BufferAttribute(new Float32Array(Cc), 3));
+      geo.computeVertexNormals();
+      s.surf('masonry');
+      s.add(geo, BASM);
+      s.surf(null);
+    }
+    // THE GALLERY: planks on bearers out from the step, a strut to the masonry under each, a runner along their ends; its
+    // boards and the joists under them are in the surface (`planks`, `batten`); the town's timber rail along its edge
+    s.surf('wood');
+    s.box(26, 0.28, 2.05, 0, -0.48, 1.175, P.wood);
+    s.decal('planks', 26, 2.05, 0, -0.2, 1.175, { n: [0, 1, 0], rep: [26, 2], col: P.wood });
+    s.decal('batten', 26, 2.0, 0, -0.48, 1.2, { n: [0, -1, 0], rep: [40, 3], col: P.dwood });
+    for (const x of [-11, -5.5, 0, 5.5, 11]) {
+      s.box(0.26, 0.3, 2.3, x, -0.78, 1.05, P.dwood);
+      rod(s, P.dwood, [x, -3.7, -2.1], [x, -0.8, 1.9], 0.24);
+    }
+    s.box(25.6, 0.22, 0.2, 0, -0.98, 1.9, P.dwood);
+    if (!far) {
+      for (let i = 0; i < 9; i++) s.box(0.1, 1.05, 0.1, -12.9 + i * 3.225, -0.2, 2.1, P.dwood);
+      s.box(25.9, 0.1, 0.14, 0, 0.85, 2.1, P.dwood);
+      s.box(25.8, 0.05, 0.05, 0, 0.33, 2.1, P.dwood);
+      for (const k of [-1, 1]) {
+        s.box(0.12, 0.1, 1.9, k * 12.9, 0.85, 1.15, P.dwood);
+        s.box(0.05, 0.05, 1.9, k * 12.9, 0.33, 1.15, P.dwood);
+      }
     }
     s.surf(null);
-    // a lantern hung on its chain under every other arch, and their light on the arcade and the wall behind it
-    const lit = [[0, 3.8, -1.1, 4.4, 1.0]];
-    // (and under the gallery, hung from its runners, three more: what lights the underside for the road below)
+    // lanterns hung under the gallery from its runner: what lights its underside for the road below
     for (const x of [-7, 0, 7]) {
-      s.cyl(0.015, 0.015, 0.5, x, -1.68, 1.6, P.iron, 3);
-      s.box(0.3, 0.06, 0.3, x, -1.74, 1.6, P.iron);
-      g.box(0.22, 0.34, 0.22, x, -2.1, 1.6, G.lamp);
-      s.box(0.3, 0.06, 0.3, x, -2.18, 1.6, P.iron);
-      lit.push([x, -2.0, 1.4, 6.0, 1.1]);
+      hung(s, g, x, -0.98, 1.9, 0.45);
+      lit.push([x, -1.7, 1.7, 6.0, 1.1]);
     }
-    for (const x of [-8, 0, 8]) {
-      s.cyl(0.015, 0.015, 1.1, x, 4.7, -0.8, P.iron, 3);
-      s.box(0.32, 0.06, 0.32, x, 4.64, -0.8, P.iron);
-      g.box(0.24, 0.36, 0.24, x, 4.28, -0.8, G.lamp);
-      s.box(0.32, 0.06, 0.32, x, 4.22, -0.8, P.iron);
-      lit.push([x, 4.45, -0.8, 5.2, 1.0]);
-    }
+    // WEATHER: dust and splash up the foot of the walls and the columns, soot under the cornice (`weatherBake`); the fire's
+    // light and soot on what looks down; then the lamplight
+    weatherBake(s, [
+      [-5.1, -0.5],
+      [0.1, 5.7],
+      [5.7, 8.0],
+      [8.8, 10.3],
+    ]);
+    fireBake(s);
     bakeLamps(s, lit);
   };
-  def('cliffhall', cliffhallNear, {
-    cast: true,
-    mat: 'lamplit', // (scenery/Deeps.js: its paler colours and its baked lamplight glow a little at dusk)
-    // (far: the same builder, what cannot be seen from there left out: `farFrom`)
-    far: farFrom(cliffhallNear),
-  });
+  for (const [name, m, alt] of [
+    ['cliffhall', 1, false],
+    ['cliffhall_b', -1, true],
+  ]) {
+    const fn = hallBuild(m, alt);
+    def(name, fn, {
+      cast: true,
+      mat: 'lamplit', // (scenery/Deeps.js: its paler colours and its baked lamplight glow a little at dusk)
+      // (far: the same builder, what cannot be seen from there left out: `farFrom`)
+      far: farFrom(fn),
+    });
+  }
   def(
     'awning',
     (s) => {
@@ -1565,15 +2104,25 @@ export class NarrowsScenery extends SceneryBase {
             s = rng.range(0.9, 1.4);
           if (this._seatHouse && this._seatHouse(w, prop, s) === false) continue; // (a circuit whose walls are steeper than these sets its houses further out, or says there is no room for one)
           if (!this.occ.free(w.x, w.z, 9, w.y - 4, w.y + 20)) continue;
-          this.sc.add(prop, w.x, w.y, w.z, w.ry, s, rng.pick(this.cliffWash || CLIFFWASH));
-          if (this._houseExtra) this._houseExtra(prop, w, s, rng); // (what a circuit that borrows this town builds on to it)
+          // (a hall or a tower is one of two builds, the second the first built the other way round with another roofline, so
+          //  that a row of them is not one stamp. WHICH is decided by where it stands, not by `rng`: nothing else in the town
+          //  moves for it. `prop` stays the kind for everything that asks what kind a house is.)
+          const kind = prop !== 'cliffhouse' && Math.abs(Math.round(w.x * 0.37 + w.y * 0.83 + w.z * 0.61)) % 2 ? prop + '_b' : prop;
+          this.sc.add(kind, w.x, w.y, w.z, w.ry, s, rng.pick(this.cliffWash || CLIFFWASH));
+          if (this._houseExtra) this._houseExtra(prop, w, s, rng, kind !== prop); // (what a circuit that borrows this town builds on to it)
           if (rng() < 0.5) {
             // an awning hangs ON its house: on the front of a house, from the arcade of a hall, under a tower's first balcony.
             // (It used to be put 3.4 m out from the wall, five metres in front of the face it belongs to: tools/float-audit.mjs)
-            const [zl, yl] = prop === 'cliffhouse' ? [0.14 - 1.5 * s, 5.4 * s] : prop === 'cliffhall' ? [0.14, 6 * s - 0.08] : [1.3 * s, 6.6 * s - 0.1],
+            // (ON A HALL it is a blind in one bay of the colonnade (the owner: "awnings .. placed like shit, clipped into columns
+            //  here"): under the beam, between two capitals, over the window two bays from the door, and no wider than the bay
+            //  (0.42 of the hall's size: 2.7 m). It was six metres of cloth hung across the door and three columns. `xl`: where
+            //  along the front, in the house's own metres; a house's and a tower's are 1.2 to one side, as they were.)
+            const hall = prop === 'cliffhall',
+              [zl, yl] = prop === 'cliffhouse' ? [0.14 - 1.5 * s, 5.4 * s] : hall ? [0.02 * s, 5.86 * s] : [1.3 * s, 6.6 * s - 0.1],
               fx = -w.R.x * side,
-              fz = -w.R.z * side;
-            this.sc.add('awning', w.x + fx * zl + w.R.z * 1.2 * s, w.y + yl, w.z + fz * zl - w.R.x * 1.2 * s, w.ry, s, rng.pick(CLOTH));
+              fz = -w.R.z * side,
+              xl = hall ? (kind !== prop ? 2.6 : -2.6) * side * s : 1.2 * s;
+            this.sc.add('awning', w.x + fx * zl + w.R.z * xl, w.y + yl, w.z + fz * zl - w.R.x * xl, w.ry, hall ? 0.42 * s : s, rng.pick(CLOTH));
           }
         }
       }

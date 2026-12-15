@@ -1,7 +1,9 @@
-// The circuits are the files in src/track/layouts, and the worlds are the files in src/world/scenery that export WORLD.
-// This writes the glue the bundler needs (layouts/index.js, scenery/index.js)
-// from what is in that folder, so nobody has to keep a list in step with it. Called by tools/build.mjs; run it by hand
-// (node tools/registry.mjs) after adding or deleting a circuit if you want to use the node tools before building.
+// Writes the glue the bundler needs from what is on disk, so nobody has to keep a list in step with the folders: the index.js of
+// src/track/layouts (the circuits), of src/world/scenery (the worlds: the files there that export WORLD), and of src/world/kits and
+// src/world/shows. It also drops what was kept for circuits that are gone (their course pictures, tools/thumbs.json,
+// tools/check-known.json, tools/fingerprints), and returns notes on anything asked for that does not exist or that nothing asks for.
+// Called by tools/build.mjs; run it by hand after adding or deleting a circuit if you want to use the node tools before building:
+//   node tools/registry.mjs
 // Left out: kit.js (shared pieces), index.js (this output), and any file whose name starts with an underscore (work in progress).
 import { readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

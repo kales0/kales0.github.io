@@ -1,5 +1,6 @@
 // Menu screenshots with the real web fonts injected (the sandbox cannot reach Google Fonts).
 // Needs: npm i --no-save @fontsource/unbounded @fontsource/barlow-condensed
+//   node tools/font-shot.mjs [WxH,WxH,…]   → dist/font-WxH-load.png and dist/font-WxH-menu.png for each window size (four sizes if none are given)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

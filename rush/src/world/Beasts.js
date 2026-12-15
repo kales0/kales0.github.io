@@ -1,4 +1,4 @@
-// The big animals, built once and used wherever they turn up (as scenery, and in the set pieces of world/Shows.js).
+// The big animals, built once and used wherever they turn up (as scenery, and in the set pieces, world/shows/*.js).
 //
 // THE LEVIATHAN (rebuilt, round 12; the GPU review of Wake, WAKE-G7: "flat blue-grey, faceted bodies with spikes and rows of
 // white dots .. up close they read low-poly"). It was an egg with cones stuck on. Now it is an animal: one smooth skin

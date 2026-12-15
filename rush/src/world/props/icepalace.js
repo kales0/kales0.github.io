@@ -42,8 +42,10 @@ export function icePalace(s, g, far, P, G) {
     towers.push([a, d, h, w]);
   }
   const at = (a, d) => [Math.sin(a) * d, Math.cos(a) * d];
-  // A LANCET WINDOW (round 15; the owner's list: "its `mat: 'ice'` takes no decals: give the windows as geometry a frame and
-  // tracery worth the name". They were a lit slit 0.7 m wide with a sill, nothing round it.) Now a pointed window of two lights
+  // A LANCET WINDOW (round 15, from round 14's list of what was not done: the palace's ice material took no decals then, so
+  // the windows were to be given a frame and tracery worth the name as geometry. They were a lit slit 0.7 m wide with a sill,
+  // nothing round it.) (SINCE ROUND 16 ICE DOES TAKE DECALS, render/Ice.js. The windows were tried as decals on 14 December
+  // and put back: as decals they lose the glowing lights and the frames' depth. They stay geometry.) Now a pointed window of two lights
   // under a roundel, as a Gothic window is cut: the two lit lights, each with its pointed head, and the lit roundel over them
   // (glow, near and far: the far version keeps the shape of the light); round it a frame of pale ice standing proud of the
   // wall: the jambs, the two halves of the pointed arch meeting at its apex, the mullion between the lights rising into a Y of

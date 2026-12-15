@@ -19,11 +19,9 @@ import {
   LatheGeometry,
   LOD,
   Matrix4,
-  Mesh,
   MeshDepthMaterial,
   MeshStandardMaterial,
   Object3D,
-  OctahedronGeometry,
   PlaneGeometry,
   RGBADepthPacking,
   Sphere,
@@ -38,7 +36,6 @@ import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, hipGeo, rgb } from '../Geo.js';
 import { shore } from '../Terrain.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
-import { sectionPoint } from '../../track/Section.js';
 import { climbTower, CLIMB } from '../props/climb.js';
 import { FLAG } from '../../track/Track.js';
 import { iceberg } from '../props/iceberg.js';
@@ -1480,9 +1477,10 @@ function frostProps() {
       }
       // (THE FIRE. It was two cones of light, then tongues of flame as twisted lathes: the owner, of fire, "not cones", and
       //  round 13's list: "the bonfire flame is faceted polygons (no fire as polygons: soft sprites or a shader flame)". So
-      //  the flame itself is no longer in the model at all: it is soft fire, rising and fading, drawn by the shows' particle
-      //  fire (world/Shows.js flameTick) from the heart of each fire, which `skyLife` below registers (`_hoopFlames`), with
-      //  the sparks and the glow of the smoke over it (`_smoke`). What is modelled is what is solid: five logs leant
+      //  the flame itself is no longer in the model at all: it is soft fire, rising and fading, drawn with the shows' fires
+      //  (world/Shows.js `flameSoft`: props/softflame.js since round 17, particle puffs before that) from the heart of each
+      //  fire, which `skyLife` below registers (`_hoopFlames`), with its sparks (`flameTick`) and the glow of the smoke over
+      //  it (`_smoke`). What is modelled is what is solid: five logs leant
       //  together, charred, their feet in a bed of glowing coals (lumps, not a disc), and the ring of stones.)
       for (let i = 0; i < 5; i++) {
         const a = i * 1.257 + 0.5;
@@ -3378,7 +3376,8 @@ export class FrostbiteScenery extends SceneryBase {
       y = f.p.y + lipY + 9;
     if (this.occ.roadOver(x, z, 8, y + 2)) return false; // (no other road over it)
     this._stand(prop, x, y, z, Math.atan2(-f.r.x * side, -f.r.z * side));
-    (this.snowHoles = this.snowHoles || []).push([x, y, z, 6.5]); // (its trestle stands up through the avalanche's roof: shows/avalanche.js parts round it)
+    // (its trestle stands up through the avalanche's roof. Round 13's roof parted round it, from a list of holes this line
+    //  added to, `snowHoles`; the roof put back on 14 December, the old build's, reads no such list, and the list is gone.)
     return true;
   }
   makeProps() {
@@ -3468,7 +3467,7 @@ export class FrostbiteScenery extends SceneryBase {
   }
 
   /**
-   * NOTHING GOES UP INTO THE ROAD. (The owner, 12 December, of a rocket on its pad under the road: "always consider narratives
+   * NOTHING GOES UP INTO THE ROAD. (The owner, 12 December, of a rocket on its pad under the road: "always consider narritives
    * when choosing prop placements".) Every placement of a prop in `rule` ({ prop: [radius, rise] }, both at scale 1) with any
    * road within `radius` of it in plan, higher than `rise` over its foot, at whatever height, is taken out: a chalet's chimney
    * smokes, a bonfire throws sparks. Then the trees: none within reach of a bonfire's flames and sparks, and none in the
@@ -3891,17 +3890,20 @@ export class FrostbiteScenery extends SceneryBase {
       }
       if (ok) {
         this._iceArch(fr.p.x, y0, fr.p.z, X, new Vector3(0, 1, 0), Z, k, 'chute');
-        // (where its two feet stand up through the avalanche's roof: shows/avalanche.js parts the snow round each)
-        for (const sd of [-1, 1]) (this.snowHoles = this.snowHoles || []).push([fr.p.x + X.x * 25.7 * k * sd, y0, fr.p.z + X.z * 25.7 * k * sd, 3.4 * k]);
+        // (its two feet stand up through the avalanche's roof, which does not part round them: see `snowHoles` in `_hover`)
       }
       (this.chuteArches = this.chuteArches || []).push(ok ? +k.toFixed(2) : 0); // (for the tools: which were put, and how big)
     }
     if (spent()) yield;
     yield* this._chuteDress(u0, u1);
     if (spent()) yield;
-    // (NO BANDS ON THE CHUTE'S WALLS. Round 13 laid five wavy ribbons of flat colour and two lit seams along each wall as
-    //  "strata" (_chuteWalls, below, not called). The owner, 14 December: "whats with these weirdly drawn stripes in the chute,
-    //  they are messy, squiggly, strange". The walls are the pipe's own ice again, as before round 13.)
+    // (NOTHING ON THE CHUTE'S WALLS. Round 13 laid five wavy ribbons of flat colour and two lit seams along each wall as
+    //  "strata", let a lit strip in an iron housing into the wall every 20 m each side, and hung a board every 250 m counting
+    //  down the metres to the jump in lit seven-segment figures (`_chuteWalls`). The owner, 14 December, of the bands: "whats
+    //  with these weirdly drawn stripes in the chute, they are messy, squiggly, strange"; of the lamps: "the added lights too
+    //  are bad, the point was the avalance reduces visiblity"; of the boards: "why would I want countdowns in that part of
+    //  the road and no where else, they are dumb". The walls are the pipe's own ice again, as before round 13. `_chuteWalls`
+    //  was called by nothing after that and was taken out on 15 December: it is shelved in attic/2026-12-15-dead-code.js.)
     if (spent()) yield;
     this._line('boulder', u0, u1, 16, 26, { rng, jitter: 26, sc: [0.6, 1.8], r: 5 });
     if (spent()) yield;
@@ -3956,9 +3958,7 @@ export class FrostbiteScenery extends SceneryBase {
         if (!f || this.routeBeside(u) || !footOK(f, [-15.6, 15.6])) continue;
         sc.add('chutemast', f.p.x, f.p.y, f.p.z, yawOf(f));
         put.mast++;
-        // (each mast stands up through the avalanche's roof when it runs: shows/avalanche.js parts the snow round it)
-        const X = new Vector3(f.t.z, 0, -f.t.x).normalize();
-        for (const sd of [-1, 1]) (this.snowHoles = this.snowHoles || []).push([f.p.x + X.x * 15.6 * sd, f.p.y, f.p.z + X.z * 15.6 * sd, 2.4]);
+        // (each mast stands up through the avalanche's roof when it runs; the roof does not part round it: see `snowHoles` in `_hover`)
       }
       if (spent()) yield;
       if (period % 2 === 0) {
@@ -3988,12 +3988,7 @@ export class FrostbiteScenery extends SceneryBase {
             ry = lx.dot(f.r) * side > 0 ? yaw : yaw + Math.PI;
           if (footOK(f, [16.2 * side, 19.6 * side])) {
             sc.add('chutedeck', f.p.x, f.p.y, f.p.z, ry);
-            {
-              // (the avalanche's roof parts round the platform and the people on it: shows/avalanche.js)
-              const X = new Vector3(f.t.z, 0, -f.t.x).normalize(),
-                sd = X.dot(f.r) * side > 0 ? 1 : -1;
-              (this.snowHoles = this.snowHoles || []).push([f.p.x + X.x * 15.7 * sd, f.p.y, f.p.z + X.z * 15.7 * sd, 8.5]);
-            }
+            // (the avalanche's roof does not part round the platform and the people on it: see `snowHoles` in `_hover`)
             const cs = Math.cos(ry),
               sn = Math.sin(ry),
               face = Math.atan2(-cs, sn); // (they look across the pipe: along the deck's -x)
@@ -4007,169 +4002,6 @@ export class FrostbiteScenery extends SceneryBase {
         }
       }
     }
-  }
-
-  // THE WALLS OF THE CHUTE THEMSELVES. (What the driver sees of the chute, for most of it, is its two walls and nothing over
-  // them: as the car comes in, the avalanche (shows/avalanche.js) lets go and runs on ahead of it, and lays a roof of snow over
-  // the lips whose under-layer hangs 12.8 m over the floor, so for some 1.5 km nothing above that is seen at all.) So the walls
-  // are made to read as what they are: a trough cut down through the glacier. Bands of older, bluer ice run along each wall in
-  // the wings, rising and falling a little as strata do, with thin seams of blue light where the layers part (the aurora
-  // through the ice), all stood 4-7 cm off the wall's face; lamps let into the wall every 20 m each side, each in an iron frame;
-  // and every 250 m on both walls a board with the metres left to the Crevasse Leap, white figures on navy, framed. All one
-  // mesh a 200 m stretch (lit, and its glow), built on the road's own cross-section (track/Section.js), so it lies on the wall
-  // exactly however the pipe turns; no shadows. Above 64 degrees the wall is the clear ice of the wings, so nothing here lies
-  // in the solid road's lanes. Wheels that ride up the wall pass through 5-10 cm of it: no part is a step to hit.
-  *_chuteWalls(u0, u1) {
-    if (spent()) yield;
-    const t = this.track,
-      R = PIPE.R,
-      gate = this.featU('Crevasse Leap', 0),
-      P0 = new Vector3(),
-      N0 = new Vector3(),
-      P1 = new Vector3(),
-      ok = (i) => {
-        const k = t.kc[i];
-        return k > 0.05 && Math.abs(1 / k - R) < 0.5 && t.halfWidth[i] * k > 1.6;
-      },
-      // a box in a frame: centre c, axes X (along), Y (up the wall), Z (out of it), sizes; a mirrored frame turned back
-      boxIn = (geo, col, c, X, Y, Z, sx, sy, sz) => {
-        const b = new BoxGeometry(sx, sy, sz),
-          xx = X.clone();
-        if (X.clone().cross(Y).dot(Z) < 0) xx.negate();
-        b.applyMatrix4(new Matrix4().makeBasis(xx, Y, Z).setPosition(c));
-        geo.add(b, col);
-      },
-      // the wall's frame at sample i, angle ph (radians up from the floor, side k), offset o off the face
-      at = (i, k, ph, o) => {
-        sectionPoint(t, i, k * ph * R, o, P0, N0);
-        const c = P0.clone(),
-          Z = N0.clone();
-        sectionPoint(t, i + 1, k * ph * R, o, P1, null);
-        const X = P1.clone().sub(c).normalize();
-        sectionPoint(t, i, k * (ph + 0.02) * R, o, P1, null);
-        const Y = P1.clone().sub(c);
-        Y.addScaledVector(Z, -Y.dot(Z)).addScaledVector(X, -Y.dot(X)).normalize(); // (up the wall, square to the run and the face)
-        return { c, X, Y, Z };
-      },
-      // seven-segment figures: which bars each digit lights (a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle)
-      SEG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
-    const iA = Math.ceil(u0),
-      iB = Math.floor(u1),
-      CH = 100;
-    let made = 0;
-    for (let c0 = iA; c0 < iB; c0 += CH) {
-      if (spent(SL[3])) yield;
-      const s = new Geo(),
-        g = new Geo(),
-        c1 = Math.min(iB, c0 + CH);
-      // the bands and seams: ribbons along each wall between two angles, wavy
-      const ribbon = (geo, col, k, f0, f1, o, seed) => {
-        const pos = [],
-          nor = [],
-          idx = [];
-        let n = 0;
-        for (let i = c0; i <= c1; i++) {
-          if (!ok(i) || !ok(Math.min(t.count - 1, i + 1))) {
-            n = 0;
-            continue;
-          }
-          const sM = i * t.ds,
-            wv = 0.045 * Math.sin(sM / 41 + seed) + 0.022 * Math.sin(sM / 13.7 + seed * 2.3),
-            a = f0(sM) + wv,
-            b = f1(sM) + wv;
-          sectionPoint(t, i, k * a * R, o, P0, N0);
-          pos.push(P0.x, P0.y, P0.z);
-          nor.push(N0.x, N0.y, N0.z);
-          sectionPoint(t, i, k * b * R, o, P0, N0);
-          pos.push(P0.x, P0.y, P0.z);
-          nor.push(N0.x, N0.y, N0.z);
-          if (n > 0) {
-            const B = pos.length / 3 - 4;
-            // (wound to face out of the wall, into the pipe: checked against the normal)
-            const ax = pos[B * 3 + 3] - pos[B * 3],
-              ay = pos[B * 3 + 4] - pos[B * 3 + 1],
-              az = pos[B * 3 + 5] - pos[B * 3 + 2],
-              bx = pos[B * 3 + 6] - pos[B * 3],
-              by = pos[B * 3 + 7] - pos[B * 3 + 1],
-              bz = pos[B * 3 + 8] - pos[B * 3 + 2],
-              cx = ay * bz - az * by,
-              cy = az * bx - ax * bz,
-              cz = ax * by - ay * bx;
-            if (cx * N0.x + cy * N0.y + cz * N0.z > 0) idx.push(B, B + 1, B + 2, B + 1, B + 3, B + 2);
-            else idx.push(B, B + 2, B + 1, B + 1, B + 2, B + 3);
-          }
-          n++;
-        }
-        if (idx.length) {
-          const bg = new BufferGeometry();
-          bg.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-          bg.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-          bg.setIndex(idx);
-          geo.add(bg, col);
-        }
-      };
-      for (const k of [-1, 1]) {
-        const sd = k > 0 ? 0 : 2.7,
-          wid = (base, w, f) => [
-            (m) => base - (w / R) * (0.75 + 0.35 * Math.sin(m / f + sd)),
-            (m) => base + (w / R) * (0.75 + 0.35 * Math.cos(m / (f * 1.3) + sd)),
-          ];
-        s.surf('paint');
-        // (three bands of older ice: wide and pale, narrow and deep, and one between; colours a shade or two under the wall's)
-        ribbon(s, 0xd8e6f0, k, ...wid(1.2, 0.5, 23), 0.04, sd + 0.4); // (a course of packed old snow, white)
-        ribbon(s, 0x173f6a, k, ...wid(1.34, 0.3, 17), 0.045, sd + 1.1); // (deep blue ice, squeezed thin)
-        ribbon(s, 0x34668f, k, ...wid(1.48, 0.42, 29), 0.04, sd + 1.9);
-        // (round 13, "the strata bands are faint": the dust of old summers, a dark grey-brown layer, as glacier walls show)
-        ribbon(s, 0x5a5f69, k, ...wid(1.6, 0.14, 37), 0.05, sd + 3.1);
-        ribbon(s, 0xc4d8e8, k, ...wid(1.06, 0.16, 31), 0.04, sd + 2.6);
-        s.surf(null);
-        // (the seams: a hand wide, along the edges of the layers)
-        ribbon(
-          g,
-          [0.25, 0.95, 1.9],
-          k,
-          (m) => 1.285,
-          (m) => 1.285 + 0.06 / R,
-          0.065,
-          sd + 0.75,
-        );
-        ribbon(
-          g,
-          [0.25, 0.95, 1.9],
-          k,
-          (m) => 1.43,
-          (m) => 1.43 + 0.05 / R,
-          0.065,
-          sd + 1.5,
-        );
-      }
-      if (spent()) yield;
-      // (NO LAMPS IN THE WALLS. There was a lit strip in an iron housing every 20 m each side (round 13). The owner, 14 December:
-      //  "the added lights too are bad, the point was the avalance reduces visiblity". Removed: the chute is lit by what comes
-      //  down it and by its seams, nothing else.)
-      if (spent()) yield;
-      // (NO NUMBER BOARDS. There was a board every 250 m on both walls counting down the metres left to the jump in lit
-      //  seven-segment figures. The owner, 14 December: "why would I want countdowns in that part of the road and no where else,
-      //  they are dumb". Removed.)
-      if (spent()) yield;
-      for (const [geo, mat] of [
-        [s, this.propMat],
-        [g, this.glowMat],
-      ]) {
-        if (geo.empty) continue;
-        const m = new InstancedMesh(geo.build(false), mat, 1);
-        m.name = 'chutewall';
-        m.setMatrixAt(0, new Matrix4());
-        m.castShadow = false;
-        m.receiveShadow = mat === this.propMat;
-        m.matrixAutoUpdate = false;
-        m.computeBoundingSphere();
-        this.group.add(m);
-        made++;
-      }
-      if (spent()) yield;
-    }
-    this.chuteWalls = made;
   }
 
   // ── 4 · The Crevasse ──────────────────────────────────────────────────
@@ -5583,7 +5415,7 @@ export class FrostbiteScenery extends SceneryBase {
       },
     );
     if (spent()) yield;
-    // the bonfires' flames: soft fire from the heart of each (Shows.js flameTick), at the size each fire is drawn
+    // the bonfires' flames: soft fire from the heart of each (world/Shows.js `flameSoft`; their sparks, `flameTick`), at the size each fire is drawn
     {
       const a = this._emitters('bonfire', [0, 0.7, 0]),
         b = this._emitters('bonfire', [0, 1.7, 0]);

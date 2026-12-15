@@ -1,393 +1,333 @@
-# Solstice (night circuit)
+# Solstice Circuit (id `solstice`; world Halcyon; a NIGHT circuit, always played at nightfall)
 
 ## Now
 
-This section is the truth for this circuit. Rewrite it in place whenever the circuit is worked on (rule in `docs/README.md`).
-It was written on 14 December from that day's work and the owner's list; the notes below it have NOT yet been distilled into it.
+Distilled on 15 December 2026 from every note about this circuit in the old log (all read, none left below), including the
+notes the sorting script had filed under other subjects, which were read in `../archive/`, and what the distillers of the
+other files found about this circuit in theirs. Anything in doubt was checked against `src/`; where the code and a note
+disagreed, what the code does is written here. Edit this in place when the circuit changes. The raw notes by day are in
+`../archive/` if a detail here needs its history.
 
 ### The story of this place (every prop decision stems from it)
-As last written, early December, under the name "Solstice Circuit"; names and details have moved since, so confirm with the owner before leaning on it, then rewrite this paragraph.
+As last written, early December, under the name "Solstice Circuit"; names and details have moved since, so confirm with the
+owner before leaning on it, then rewrite this paragraph.
 - World: Halcyon, an ocean moon.
 - Look: golden hour, warm stone, amber and cyan.
 - Signature: loops over a lantern-lit bay, a city crossed on the ceiling, a cannon.
-RULE (owner, 14 December): "every level needs a narritive and all prop decisions stem from it". Before adding, moving or dressing anything here, say what it adds to this story. If it adds nothing, it does not go in.
-
-### Open, asked for by the owner
-- Night re-review, district by district, old/new pairs, he picks the level. Start with the road fills `PIPE` and `SPILL` in TrackMesh.js.
-- Crowd in the start stands too dark, though there are lights over them.
-- Lantern Bay has lost its many small lights in the water ("feels less lit ... more empty").
-- A mushroom blocks a hover stand's view.
-- High planes look bad; a nose cone floats disconnected.
-- "could that tunnel just feel darker" beyond the road-fill cut.
-- Lantern Parade road has squiggles (road texture stretched where the road is wide).
-
-### Changed on 14 December
-- The six monoliths removed.
-- The barrel's wall is a tinted moving forcefield (this circuit only), its hoops and ceiling pad lit, its road darker.
-- Launch runways are light only.
-
-Never change unasked: the ringed planet.
-
-## Notes from the old log that mention this circuit, oldest first
-
-Sorted here by a script from the dated log. A later note overrides an earlier one. Fold each into "Now" and delete it from here when this circuit is next worked on.
-
-### 2026-12-07-and-before · 4d-6 — after `1796613661-73c0`
-
-- Only Solstice Circuit rolls its time of day. Every other circuit has one fixed sky (`theme.sky`), none of the Frontier Cup's is a night.
-
-
-### 2026-12-08 · 4i · Preparing circuits behind the menu, without holding it up (8 December 2026, later)
-
-- **`check full`** now passes on Solstice and Frostbite: the koi and mammoth (moving obstacles), the two spirals and the Under the Ice route are recorded as by design in `tools/check-known.json`; the one real defect (a slab of ground over the Maelstrom inside kerb, rows 2949 to 2952) is listed there under `_open` and printed on every run without failing it.
-
-
-### 2026-12-08 · 4j · Game.js by job, the code formatted, the Maelstrom kerb (8 December 2026, night)
-
-- **The Maelstrom kerb is fixed**: the city's ground stood through the banked road's inside kerb for three rows. `clearRows` on Solstice now covers the Maelstrom and the 230 rows of coil after the part that bears its name. `tools/check-known.json` has no open defects.
-
-
-### 2026-12-09 · 4l · The game is its own worker; props made off the page; sea surf on; lake waves; anchors everywhere (9 December 2026, later)
-
-- **Sea surf is on.** I had left it off (`surf: false` on the ocean) after a first try that looked wrong, and listed it as "off" instead of fixing it. Looked at properly (`tools/shore-shot.mjs`: stills from over the liquid at the shores nearest the road), the line is where sea meets land on every coast checked on Solstice, Jade Rapids and Leviathan's Wake. `#nosurf` in the address leaves it off, to compare.
-
-
-### 2026-12-09 · 4n · The circuits' pictures are staged shots, and how each was taken is on record (9 December 2026)
-
-To choose a new shot: `node tools/thumbs.mjs --try <circuit> "<where>" "<where>" …` writes `dist/thumb-try.png`, up to six candidates side by side with their strings under them; copy the one you like into `thumbs.json`. Things learnt choosing these: put the subject in the upper two thirds (the name covers the bottom of a tile); 15 to 40 m to the side and 6 to 14 m up shows the road AND the place; a run-up is what sets a set piece off (the serpent is in Solstice's picture because the cars arrived); the run-up is stepped without drawing, so it takes seconds and comes out the same every time.
-
-
-### 2026-12-11 · 4aj · A review of every circuit, begun (11 December 2026)
-
-- **Props** (15 rebuilt; the list of the rest is in REVIEW.md part 4): Solstice's `cypress`, `tree`, `bush`, `house`, `stall`, `container`, `lamp` (`world/Props.js`); Cinder's `spire`, `fumarole`, `geyser`, `obelisk`, `lavafall`; Frostbite's `lantern`, `bonfire`. Each keeps its size and its foot. New `lamppile` under Solstice's harbour lamps.
-
-- **Far versions**: a prop may say `lod: true` (a far version even in a kit that has none: Solstice's seven) or `far: (solid) => …` (a hand-made one: Cinder's `spire`, `fumarole`, `geyser`); a prop with a hand-made one is cut into squares from 12 000 triangles a batch (`Scatter`), where others need 60 000.
-
-- CHECKED: `check quick` on Solstice, Cinder, Frostbite: clear. The rebuilt props drawn by themselves and looked at. `device-shot` at all four sizes after the changes: nothing off the glass or out of reach. Frame cost before and after on the three circuits (REVIEW.md).
-
-
-### 2026-12-12 · 4ak. The review, second sitting: surfaces, contact shade, windows; positions; ~70 props rebuilt (12 December)
-
-- **Windows that are not all alike** (`Geo` `windowOf`, `applyWindows`): a thin lit pane is given a number; the glow
-  material makes each brighter, dimmer, warm, cool or dark. Solstice's `block` has a pane for every window.
-
-
-### 2026-12-12 · 4al. Third sitting: Solstice props rebuilt, spectators, lava puffs, faces the right way (12 December)
-
-- **Solstice: ~40 props rebuilt** by a helper (`Props.js`, `kits/solstice.js`; `Solstice.js` untouched, nothing moved):
-  cypress, tree, bush, pod, coral, mushroom, tentacle, jelly, seastack, spire, floatrock, radar, radome, turret, rocket,
-  warship, derrick, mast, ctower, island, pier, huts, junk, airship, tent, coaster, grandstand, hoverstand, sunring,
-  skylantern, balloonbunch, neon, lighthouse; hand-made far versions for the heavy ones; a materials audit of every part
-  (rock is rock, painted steel is metal, concrete where there was brick, wood, cloth). NOT rebuilt: container, lamp, tank,
-  stall, x_stall. Seen in the world by me: radar, warship, huts, trees, cypress, grandstand, tent, lighthouse, junk, mast,
-  coaster, sky lantern, floating rock.
-
-- **Spectators are people** (they were four boxes of one colour, facing anywhere): legs, a body, a head with hair, arms
-  that hang and are thrown up about the shoulder when their owner jumps, own skin and hair, lit by the sun, facing what
-  their stand faces (`crowdYaw`). 69 triangles (48 before). `SceneryBase._buildCrowd`. The skaters (`_gliders`) are still
-  boxes.
-
-- **Faces the wrong way**: `tools/inside-out.mjs` (every prop: closed shells that face inward, triangles lit from the
-  wrong side). Found and fixed: `tubeGeo` (ShowTools) wound every tube inward (Solstice's serpent hoop, the dragon's
-  ribs); `Geo.add` now turns the triangles of a mirrored part back. STILL OPEN: Frostbite `trestle`, five braces inside
-  out (the local `tie`/`strut` helpers build with a matrix whose scale goes negative when b is left of/below a: swap a
-  and b there).
-
-- **Performance**: quality setting `relief` (Low: false): the grain without its relief, one texture look a pixel in place
-  of three. Corner shading (`ao`) in the post pass, off on Low.
-
-- Checks on this build: `check quick` clear on all eight; `lap-test boost` PASS, nothing thrown, on all eight;
-  fingerprints saved. Start line on High: Solstice 1734k triangles. NOT re-run: float, bury, clash and motion audits.
-
-- Published as `1797046357-23cc` (build name `tpwxm0`).
-
-
-### 2026-12-12 · 4am. The crowd (12 December)
-
-- `_buildCrowd`: kinds mixed seat by seat (`share`), seats in 300 m squares, a batch of each kind a square, culled by view,
-  by distance (1200 m) and swapped for the far shape beyond ~100 m (`_crowdCull`); spectators face what their stand faces
-  (`crowdYaw`) or the nearest road. Solstice start line: 1.49 M triangles (1.73 M with every spectator always drawn).
-
-
-### 2026-12-12 · 4an. Fourth sitting: all eight circuits' props, motion, fighting faces (12 December)
-
-- **Windmill (Solstice)**: the `turn` animation turns whatever lies in a slab of space; the sails were inside the gallery
-  (they swept through it) and the gallery's bracket ends lay in the slab and went round with them. Sails now at z = 4.75,
-  in front of the gallery, on a longer shaft with a brace; the slab is z = 4.75 ± 0.2 and the prop says so.
-
-
-### 2026-12-12 · 4ao. The road up close; landmarks keep their shape longer (12 December)
-
-- The owner: "when I am in first person driving from the nose or cockpit .. the road seems kinda low res .. sorta pixelated
-  and shiney .. the close up of the road is just not as high res as I'd like". The painted road is 1.75 cm to the texel;
-  two metres from a low camera that is eight screen pixels, and its per-texel speckle and the bumps made from it show as
-  soft shiny squares. `src/render/RoadDetail.js`: a 256² repeating texture of crushed stone in binder (slope, tone,
-  dullness), laid over the road at 37 cm and again, turned, at 1.3 m; within 40 m it varies the road's tone and dullness
-  and bends the light stone by stone, within 10 m the painted bumps give way to it, and the road is a little duller there.
-  Hooked onto `roadMat` (and a route's tinted clone) behind the shadow system's own hook. Seen before and after from
-  0.65 m above the road on Solstice. `BIG=1` on tools/free-shot.mjs takes 1280 x 720 stills.
-
-
-### 2026-12-12 · 4ap. Far versions are the near ones' shapes (12 December)
-
-- Open: Cinder gantry basket faces (5 m²); weakest far pairs: Solstice tree and bush crowns, Rapids kapok rims and mossrock.
-
-
-### 2026-12-12 · 4as. Part 6 on every circuit: positions, motion, and the props that were still weak (12 December)
-
-- **Solstice**: the Terrace Hills covered most of Fort Halberd and the west of Meridian City (the fort could not be seen
-  from above, and was seen through the hill from the road). The city and the fort now CLAIM their ground: the hills are
-  held under their level inside each outline and rise from its edge. Sea things are taken off land, drifting things out of
-  hills; houses and barns stand level with deep footings; strewn buildings and vehicles keep a footprint that later ones
-  avoid (clash kinds 47 → 8). Frame at the start line 1569k → 1379k (buried props are no longer drawn). `x_stall`
-  rebuilt, tree and bush far crowns are the near leaf masses, `lamp` has a far version of its own.
-
-
-### 2026-12-12 · 4au. Round 7 merged on six circuits; the owner softens "not earth" (12 December)
-
-- **Solstice / Deeps** (review/progress-r7-solstice-deeps.md): the fort rebuilt (tank, hangar, bunker, radar pylon + turning
-  `radarhead`, radome, turret, warship, searchlight on a ball joint, floodlight, crane with a load, container), the
-  `jet` is an original space interceptor (lifting body, heat-shield belly, sealed canopy, thruster pods, rocket bell;
-  I made its parked drive an idle glow: the whole bell mouth was a white disc), jets in two rows nose to a taxiway;
-  flying things each keep a height band and every path is walked before use; searchlight beams follow the lamp and never
-  reach road. Deeps cliff town: the basalt tint had blackened every pale accent; basalt is now in the walls, with courses,
-  lime-wash bands, baked lamp light and a `lamplit` material.
-
-
-### 2026-12-13 · 4ax. Solstice and Deeps round 8 (13 December, early)
-
-(review/progress-r8-solstice-deeps.md) Solstice: the carrier is nine 26 m bays with bow and stern (it was one section
-stretched 236 m), parking rings the interceptors stand on, three deck-edge lifts, sponsons, a rebuilt `island`;
-`skybridge` + `skycollar`; `block`; `towercap` built at true scale (plant room, coolers, tank, lit pad; `towercapb`
-without the pad where a road passes over); buoy, lamppile, boat; vapour venting from the lifters' spheres and tail;
-floating rocks only where they hang 72 m over land (two mushrooms stood inside them). Deeps: volcano, overhang, hangrock,
-shade (now `awn`: `sway` slid it off its wall), windsock, slab, cord; signs and shades taken out from under the market's
-roof domes. Float audits clean in four strips on both.
-
-
-### 2026-12-13 · 4az. CHECKPOINT: rounds 8/9 of the last three helpers merged; everything verified on a quiet machine (13 December)
-
-- **Solstice / Deeps round 9** (review/progress-r9-solstice-deeps.md; its own closing checks passed): harbour `huts` and
-  `pier` with shared fittings; `mast`, `lamp`, `skylantern`, `container` (white became a grey-blue livery),
-  `excavator`; the sun rings no longer pass through each other (nested, pinned at pivots); Deeps `hangrock` and
-  `overhang` lit from the lava below (`lakelit` material, colours baked warm under, cool over); `firebowl`; the launch
-  pads' vapour now spills along the four blast channels and off the deck (`Solstice._spill`, one draw for all pads).
-  Everything of rounds 7–8 was looked at on Medium: nothing broke.
-
-
-### 2026-12-13 · 4ba. The interceptor (13 December)
-
-- `src/world/Interceptor.js`: `interceptor(s, g, { far, gear, pal, flip })`, the game's own design, one builder for
-  Solstice's `jet` (+ `jetfly`, defined, NOT YET PLACED) and the fleet's `fighter` / `fighterfly` (Broadside.js, nose to
-  +z: `flip`). One broad blended skin lofted across the span (tables LE, TE, TH, YC by span fraction): a spade nose, the
-  leading edge back to the shoulders and then FORWARD along each wing, the trailing edge forward from the drive to the
-  tips, the wings leaning DOWN 1.1 m to their tips; gunmetal over a dark belly, a red belt across each wing; faceted
-  canopy with a frame, spine, radiator slats; a slot drive in an eight-sided housing with two verniers; tip pods with
-  running lights, a small canted fin over each tip, stores, marker lamps. GEAR: three legs with skids folding forward into
-  bays between doors; `gear: false` shuts the doors flush (seams only) and lights the drive: the slot white with a row of
-  flame tongues (flameGeo), the verniers burning. 2232 triangles near, 1060 far (same builder).
-
-
-### 2026-12-13 · 4bb. The sea moves; the whirlpool is a funnel; nightfall on Solstice; shader exhaust (13 December)
-
-What the owner said: of the fighters' flame tongues, "low effort and unfinished, why is it just some polygon cones? it even
-is clipping through the engines … these are scifi engines, they can be colorful like blue or magenta"; of Solstice at dusk,
-"can we just make this the default for when that map is played? but I really cannot see our fighters here at all at night
-and the rocket on the launch pad could use some lights shining on it"; of the Maelstrom, "what is wrong with the water
-here why is there like.. moving light beams in the water?", "really does not look like a whirlpool to me", "wouldn't a
-whirlpool only spin in 1 direction?", and a picture of a funnel: "like this.. is a whirlpool.. also the ocean in general on
-this map does it have waves, swells, whitecaps?"; "make the water awesome and improve it, obviously we want good game
-performance.. but a still ocean seems unlikely"; of a warship's waterline, "why do you suppose the white edge where the
-boat meets the water becomes super thin in some spots?", "ships are not special I want good foam lines on things in
-general", "if lava has similar line logic ensure it does not have the same bug".
-
-- **EXHAUST** (`Interceptor.js`, `render/Plume.js`): the modelled flame tongues are gone. `interceptorPlumes(pal, flip)`
-  gives three entries for the game's shader plume (`plumes()`: now takes `x`, the slot's direction, and `r2`, a second
-  radius, for a flat plume): the slot and two verniers, in the drive's colour (Solstice blue, the fleet magenta). The
-  fleet's patrol (`Broadside.js`, each `fighterfly` mover) carries them. Solstice's `jetfly` is still not placed.
-
-- **SOLSTICE AT NIGHTFALL BY DEFAULT**: `WORLD.skyDefault: 'dusk'`; `World.skyName()` = the theme's `sky` (a signature
-  sky), else its `skyDefault` unless the player has locked a time of day (`#tod=` sets `settings.values.skyLock`), else
-  the setting. A `floodlit` material (`Solstice.begin`, in `sc.mats`): the prop material plus light from above when the
-  preset is a night (`uFlood`), used by `rocket` and `jet`. The interceptor has formation light strips (`C.form`). The
-  searchlight beams dim when looked at from above.
-
-- **THE SEA** (`render/Ocean.js`, rewritten). Six trains of waves (two swells, four of the wind's; `TRAINS`), each a
-  sharpened sine with its slope had analytically; the first four are real shape in the vertex shader (`SEA_LIFT`,
-  `seaLift(xz)`) on a mesh of rings that follows the camera (160 round, 7% apart to 1.3 km, 28k triangles: it was 224 and 5%, 53k, in `e437`), all six are
-  shading. Each train swells and slackens by one channel of a slow 64² texture (waves come in sets). Ripples and the
-  foam's grain: one 256² tiling texture (`seaTextures().ripple`: rg slope, b and a grain), mipped, read three times.
-  WHITECAPS where the wind's trains crest together: a core and lace behind it, lit by the sky and the sun (a grey glimmer
-  at night). A train finer than the pixels showing it fades (`fwidth`). The sea is drawn AFTER the solid world
-  (`renderOrder` 900, as the sky is), so what is behind road and land is never shaded. A world's weather:
-  `WORLD.sea = { height, white }` (Solstice 1 / 0.5, Monsoon 1.45 / 0.78, Leviathan 0.85 / 0.42).
-
-- **THE SEA'S CHART** (`SceneryBase._seaChart`, after the contact foam; `Ocean.setCalm`): a 512² or 1024² texture over
-  the world: r how far from land or from any prop whose shape crosses the water's level (flat within ~25 m of them, full
-  height 85 m further out), g how shallow (the water pales). So every shore's surf, every collar of foam and every boat
-  still meets the sea at its level. A world adds what is neither land nor prop with `this.seaCalm.push([x, z, r])`.
-  `stats.seaChart` prints its cell size and time (Solstice 12.6 m; ~0.3–0.8 s on the software renderer, in slices).
-
-- **THE LONE SWELLS** (`render/Swell.js`) ride the sea: their vertex shader adds `seaLift` (`o.sea`, the ocean's
-  uniforms; `stillSea()` for a world with no ocean).
-
-- **THE MAELSTROM** (`render/Maelstrom.js`, new; `Solstice._maelstrom`): a funnel mesh (`whirlHeight(r)`: a 14 m dish
-  125 m across steepening to a 60 m throat, a Rankine vortex's shape), one draw. Everything turns ONE way, faster toward
-  the middle (`om`), the pattern wound up in two alternating nine-second phases so it shears without smearing; long thin
-  streaks (the sea's grain texture read in polar coordinates, `textureGrad` with the angle's seam avoided), three arms
-  wound inward, white at the lip and the throat, a dark hole with a little cold light. AFTER DARK the churned water
-  shines (cyan), or the thing is invisible at the map's default hour. The sea is not drawn inside it (`Ocean` `uHole`,
-  the world gets the sea as `ctx.ground`), lies flat round it (`seaCalm`), and the sea bed under it is 90 m down
-  (`Solstice._island`). No polygon offset on it and its rim tapers to the sea: an offset drew a dark ring at its edge.
-  The junks keep 205 m off. The spire and lighthouse that were asked for at its middle (never placed) are gone.
-
-- Do not run `prettier --write src` whole: `src/ui/index.html` and `styles.css` have never been prettier-clean and are left so (formatting them grows
-  the build 6 KB and may move the interface). Format the files touched.
-
-- **CLOUDS** (`render/Clouds.js`; a helper's work, then mine after the owner's words on it): "at most half fill a sky
-  with clouds"; "larger wider clouds look better then tons of tiny clouds"; of the planet: "don't try to fully avoid
-  covering the planets cause that will look unnatural, I just need at least 30% not covered when it is a very cloudy sky
-  .. 100% uncovered when the sky is otherwise full of clouds would be weird"; a clear sky may show all of it.
-  The helper's half-sky cap is kept (the weather measured against its own blurred self, covers lowered per kind). Its
-  clearing round the planet (cover ×0.1) is GONE: the weather crosses the planet's face like the rest of the sky, but the
-  deck over the face is broken by ragged, slowly shifting rifts (two sines in the face's own coordinates plus the deck's
-  noise), about half its area. Every kind's `cell` is about 1.7 times what it was. Measured with `tools/cloud-cover.mjs`
-  (the helper's; kept), High, twelve times over four hours: sky covered at most 46 % (means 26–39 %); the planet's disc
-  at least 37 % clear at its worst (dusk), means 82–95 %.
-
-- **CHECKS ON THIS BUILD**: prettier clean (js); `check quick` clear on all eight; `lap-test boost` PASS, nothing thrown
-  or leaked: solstice 0.21 ms a frame, dreadnought 0.29, wake 0.19; Solstice: float audit clean in all four strips, bury
-  0, clash only the two known by-design pairs, sky audit: rockets and searchlights 0 under road; inside-out clean; zfight
-  only the small known ones. Solstice start line, High: 335 draws, 1462k triangles (was 1437k: the sea's mesh).
-
-- Published as `1797136876-e437`. NO HELPERS ARE RUNNING.
-
-
-### 2026-12-13 · 4bf. ROUND 12 (13 December): every circuit read and fixed ON THE OWNER'S GRAPHICS CARD. Published `1797159666-4567`.
-
-HOW THE WORK WAS DONE (keep doing it this way). The cloud machine cannot draw (two cores, software): eight helpers rendering at
-once took it to load 26 and out of memory. All looking now happens in the owner's Chrome on his PC (RTX 3080 Ti), served by his
-XAMPP: `http://localhost/Claude/Solstice%20Rush/<file>.html?r=N#track=<id>&q=high&autostart=race&auto=1&nodr&pump=1`.
-
-- SHARED: TrackMesh (pads on water/glass/road with frames and lamps; launch runways as fittings; gates as trussed arches;
-  landing ends with lit nosing and ribbed underside; flyover undersides with girders and lamps; deck plating; pipe hoops;
-  the road's own light where dark: `roadSpill` TOPS UP to a set level (the first version multiplied the road's colour and
-  turned Solstice's night road white: caught on the card against the old build)); RoadDetail/RoadPaint roughness floor 0.3
-  (no white smears); Ground.js lake ice without a grid and a ploughed lane; Extras.js x_gantry (beam, legs, feet), x_boardpost;
-  Plume.js exhaust as a soft tinted volume; Beasts.js leviathan rebuilt (10.4k tris), Creatures.js fin calves, Colossus
-  smoother; shows/spouts.js columns; shows/broadside.js (the gun's ring and mist were emitted ON THE ROAD at the car: the
-  whole-frame grey veil reported as DRE-1; now at the turret); Crowd.js calmer shading.
-
-- Game.js: a `tod=` pin no longer outlives the visit (it was saved with the settings: after a review at noon, Solstice stayed
-  at noon from that address).
-
-- Solstice half-pipe stretches s 1100-1300 and 14580-14700 sparse; pitbox back wall; junk sails; x_pier/x_pierhead/x_pierfoot
-  (Extras.js) blocky; brown slab structures at s 3360, 12480-14400 (TrackMesh); the s 3480 landing under the headlamp.
-
-
-### 2026-12-13 · 4bg. ROUND 13 (13 December, afternoon): a second independent review of every circuit, then fixes. Built on 4bf.
-
-- THE OWNER'S CALL, untouched: the ringed planet at Solstice's nightfall; the car's cockpit nose; speed lines and motion blur;
-  the boost flash (flashFx 0.22); Deeps shaft walls (heatGlow), lava lake pattern and the glow beside s 1980-2460; the town
-  street's width (layout); Cinder's vents in the road (layout).
-
-CHECKS ON THE PUBLISHED ROUND-13 BUILD (`1797174501-a313`, 3200102 bytes; over `1797159666-4567`): cloud `check.mjs quick`
-all clear on 8 circuits; `lap-test.mjs <id> boost` PASS on all 8 (nothing threw; geometries, textures and heap level from
-start to end); on the owner's card `up()` errs empty on all 8 at High. Looked at on the card in the final build: Dreadnought's
-Borehole (road mid grey, headlamp pool visible), Wake's Blue Room (road dark blue-grey), Solstice at nightfall (dark road, warm
-pool, coloured edge lines). NOT run on the final build: zfight / inside-out / fingerprint tools, q=medium.
-
-
-### 2026-12-13 · 4bh. ROUND 14 (13 December, evening): decals, fewer triangles, and what a frame really costs. Built on 4bg.
-
-THE MOST IMPORTANT FINDING (helper "perf"): ON HIS CARD THE FRAME IS BOUND BY SCRIPT, NOT BY TRIANGLES OR PIXELS. A quarter of
-the resolution changes nothing; half a million triangles fewer changes nothing; what costs is each DRAW the script issues
-(about 800-1100 a frame at 4-6 µs; a draw ≈ 8000 triangles, measured). The first merge of this round had 10-25 % fewer
-triangles and was 12 % SLOWER. Cause: three.js keeps one vertex-array state per (geometry OBJECT, program); instanced batches of
-one prop in different squares shared one geometry object, so every such draw set up all its attributes again (3,281
-vertexAttribPointer a frame on Solstice). `SceneryBase._ownGeometry()` now gives each such batch a VIEW of the geometry (same
-buffers, nothing copied): GL calls a frame 9,787 → 4,405. FROM NOW ON: count DRAWS and script time first
-(`__review.prof(n)`: script and card ms, calls and triangles BY PASS; `__review.feature(name, on)` switches views / shadowFar /
-decals / squareLod / crowd / farGlow / zrev / a2c / plainMat inside one loaded page; between two LOADS the time moves ±0.3 ms,
-so only A/B in one page can be trusted). `time(120)` with other tabs live is worthless.
-
-
-### 2026-12-13 · 4bi. ROUND 15 (13 December, night): FEWER DRAWS, the rest of the far flicker, round 14's leftovers and a review of it. Built on 4bh.
-
-THE REVIEW OF ROUND 14 (issues/r15-review.md; a helper that changes no code). Found and cured: the forge's far chimneys lit;
-Starfall's solar backs and the convoy containers' corrugation too faint from the road (THE GEOMETRY IS BACK: both round-14
-conversions undone); the Solstice monolith's shards hanging free (now on tethers from emitters; its foot spike = three rings of
-light); the balloon's basket a cube (wicker, sandbags, a pilot); a pod lantern; the pagoda's and seatwin's far versions.
-NOT FAULTS: "a line across the road" = the expansion joints painted into the road texture every 6 m (RoadPaint, deliberate);
-the chalet's "red far version" (the near one's red shutters are a companion prop the props sheet does not draw); the snowshed
-(joins up in place); the 254-triangle `whale` (placed nowhere; rebuilt anyway); the gorge's "grey wash" = the boost-pad flash
-(`at(5800)` puts the car on a pad). THE CROWD: no visible change of shape at 20 px or 8 px on four circuits.
-OPEN from it: the first frame after a long camera jump is washed pale (exposure adapting): matters only if a respawn shows it.
-
-
-### 2026-12-13 · THE PROJECT FOLDER MOVED (13 December, after round 13)
-
-The owner moved the repository to `C:\xampp\htdocs\kales0.github.io\rush` (served by his XAMPP as
-http://localhost/kales0.github.io/rush/ ; `index.html` there is the deliverable). EVERY older mention of
-`C:\xampp\htdocs\Claude\Solstice Rush` or `http://localhost/Claude/Solstice%20Rush/` in these notes means this new folder
-and address. agents/gpu-fix.txt, gpu-review.txt and LAUNCH-r13.md already use the new ones (helper builds:
-`agents\builds\w-<name>.html`, git-ignored; resting page `agents/builds/idle.html`); the older r13-*.txt briefs keep the paths
-they were run with. The old `project\` folder and root `w-*.html` were not carried over.
-
-
-### 2026-12-13 · AFTER ROUND 13, THE SAME DAY (the owner's own findings, fixed by the coordinator)
-
-- STARFALL'S STATION FERRY (props `shuttle`, `shuttlefly`: `ferrySec`/`ferrySkin`/`ferryB` in scenery/Starfall.js). The owner
-  of the old one: "too.. simple, blocky, childish.. not sleek .. back fins would do nothing in space .. no elegant curves (I do
-  like edges but they are all straight) .. engines not scifi enough, not emitting good light or trails .. round engines
-  suggest chemical engines but these people are more advanced". REBUILT as one lifting body: ten chine lines, each a curve,
-  through 31 stations (smooth along a strip, a hard edge across a chine: `ferrySkin` gives each strip its own normals); a
-  leaf-shaped wing flowing out of the flanks; nothing standing up (no fins, radiators or nacelles); canopy band, spine,
-  docking ring, light-line on the wing's edge; THE DRIVE is a slot with emitter vanes in the stern and a seam in each wing's
-  trailing edge, and in flight three flat ribbons of light (Plume.js slots, added to each mover). Seen flying from two sides
-  and parked on its gear. Starfall start line 3.37 ms. (What he said of that ferry is about that ferry: it is NOT a taste to apply to every other craft.)
-  The other ships (Starfall's freighters and convoy, Solstice's interceptors, the Dreadnought's fleet) have NOT been reworked
-  to this standard.
-
-
-### 2026-12-14 · 4bj. ROUND 16 (14 December): a review of round 15 and its cures, soft fire everywhere, fewer draws again, engine leftovers. Built on 4bi. Published `1797215209-03a4` (over `1797203824-5c4a`).
-
-**The kit (world/Geo.js).** The automatic far version used to drop every part under a size, so it dropped the THIN part
-that holds something up (a crane's rope, a lantern's hanger, a lamp's post) and left the thing floating. Now a part that is
-long and thin is kept (`d[1] < lod.thin` only drops it when its longest side is under `lod.min * 5`), and a builder can
-force a part into the far version with `s.held(() => { ... })`. `farFrom` (Solstice, Narrows/Deeps) honours `held` too.
-Under the rule a few props have no cheaper far version left (Deeps `hoist`, `monolith`): the near one is drawn at every
-distance, no extra draws.
-
-- `fleet` (render/CarModel.js): every car in six BatchedMeshes. **OFF BY DEFAULT.** On his card it took 40-50 draws off a
-  grid and still cost 0.1-0.3 ms a frame MORE, script no lower (Solstice start 3.93 against 3.77 ms, s 3000 3.78 / 3.67,
-  Deeps start 4.42 / 4.08, Frostbite start 3.89 / 3.77; medians of five, same page, alternated). WHY IS NOT KNOWN (drawing
-  the batches first changed nothing). The code and the switch stay; the pictures with it on and off differ by less than two
-  frames of the same picture do.
-
-- Cinder: crane / banner / obelisk decals; the cave seen through a mouth from afar; flames at nightfall. Solstice: a diagonal
-  crease is left on the plateau's south end. Extras' coarse `roadAbove` check may hide piers on other circuits.
-  `Geo._settle` thickens lattice members. Game.js: the player's `shadowProxy` is an empty draw in the seat view. A shared
-  `softFlames` hook in SceneryBase instead of one line a scenery. The road's near chunks, pads, rail lights and headlamp
-  beams are the draws left.
-
-
-### 2026-12-14 · 4bk. ROUND 17 (13 December, late; 14 December UTC): what a "card-bound" frame really is, fewer draws and state changes, fire that obeys depth, a review of round 16 and each circuit's weakest things. Built on 4bj. Published `1797222637-7b95` (over `1797215209-03a4`).
-
-- the world's opaque list sorted by shader, then material, then nearest first (`noProgSort`; shader switches 124 → 101 a
-  frame at Solstice's start);
-
-- PIERS (world/Extras.js `through()`): the coarse check refused piers where no road passes: Solstice +5, Cinder +6.
-  `Solstice._landingPiers` is a no-op now. Deeps' 23 places are HELD BACK (+2.6 % triangles at its start): the owner's call.
-
-- Solstice's plateau crease is a gully the land grid gouges under the descending road (east rim of the bowl): a land
-  matter, not seen from the seat.
-
-
-### 2026-12-14 · (no heading)
-
-### Checkpoint: everything sized in pixels follows the render scale (14 Dec)
-Owner: "ok so it was a resolution scale issue? ... if you patched the scale issue would that not have been enough ?", then "I was at 200%". So at 200 % every flake was half as big each way, ON TOP of the hairline streaks; both mattered for him. And the same was true of every other effect drawn as points, on every circuit, since super sampling and the render scale slider went in this morning (my change): sparks (`render/Particles.js`), fireflies/motes (`SceneryBase.js`), Solstice's two point systems, Cinder's air, ships' lights, Veil Mountain's.
-DONE: `core/Px.js` exports `PX = { value }`, set to the picture's scale in `Graphics._applyScale` (1 at 100 %, 2 at 200 %, follows dynamic resolution). Those seven shaders multiply their point size by it (`uPxK`); the weather shader's `uPx` is the same object (it was height/1300 for an hour: replaced). At 100 % nothing changes on any screen. Already right and not touched: the puffs at `SceneryBase.js` ~3172 (sized from the picture's height), `Water.js` stamps (not on screen).
-CHECKED: `check quick` all 8 circuits clear; in the page, render scale 1 / 2 / 0.5 gives PX 1 / 2 / 0.5 on the weather and the sparks, no shader errors. NOT LOOKED AT by eye at 200 %.
-LEAD, not checked: he may have been at 200 % for other things he reported today after the options change (small lights, thin detail). Anything "smaller / emptier / dimmer" reported at 200 % before this build should be re-looked at first.
+- The open area, as the early engine notes had it: the Lantern Parade (the Great Fountain, paper dragons, lantern carp, stalls).
+RULE (owner, 14 December): "every level needs a narritive and all prop decisions stem from it". Before adding, moving or
+dressing anything here, say what it adds to this story. If it adds nothing, it does not go in.
+
+Not part of the story as written, but known to have moved since: the circuit is played at NIGHTFALL, not at golden hour (his
+decision of 13 December, under Settled). He has not restated the story for the night.
+
+### The lap, in order (15.02 km; 2 laps; `track/layouts/solstice.js`, districts in `game/districts.js`)
+Length by `tools/flex.mjs` on the layout as it stood on 15 December. The early notes gave 14.9 km and about 2 min 30 s a
+lap: the time has not been measured again.
+- SKYPORT AURELIA, the mesa top: the grid, the start stands and pits.
+- LANTERN BAY: The Plunge (down 62 degrees to the bay, along a trough, back up through gates), then the Solar Crown (a loop,
+  braced by two pylons and 24 lit stays).
+- TERRACE HILLS: a banked bend, the Triple Helix (a corkscrew of three turns), a launch runway and the Skipping Stone jump.
+- MERIDIAN CITY: the Amber Hairpin (the secret Lantern Cut runs inside it, over the water), a Gravity Switch, the Upside-Down
+  Mile (the city crossed on the ceiling), a Gravity Switch back.
+- THE MAELSTROM: two banked coils of road over a whirlpool in the sea. The road passes over itself 18 m to 53 m apart.
+- FORT HALBERD: a launch runway two cars wide and The Cannon (a 380 m jump). The landing runs out on to the LANTERN PARADE: an
+  open quay about 92 m wide and 560 m long, with stalls at its edges, the Great Fountain, and two paper dragons and two
+  lantern carp (`koi`) crossing it as moving obstacles.
+- XENO GARDENS: Trinity I, II and III (three loops, each smaller than the last), then the Serpent Run (one long S).
+- THE ARMILLARY: a fork. Into The Barrel (600 m of closed pipe; pads on its walls and roof only), or Over the Barrel (a route on
+  top of the pipe, no rails, four strips). They rejoin.
+- RUST CANYON: The Bobsled (a half-pipe run).
+- CARNIVAL POINT: The Rollers (nothing may hang over them), a banked bend, the Harbour Slalom (660 m). The set piece is here:
+  show `serpent`, the sea serpent breaching, arching over the road and diving on the far side as the cars go under it.
+- AURELIA CLIFFS: the Cliffhanger (280 m along the mesa's wall, rolled 90 degrees), the Victory Roll, the Sky Ladder (78
+  degrees up the mesa and down again to the grid).
+Places the notes give in metres of the lap: the landing 3538, the Lantern Parade 7392, Trinity III 8940, the Serpent Run 9299,
+the mesa and Cliffhanger 12960 to 13900.
+Side roads, a lap, by the simulator's test driver in early December (the roads have changed since; not measured again): the
+Lantern Cut 0.5 s quicker; Over the Barrel 1.1 s slower before its four strips are taken.
+
+### Settled by the owner (his words; about THIS circuit unless it says otherwise)
+
+NIGHTFALL IS THE DEFAULT
+- "can we just make this the default for when that map is played? but I really cannot see our fighters here at all at night
+  and the rocket on the launch pad could use some lights shining on it". (The code's comment on the setting quotes him as "I love
+  the map 1 of prix 1 in this time of day can we just make this the default".)
+- So `WORLD.skyDefault: 'dusk'` (`world/scenery/Solstice.js`; the sky preset labelled "Nightfall", `night: true`,
+  `render/Sky.js`). The time of day the game rolls at each start is not used here. Only `#tod=` in the address shows another
+  sky, and only for that visit. The early note that this circuit rolls its time of day is no longer true.
+- What he asked for with it is done: the rocket, the parked interceptors and the carrier's hulls are floodlit after dark (the
+  `floodlit` material, made in `Solstice.begin`); the interceptor carries formation light strips; searchlight beams dim when
+  looked at from above.
+- HEADLAMPS: a night circuit, so the car's lamp is always on. The switching of lamps by measured brightness built on
+  15 December is for day circuits only (the meter is not even drawn at night: `post.meterOn` in `Game.js`): nothing changed
+  here. How lamps work: `../shared/cars-and-driving.md`, Headlamps.
+
+A NIGHT CIRCUIT IS DARK, AND LIT BY THE LEVEL (said on this circuit, for every night circuit: `../02-owner-rules.md` Part A)
+- "the fun of a night map is it being kind dark but there being lights in the level design making it bright in areas, a general
+  ambient brightness is lazy and terrible game design".
+- "maybe there is am middle ground it it was too dark but we went too far, this whole map will need a rereview for this problem".
+- The assistant's reading, not his words: what is seen at night is seen because a lamp, a sign, a ring, a window, fire or the
+  car's headlamps light it. Never raise ambient, sky fill or exposure to make a place readable: put a light there. And not back
+  to the old game's darkness outright: he picks the level. The work is Open 1.
+
+THE MAELSTROM (`render/Maelstrom.js`, `Solstice._maelstrom`)
+- Of the flat disc of turning spokes that was there: "what is wrong with the water here why is there like.. moving light beams
+  in the water?", "really does not look like a whirlpool to me", "wouldn't a whirlpool only spin in 1 direction?", and, with a
+  picture of a funnel, "like this.. is a whirlpool.. also the ocean in general on this map does it have waves, swells, whitecaps?".
+- It is a real funnel in the sea now, one mesh, one draw: a dish 14 m deep reaching 125 m from the middle, steepening to a
+  throat about 59 m deep (`whirlHeight(r)`; its rim fades into the sea by 137 m). Everything turns ONE way, faster toward the
+  middle, the pattern wound up in two alternating nine-second phases so it shears and never smears. Long thin streaks, arms of
+  white wound inward, white water at the lip and the throat, a dark hole with a little cold light far down.
+- After dark the churned water shines cyan with its own light. Without that it is a black hole in black water at this
+  circuit's hour.
+- The sea is not drawn inside it (`uHole` in `Ocean.js`) and lies flat round it (`seaCalm`, radius 143 m). No island stands
+  within 230 m of its middle and the sea bed goes well below the throat (`Solstice._island`): the fort's and the city's islands
+  used to run over it, so half a whirlpool came out from under a shore.
+- No polygon offset on it, and its rim tapers to the sea: an offset drew a dark ring at its edge.
+- Round it: junks no nearer than 205 m, a ring of 40 buoys at 480 m, sea stacks from 330 m. The spire and lighthouse the old
+  code asked for at its middle were never placed, and the asking is gone.
+
+THE SEA HERE
+- "make the water awesome and improve it, obviously we want good game performance.. but a still ocean seems unlikely". The sea
+  moves: swells, wind waves, whitecaps, surf on the shores, foam round whatever stands in it. How it works is shared
+  (`render/Ocean.js`, the sea chart, the contact foam): `../shared/rendering-and-shaders.md`, the section on water, sea and
+  shores. This circuit's own values: `WORLD.ground: 'ocean'`, `WORLD.sea = { height: 1, white: 0.5 }`.
+- Of a warship's waterline here: "why do you suppose the white edge where the boat meets the water becomes super thin in some
+  spots?", then "ships are not special I want good foam lines on things in general". Cured for everything in water on every
+  circuit (the foam strip goes out square to the outline): shared file.
+
+THE BARREL (the Armillary's closed pipe)
+- THE WALL IS A TINTED, MOVING FORCEFIELD, ON THIS CIRCUIT ONLY. His words, in order: "could the walls be made to feel a bit more
+  glass or forcfield instead of full transparent"; of a staggered lattice, "oh god that wall texture is bad", "you made it feel
+  liek brickwork with the grid"; of plain glass with more body, "I said forcefield or glass, just try harder", "it should be
+  tinted at the very least or you are not trying".
+  What stands: a sheet of blue-green a fifth solid, soft energy drifting up it (smooth noise), a band of light climbing the wall
+  every 4.5 s, a rim where the wall is seen at a glance. NO CELLS, GRID, BRICK, HEX OR TILE, EVER.
+  Why this circuit only: the field first went on every glass pipe and ruined Wake's tunnel. "can you stop editing all pipes at
+  ocne the maps are all different we cannot be fucking up unrelated maps doing changes like this". `glassLook(mat, ctx, field)`
+  and `uGlassField` in `render/TrackMesh.js`; the field's clock is `GLASS_T`.
+- ITS HOOPS ARE RINGS OF LIGHT: the whole inner face and both seen faces lit, at the colour's full strength (pink and cyan).
+- THE PAD ON ITS CEILING is drawn as bright as a pad on a road. The code's comment quotes him, in The Barrel: "the boost on the
+  ceiling seems dark still". One look for every pad (shared).
+- ITS ROAD IS DARKER. He pressed for the cause: "so you have no explaination why that 1 road got crazy bright". It was `PIPE` in
+  `TrackMesh.js`, a top-up of light on the road inside any closed pipe, made for Wake and applied everywhere. The level is set
+  per circuit now: 0.03 here and on Wake, 0.09 elsewhere. He has not said 0.03 is dark enough: Open 1 and 2.
+
+NO MONOLITHS
+- Of one beside the road at Trinity III: "what even is this thjing in the center", then "the 'monolith' looks poorly designed, and
+  the weird circles under it look bad". All six are removed, rings and all (`Solstice._xeno`, the comment headed NO MONOLITHS). The
+  builder is still defined in `world/Props.js` and placed nowhere: do not place it. (Deeps has a different prop of the same
+  name, a standing stone: not this.)
+
+LAUNCH RUNWAYS AND RINGS (he said these for all maps; here they are the runways into the Skipping Stone and The Cannon)
+- Shown the steel tread plates down a runway's sides: "the asthetic of those launch ramps are terrible now too, same problem".
+  A launch runway is LIGHT ONLY: whole chevron bands and edge lines in its own colour (pink here), no plates, no lamps, nothing
+  built. The same goes for boost pads.
+- With an old still beside the new: "they both feel brighter then current game really .. like we lost a lot of the lighting".
+  The runway's light is at full strength, and the arch over a launch runway is lit on its two faces and its whole inner face at
+  the launch colour's full strength.
+- Of the gates at Lantern Bay beside the old game's: "I suspect these rings are much dimmer then they used to be ..we need to
+  check for other rings and spots we likely dimmed too much", "yup used to be much more contrast". Every arch is now lit on the
+  faces the driver sees, at its colour's full strength. The check he asked for is Open 8.
+- He is open to better holograms for pads and runways, light only ("I am open to ideas"): `../02-owner-rules.md` Part B.
+
+FORT HALBERD: THE ROCKETS AND THE INTERCEPTORS
+- Of a rocket standing under the road: "this rocket is positioned to launch up THROUGH the road, makes no sense logically, always
+  consider narritives when choosing prop placements". The fort's three rockets are not strewn: before anything else is put
+  down, every flat place in the fort is scored by its open sky and the three most open are taken, none nearer than 60 m in
+  plan to any road (82, 75 and 69 m when it was built), 170 m apart (`Occupancy.skyGap`; `tools/sky-audit.mjs solstice` lists
+  anything with road over it).
+- "wanna redesign the rockets in the launch pads to be more alien? this is not earth .. kinda cool how it has 4 engines .. you
+  may need to redo the launchpad so whatever you make fits well .. legally distinct but, just cooler.. also you can review the
+  battleships from our deadnaught map too for some inspiration as this is all in the same universe .. but color is good for the
+  soltace map". Built: the lifter in its cradle (prop `rocket`, `world/Launcher.js`), a design of the game's own with nothing
+  taken from any film or show: four engine pods, each over its own pit with a blast channel; a cradle of three talons and a
+  horn; a pad in two steps. Three are placed; 15.8k triangles near and 5.3k far, by the same builder (`farFrom`). Vapour
+  spills along the four channels and off the deck (`Solstice._spill`). The old Earth rocket is in `attic/rocket-old.js`.
+- "don't force the 'not earth' too hard for everything, there can be some similarities - but like the fighter jets could be spacey".
+- THE INTERCEPTOR (props `jet` parked, `jetfly` flying; `world/Interceptor.js`). One model serves this fort and Dreadnought's
+  fleet, so his words on its design (forward swept wings, wings angled down, small tails, gear that tucks away) and what
+  "legally distinct" allows are kept once, in `../shared/general.md`, the sections on original designs and on the
+  interceptor. A change to the builder reaches both circuits. What stands: a broad blended body, wings swept forward and
+  leaning down 1.1 m to their tips, a small canted fin over each tip, three legs folding forward into bays; here gunmetal
+  over a dark belly with a red belt. Its exhaust is the game's shader plume, blue here, lit only in flight
+  (`interceptorPlumes`; he threw out modelled flame tongues and said such engines "can be colorful like blue or magenta":
+  his words in full are in `../shared/rendering-and-shaders.md`, glow and lit things).
+- THREE FLY: each in turn lifts off its ring on the sea carrier, tucks its gear, flies a long oval round the bay clear of the
+  road, comes back and lets down (`Solstice._skyLife`, the part headed THE FLIGHT).
+
+THE RINGED PLANET is his call only: never change or restyle it unasked.
+- CLOUDS AND THE PLANET: what he decided about clouds on 13 December (how full a sky may be, how large the clouds, and how
+  much of a planet must stay clear of them) is kept with the cloud system, in `../shared/rendering-and-shaders.md`, the
+  section on sky and clouds (`render/Clouds.js`). What it means here: clouds cross the planet's face like the rest of the
+  sky, and by the measure given there the planet keeps 42 % to 97 % of its face clear.
+- The sky code is shared: when Wake's moon is put behind its clouds (his request, on Wake), look at this planet too.
+
+CARRIED FROM EARLY DECEMBER (the substance is his, the wording is not: `../02-owner-rules.md`, earlier preference notes)
+- Ground under everything that grows: the Gardens' mushroom avenue stands on two headlands that rise to carry the road
+  (`_island`, in `Solstice._xeno`), not on rocks drifting over open sea.
+- The canyon's arches are rock (`archGeo` in `world/Geo.js`), not bent tubes.
+- Nothing hangs over The Rollers or the landing after them. Searchlight beams never reach the road.
+- Things that fly each keep a height band, and every path is walked before use (clear of road, land, towers, islands, each other).
+
+### Open, asked for by the owner (14 December; nothing here is to be started without him saying so)
+1. THE NIGHT RE-REVIEW OF THE WHOLE CIRCUIT (his words are the two quotations under Settled). District by district: an old
+   still and a new one from the same place, then the level between them THAT HE PICKS. Show him pairs; do not choose for him.
+   - Start with the road fills in `TrackMesh.js`. `PIPE` is done for this circuit (0.03). `SPILL` ([0.06 at the kerbs, 0.028
+     across]: the rail lines' light thrown on any dark road, every circuit) is NOT touched.
+   - Then find every place the night's ambient or fill was raised in the review rounds, bring it down, and light what goes
+     black with real lights.
+   - His reference pairs so far: The Barrel, and Fort Halberd in the old game (lanterns over the road, dozens, bright against
+     a dark road and sky). Of The Barrel: "the road is much lighter oddly ... and the walls don't even feel safe to drive up ..
+     the current version feels like a real downgrade like the lighting got worse why is it so bright, but also so .. unlite".
+     As read from his stills: the old game's road was near black, lit by headlamps and by what glows, the glows thick and
+     saturated; the new road and pipe wall were a flat mid grey and the glows thin.
+   - `rush-old.html` is a reference through his screenshots only. Never ask for its code: "I did not give you the code cause
+     I was afraid you may get confused what is current code vs old". And it is a reference, not a target: "we maybe did
+     asthetic changes for a reason, still it can be a good reference sometimes".
+2. "could that tunnel just feel darker" (The Barrel). NOT DONE beyond the road fill: it comes down with item 1, not by a local
+   trick.
+3. THE CROWD IN THE START STANDS: "I cannot even see the crowd in the stands .. even though there is lights in the ceilings above
+   them". NOT DONE. The day's note says the ceiling lamps light nothing under them. Lead from reading the code, not confirmed
+   as the whole cause: the nightfall sky preset carries `crowdDim: 0.16`, and `SceneryBase.onPreset` multiplies the crowd's
+   colour by it for every spectator on the circuit, lamp overhead or not.
+4. LANTERN BAY'S WATER, seen coming down The Plunge: "the old build has lots of little lights in the water you could see on the
+   way down making it look very interesting .. the current build it feels less lit in comparison.. more empty". His old still:
+   lamps on posts along every pier, lit windows on the stilt houses, lanterns on the boats, dozens of warm points over dark
+   water. Find what became of them (the day's note asks: cut for draws, dimmed, or culled by reach?) and bring the points
+   back. NOT DONE. Leads from the code, not confirmed: (a) round 13 took the huts, piers, moored boats and lamps on piles that
+   were strewn over the whole bay and laid them out as hamlets along the shores (`_harbours`), so open water now carries only
+   two pairs of lit piles a hamlet; (b) he was at 200 % render scale that day, when every point effect was drawn half size,
+   the lanterns rising over the bay among them (cured since: see Changed). Look again before rebuilding anything.
+5. A MUSHROOM BLOCKS A STAND, Serpent Run 9299 m (his camera at -782,102,-1228): "audience stands view blocked by mushroom". A
+   giant mushroom stands between a hover stand and the road it watches. NOT DONE. `_hover` checks that a stand's own place is
+   clear; nothing checks what stands between it and the road. Way proposed by the assistant: clear a wedge from each stand to
+   the road when the mushrooms are placed.
+6. THE HIGH PLANES, seen from 1322 m up at Carnival Point: "the planes in the sky look awful and seem to haver a front cone
+   just floating fully disconnected, for your notes". Close up each is a flat grey cross with a nose cone hanging ahead of it,
+   joined to nothing (prop `liner` in `world/Props.js`; three fly at 1500, 2000 and 2500 m with two trails each, in
+   `Solstice._skyLife`). Meant to be a speck at the head of its trails, but the free camera reaches it. NOT DONE. Ways proposed
+   by the assistant: one joined aircraft, or nothing but a point of light past a distance.
+   Lead from reading the prop's code on 15 December, not run: the fuselage is the kit's `cyl`, which stands on its base as
+   `box` does, laid along the craft by a quarter turn, so it runs from 0 to 60 m where the builder meant 30 m either side of
+   the middle. The nose cone, set at 34.5 m the other way, is left that far clear of it, and the wing (at 2 m) and the tail
+   (at 27 m) sit at one end and the middle of the tube.
+7. SQUIGGLES ON THE LANTERN PARADE'S ROAD, 7392 m, from above: "why does the road here have squiggles?". The same fault as the
+   stretched floor of Deeps' market: in `TrackMesh.js` (road uv, `w > 24`) the whole width of a very wide road is squeezed into
+   3.1 m of the road texture, so its faint tyre lines wander by metres. BUILT 15 December (open ground at true size:
+   `../shared/road-pads-pipes.md`, "Open ground"); looked at on his card at 7290, 7340 and 7392 m; not yet seen by him.
+8. RINGS AND SPOTS DIMMED TOO MUCH (his words under Settled, launch runways and rings). Arches, hoops, pads and runways are
+   back at full strength. NOT DONE: other glows cut in the review rounds (kerb lines, lamps, signs), bloom, and contrast as a
+   whole. Work from his old and new still pairs, and compare before changing anything. This is the same job as item 1 seen
+   from the bright side.
+9. OPEN AREAS (his rule for all maps: "none of the maps with big open areas should be forcing ugly roads down the middle like
+   this itr defeats the whole point, it should feel like a open area to drive and chose your own path"). He has not spoken of
+   the Lantern Parade itself and nobody has looked at it under this rule. Today the layout lays a guide line across it
+   (`b.guide`) and `TrackMesh` draws it as three rows of lights (only frozen water and roads over 110 m wide are skipped).
+   A QUESTION TO PUT TO HIM, with a still of the quay from the seat: do the guide lights go here as they did on the ice?
+   Change nothing before he answers.
+10. THE LAND reading as "weirdly geometric with very visible triangles", every circuit: step one (smooth shading of gentle
+    land) is in and has NOT been seen from the seat here. The steps left are in `rapids.md`.
+
+### Changed on 14 December and not yet seen by him on his card
+- The six monoliths are gone (his order). Each carried its own rings of light, so by the code they went with it. Nobody has
+  looked since: if a ring still hangs where one stood, it was placed apart from the monolith and is to be found and removed.
+- The Barrel's forcefield wall: one still taken, frozen. Its motion has not been seen by anyone.
+- The Barrel's hoops and ceiling pad lit (one still: thick pink and cyan rings). Its road at fill 0.03: in the still it is
+  darker, not yet night-dark.
+- Launch runways light only and at full strength, launch arches at full strength (one still of this circuit's: pink bands, no
+  plates). Every other arch at full strength: NO still of a Lantern Bay gate has been taken since.
+- Black shards with haloes on the cliffs at Lantern Bay (his camera at -7,183,-617: "this rock has shader glitches or
+  something"): not-a-number in the smooth land shading added the same day; guarded. NOT SEEN FIXED: the cloud renderer never
+  showed the shards. If they remain on his card, `#landfacets=1` in the address is the old shading.
+- Shared changes of that day that reach this circuit (each in its shared file): smooth shading of gentle land; the glow
+  material's polygon offset factor 0 (a lit pane lying in a wall may fight it at a grazing view); point effects follow the
+  render scale (here the lanterns rising over the bay and the launch pads' vapour); the headlamp's light moved 2.7 m ahead of
+  the car's middle (night circuits); corner shading held back 9 m to 18 m from the camera.
+
+### Known faults nobody has asked about (found by reviews; the assistant's list, NOT his tasks)
+- FOR HIM TO JUDGE, new looks nobody asked for by name: the tree and cypress crowns (open clusters with cut-out leaf cards on
+  the crown's edge, `leafCards` in `world/Props.js`; a review had read the Amber Hairpin's trees as blobs and cones; the
+  cards are hard to see from the seat; the far crowns keep the near crown's clusters); the sky lanterns' soft flames.
+- From the review rounds, none re-checked since: two sparse stretches at 1100 m to 1300 m and 14580 m to 14700 m; brown slab
+  structures by the road at 3360 m and 12480 m to 14400 m; the Cliffhanger's wall reading as sea from a road rolled 90
+  degrees; flat dark red land under the Solar Crown with a stair-stepped shore (420 m to 480 m); a gully the land grid gouges
+  under the descending road at the plateau's south end (not seen from the seat); the `crownpylon` leg ends; the lifter's ports;
+  the interceptor's seams; `radome` fighting faces (0.11 m2).
+- Review ids H16 to H18, H20, H21, H23 and the balloon's skirt, and this circuit's W-list in `issues/r17-review.md`, are open
+  and untouched. Those review files are in the owner's folder, not in this workspace: what each one says is not verified here.
+  The W-lists read as the reviewers' lists, not his: when he chose what goes first on 14 December the note set them after
+  the below-bar leftovers, and nothing says he asked for them. Ask before treating them as his tasks.
+- The mesa's skin uses Rapids' `props/cliffskin.js`, which changed after the mesa was last looked at: look at 12960 m to
+  13900 m in daylight (`#tod=noon`) after any change there.
+- The interceptors have not been reworked to the standard of Starfall's freighter. He has not asked: what he said of that
+  ship is about that ship.
+- ANIMALS HERE: the sea serpent (the show), whales in the sky at 720 m, three flocks of birds (three-cornered shapes moved in
+  the vertex shader), jellies, and the parade's paper dragons and lantern carp (floats, not beasts, but they move). Under the
+  animal rule assume each fails until he passes it (`../shared/animals.md`). No inventory has been made.
+- Three tests on a NAME in shared code reach this circuit (all read in the code on 15 December; the full list is in
+  `../04-engine.md`). Two are on the circuit's id, in `render/TrackMesh.js`: `track.id === 'solstice'` for the forcefield,
+  where the glass material is made, and `/^(solstice|wake)$/` for the pipe fill, in `update`. One is on a feature's name, in
+  `Game._tick`: a launch whose name matches `/Cannon|Eruption|Bow Gun|Updraft|Catapult/` fires with the cannon's sound, a
+  heavy shake, a flash and a long rumble, and any other launch gets the plain boost sound. So The Cannon booms and the
+  Skipping Stone's runway does not. All three break his rule against behaviour by name in shared code and should become values
+  in the circuit's own files. Older notes point to `../../issues/headlamps-by-brightness.md` for this list: as rewritten on 15
+  December that file does not have it. Not to be changed unasked.
+- The circuit's menu picture is still a golden-hour shot (`tools/thumbs.json`: `Harbour Slalom@0.3|18,8,26|60,-4,8|55`,
+  `tod: golden`, the serpent over the road). Nobody has asked for a nightfall one. Other shots noted when it was staged:
+  `Trinity II@0.0|-30,12,40|90,8,14|58`, `Solar Crown@0.05|34,10,44|90,-8,18|55`.
+
+### How it is built (where to look)
+- Layout `track/layouts/solstice.js` (routes Over the Barrel and Lantern Cut; kit `solstice`, show `serpent`). Scenery
+  `world/scenery/Solstice.js`, one step a district, in this order: `_mesa`, `_bay`, `_hills`, `_city`, `_maelstrom`, `_fort`,
+  `_xeno`, `_armillary`, `_canyon`, `_carnival`, `_horizon` (which ends by calling `_harbours`), `_trackside`,
+  `_landingPiers`; what flies is made in `_skyLife`.
+  Props in `world/Props.js` (most of this world's), `world/kits/solstice.js` (obstacles: fountain, stalls, koi, dragons),
+  `world/Launcher.js`, `world/Interceptor.js`, and `world/props/`: `crownpylon.js`, `hoverstand.js`, `liftcrystal.js`,
+  `liftdrive.js`, `dragon.js`, `mesaedge.js`.
+- THE SHOW (`world/shows/serpent.js`): it paces its own clock so that the serpent's head is back in the sea, and the whole
+  arch standing over the road, while the player is still two seconds out. The body is one tube, skinned only in the frames
+  it is in the air. Where it breaks the sea the foam goes out as rings of soft puffs rolling outward: thin hard hoops lying
+  on the water were tried first and thrown out.
+- THE FORT AND THE CARRIER: the fort's fuel `tank` is given its real footprint when things are strewn round it (12.5 m; at 8 m
+  a floodlight and a container stood inside one). The sea carrier is nine 26 m bays with a bow and a stern, with the rings
+  the interceptors stand on, three deck-edge lifts and an island; every bay has a far version by its own builder
+  (`farFrom`), deck paint kept. The tower blocks (`block`, `towercap`) carry their windows, fans, louvres and helipad as
+  decals (how decals and lit windows work: `../shared/rendering-and-shaders.md`).
+- LAND. The districts are islands. Meridian City and Fort Halberd CLAIM their ground (`_claims` in `begin`): the Terrace Hills
+  are held under their level inside each outline, or the fort ends up buried in a hillside. `clearRows` keeps ground from
+  standing through the banked road at the Triple Helix and the Maelstrom (and the 230 rows of coil after the part that bears
+  its name). Sea things are kept off land and drifting things out of hills (`_unbury`).
+- LIGHT AFTER DARK (the first four are switched by the preset's `night` in `onPreset`): `floodlit` (rocket, parked jets,
+  carrier hulls); `crystallit` (floating rocks lit by their own lift crystals); `_canyonLight` (23 floodlight masts over the
+  Bobsled: each beam makes a warm pool about 15 m long and the run between pools stays as dark as the road elsewhere; the
+  first version summed to one even pale wash and was rejected by review); `_faceLight` (the mesa's face); the Maelstrom's
+  glow; sky lanterns with soft flames (`softFlames`, one draw). Round 13 also noted islands lit from below at night: not
+  traced in the code, not verified.
+- Night levels a re-review would touch: the `dusk` preset in `render/Sky.js` (`ambTop`, `ambBot`, `envIntensity`, `exposure`,
+  `intensity`, `crowdDim`, `seaLight`), and `SPILL` and `PIPE` in `render/TrackMesh.js`. Listed so they can be found; none is
+  to be changed except as Open 1 says.
+- THE BAY: `_bay` raises the islands and places junks, buoys and sea stacks; `_harbours` (after every island is up) lays out
+  fishing hamlets along the shores: stilt huts in a row, a jetty, boats alongside, lit piles at the channel.
+- STANDS: grandstands along the start straight (`_mesa`); floating grandstands by `_hover(u, side, dist, lift)`, none within
+  170 m of another, each refused where road, land or another thing is in its own space.
+- THE SKY (`_skyLife`): balloons low (150 m to 380 m), airships over the tallest tower (430 m to 640 m), whales at 720 m,
+  airliners far above; the interceptors' flight; rising lanterns over the bay (points); fireworks over Carnival Point only
+  while the camera is within 2600 m.
+- Piers under landings come from the shared step (`world/Extras.js through()`); `Solstice._landingPiers` does nothing now.
+  That step once refused piers where no road passes; put right, it stands five more here.
+- The windmill's sails stand in front of its gallery (z = 4.75) because the `turn` animation turns everything in a slab of
+  space: keep anything else out of z = 4.75, 0.2 either way.
+- Tools: `tools/check-known.json` records The Maelstrom's road over road as by design and has no open defects; the float
+  audit only fits in memory in strips (`tools/float-band.mjs`, `BN=4 BI=0..3`).
+- Cost, as measured on his card on 13 and 14 December: the longest circuit and among the heaviest in draws (about 830 calls
+  at the start line after round 16); a frame is bound by script, so count draws, not triangles (`../shared/performance.md`).
+  Round 13 knowingly went over the 2 % rule here (the mesa's finer grid, the north-face skin). A quiet re-measure is owed.
+
+### Not verified on his card or in Firefox
+Everything under the Changed section above. The forcefield in motion. The Maelstrom in motion (it was built from cloud stills;
+no note says it was watched on his card). The interceptors' take-off and landing (never caught in a still), and the
+interceptors close up and the serpent show under the far-pixel resolve. Smooth hills from the seat. Whether 0.03 reads dark
+enough in The Barrel. Whether anything he reported as smaller, emptier or dimmer on 14 December was the 200 % render scale and
+not the scene.

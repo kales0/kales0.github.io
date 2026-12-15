@@ -2,7 +2,7 @@
 //
 // The owner, 12 December: "wanna redesign the rockets in the launch pads to be more alien? this is not earth .. kinda cool how
 // it has 4 engines .. you may need to redo the launchpad so whatever you make fits well .. legally distinct but, just cooler..
-// also you can review the battleships from our dreadnaught map too for some inspiration as this is all in the same universe ..
+// also you can review the battleships from our deadnaught map too for some inspiration as this is all in the same universe ..
 // but color is good for the soltace map". (It was an Earth rocket, a core and four strap-on boosters, beside a lattice gantry.)
 //
 // What it is now, all of it this game's own design:

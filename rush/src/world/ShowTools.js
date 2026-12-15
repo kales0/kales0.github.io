@@ -1,4 +1,5 @@
-// What every set piece is made with: the particle system (Fx), tube geometry, the sheet and veil shaders, and the small helpers.
+// What every set piece is made with: the particle system (Fx), tube geometry, the avalanche's sheet shader and its whiteout,
+// and the small helpers.
 // The set pieces themselves are one file each in world/shows; world/Shows.js runs whichever one a circuit asks for.
 import {
   BufferAttribute,
@@ -510,8 +511,9 @@ export const WHITE = [1, 1, 1];
 // the world and flowing ACROSS the road, so it tears past overhead as you drive under it. Two layers of mesh a couple of
 // metres apart (one draw call), each a field of noise drawn out along the flow and moving at its own speed; the mass is
 // this, and it only fills what it covers. The particles and the clods are what it throws off.
-export const SHEET_VERT = `attribute vec3 aP; uniform float uT, uS0, uS1; varying vec2 vUv; varying vec3 vP; varying float vD;
-void main() { float ts = uT - abs(aP.x - uS0) / 150.0; vP = vec3(smoothstep(0.0, 0.5, ts) * (1.0 - smoothstep(11.0, 15.0, ts)) * (1.0 - smoothstep(uS1 - 560.0, uS1 - 260.0, aP.x)), aP.y, aP.z); vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
+// (This is its fragment shader. Its vertex shader is the show's own, shows/avalanche.js `AV_VERT`: the shared SHEET_VERT
+//  that stood here had been used by nothing since the roof was given its three stretches on 14 December, and is gone:
+//  shelved in attic/2026-12-15-dead-code.js.)
 export const SHEET_FRAG = `precision highp float; uniform sampler2D uNoise; uniform float uTime, uFog; uniform vec3 uLit; varying vec2 vUv; varying vec3 vP; varying float vD;
 void main() {
   float vI = vP.x, L = vP.y; if (vI < 0.002) discard;
@@ -528,19 +530,11 @@ void main() {
   gl_FragColor = vec4(mix(mix(vec3(0.6, 0.67, 0.82), vec3(1.2, 1.2, 1.22), l * l) * g, vec3(0.95, 0.97, 1.0), ff) * a, a);
 }`;
 
-// The whiteout's body: two shells of blowing snow that travel with the camera, nine and eighteen metres out. They are
-// drawn from the inside and tested against depth, so the car's own nose is in front of them and everything further off is
-// behind them; the pattern on them is fixed in the world and driven by the wind, so it streams past and does not ride
-// along on the screen. Fog alone thins out close to the eye; this is what makes it something you are inside.
-export const VEIL_VERT = `varying vec3 vW; varying float vUp; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vUp = normalize(position).y; gl_Position = projectionMatrix * viewMatrix * w; }`;
-export const VEIL_FRAG = `precision highp float; uniform sampler2D uNoise; uniform float uTime, uA; uniform vec3 uWind; varying vec3 vW; varying float vUp;
-void main() {
-  vec3 q = vW - uWind * uTime;
-  float n = texture2D(uNoise, q.xz * 0.019 + q.y * 0.013).r * 0.62 + texture2D(uNoise, q.zy * 0.051 + q.x * 0.029 + 0.37).r * 0.38;
-  // thinner looking up than looking along the road, so the avalanche can be made out through it
-  float a = uA * (0.55 + 0.45 * smoothstep(0.25, 0.7, n)) * mix(1.0, 0.35, smoothstep(0.15, 0.7, vUp));
-  gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * a, a);
-}`;
+// (THE WHITEOUT'S TWO SHELLS ARE GONE. VEIL_VERT and VEIL_FRAG stood here: two shells of blowing snow that travelled with
+//  the camera, nine and eighteen metres out, to make the whiteout something you are inside. Each left a hard ring where it
+//  met the road, the avalanche stopped drawing them on 15 December, and nothing else used them. The snow round the eye
+//  is laid over the picture by depth now: `whiteout` below sets it, render/PostFX.js `air` draws it. The two shaders are
+//  shelved in attic/2026-12-15-dead-code.js.)
 
 // Inside the avalanche the air itself is snow, and you are meant to have trouble seeing: the world's fog goes white and
 // closes in to a few car lengths, a blizzard blows across, and the snow that was already falling comes thicker and bigger. Both are put back exactly as they were when it has passed.
@@ -554,15 +548,18 @@ export function whiteout(S, sh, w, sn = w, shade = 0) {
   //  goes, the sky's is more than halved, and the snow in the air is the colour of snow in shade, a blue grey, not white.
   //  What gives its own light is untouched, so lamps and lit things stand out, and the car's lamp shows as a beam in the snow
   //  (render/PostFX.js `air`).)
-  // (It was too much of all of it: visibility was a car length or two. The fog is now about half as thick, so there are forty
-  // metres to see by. After dark it is not white either: snow in the air at night is the colour of the night, and white fog
-  // all round the car looked floodlit from nowhere, behind the lamps as much as in front of them. The veil across the
-  // screen, the blizzard and the falling snow are all thinned to match; and Game dips the headlamps by `S.whiteout`, because
-  // full beams into this are a wall of glare.)
+  // (AFTER DARK IT IS THINNER, AND NOT WHITE. It was once too much of all of it: visibility was a car length or two. So the
+  // fog was made about half as thick, forty metres to see by, and after dark not white either: snow in the air at night is
+  // the colour of the night, and white fog all round the car looked floodlit from nowhere, behind the lamps as much as in
+  // front of them. The snow round the eye, the blizzard and the falling snow were all thinned to match (`thin`); and after
+  // dark Game dips the headlamps by `S.whiteout`, because full beams into this are a wall of glare. All of that now holds
+  // AFTER DARK ONLY: see the next note.)
   // (THE OWNER'S WHITEOUT IS BACK, 14 December. With a still of his old build beside the current one: "the current.. feels ..
-  //  different", "like I can see further", "and there is less snow". The cause is the note above: by day everything below is
-  //  at the old build's strength again (white fog, +0.06, the veil, blizzard and falling snow at full). After dark it is as
-  //  the note above left it; Frostbite, the only circuit with a whiteout, is not a night circuit.)
+  //  different", "like I can see further", "and there is less snow". The cause was the note above: so by day everything
+  //  below is at the old build's strength again (white fog, +0.06; the blizzard and the falling snow at full; the snow round
+  //  the eye, which was the veil's two shells then and is PostFX's `air` now, at full), and by day Game does not dip the
+  //  lamp but turns it on at full strength (Game.js, LAMPS BY DAY). After dark it is as the note above left it; Frostbite,
+  //  the only circuit with a whiteout, is not a night circuit.)
   const night = !!(S.gfx && S.gfx.preset && S.gfx.preset.night),
     thin = night ? 0.42 : 1;
   S.whiteout = Math.max(0, Math.min(1, w));
@@ -575,8 +572,9 @@ export function whiteout(S, sh, w, sn = w, shade = 0) {
         fog.density = sh.fog0.d;
         sh.fog0 = null;
       } else {
-        // (snow in shade: about half as bright as in the open, and bluer. Settled by eye on the owner's card, 15 December.)
-        TMP_C.setRGB(WHITE_C.r * (1 - 0.5 * shade), WHITE_C.g * (1 - 0.44 * shade), WHITE_C.b * (1 - 0.34 * shade));
+        // (snow in shade: about half as bright as in the open, and only a little cooler. GREY, NOT BLUE: the early notes
+        //  record that he wanted this avalanche to read as snow, not as fog, cloud or anything blue. Settled by eye on the owner's card, 15 December.)
+        TMP_C.setRGB(WHITE_C.r * (1 - 0.5 * shade), WHITE_C.g * (1 - 0.47 * shade), WHITE_C.b * (1 - 0.42 * shade));
         fog.color.copy(sh.fog0.c).lerp(night ? DUSK_C : TMP_C, Math.min(1, w * 1.5));
         fog.density = sh.fog0.d + (night ? 0.032 : 0.06) * w;
       }

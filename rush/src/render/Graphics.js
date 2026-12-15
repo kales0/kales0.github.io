@@ -1,8 +1,12 @@
 // Renderer, cameras, lighting and the frame graph.
 //
-// Frame: shadow cascades → world pass (HDR, MSAA) → cockpit pass into a reserved depth
-// slice (the classic view-model trick: the dash never clips into scenery, keeps its own
-// stable FOV, and post can tell "car interior" from "world") → PostFX chain.
+// Frame, from the seat: shadow cascades → cockpit pass into a reserved depth slice (the classic
+// view-model trick: the dash never clips into scenery, keeps its own stable FOV, and post can
+// tell "car interior" from "world") → world pass (HDR, MSAA) → PostFX chain. The cockpit is
+// drawn FIRST since round 17, so that the world under the nose is never shaded (see `render`,
+// THE NOSE FIRST; `__perf.noNoseFirst` draws the world first, as it was). The shadow maps are
+// drawn inside whichever of the two is the first render of the frame. From the chase view
+// there is no cockpit pass.
 import {
   Color,
   DirectionalLight,
@@ -211,7 +215,7 @@ export class Graphics {
     this._cutDue = true;
   }
 
-  // THE FIRST FRAME AFTER A CUT (round 16; HANDOFF 4bi 'NOT DONE': "the first render or two after a long camera jump is washed
+  // THE FIRST FRAME AFTER A CUT (round 16; docs/archive 4bi 'NOT DONE': "the first render or two after a long camera jump is washed
   // pale and colour-fringed"). Three things read the last frame: the motion blur (it smears every pixel along the line from where
   // it was to where it is: after a cut that is across half the picture, the sky streaked into everything), the far resolve (its
   // history is of another place) and the eye's exposure (it adapts over a second). Seen on the card at a respawn, at the switch
@@ -295,21 +299,22 @@ export class Graphics {
     this._polyApply = apply;
   }
 
-  /** Register a lit material so it receives cascaded shadows. */
-  /** Forget a material that is about to be disposed (track or scenery being unloaded). */
+  /** Whoever else has a hook on a lit material: each is called again after the shadow system has been rebuilt (`_buildLights`). */
   rehooks = new Set();
+  /** Forget a material that is about to be disposed (track or scenery being unloaded). */
   unregister = (material) => {
     this.materials.delete(material);
     if (material.userData && material.userData.rehook) this.rehooks.delete(material.userData.rehook);
     if (this.csm && this.csm.shaders) this.csm.shaders.delete(material);
   };
+  /** Register a lit material so it receives cascaded shadows. */
   register = (material) => {
     this.materials.add(material);
     if (this.csm) this._shadowHook(material);
     return material;
   };
 
-  // A MATERIAL'S OWN HOOK AND THE SHADOW SYSTEM'S, BOTH (round 16; HANDOFF 4bi 'NOT DONE'). `csm.setupMaterial` ASSIGNS its own
+  // A MATERIAL'S OWN HOOK AND THE SHADOW SYSTEM'S, BOTH (round 16; docs/archive 4bi 'NOT DONE'). `csm.setupMaterial` ASSIGNS its own
   // `onBeforeCompile`, so a material registered with a hook of its own lost it (a helper had to bake colours into geometry for
   // it), and `csm.dispose` DELETES the hook at every change of shadows. Now: the material's own hook is kept in
   // `userData.ownHook` and the slot holds one function that runs it and then the shadow system's. A hook put on after
@@ -488,7 +493,6 @@ export class Graphics {
     PX.value = this.scale; // (everything sized in pixels follows the picture's scale: core/Px.js)
   }
 
-  /** Nudge internal resolution to hold frame rate. Steps are coarse to avoid reallocating often. */
   /**
    * THE SIZE THE PICTURE IS DRAWN AT IS THE PLAYER'S, NOT THE QUALITY LEVEL'S (settings 'renderScale': 1 is the screen's own
    * size, 0.5 half of it stretched, 2 twice it and shrunk). Low used to force three quarters and Medium nine tenths, which
@@ -502,12 +506,15 @@ export class Graphics {
     const v = +settings.get('renderScale');
     return v >= 0.5 && v <= 2 ? v : 1;
   }
+  /** Nudge internal resolution to hold frame rate. Steps are coarse to avoid reallocating often. */
   _dynamicRes(dt) {
-    // (ONE LONG FRAME IS NOT A SLOW MACHINE. A frame of a quarter of a second or more is a hitch: a circuit being built, the
-    //  tab coming back, a shader being compiled. It used to go into the average like any other, and one of them was enough
-    //  to take the picture down a step at once, on a machine that draws 165 frames a second (the owner: "is there a flaw
-    //  causing it to lower when it did not need to?"). Hitches are left out, and no one frame counts for more than 50 ms.)
-    if (dt > 0.25) return;
+    // (ONE LONG FRAME IS NOT A SLOW MACHINE. A very long frame is a hitch: a circuit being built, the tab coming back, a
+    //  shader being compiled. It used to go into the average like any other, and one of them was enough to take the picture
+    //  down a step at once, on a machine that draws 165 frames a second (the owner: "is there a flaw causing it to lower
+    //  when it did not need to?"). What stops that is the line below: no one frame counts for more than 50 ms, and at a
+    //  twentieth of its weight one hitch moves the average by two and a half milliseconds at most. There was also a test
+    //  here that left out frames of a quarter of a second or more; it could never fire, because Game._frame caps the frame
+    //  time it hands to `render` at a tenth of a second (every other caller hands it a sixtieth, or nothing), so it is gone.)
     this._frameAvg += (Math.min(dt, 0.05) - this._frameAvg) * 0.05;
     this._resTimer += dt;
     if (this._resTimer < 1.5) return;

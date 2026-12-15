@@ -1,5 +1,7 @@
 // What stands in the road? Rays are dropped onto the driving surface from 3.5 m above it, kerb to kerb, along a stretch
-// of the circuit; anything they meet more than 0.35 m above the surface is named.  node tools/ray-audit.mjs <track> <u0> <u1> [step]
+// of the circuit; anything they meet more than 0.35 m above the surface is named.  node tools/ray-audit.mjs <track> <u0> <u1> [step=2] [margin=-1] [up]
+// (margin: how far past each kerb the rays go, in metres: -1, the default, stops a metre inside the kerb, and from 0 up the road's own
+//  furniture is tested as well. A last argument `up` looks for what hangs OVER the road instead, to 40 m.)
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const [, , id, u0, u1, step = '2', margin = '-1', up = ''] = process.argv; // a sixth argument 'up' looks for things OVER the road instead (to 40 m)

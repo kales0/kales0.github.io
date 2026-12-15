@@ -2,7 +2,7 @@
 
 ## Now
 
-THE RULE (owner, 14 December; `02-owner-rules.md` Part A): animals must move as animals. "you cannot halfass animal animations
+THE RULE (owner, 14 December; `../02-owner-rules.md` Part A): animals must move as animals. "you cannot halfass animal animations
 .. you keep giving me animals that are basically statues and it is pissing me off". "honestly like 90% of the animals fail that
 ruel today you have basically not even tried to do them properly".
 
@@ -13,10 +13,10 @@ So moving a little is not passing. An animal is built FROM REFERENCE, every time
 1. REFERENCE FIRST, FROM VIDEO, FRAME BY FRAME. Before any code, get footage of the real animal (or, for an invented one,
    the nearest real animals) and go through it one frame at a time until the whole movement cycle is understood: where each
    foot, joint, wing and fin is on every frame of a stride, a wingbeat or a tail stroke. Name the sources in this file.
-   THE ASSISTANT CAN DO THIS. On 14 December it told the owner "I can't play video"; he answered "find a way you say can't too
-   much ... you are just being lazy" and "you could look at every single frame of a video and check the movement cycles". He
-   was right, and it was proved the same hour: a video was fetched into the workspace, `ffmpeg` cut it into frames, the frames
-   were laid out in order as a sheet and read. How:
+   THE ASSISTANT CAN DO THIS. On 14 December it told the owner it could not play video; he answered "find a way you say can't
+   too much ... stop saying can't you are just being lazy" and "you could look at every single frame of a video and check the
+   movement cycles, other ai models are looking at video just fine". He was right, and it was proved the same hour: a video
+   was fetched into the workspace, `ffmpeg` cut it into frames, the frames were laid out in order as a sheet and read. How:
    - `ffmpeg -i clip.mp4 -vf "select='not(mod(n\,N))',scale=320:-1,tile=6x2" -frames:v 1 sheet.png` makes a sheet of every Nth
      frame; use N=1 over the span of one cycle to see every frame. Read the sheet with the image reader. Count frames per
      cycle against the frame rate (`ffprobe`) to get real timings.
@@ -31,12 +31,14 @@ So moving a little is not passing. An animal is built FROM REFERENCE, every time
    the body, what the flukes or fins do, how it turns, surfaces and breathes.
 3. BUILD THE BODY SO IT CAN DO THAT: joints where the animal has them. A rigid shape cannot pass, however it is moved.
 4. SHOW IT MOVING, beside the reference, before calling it done: a strip of frames across one full cycle at least.
-5. His eyes decide. "Stiff" means it failed.
+5. His eyes decide. Stiff means it failed.
 
-WHERE THINGS STAND: most animals in the game are shapes that bob, slide, circle or sit still. None has been checked against
-the rule. There is NO INVENTORY yet: nobody has listed every animal, where it is, and how it moves.
+WHERE THINGS STAND: his verdict is the one above, in his words: about nine in ten fail today. Most animals in the game are
+rigid shapes that bob, slide, circle or sit still, as the inventory below shows from the code. Two he has judged himself and
+both fail (Wake's whale, Frostbite's mammoths). NOT ONE has been looked at in motion against the rule and passed, by him or
+by the assistant. So every animal is to be assumed failing until it has been looked at in motion and he has passed it.
 
-WHAT "MOVES AS AN ANIMAL" HAS TO MEAN (the assistant's reading of his words; correct it if he says otherwise)
+WHAT MOVING AS AN ANIMAL HAS TO MEAN (the assistant's reading of his words; correct it if he says otherwise)
 - The body does the moving: a swimmer bends along its length and drives with its tail or flukes; a walker has a gait, legs that
   plant and lift in order, weight that shifts, a head that carries; a flier beats, glides and banks, and its wings bend.
 - It goes somewhere for a reason that fits the circuit's story, and turns by leaning into it, not by pivoting on the spot.
@@ -44,11 +46,161 @@ WHAT "MOVES AS AN ANIMAL" HAS TO MEAN (the assistant's reading of his words; cor
 - Judged in MOTION, not from a still. The cloud renderer's time is frozen in the still tool: an animal check needs several
   frames at different times, or his eyes.
 
-WORK, WHEN HE SAYS GO (step 1 is the assistant's proposal, not his instruction)
-1. Inventory: every animal on every circuit, with where it is, what code moves it, and how it moves now. Kinds that a search
-   of the source turns up, NOT yet confirmed as a full list: whales, the serpent, mammoths, the Cinderback, the dragon,
-   firebirds, turtles, rays, seals, penguins, crabs, fish, squid, terns, herons, macaws, dragonflies, bears, a walrus.
+WORK, WHEN HE SAYS GO (the order is the assistant's proposal, not his instruction)
+1. The inventory is below (made 15 December from the code).
 2. Each one judged against the rule, in motion. He expects about nine in ten to fail.
 3. Rebuilt one at a time, worst first or in the order he gives, each shown to him moving before the next.
 Already on his list (NEXT.md): Wake's whale ("may as well be dead"), Wake's serpent (body one smooth curve; the neck),
 Frostbite's mammoths' walk.
+
+## Inventory: every animal in the game, and how it moves today (from the code, 15 December 2026)
+
+Made by searching `src/` for every creature and reading the code that builds and moves each one. It is a list of WHAT
+EXISTS, not a list of tasks. Nothing here was looked at in motion for this list: how a thing moves is what the code does.
+Counts marked "asked for" are what the code tries to place; how many end up standing was not counted.
+EVERY ENTRY IS NOT YET JUDGED AGAINST THE RULE UNLESS IT SAYS HIS WORDS JUDGE IT. Only his words judge.
+
+### The five ways an animal is moved today (so the entries can be short)
+- A SHADER ANIMATION on a prop (`anim:` in its definition; the kinds are `LIFE` in `world/SceneryBase.js`). The model is
+  rigid and every copy does the same thing out of step: `bob` (up and down 0.45 m and a slight rock), `waddle` (the whole body
+  rocks side to side, hops 5 cm and turns on the spot), `swing` (the whole model turns and nods a few degrees about its
+  origin, and what hangs below the origin swings a beat behind), `breathe` (swells by about one part in a hundred), `pulse`
+  (bobs, and the lower half swells and shrinks), `leap` (under the surface, then out nose first on an arc 6.5 m high about
+  once in five seconds).
+- A MOVER (`SceneryBase._mover`): a rigid model whose place and turn are set by code each frame. No shader animation
+  reaches a mover, whatever its definition says.
+- A FLYER (`SceneryBase._flyer(body, wing, fn, { flap, amp, hinge })`): a rigid body on a path with two rigid wings hinged
+  at the shoulder, each turned up and down by one sine. The wing does not bend, fold or twist.
+- A RIG posed on the CPU each frame within 420 m of the camera (`world/Crabs.js`, `world/Creatures.js`): bones and feet
+  solved from where the animal really is on the road. The only animals with legs or flippers that are driven by how far
+  they have gone.
+- A SHOW (`world/shows/<name>.js`): moved by the set piece's own code while the player is near.
+
+### Solstice Circuit (`scenery/Solstice.js`, `world/Props.js`, `kits/solstice.js`)
+- THE SERPENT OF THE SHOW (`shows/serpent.js`; the Harbour Slalom). One tube skinned each frame it is in the air along one
+  arc, from under the sea, over the road and under again, a sail down its spine; a head with a jaw that opens as it comes
+  over. Not yet judged.
+- THE SERPENT RING IN EACH JUMP GAP (`x_hoop`, kit; `hoop()` in `world/Extras.js`): the serpent with its tail in its mouth,
+  a rigid ring that turns in its own plane and swells when driven through. Not yet judged.
+- THE HEAD BESIDE EACH JUMP'S TAKE-OFF (`x_head`, kit; placed by `gapsStep` in `Extras.js`): a ball of a head on a neck;
+  shader `swing`. Not yet judged.
+- SKY WHALES (`whale` in `Props.js`; `skyLife` in `Solstice.js`): up to three, each built of balls and boxes, a mover flying
+  a circle 720 m and more up, rising and sinking on a sine and tipping a few degrees. Nothing in the body moves. Not yet judged.
+- SKY JELLIES (`jelly` in `Props.js`; strewn by `Solstice.js`): shader `pulse`. Not yet judged.
+- BIRDS (`skyLife`, `birdMat`): 360 at full density, each ONE dark triangle, in three flocks that each circle a fixed point;
+  the two wingtips go up and down on a sine, all in the vertex shader. Not yet judged.
+- THE LANTERN PARADE'S PAPER DRAGONS (two; `x_dragon`, `props/dragon.js`) AND LANTERN CARP (two; `x_koi`, kit), obstacles of
+  kind `dragon` and `koi` in `layouts/solstice.js`: parade floats in the shape of animals, carried on poles and a cart.
+  Movers: slid from side to side across the road on the race clock, turned to face the way they go; the dragon's body is one
+  fixed weave. They are floats, not animals; whether the rule reaches them has not been asked. Not yet judged.
+
+### Frostbite Peaks (`scenery/Frostbite.js`, `kits/frostbite.js`)
+- THE MAMMOTHS OF MIRROR LAKE (four, one of them young; `x_mammoth`, `props/mammoth.js`; obstacles of kind `mammoth` in
+  `layouts/frostbite.js`; moved by `extrasLife` in `Extras.js`). Movers: each is one rigid model slid across the lake on the
+  race clock and turned to face the way it goes. Its six legs, trunk and head do not move (its definition says `waddle`,
+  which does not reach a mover). HIS WORDS JUDGE IT, 14 December: "mammoths are animated like shit they are not even trying to
+  walk ot move like animals.. don't do this now just log it as needed to be fixed". It fails. On his list in `NEXT.md`.
+- PENGUINS (`penguin`; 220 asked for): shader `waddle`. Not yet judged.
+- THE WYRMS OVER STORMCROWN (two; `wyrm`, `wyrmwing`; `skyLife`): flyers, each on a circle 520 m and more up, rising and
+  sinking 40 m, the body tipping a little. Not yet judged.
+- THE YETI (`yeti`, `yetiarm`; beside the Aurora Helix): built with the flyer's parts. It stays on its spot, hops, turns a
+  quarter of a radian each way, and its two arms go up and down on the wing hinge. Not yet judged.
+- FISH UNDER THE ICE (`x_fish`, kit: five glowing blobs, shader `bob`): NOT PLACED today. `Extras.js` puts them only under
+  ice that is not open, and the lake's ice is open (clear).
+- The skaters on the lake are figures, not animals: the crowd rule (`general.md`, `../circuits/frostbite.md`).
+
+### Cinder Crown (`scenery/Cinder.js`, `kits/cinder.js`)
+- MAGMA CRABS (rig: `world/Crabs.js`; obstacles of kind `crab` along the cave road of Glowstone Deep in
+  `layouts/cinder.js`). A body, eight legs of two bones each solved to feet planted on the road, two claws of two bones and
+  two fingers. It walks sideways; the feet are driven by how far it has actually gone, so a planted foot stays put, the gait
+  runs backwards when it goes back, and it stands when it stops. Standing, it settles and breathes; with a car coming it
+  turns to face it, rears, and its claws come up and work. Not yet judged.
+- FIREBIRDS (`props/firebird.js`; `_firebird` and `tick` in `Cinder.js`). Each is a volume of fire, not a model. Three keep
+  the crater on circles a third of a turn apart; up to three more have long circles elsewhere; others fly ellipses of their
+  own near the road at 22 to 32 m/s, banking with the turn. The wings beat on a sine. How many there are was not counted.
+  Not yet judged.
+- THE HEAD BESIDE EACH JUMP'S TAKE-OFF (`x_head`, kit): a head on a neck with slits of dull fire for eyes; shader `swing`.
+  Not yet judged.
+- The dragon of the show (`shows/dragon.js`; props `ribs`, `skull`) is a skeleton: a ribcage that lights and a skull that
+  lifts and breathes fire. Not a living animal; listed so that nobody goes looking for it.
+
+### Obsidian Deeps (`scenery/Deeps.js`, `shows/deeps.js`)
+- THE CINDERBACK (a lava turtle on its own rock in the lake; props `tortshell`, `tortleg`, `torthead`, `tortjaw`,
+  `tortneck`; scenery `_titan`; posed by the show, state `st.ti`). Shell, four legs, head, jaw and eleven joints of neck and
+  tail, all movers placed by the show. It lies on its plastron until a car is a few seconds off (lying still it is not posed
+  again at all), then stands, shakes itself, rears and roars, breathes fire over the road and stamps one leg after another;
+  its head follows the car it minds, its jaw pants and gapes, a swelling goes along its neck as it breathes. `tools/titan-shot.mjs`
+  takes stills of it in a pose. HIS WORDS SHAPED IT (10 and 11 December, before the rule; some are below, all of them in
+  `../circuits/deeps-cinderback.md`). It has never been seen in motion by the assistant. Not yet judged against the rule.
+- The water drake (`x_drake` in the kit; rig `drake` in `Creatures.js`: six planted legs, a swinging spine, a head that
+  watches cars) is NOT PLACED: no layout has a `drake` obstacle since the Deeps was rebuilt.
+- Not animals: the Cinderback's eggs (`titanegg`), the obsidian mask beside each jump (`x_head`), the squid on the neon sign.
+
+### Jade Rapids (`scenery/Rapids.js` on `scenery/Monsoon.js`, `kits/rapids.js`)
+- RIVER TURTLES (rig `turtle` in `Creatures.js`; obstacles of kind `turtle`, two circles long, in the Floating Market in
+  `layouts/rapids.js`). A turtle with a shrine on its back, swimming: four flippers rowing, the stroke driven by how far it
+  has gone; the shell rides and rolls on the water; the neck reaches and the head turns to the cars; a wake pressed into the
+  river's foam map. Not yet judged.
+- FISH (`fish` in `Monsoon.js`; 26 asked for along The Rapids by `_rapids`): a ball and a cone; shader `leap`. Not yet judged.
+- MACAWS (twelve; `macaw`, `macawwing` in `Monsoon.js`; `skyLife`): flyers built of balls and boxes. Each follows the
+  road's line round the whole lap at one of four speeds and heights, worked out once so it clears hills and trees, rolling a
+  little. Not yet judged.
+- DRAGONFLIES (up to ten; `dragonfly`, `dragonwing` in `Rapids.js`; `skyLife` in `Monsoon.js`): flyers, each beating up and
+  down a figure of eight over one stretch of the bank. Not yet judged.
+- Not an animal: the stone frog beside each jump (`x_head`, a statue with a lamp in it).
+
+### Leviathan's Wake (`scenery/Wake.js` on `scenery/Leviathan.js`, `kits/wake.js`)
+- THE COLOSSUS, WHICH HE CALLS THE SEA SERPENT (`world/Colossus.js`, `buildColossus`; props `colfluke`, `coleye`). A third of a
+  mile long, woven under and beside the road. Its body (three arches, the neck, the tail's length) is built once and does not
+  move. The head turns and tips to follow a car within 700 m and the jaw opens as cars pass within 260 m; the tail's flukes
+  lift, hold and come down about every eleven seconds; its lights brighten and dim together. HIS WORDS, 14 December, are
+  about its SHAPE: "something is very wrong with his neck here", "his body turns to abrutpy here,.. like it should be a more
+  curvy transition", "make it more smooth, curvy". The shape is on his list in `NEXT.md`; where the fault is in the code is
+  in `../circuits/wake.md`. Its motion: not yet judged.
+- THE WHALE AT THE SURFACE (`whaleback` in `Leviathan.js`: the back of a whale awash, with a spout from `_smoke`; one in
+  the lead beside the ramp near 1200 m, placed by `Wake.js`, and more far out at sea from the base world's `_horizon`).
+  Shader `bob`, and nothing else. HIS WORDS JUDGE IT, 14 December: "thsi whale is not moving like.. at all.. just kinda
+  bobbing, may as well be dead". It fails. On his list in `NEXT.md`.
+- LEVIATHANS IN THE LEADS (`leviathan`, the model of `world/Beasts.js`; `Wake.js` `skyLife`; up to sixteen at full density).
+  Movers: each comes up along 150 m of its own open water, rising and sinking on a sine with its nose tipped up and then
+  down, throws a burst of spray as it blows, and is out of sight for the rest of its round. The body is rigid. Not yet judged.
+- THE LEVIATHANS OF THE SHOW (`shows/breach.js`, the same model; one beside each of Breach Bay's two gaps): each goes over
+  its gap on one arc in three and a half seconds, tipping and rolling, with spray where it leaves and meets the sea. Rigid.
+  Not yet judged.
+- CALVES UNDER THE PACK ICE (rig `fin` in `Creatures.js`; obstacles of kind `fin`, two circles long, on The Pack in
+  `layouts/wake.js`). A back that comes up through the hole it keeps open, the fin on it, flukes that come up as the back
+  goes down, the broken plates round the hole shoved up ahead of it; it sounds to turn round. Not yet judged.
+- SEALS (`seal` in `Leviathan.js`; strewn on the floe by `_seals` in `Wake.js`, 370 asked for): shader `swing`. Not yet judged.
+- TERNS (fourteen; `tern`, `ternwing` in `Leviathan.js`; `skyLife` in `Wake.js`): flyers, each on a circle over one point
+  of the lap at a height worked out to clear the bergs, leaning into the turn. Not yet judged.
+- A whole whale 66 m long (`whale` in `Leviathan.js`) is built and NOT PLACED on any circuit (its own comment says so).
+- Not living: the skeleton over the grid and the Jawbone, the calf's skull beside each jump (`x_head`).
+
+### Starfall Station and Dreadnought Run
+No animal was found in either (`scenery/Starfall.js`, `Broadside.js`, `Dreadnought.js`, their kits and shows).
+
+### Names that turn up in a search and are not animals in the game
+Heron (Heron Bend, a place). Bear, walrus, yak, llama, camel (only words in the pattern `world/Declash.js` uses to rank
+props by name; no such prop exists). Rays (light). Kites (gone from Wake; a word left in the base world). Gliders
+(sailplanes on the Deeps, `props/glider.js`). The crowd's bird, slug and snout are spectators (`world/Crowd.js`).
+`x_coil` (one coil of something long) is defined in several kits and placed by none: every kit has a ring for its gaps.
+
+### What he has asked of one creature (the Cinderback, 10 and 11 December)
+Said of that creature, before the rule of 14 December; not a rule for all. It is the fullest record of what he looks for,
+and the whole of it is in `../circuits/deeps-cinderback.md`.
+- "it better look big and intimidating, and lavay, spikey, very detailed and animated beautifully".
+- Proportions of the real animal: "you cannot just give a turtle legs 10x longer than usual this needs to be a turtle ..
+  normal head length and tail lengths .. I want it big, just proper proportions".
+- Depth everywhere: "its underside looks weirdly flat .. turtle undersides have texture and more shell"; "that turtle needs
+  more details .. no paper thin flat edges .. the open mouth .. ensure the turtle has depth".
+- It minds the cars: "turtle should be reacting to cars not my free movement camera when in free roam".
+- Faults of movement he caught: "the texture .. feels like it is rapidly spinning as he moves his head"; "he faces his head
+  through his neck awkwardly".
+
+### Not verified
+- Nothing in this inventory was seen moving. Counts that depend on where things fit (firebirds, whalebacks, sky whales,
+  dragonflies, strewn penguins, seals and fish) were not counted.
+- Whether anything that is an animal was built without a name a search would find. The search was by every animal name the
+  code uses and a long list of others; one-off meshes with no creature word near them would be missed.
+- The assistant's and reviewers' older remarks on these models (the penguin and the seal weak; the mammoth's leg hair still
+  the old locks) are about how they LOOK and are in the circuits' files. They are not his and are not judgements of motion.

@@ -7,7 +7,7 @@ import { smoothstep } from '../../core/math.js';
 import { G_AIR } from '../constants.js';
 
 // What the game needs to know about this circuit, all of it here: delete this file and the circuit is gone, copy it under a
-// new name and there is another. `world` names the scenery and sky it is dressed in (world/themes.js); `theme` is anything
+// new name and there is another. `world` names the scenery and sky it is dressed in (a file in world/scenery, by its name in lower case); `theme` is anything
 // this circuit changes or adds to that world. Bump `rev` when the road changes enough that old lap records mean nothing.
 export const meta = {
   name: 'Obsidian Deeps',
@@ -69,7 +69,7 @@ export const BAZAAR = (() => {
     // WHERE THE HAULIERS PARK (the owner, of the two empty corners of the square before the first buildings: "wanna park some
     // alien trucks and things in these spaces"): two strips against the kerbs, from 74 m before the market to 12 m before
     // it, twenty metres deep. Each is a wall as far as a car is concerned (it cannot be driven through); the scenery stands
-    // the trucks on it (`_marketLot`).
+    // the trucks on it (scenery/Deeps.js `_marketFloor`, WHAT IS PARKED AT THE DOOR).
     // ONE SMALL SHOP IN THE ROAD (the owner, marking the place: "can you add 1 small shop here .. so it obscures the view of roof
     // a little"; and of the first one, a red box with a dome forty metres along and beside the line to the ramp: "it is in the
     // wrong spot .. and looks nothing like the other buildings in the market"). WHERE HE MARKED: a fifth of the way from the nose
@@ -295,10 +295,11 @@ function layout(flex) {
   b.straight(150, { hw: W, feature: 'kings', name: "Kings' Gate" });
   b.lanes(120, [0.7, -0.7], 30, 30);
   // 3 — The Coils: a slot. The walls come in to the kerb and stand two hundred metres over it, the road is two thirds the width of
-  // any other on this lap, and it never runs straight: thirteen bends one out of the other, a second and a half apiece, banked like a
-  // bobsleigh run (fifty to seventy degrees: the owner found thirty "slight", and wanted them "closer to sideways"), with the fire in a gutter either side and coming up out of it. (The owner: "claustrophobic, the walls looming
-  // over, narrow track, bends in the track, fast moving"; the seven long bends with straights between that were here first were none
-  // of those.) Nothing tighter than R150.
+  // any other on this lap, and it never runs straight: ten bends one out of the other (thirteen, until three of them were made
+  // THE LONG WALL, below), most of them a second and a half, banked like a bobsleigh run (fifty to seventy degrees: the owner
+  // found thirty "slight", and wanted them "closer to sideways"), with the fire in a gutter either side and coming up out of
+  // it. (The owner: "claustraphopic.. the walls looming over.. narrow track, bends in the track, fast moving"; the seven long
+  // bends with straights between that were here first were none of those.) Nothing tighter than R150.
   const CO = { hw: 8, magnet: true },
     COILS = [],
     coil = (ang, R, bank, ease, extra) => {
@@ -498,7 +499,7 @@ function layout(flex) {
   b.straight(120, { launch: 105, magnet: true, hw: 8.5 });
   b.slope(120, 68, { launch: 105, magnet: true });
   b.straight(20, { launch: 105, magnet: true });
-  b.gap(160, { v0: 105, g: G_AIR, name: 'The Updraft' });
+  b.gap(160, { v0: 105, g: G_AIR, name: 'The Updraft', boom: true });
   b.straight(60, { hw: 22, wide: true, rail: false, noRespawn: true, magnet: true });
   b.slope(210, -b.pitchDeg(), { hw: W, wide: true, noRespawn: true, magnet: true });
   b.flexLift(170, 'H', flex.H, { magnet: true });

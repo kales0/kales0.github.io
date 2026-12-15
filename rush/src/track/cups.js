@@ -7,6 +7,7 @@
 export const CUP_LIST = [
   { id: 'crossroads-cup', name: 'Crossroads Cup', trophy: 'chalice', colors: ['#ff7a3a', '#4fd2ff'], tracks: ['solstice', 'frostbite', 'cinder', 'starfall'] },
   // The Frontier Cup: the second Grand Prix. (It replaced the Outlands Cup, whose four circuits were its first drafts and are
-  // gone; their worlds live on as the parents of these four in world/themes.js. The 'outlands' trophy design is kept, unused.)
+  // gone; their worlds live on as the parents of these four's worlds in world/scenery: Monsoon.js, Leviathan.js, Narrows.js
+  // and Broadside.js, each the class its Frontier world extends. The 'outlands' trophy design is kept, unused.)
   { id: 'frontier-cup', name: 'Frontier Cup', trophy: 'tworoads', colors: ['#3fe0b0', '#ff5a4a'], tracks: ['rapids', 'wake', 'deeps', 'dreadnought'] },
 ];

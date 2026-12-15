@@ -5,7 +5,9 @@
 //  · The surface is TEXTURES, baked once at load: a tiling normal map of wavelets, a foam and caustics sheet. Sampling a
 //    mip-mapped texture is cheaper than working noise out per pixel and, unlike that, does not crawl and sparkle at a distance.
 //  · It FLOWS by flow mapping (Vlachos, "Water Flow in Portal 2", SIGGRAPH 2010): the normal map is carried along by the
-//    current, quicker in mid-stream than at the banks, in two layers half a cycle apart cross-faded so the stretch never shows.
+//    current, at one speed from bank to bank (it ran half as fast again in mid-stream once, and on a hill the middle visibly
+//    outran the sides) and faster where it goes over an edge, in two layers half a cycle apart cross-faded so the stretch
+//    never shows.
 //  · It is LIT as water: Fresnel between what is reflected (the sky's own cube map) and what is seen through it (the bed,
 //    with caustics moving on it, tinted and dimmed by the depth of water over it: Beer–Lambert), a hard sun glint, light
 //    coming through the backs of the waves, and foam that is its own matte white.
@@ -156,7 +158,8 @@ export const WATER_FX = { uFx: { value: null }, uFxBox: { value: new Vector4(0, 
  * Foam left on the water by whatever goes through it. A square of world `span` metres across, centred near the player
  * and stepped a whole texel at a time, kept in a pair of small render targets: each frame the old one is copied across
  * (shifted by however far the square moved, spread a little, faded a little) and the frame's stamps are added on top.
- * One fullscreen pass on a 256² target and a handful of points: nothing, on any GPU.
+ * One fullscreen pass on a small target (512² unless asked otherwise: 28 cm of water to a texel over 144 m) and a handful of
+ * points: nothing, on any GPU.
  */
 export class WaterInteraction {
   constructor(size = 512, span = 144) {
@@ -300,9 +303,9 @@ const FRAME_GLSL = `
  * A water material for a strip of mesh whose `uv` is (across, along).
  *   scale      [across, along] multipliers that turn uv into metres
  *   offset     added to the across coordinate before scaling (0.5 for a road's uv, which runs 0…1)
- *   speed      metres a second in mid-stream
+ *   speed      metres a second the water runs on the level, the same from bank to bank (1.8 times it where it falls)
  *   streaks    how much drifting foam there is, 0…1
- *   depth      metres of water in mid-stream (it shelves to nothing at the banks)
+ *   depth      metres of water in mid-stream (it shelves to 0.2 m at the banks)
  *   fade       how much of each edge fades out to nothing; 0 for none
  *   bank       how much of each edge is foam against a bank; 0 for none
  *   fallAttr   the mesh has a per-vertex `fall` (0 level … 1 falling)
@@ -387,7 +390,7 @@ export function waterMaterial(
       #define CO vP
       void main(){
         float ax = abs(vX), fall = clamp(vFall, 0.0, 1.0), t = uTime;
-        // the current: quickest in mid-stream, half that at the banks, three times it going over an edge
+        // the current: one speed from bank to bank, 1.8 times it going over an edge
         float mid = uS.x * 0.8, sp = uS.x * (1.0 + fall * 0.8);      // (one speed from bank to bank: it ran half as fast again mid-stream, and on a hill the middle visibly outran the sides)
         vec2 base = vec2(vP.x, vP.y + t * mid);
         float pn = texture2D(uNrm, vP * 0.009).a, ph0 = fract(t / 2.8 + pn), ph1 = fract(ph0 + 0.5), w0 = 1.0 - abs(2.0 * ph0 - 1.0);
@@ -449,7 +452,6 @@ export function waterMaterial(
   });
 }
 
-/** Give a water material the sky to reflect and the sun to glitter (`skyTex` is the sky's cube map). */
 /**
  * The edge of any water that is not a strip with its banks at its sides (a lake, a pool): a band of foam along the waterline,
  * its width breathing as the water laps, and a line of wash that leaves the shore, goes a few metres out and dies. It is the
@@ -592,6 +594,7 @@ export function plungeMaterial({ foam = [0.95, 1.0, 0.98], aqua = [0.42, 0.82, 0
       }`,
   });
 }
+/** Give a water material the sky to reflect and the sun to glitter (`skyTex` is the sky's cube map). */
 export function waterEnv(mat, skyTex, sunDir) {
   const u = mat && mat.uniforms;
   if (!u || !u.uEnv || !u.uSky) return;

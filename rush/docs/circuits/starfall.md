@@ -1,312 +1,289 @@
-# Starfall (night circuit)
+# Starfall Station (id `starfall`; world High Orbit; a NIGHT circuit, in space)
 
 ## Now
 
-This section is the truth for this circuit. Rewrite it in place whenever the circuit is worked on (rule in `docs/README.md`).
-It was written on 14 December from that day's work and the owner's list; the notes below it have NOT yet been distilled into it.
+Distilled on 15 December 2026 from every note about this circuit in the old log (all read, none left below), together with
+this circuit's notes that the sorting script had filed under shared subjects (comets, plasma, depots, the parked ships'
+corrections, the flicker) and what the distillers of the other files found about it in theirs. Checked against `src/` where
+a note's truth was in doubt. Edit this in place when the circuit changes. The raw notes by day are in `../archive/`; nearly
+all of the owner's words here are from 13 December.
 
 ### The story of this place (every prop decision stems from it)
-As last written, early December, under the name "Starfall Station"; names and details have moved since, so confirm with the owner before leaning on it, then rewrite this paragraph.
+As last written, early December, under the name "Starfall Station"; names and details have moved since, so confirm with the
+owner before leaning on it, then rewrite this paragraph.
 - World: High Orbit.
 - Look: no ground, station hardware, violet and teal.
 - Signature: a ring city above a storm giant, gravity flips.
-RULE (owner, 14 December): "every level needs a narritive and all prop decisions stem from it". Before adding, moving or dressing anything here, say what it adds to this story. If it adds nothing, it does not go in.
+- The open area, as the early engine notes had it: the Freight Deck mid-shift (stacks, tugs, a parked shuttle).
+RULE (owner, 14 December): "every level needs a narritive and all prop decisions stem from it". Before adding, moving or
+dressing anything here, say what it adds to this story. If it adds nothing, it does not go in.
+
+### The lap (10,761 m; two laps; about 105 s a lap for the test driver; fourth round of the Crossroads Cup)
+There is no ground: everything is station, is tethered to station, or is drifting past it. In order, with the district names
+the game announces in brackets:
+- Grid in the bay [Docking Bay Seven]: stands under fields, portals over the road, parked freighters, three fuel depots.
+- Docking Ring [The Ring]: one full turn round the inside of a drum, banked 84 degrees; the road passes over itself.
+- Zero-G Tube [Hydroponics]: 600 m of glass pipe in one long S between garden domes; boost pads on its walls and roof only.
+- Solar Skip I, II, III [The Sunfields]: three launches of 150 m over the solar arrays. Two hoops hang in each gap (each an
+  outer ring and an inner one turning against it in its own plane) and violet plasma spouts stand beside them.
+- Gravity Flip, Gravity Lattice (driven on the ceiling round a lattice of truss), Gravity Flip back. THE GIRDER is the
+  secret route straight through the lattice: six metres wide, upside down, no rails (s 4464 to 5218).
+- Solar Sweep: one long S. THE CONVOY is this circuit's set piece: six container freighters hold station along the sweep,
+  light their drives and jump in turn ahead of the car.
+- Pretzel I, Pretzel Twist, Pretzel II [The Spindle]: loop, corkscrew, loop, in the district of the Spindle tower.
+- Re-entry: a 60 degree plunge toward the planet and up again round the moonlet. Slingshot: a banked bend.
+- Ascension Twist [The Shipyards]: a helix up through the frames of unfinished capital ships. THE TWIN is the other strand,
+  wound round the same axis: narrower, with the boost strips (s 7550 to 8559).
+- Asteroid Hop (rollers), Comet Run (long sweeping esses).
+- Freight Deck: the open area, 80 m wide and bending, mid-shift: freight stacks standing, haulers crossing it, one ferry
+  parked in the middle of the road. A line of guide lights runs through it (see Open, 2).
+Jump gaps, for any tool that places a car by distance: s 2886 to 3037, 3337 to 3488, 3788 to 3938.
+Side roads, a lap, by the simulator's test driver in early December (not measured again since): The Twin 0.9 s quicker, The
+Girder 3.1 s quicker.
+
+### Settled by the owner (his words; each is about THIS circuit, and each ship note about THAT ship, unless it says otherwise)
+
+THE FREIGHTER. Her design is his call only: never change it unasked. Props `shuttle` (parked: six tall legs, ramp down),
+`shuttlefly` (flying, gear shut) and `shuttlefar` (far, 696 triangles); built by `ferrySec`, `ferrySkin`, `ferryB` in
+`scenery/Starfall.js` (the code still calls her the ferry). Nine fly the traffic pattern over and under the circuit; four
+stand parked by the start.
+- WHAT HE SAID OF HER IS ABOUT HER ALONE: "that was rules for this ship, stop mistaking things as a project rule". It is
+  not a taste to carry to any other craft.
+- HE ASKED TO BE SENT PROGRESS STILLS IN THE CHAT WHILE SHE WAS WORKED ON. It is one of the things he set for this ship.
+- Why the station ferry before her went: "too.. simple, blocky, childish.. not sleek .. back fins would do nothing in space .. no
+  elegant curves (I do like edges but they are all straight) .. engines not scifi enough, not emitting good light or trails ..
+  round engines suggest chemical engines but these people are more advanced". A thin winged dart was tried in its place and
+  thrown out twice, first for being bare, then, with fittings added: "you just glued shit to your design". Do not go back to
+  either.
+- What he wants, in his words and from three reference pictures of small freighters: "chunkier, not wings .. less of a dart ..
+  not colorful, don't just cover the outside in tons of loose things .. finer details in the texturing, panel lines, small
+  vents, little details, subtle faded alien lettering, greys on greys on greys with some white .. shiny metallic parts .. dark
+  greys, dark lines, more detailed mechanical parts near engine areas"; "angled lines and diagonal and diamond lines look
+  more futuristic than just rectangles"; "the angles should follow or run along with the hull shape"; "a highlight stripe
+  that runs along the back and bottom front to stern"; "alien lettering in spots suggesting it is numbering, company names,
+  important mechanical info"; "no weird fins"; "think small freighter, less of a single seater fighter".
+- What he said on seeing stills, each done:
+  - Plating (surface `hull`, `MAKE.hull` in `render/SurfaceTex.js`): "too busy .. much larger panels and spaced lines, you fit
+    like 4x the panel density" (courses 2 m deep); "panel lines thinner .. too thick, and too dark" (one texel, tone -0.3).
+  - Lettering: "closer to the color of the hull, it is too dark" (a shade under the plate); "more circles in the lettering,
+    and some curved lines" (each figure at most two straight strokes plus a ring or an arc).
+  - "whats with these weird fins?" (the engines' square heat plates: gone). "the nose has a weird extra panel stick up" (the
+    stripe is painted on the skin now, not planks).
+  - Lights: "subtle lights .. tiny .. some solid some very slow blinking .. chosen intentionally". Steady tiny lamps are in
+    the prop (docking ring marks, stern light, hatch lamps, red and green on the engines, status lamps); the blinking ones
+    are points on the flying ships (`props/shiplights.js`: beacons on back and belly, a red nose lamp, the power bays' blue).
+  - "an exposed piece .. emitting blue light .. a few vertical parallel tubes embedded into the engine side .. like a small
+    access hatch": the power bay in each engine block's outboard face.
+  - Engines: "look very unfinished .. whole rear unimpressive"; "again no fins, why are there fins sticking up from the
+    engines"; "should not flare out, they should feel like an extension of the body but have stuff recessed in them". Each
+    engine is an eight-sided block of the hull, plated, hard against the flank; a bay amidships open to the machinery; intake
+    slats let into its top; its exhaust a well a metre deep. The transom has a frame, the drive slot, a ringed port between
+    two louvre bays, four sockets and the line's name.
+  - Underside: "details suggesting hatches for landing gear, and a boarding ramp". Parked: "tall landing gear out, boarding
+    ramp lowered, the inside above the ramp can be a solid black opening"; and when it was missing, "the ship ramp is missing
+    the dark opening I said I wanted" (the black panel hangs under the stripe and plating now).
+- So, for this ship: no fins, no wings, nothing sticking out or flaring; detail let into the body or in the texture; greys
+  with a little white. As built: a thick eight-sided slab hull 22 x 8.6 x 4.4 m, a bull nose with the flight deck's glazing
+  let into it, the after deck a step higher, a white stripe down her back and belly, courses of plate swept back like
+  chevrons, two docking rings and two slatted intakes let into the deck.
+- Her drive's light: "need more solid energy .. sorta plasma .. they look too much like exhaust". Each engine well throws a
+  beam of plasma (`props/plasma.js`: near-white core, thin blue sheath, knots, two filaments, a clean end). "it feels like it
+  is being drawn behind the engine": it is drawn on its box's front faces now and starts at the well's mouth. A flat ribbon
+  still comes from the transom's slot (`render/Plume.js`). TRAPS met on his card, both cured: the first plasma shader gave
+  `pow()` a negative base and drew a black square at each well; and nothing of the beam may reach its box's walls, or the box
+  shows as a square of light.
+- The transom's slot was dark from close astern and lit from further off (he noticed): its glow stood 1 cm inside the dark
+  housing. Moved 3.5 cm clear.
+- Parked: "if the ship is parked shouldn't the engine be dark or darker at least?" ONLY THE ENGINE WELLS are dark on a parked
+  ship. The slot and power bays were dimmed too and put back: "I only asked engine, you seem to have darkened other things".
+- Her cost: "do all the ship performance fixes, and feel bad for making 3d text, absurd". Lettering built of boxes and rings
+  was 16,000 of her 27,000 triangles; he had asked for it in the texture. NEVER BUILD HER LETTERING, MARKINGS OR PANEL DETAIL
+  OUT OF GEOMETRY. Her figures are in the `hull` texture; her markings are decals ("do make it support it, stop cutting
+  corners"): `ferryDecals()` at the top of `scenery/Starfall.js`, 98 figures, 196 triangles, one draw a ship (hull number on
+  each side and the deck, the line's name along each side and across the transom, instruction plates), on the flying ships
+  when near and on each parked one. How decals work: `../shared/rendering-and-shaders.md`. Said by him as general, at that
+  moment: "I expect decals and textures to be used to keep our models' performance good, if you have been using geometry when
+  a decal would have looked the same if not better, you better fix that when we do our next passes". The sweep of every model
+  that he pinned then was carried out as rounds 14 and 15.
+- NOT YET JUDGED BY HIM (stills were sent on 13 December; no verdict is recorded): the engine blocks and transom, the lights,
+  the underside, the parked ship on her gear.
+
+THE PARKED FREIGHTERS (`park()` in `_bay`, `scenery/Starfall.js`). Four, each on her tall gear with her ramp down, 22 m
+outside the road's edge, at 54 degrees to the road with nose and ramp toward the road and back toward the cars coming.
+- Not behind the stands: "pointless, no one can even see them there, and they are rotated clipping into the wall". "just make
+  some room for them next to the stands". Of the open apron on the pit side by the start gate: "why have you not stuck a
+  ship in this completely unused open spot?"; "this could fit 2, 3 ships easy.. maybe even at angles and ramp facing toward
+  the road".
+- "I said ramp toward the road and you angled them away, I want to see the ramp while driving, also I suggested to the right
+  of the wall and you put them left of it, you just aren't doing what I said". Then: "why did you place 1 inside a wall .. why
+  can't you put all 3 where I told you to?"; "those 3 parked ships can be closer together, why is the left one almost in the
+  wall and the right one almost falling off".
+- WHERE THEY ARE: "the wall" he meant is the TOWER standing on the pit apron at about z = -165 (not the portal's leg at
+  z = -132, which was guessed first). Three stand beyond it on the pit side at z = -197, -224, -251 (track u 98.5, 112, 125.5;
+  27 m apart). One more stands at the end of the other row (z = -224).
+- THEIR RAMPS ARE VISIBLE FROM THE CAR: he checked. Change nothing there. Any older note that says the ramps are hidden
+  behind the barrier, or that the ships need pads or a gap in the barrier, was wrong: it was judged from one hand-placed
+  still. To judge what a driver sees, use the game's own driver and chase views along the whole approach.
+- When he points at a place in a picture, find that place in the world with the camera before placing anything, and show
+  him a still from his own angle.
+
+THE YELLOW FUEL DEPOTS ON THE DECK (`tankd`). "you can get rid of those yellow things .. why are these yellow things littered
+all over like garbage anyways? they don't seem intentionally placed or organized at all". Then, of the back wall between the
+last pit-side stand and the start gate: "this spot should have yellow things still .. same sizes, like 3 equally spaced,
+intentionally placed". So: three there, size 0.6, the same way round, 13 m apart (u 48, 54.5, 61), and no other depot on the
+deck. (The old scatter loop still draws its random numbers so that nothing placed after it moved.)
+
+THE STANDS. "just add a forcefield .. they need to be able to see and if I can't see them they are just wasting compute". Each
+stand in the bay (`gallery`) is open: tiers, a back wall, five ribs with emitters, and a field of added light over it
+(`props/standfield.js`: a rim, a fine honeycomb that fades with distance, a climbing pulse), all stands in one draw. The four
+hovering stands (`saucer`) had none ("random stands in the map in other spots that you did not match"): each is under a dome
+of the same field (`standDome`).
+- The flicker he reported twice at the END of a stand's field was neither the field nor fighting faces: it was the shadow of
+  the stand's stepped end on the deck, its teeth crawling as the camera moved. Each end is closed below the tiers by one raked
+  cheek wall with a straight top. Seen before and after on his card.
+
+THE COMET (`props/comet.js`). Of the first ones: "just a glowing cone.. like didn't even try". Then: "comets fly in a direction
+that does not put their tail behind their momentum, and they look silly .. the tail trailing behind their motion .. only 1
+comet at a time and at the edges of the map, not cut through the center". ONE comet, flying nose first with both tails
+trailing, along one edge of the circuit 1500 m outside its bounds; the next pass is along the opposite edge the other way. A
+small two-lobed nucleus in a coma, a thin blue ion tail and a broad cream dust tail, drawn as one soft volume.
+
+SAID OF ALL MAPS (`../02-owner-rules.md`, Part A; kept there, not repeated here): boost pads and launch runways are light on
+the road with nothing built on them (he recalled it on 14 December as "we went over this when reviewing a space map"); a
+night map is dark and lit by the lights in it, never by a general ambient level. He has not looked at this circuit for the
+night rule: change nothing here for it until he does. All lettering here is the fleet's invented figures.
+HEADLAMPS: a night circuit (sky preset `orbit`, `night: true`), so the car's lamp is always on. The switching of lamps by
+measured brightness built on 15 December is for day circuits only (the meter is not even drawn at night): nothing changed
+here. How lamps work: `../shared/cars-and-driving.md`, Headlamps.
 
 ### Open, asked for by the owner
-- Nothing recorded on 14 December.
+1. THE LATTICE AT DISTANCE. His answer of 14 December to what goes first: "Below-bar leftovers", and Starfall's lattice at
+   distance is one of them. The Gravity Lattice (`_lattice`) was made frames of truss bolted face to face (never a lone cube),
+   then steel with lamps, then given gussets and a walkway, and it STILL reads as a wire grid at 200 m. NOT STARTED.
+2. THE FREIGHT DECK AS AN OPEN AREA. Said of all maps: "none of the maps with big open areas should be forcing ugly roads
+   down the middle like this itr defeats the whole point, it should feel like a open area to drive and chose your own path".
+   Done for the two ice circuits only. The Freight Deck has NOT been looked at: its layout lays a guide line through the
+   stacks (`b.guide`), which is still drawn as lights in the road (the layout's own comment calls it the line through).
+   A QUESTION TO PUT TO HIM, with a still of the deck from the seat: do the guide lights go here as they did on the ice,
+   or does a deck of stacks and crossing haulers keep a marked line? Change nothing before he answers.
+3. THE DISTANCE FLICKER. "stuff in the distance is flickering bad in current builds and did less so in much older builds";
+   and his lead: "still seeing that rapid flickering on these distant ships .. seems to have something to do with the shiny
+   highlights on the crates". He has not said it is cured. What was done that touches this circuit:
+   - container ends of the `freighter` prop: a dark plate stood 10 cm in front of each coloured end and fought it far off;
+     it is a collar short of the end now;
+   - his freighter takes her far shape at 450 m, flying and parked (her plating stands 4 cm proud);
+   - shared, on every circuit: surfaces are drawn rougher with distance (none glossier than 0.72 from 700 m), the depth
+     buffer is reversed, and far pixels are resolved against the last frame. Starfall's flicker measure in the 300 m to 1 km
+     band fell by about 40 % with the far resolve. How these work: `../shared/rendering-and-shaders.md`.
+   - NOT DONE: other models here with parts a few centimetres proud that are seen from far (station, domes, arrays, the
+     other ships). WHICH DEPTH BUFFER HIS FIREFOX GETS IS NOT KNOWN (`../shared/firefox.md`).
+4. HIS IDEA, NOT BUILT: give far versions a few large decals (the hull number) as cheap detail. It costs one more draw a far
+   ship. By the code, a flying freighter's markings are hidden with her near shape, so her far shape carries none.
+5. Waiting on him: his verdict on the freighter's last stills (listed above).
+6. RINGS AND SPOTS DIMMED TOO MUCH. Said on Solstice on 14 December, of the game as a whole: "I suspect these rings are much
+   dimmer then they used to be ..we need to check for other rings and spots we likely dimmed too much". A request to check,
+   not a rule that everything be bright (`../02-owner-rules.md`, Part C). Nothing on this circuit has been compared with
+   the old game. Its arches and the Zero-G Tube's hoops took the shared change to full strength and nobody looked (the next
+   section). The job and its method are in `solstice.md`, Open 8: work from his old and new still pairs.
+Nothing new was asked for on this circuit itself on 14 December.
 
-### Changed on 14 December
-- Nothing specific to this circuit.
+### Changed on 14 December and not yet seen by him on his card
+Nothing specific to this circuit. Shared changes of that day that reach it and were NOT looked at here: every arch and pipe
+hoop at its colour's full strength and lit on the faces a driver sees; pads on the Zero-G Tube's glass drawn bright like road
+pads, with no dark plate under them (a reviewer had taken those pads for sign panels cutting across the tube's rings; a dark
+plate was put under them on 13 December and is out again: by the code's own note the plate was what read as a sheet hanging
+across the pipe); the three Solar Skip runways as light only; the headlamp's light moved ahead of the car's nose; corner
+shading kept 9 m to 18 m from the camera; star dust and the ships' blinking lamps sized by render scale; glow's polygon
+offset at 0. The Zero-G Tube keeps the clear glass and the road fill it had (0.09): the tinted field and the lower fill
+went to other circuits only.
 
-Never change unasked: the freighter's design. His notes on that ship are about that ship only.
+### Known faults nobody has asked about (found by reviews and by reading the code; the assistant's list, NOT his tasks)
+- The ferry parked in the road on the Freight Deck (kit prop `x_shuttle`, the obstacle of kind `shuttle`) is still the white
+  station ferry with stub wings and radiators, the design he replaced, built at a tenth of her size. She fills her
+  collision circle, on her pads, inside a painted hazard ring with studs and four beacon masts. The freighter's design is
+  his. A QUESTION TO PUT TO HIM: should the ship left in the road be his freighter too? Do not touch it before he answers.
+- Small fighting faces were found on `x_shuttle`, `x_hauler` and `x_head` in `kits/starfall.js` on 13 December (the crate's
+  were cured that day). No later note says these three were: not re-checked.
+- The other ships (the container freighters, the show's convoy ships, the capital ships, the hover stands) have not been
+  reworked to the standard of his freighter. Nobody asked; and what he said of her is about her.
+- The figures' packs are boxy (round 17's verdict after rebuilding the suits).
+- The floating depots (`tank`) were cut from 66 scattered to 14 in rows on a fuel main in round 17, on the assistant's
+  reading of what he said about the deck's depots. He has not seen it.
+- From the one driver's-seat read (13 December, s 0 to 5400 only; not re-read since the rebuilds): the lattice crowding the
+  road so the next bend is hard to read (s 4440 to 5160; by the code no cube now stands within 45 m of a road's edge and
+  only one in two out to 110 m); the solar arrays under the Sunfields reading as dark slabs and about 600 m reading as empty
+  (s 2160 to 2820, 3060 to 3720); a plain dark box face at the Docking Ring's exit (s 1020); the Ring drum's outside as
+  dark slabs (s 840 to 960). The second half of the lap and both routes were never read that way.
+- The loops' deck underside (review item TrackMesh U5): not done. A lattice barrier the same review named was never found.
+- Whether the road's glitter came back on s 1260 to 1920 after a change to `RoadDetail`: never checked.
+- The lap test's own driver, racing seven rivals without looking where they are, loses the car weaving on the second lap
+  (sample 4471, 222 s): for a person to judge, not a fault of the game. By the numbers of 11 December: 380 m with nothing
+  to do after the Zero-G Tube (a construction arm was put beside the road at s 2424 in round 14), and three jumps of one
+  kind in a row.
+- Shared code tests circuit NAMES to choose a pipe's glass and road fill (`render/TrackMesh.js`, about lines 774 and 918; this
+  circuit gets the defaults), and a feature's NAME to choose a launch's sound (`Game._tick`: none of the names is this
+  circuit's, so the three Solar Skips launch with the plain boost sound). It is the pattern he rejected. The full list is in
+  `../04-engine.md`; not to be changed unasked.
+- A QUESTION TO PUT TO HIM, not a task: he said of Frostbite's arch "we overuse circles to jump through". Each Solar Skip
+  has hoops in its gap. Whether that remark reaches here has not been asked.
+- No animals here. Figures: astronauts and spacers in hardsuits at the cranes and buoys, and the crowds in the stands.
 
-## Notes from the old log that mention this circuit, oldest first
+### How it is built (where to look)
+- Layout `track/layouts/starfall.js` (theme: kit `starfall`, show `convoy`, `gapClear`, `noPiers`). Sky preset `orbit`
+  (`night: true`: the car's lamp is always on). Scenery `world/scenery/Starfall.js` (6,200 lines): the props in `starProps()`,
+  then one step a district: `_bay`, `_ring`, `_hydro`, `_sunfields`, `_lattice`, `_spindle`, `_reentry`, `_yards`,
+  `_everywhere`, `_deep`; everything that flies in `skyLife`; far swaps in `tick`. Kit `world/kits/starfall.js` (crates,
+  haulers, the road ferry, drones, spouts, hoops). Show `world/shows/convoy.js` with `props/convoyship.js`.
+- Props in their own files: `props/spindle.js` (the Spindle, one tower with running lights), `standfield.js`, `comet.js`,
+  `plasma.js`, `shiplights.js`, `decals.js`. `craterRock` lives in `Starfall.js` and is used by the fleet's world too.
+- IN SPACE NOTHING STANDS ON ANYTHING, so the float audit cannot judge by ground: `this.space = true`, and `airWhy` says in a
+  phrase what each free thing is. Everything placed loose claims its room first (`_claim*`, `_roomFree`, `_fits`): no dome in
+  a module, no satellite in an array, lines of approach clear of the road.
+- Three kinds of ship, not to be confused: HIS FREIGHTER (`shuttle*`, above); the CONTAINER FREIGHTERS (prop `freighter`: three
+  cross 700 m over the circuit, far shape beyond 1400 m; their three posts a side are geometry, because a fine corrugation
+  decal was too faint from the road); and the SHOW'S CONVOY (`convoyship.js`: racks of corrugated containers, three engines
+  with the game's exhaust; jump shock fronts are soft puffs, never hard rings).
+- The flying freighters: `skyLife` makes nine movers on rings of 500 m to 2020 m radius, over or under the whole circuit,
+  never through it, scaled 2.2 to 3.8. All nine ships' plasma is one draw and their blinking lamps another (`_fleet`,
+  `_fleetPlace`); the far ones are one instanced batch of `shuttlefar`; far off her glow and ribbon are not drawn. The parked
+  ones are one batch of `shuttle` whose far version (1,148 triangles) is swapped in copy by copy at 450 m.
+- IN THE PROP KIT `s.box(w, h, d, x, y, z)` STANDS ON y, IT IS NOT CENTRED (`beam` is the centred one). Every fin he kept
+  finding on the freighter was an upright part written as if centred and standing half its height too high. Check this
+  first whenever something seems to stick up.
+- THE KIT'S GLOW IS OPAQUE. A pane of it meant as a faint sheen is a black wall (that was the old stands' glazing). Anything meant
+  to be seen through is added light in its own material, as the stand field is.
+- Hoops, haulers, astronauts, convoy, satellites and dishes are instanced by kind with per-copy culling (`BATCHED`,
+  `_batchPlace`). Fuel depots stand in rows on a main (`_depotRow`). A construction arm works beside the road at s 2424 with
+  no loose rock under it. Astronauts are life-sized and carry lamps and a lit tether; a `spacer` works at about 60 of the
+  course buoys, on the side the traffic comes from.
+- KEELS (the station structure under the road) hang square to the road's own frame: hung upright they put a cross-beam
+  through the surface on every banked or climbing stretch. None hangs in a jump gap or within 24 m of a lip (the headlamp
+  lit one pale in the Sunfields' gaps).
+- THE TWO ROUTES (carried from the early engine notes, not re-checked): `b.helix` lets a second road, offset at twice the
+  radius, wind round the same axis, and that is The Twin. The Girder was once laid on the wrong side, so that it crossed
+  the circuit's road at grade: check its side after any change to the lattice stretch.
+- THE FRONT FACE OF EVERY LIP AND LANDING LEANS BACK under the road, and its pale band is a thin line. Square to the driver
+  it threw the car's own lamp straight back as a white-hot slab; that was first seen here, at s 3000. It is shared code
+  (`sp()` in `render/TrackMesh.js`), so it holds on every circuit.
+- The decal sweep here: windows of ring panels, domes and capital ships are decals. The solar arrays' backs and the
+  containers' sides were converted too and put back to geometry in round 15, because from the road they read as bare boards.
+  His gate for that sweep: "it is important the decal versions are of similar quality to the original, that we don't lose
+  too much".
+- By design and recorded in `tools/check-known.json`: the convoy crossing the road, and the Docking Ring's road over road.
+- The picture on the course screens: `Zero-G Tube@0.0|26,8,40|90,-6,8|58` (`tools/thumbs.json`).
+- Cost on his card at the start line, High: 3.30 ms a frame before the freighter, 3.56 with her after the fixes, 3.44 and
+  3.35 in rounds 16 and 17 (the last on a busy PC: a quiet re-measure is owed). 482 draw calls after round 15, fewer since.
+  Round 9 switched off the shadows that fall on nothing here (the start line went from 1087k to 1020k triangles drawn).
+  The frame is bound by draws and state changes, not triangles (`../shared/performance.md`).
 
-Sorted here by a script from the dated log. A later note overrides an earlier one. Fold each into "Now" and delete it from here when this circuit is next worked on.
-
-### 2026-12-09 · 4p · Obsidian Deeps after the owner drove it (9 December 2026, later)
-
-| Circuit | Kinds | What |
-|---|---|---|
-| dreadnought | 7 | spacerock ×246, frigate ×11, launch ×4, engine ×3, radar ×3, x_head ×3, bridge ×1 |
-| frostbite | 8 | garland ×14, icespike ×10, icespike2 ×10, garland_w ×9, icespike3 ×5, icespike4 ×4, icearch ×2, sledstand ×1 |
-| rapids | 6 | palm ×82, bloom ×36, fern ×11, pennant ×4, reeds ×2, mossrock ×1 |
-| solstice | 16 | skylantern ×341, towercap ×135, lamp ×90, buoy ×48, floatrock ×47, bunting ×24, skybridge ×23, jet ×13, billboard ×12, airship ×4, palm ×4, monolith ×4, mushroom ×3, (a mesh with no name) (a mesh) ×3, hoverstand ×2, flag ×1 |
-| starfall | 23 | beacon ×455, asteroid ×400, debris ×235, astronaut ×132, girder ×122, solar ×77, tank ×75, sat ×46, girder_b ×41, keel ×41, girder_a ×37, holo ×33, module ×32, dome ×31, dish ×23, crane ×20, freighter ×11, spoke ×6, saucer ×4, x_head ×3, capital ×2, hub ×1, moonlet ×1 |
-| wake | 1 | vertebra ×61 |
-| cinder | ? | its run's output was lost; run it again |
-
-
-### 2026-12-11 · 4ai · The driving tests drive the whole game; the shop in the road; the Cinderback's eyes (11 December 2026)
-
-- FOR A PERSON TO JUDGE (lap-test says where a car was lost; these are races among seven rivals with a driver that does not look where the others are, on circuits not touched today, and none of them is a fault of the game): Cinder, after The Cutback (sample 3654, 87 s) and after Leap of Faith (sample 1648, 37 s); Dreadnought, the second lap at sample 3310 (185 s), twice; Starfall, weaving, sample 4471 (222 s). The node race-test loses the car once in four on Dreadnought too, and never on Cinder driving the middle.
-
-
-### 2026-12-11 · 4aj · A review of every circuit, begun (11 December 2026)
-
-- NOT CHECKED / NOT DONE: see REVIEW.md, each part's own list. The largest: the check of moving things (part 6) is not written; Rapids', Starfall's and Wake's float checks did not run; the one-off meshes and creatures were not judged; nothing was seen on a real phone, tablet or graphics card.
-
-
-### 2026-12-12 · 4as. Part 6 on every circuit: positions, motion, and the props that were still weak (12 December)
-
-- **Starfall / Dreadnought**: everything placed loose in Starfall claims its room (no dome in a module, no satellite in an
-  array); bay deck and ribs, x_crate/x_hauler, Broadside beacon, bridge; rocks keep clear of beacons and rigs.
-
-
-### 2026-12-12 · 4at. Narrative placement, the lifter, the pier in three (12 December, seventh round)
-
-- **Where things that rise may stand.** `Occupancy.skyGap(x, z, max)` (metres in plan to the nearest road at ANY height),
-  `Occupancy.roadOver(x, z, r, y)` (any road within r higher than y), `_strewSteps(…, { sky: r })`. The fort's rockets are
-  no longer strewn: before anything else is put down, every flat place in the fort is scored by its open sky and the three
-  most open are taken (none nearer than 60 m in plan to any road; now 82, 75 and 69 m), 170 m apart. Starfall's parked
-  shuttles keep out from under the road (two parked where there were four: the other places are under it).
-  `tools/sky-audit.mjs <circuit>` lists every kind of prop with road straight over it; with `"name:radius,…"` each instance.
-  The fort's fuel `tank`s were given their real footprint (12.5 m, it was 8: a floodlight and a container stood in one).
-
-
-### 2026-12-12 · 4au. Round 7 merged on six circuits; the owner softens "not earth" (12 December)
-
-- **Starfall / Dreadnought** (log: review/progress-r7-starfall-dreadnought.md): drives (seven gimballed chambers in a finned
-  shroud), turret, casemate, x_turret, bridge under armour plates, crane clamped to the truss it builds, cratered rocks
-  (`craterRock`, shared; `deeprock` for the far belt), the shuttle is a station ferry (+ `shuttlefly`), the fighter a
-  fleet craft, hardsuit astronaut. Placement: a drive plume ran 8 m under the road (drive lowered); beacons, rigs, dishes,
-  satellites and modules keep their lines clear of road; fighters out of the crowd stands; a glowAnim stopped the glow
-  moving with its body on x_head, x_hauler, x_drone (removed).
-
-
-### 2026-12-12 · 4av. Rapids and Wake round 7, Starfall and Dreadnought round 8 (12 December, late)
-
-- **Starfall / Dreadnought** (review/progress-r8-starfall-dreadnought.md): the freighter convoy flew through the ferries'
-  pattern (raised); parked shuttles out of the bay wall; fighters spaced on the deck. The `fighter` is an original space
-  interceptor (+ `fighterfly`), astronauts life-sized (they were 5–9 m giants) with round limbs, pack and tether; holo,
-  capital, saucer, ports, the carrier (air fields across the hangar mouths, lifts, catapult housings, arrestor emitters,
-  deck-edge armour and lights); kit `x_shuttle` is the ferry at a tenth size (was an Earth orbiter).
-
-
-### 2026-12-13 · 4az. CHECKPOINT: rounds 8/9 of the last three helpers merged; everything verified on a quiet machine (13 December)
-
-- **Starfall / Dreadnought round 10** (review/progress-r10-starfall-dreadnought.md): the DRIVER'S EYE tour was only begun
-  (Starfall s 0–5400 read; no fixes): its ranked findings are in the list of what remains, below and in NEXT.md.
-  `tools/tour.mjs`: a frame whose s falls in a jump gap puts the car in mid-air and every later frame of that page is black
-  (gaps: starfall s 2886–3037, 3337–3488, 3788–3938; dreadnought s 440–611, 3089–3360, 7898–8100): skip them, new page every 36.
-
-
-### 2026-12-13 · 4bc. Round 11: the driver's eye (13 December) — IN PROGRESS
-
-- Main's own, done while they run (`render/TrackMesh.js`, `render/Ocean.js`), published as `1797142338-1576` (all eight load
-  clean; the sea's mesh went from 53k to 28k triangles, same look). The helpers' copies are of `e437`: these two files are
-  main's, so nothing of theirs conflicts.
-  - Starfall finding f1, "teal chevron sign panels cut across the Zero-G Tube's rings": they are BOOST PADS up the glass
-    wall of the pipe (pads at a = 35.8…45.8 of a 40.8 half-width: the pipe is closed). The glass is all but unseen, so a
-    pad read as a sheet of light hanging in space. A pad that lies on a pipe's glass now gets the dark plate that pads on
-    water get, bent to the wall (`_buildPads` `addStrip`: `onGlass`, eleven points across).
-  - Finding f2, the white-hot blob ahead at s 3000: the front face of the landing's nose, square to the driver, throwing
-    the car's own lamp straight back. The face of every lip and landing now LEANS BACK under the road (3.4 m at its foot:
-    `sp()`), and its half-metre pale band is a 12 cm line. Seen at s 3000/3010 at night: a dark prow with a thin line.
-  - check quick clear on starfall, frostbite; rapids clear with `errs 90000` (the short watch fails on a loaded machine).
-
-
-### 2026-12-13 · 4bf. ROUND 12 (13 December): every circuit read and fixed ON THE OWNER'S GRAPHICS CARD. Published `1797159666-4567`.
-
-- STARFALL: crates; the Spindle as one tower (props/spindle.js) with running lights; Gravity Lattice as frames; holo signs with
-  projectors; rounder asteroids; ring panels with windows; tanks with straps; convoy = real container freighters with modelled
-  nozzles and soft exhaust (shows/convoy.js, props/convoyship.js).
-
-- Starfall: start line +3 to 4 % triangles by the unreliable counter (frame time fine); x_crate 14 tiny fighting pairs;
-  `plasma` loop hoops at s 6600-6960 plain (Starfall.js); Geo.js `_settle` can turn thin boxes inside out.
-
-
-### 2026-12-13 · 4bh. ROUND 14 (13 December, evening): decals, fewer triangles, and what a frame really costs. Built on 4bg.
-
-- STARFALL: the fleet's plasma and lamps one draw each; far versions for ringpanel, spindle, convoy ships, astronauts; windows
-  of ringpanel, dome, capital as decals; solar stiffeners, sat ribs. The convoy's containers are finely corrugated now where
-  they had three bold posts a side (A DIFFERENT LOOK close up: the owner may want the posts back). Keel out of the jump gaps.
-  A construction arm at s 2424. The owner's freighter ('shuttle') untouched.
-
-- THE ALIASING HALF OF THE FAR FLICKER the owner complained of: dense lit detail under a pixel (Deeps town street's lamps,
-  signs and windows at 300-900 m; Starfall's station and asteroid field). To try: a far fade on glowMat for sub-pixel lights,
-  a far-pixels-only resolve in PostFX; measure with `flicker`.
-
-- FEWER DRAWS: nothing was done about the count itself. Movers are drawn near at any distance (each needs a far shape swapped
-  in its scenery's tick, as Starfall's `_ferries`).
-
-- THE OWNER'S CALL, untouched as before; new things he has not seen: every rebuilt prop named above, the camps, the arm at
-  Starfall s 2424, the convoy containers' corrugation.
-
-
-### 2026-12-13 · 4bi. ROUND 15 (13 December, night): FEWER DRAWS, the rest of the far flicker, round 14's leftovers and a review of it. Built on 4bh.
-
-THE REVIEW OF ROUND 14 (issues/r15-review.md; a helper that changes no code). Found and cured: the forge's far chimneys lit;
-Starfall's solar backs and the convoy containers' corrugation too faint from the road (THE GEOMETRY IS BACK: both round-14
-conversions undone); the Solstice monolith's shards hanging free (now on tethers from emitters; its foot spike = three rings of
-light); the balloon's basket a cube (wicker, sandbags, a pilot); a pod lantern; the pagoda's and seatwin's far versions.
-NOT FAULTS: "a line across the road" = the expansion joints painted into the road texture every 6 m (RoadPaint, deliberate);
-the chalet's "red far version" (the near one's red shutters are a companion prop the props sheet does not draw); the snowshed
-(joins up in place); the 254-triangle `whale` (placed nowhere; rebuilt anyway); the gorge's "grey wash" = the boost-pad flash
-(`at(5800)` puts the car on a pad). THE CROWD: no visible change of shape at 20 px or 8 px on four circuits.
-OPEN from it: the first frame after a long camera jump is washed pale (exposure adapting): matters only if a respawn shows it.
-
-- STARFALL: parked freighters have a far version inside their batch beyond 450 m (1,148 triangles; loses glazing panes and
-  transom detail; judged magnified only); the rocks under the construction arm are gone.
-
-
-### 2026-12-13 · AFTER ROUND 13, THE SAME DAY (the owner's own findings, fixed by the coordinator)
-
-- STARFALL STANDS (prop `gallery` in scenery/Starfall.js; world/props/standfield.js, new): were pressurised boxes with solid
-  sides and roof, and a front pane made of the kit's glow, WHICH IS OPAQUE (a "faint sheen" of it is a black wall: never use
-  glow geometry for anything meant to be seen through). The owner: "just add a forcefield .. they need to be able to see and
-  if I can't see them they are just wasting compute". Now an open stand: tiers, back wall, five ribs with emitters, and a
-  field of added light (rim, honeycomb that fades with distance, a climbing pulse), every stand in one draw.
-  Start line 3.30 ms a frame (before: 3.41). check quick clear, lap-test starfall boost PASS.
-
-- DISTANCE FLICKER (the owner: "stuff in the distance is flickering bad in current builds and did less so in much older
-  builds"): NOT FIXED. Tried: a ceiling on how bright far surfaces may be drawn (the idea: sub-pixel HDR lamps under 4x MSAA).
-  Measured with the new `__review.flicker(s)` (Remote.js): no difference (Starfall s 2377: 23.3 without, 23.5 with), so it was
-  taken out again. `flicker` moves the drone camera along the road, so a curving road inflates it: next time measure with a
-  camera that only slides sideways. Still to try, in this order: (1) draw larger than the screen where the card has room
-  (High is scale 1.0; frames are 2.3-4.7 ms of 6.06), (2) stop drawing sub-pixel detail far off (a far cut-off for fine
-  batches: lamps, lattice, windows), (3) roughness raised with distance on metal (glints), (4) check chromatic fringing and
-  motion blur at distance.
-
-- STARFALL'S STATION FERRY (props `shuttle`, `shuttlefly`: `ferrySec`/`ferrySkin`/`ferryB` in scenery/Starfall.js). The owner
-  of the old one: "too.. simple, blocky, childish.. not sleek .. back fins would do nothing in space .. no elegant curves (I do
-  like edges but they are all straight) .. engines not scifi enough, not emitting good light or trails .. round engines
-  suggest chemical engines but these people are more advanced". REBUILT as one lifting body: ten chine lines, each a curve,
-  through 31 stations (smooth along a strip, a hard edge across a chine: `ferrySkin` gives each strip its own normals); a
-  leaf-shaped wing flowing out of the flanks; nothing standing up (no fins, radiators or nacelles); canopy band, spine,
-  docking ring, light-line on the wing's edge; THE DRIVE is a slot with emitter vanes in the stern and a seam in each wing's
-  trailing edge, and in flight three flat ribbons of light (Plume.js slots, added to each mover). Seen flying from two sides
-  and parked on its gear. Starfall start line 3.37 ms. (What he said of that ferry is about that ferry: it is NOT a taste to apply to every other craft.)
-  The other ships (Starfall's freighters and convoy, Solstice's interceptors, the Dreadnought's fleet) have NOT been reworked
-  to this standard.
-
-- THE FERRY AGAIN, the same day (the notes just above describe a thin "lifting body" dart: THAT IS GONE; the owner threw it out
-  twice: first for being bare, then "you just glued shit to your design" when fittings were added to it). What he wants, in
-  his words and from three reference pictures of small freighters: "chunkier, not wings .. less of a dart .. not colorful,
-  don't just cover the outside in tons of loose things .. finer details in the texturing, panel lines, small vents, little
-  details, subtle faded alien lettering, greys on greys on greys with some white .. shiny metallic parts .. dark greys, dark
-  lines, more detailed mechanical parts near engine areas"; "angled lines and diagonal and diamond lines look more futuristic
-  than just rectangles"; "the angles should follow or run along with the hull shape"; "a highlight stripe that runs along the
-  back and bottom front to stern"; "alien lettering in spots suggesting it is numbering, company names, important mechanical
-  info"; "no weird fins"; "think small freighter, less of a single seater fighter". He also asked to be SENT PROGRESS STILLS
-  in the chat while this ship was being worked on (SendUserFile of the screenshots; they are saved under
-  /tmp/claude-tool-results/…).
-  WHAT IS BUILT (`ferrySec`, `ferrySkin`, `ferryB` in scenery/Starfall.js): a thick eight-sided slab hull 22 x 8.6 x 4.4 m, a
-  bull nose with the flight deck's glazing let into it, the after deck a step higher; no wings, no fins, nothing standing
-  off her; greys only, a white stripe down her back and her belly; courses of plate swept back like chevrons; two docking
-  rings and two slatted intakes let into the deck; her engines against her flanks in a fairing (intake housing, banded drum
-  with a bright band, open machinery: core, injector rings, plates, pipes, a pump; actuator rods; an eight-sided emitter);
-  lettering in the fleet's figures (`write`, `note`: hull number, line's name, instruction plates).
-  A NEW SURFACE `hull` (world/Surface.js index 14; render/SurfaceTex.js `MAKE.hull`): fine panel seams in courses, blocks
-  cut in diamonds and by diagonals, fasteners, small vents, inspection covers, faded figures. Any ship can use it
-  (`s.surf('hull')`).
-  NOT DONE on her: the owner had not yet judged the last stills (freighter2-*.jpg); from far off the plating is busy; the
-  parked one (prop `shuttle`) was not looked at again after the rebuild; the old comment above `FERRY_S` still describes the
-  dart; the other ships are untouched.
-
-- THE FREIGHTER, LATER STILL THE SAME DAY (each line is something the owner said after seeing a still; all are done unless
-  marked). PLATING (`MAKE.hull`): "too busy .. much larger panels and spaced lines, you fit like 4x the panel density" (courses
-  2 m deep now, R 4 / C 8); "panel lines thinner .. too thick, and too dark" (one texel, tone -0.3). LETTERING: "closer to the
-  color of the hull, it is too dark" (LET/LET2/LET3, a shade under the plate); "more circles in the lettering, and some
-  curved lines" (`write`: each figure at most two straight strokes plus a ring and/or an arc). "whats with these weird
-  fins?" (the engine's square heat plates stood out past its housings: gone). "the nose has a weird extra panel stick up"
-  (the stripe was planks that overshot at the nose's corner: it is a `ribbon` painted on the skin now). LIGHTS: "subtle
-  lights .. tiny .. some solid some very slow blinking .. chosen intentionally" (steady tiny lamps in the prop: docking ring
-  marks, stern light, hatch lamps, red/green on the engines, status lamps; blinking ones are points added to the flying
-  ships, world/props/shiplights.js: beacons on back and belly, a red nose lamp, the power bays' blue). "an exposed piece ..
-  emitting blue light .. a few vertical parallel tubes embedded into the engine side .. like a small access hatch" (THE
-  POWER BAY in each engine block's outboard face). ENGINES: "look very unfinished .. whole rear unimpressive"; "again no
-  fins, why are there fins sticking up from the engines" (the actuator rods: gone); "should not flare out, they should feel
-  like an extension of the body but have stuff recessed in them" (each engine is an eight-sided BLOCK OF THE HULL, plated,
-  hard against the flank on a web; a bay amidships open to the machinery between the block's four longerons; intake slats
-  let into its top; its exhaust a well a metre deep: ring, two layers of vanes, spindle, field; the transom has a frame,
-  the slot, a ringed port between two louvre bays, four sockets, the line's name). UNDERSIDE: "details suggesting hatches for
-  landing gear, and a boarding ramp" (ramp door, gear doors, hinges, seams, lamp, note; shut when flying). PARKED: "tall
-  landing gear out, boarding ramp lowered, the inside above the ramp can be a solid black opening" (six legs, feet 5 m under
-  her origin; prop `shuttle` is placed at deckY + 5.5 now; ramp down with treads and a lit doorway).
-  FOR THIS SHIP (not a rule for the project: the owner, later: "that was rules for this ship, stop mistaking things as a
-  project rule"): no fins, no wings, nothing sticking out or flaring; detail let into the body or in the texture; greys
-  with a little white; stills sent as it was worked on.
-  NOT YET JUDGED BY HIM: the engine blocks and transom, the lights, the underside, the parked mock-up (stills
-  freighter3-*.jpg were sent). Not looked at by the coordinator: the blinking lights in motion, the belly from below in
-  flight, q=medium.
-
-- THE "FINS" HE KEPT CIRCLING, AND WHY THEY KEPT COMING BACK: in the prop kit `s.box(w, h, d, x, y, z)` STANDS ON y (its
-  foot), it is not centred on it (world/Geo.js; `beam` is the centred one). The coordinator wrote every upright part of the
-  freighter as if centred, so each stood half its height too high: the engines' square heat plates, the vanes in the wells
-  (three black rods above each engine), the transom's frame (two posts above the deck), the web between hull and engine (a
-  dark plate beside each well). All put right or removed. CHECK THIS FIRST whenever something "sticks up".
-
-- THE FREIGHTER'S COST (the owner: "do all the ship performance fixes, and feel bad for making 3d text, absurd"). Measured on
-  his card at Starfall's start line, High: before any ship work 3.30-3.41 ms; with the finished ship 3.60 ms, 3.35 M
-  triangles, 686 calls. THE LETTERING BUILT OF BOXES AND RINGS WAS 16,000 OF HER 27,000 TRIANGLES: he had asked for lettering
-  in the TEXTURE. Never build lettering, markings or panel detail out of geometry: it goes in the surface texture.
-  DONE: (1) no geometry lettering (`write` returns at once; her figures are in SurfaceTex `hull`, now with rings and arcs);
-  the prop is 10,988 triangles. (2) a far version, prop `shuttlefar`, 696 triangles, swapped in beyond 700 m by scenery
-  `tick` (`this._ferries`); at the start line 8 of the 9 flying ones are far. (3) far off, her glow mesh and the ribbon from
-  her transom are not drawn (three draws a ship for five). (4) the plasma takes 10 or 16 samples a ray far off for 28.
-  NOW: 3.56 ms, 3.10 M triangles, 678 calls. The triangles are back where they were; the frame time is NOT (about 5 % over
-  the circuit before the ship; the measure wanders by 0.1 ms). What is left is most likely the nine ships' plasma and their
-  other see-through draws: not separated out yet. NOT DONE: sharing the plasma, ribbon and lamps of all nine ships in one
-  draw each (they ride on moving groups: it needs their matrices written every frame); the parked ships have no far version.
-
-- DECALS (world/props/decals.js, new; the owner: "do make it support it, stop cutting corners"). `figureSheet()` is a sheet of
-  the fleet's ten figures (made by arithmetic, no canvas); `decalGeo(list)` makes one mesh of flat patches, two triangles a
-  figure, each placed exactly (`at`, `ax`, `up`); `decalMaterial()` is unlit and DARKENS what is under it by a third (or
-  lightens it, `pale`), so a marking is always a shade off its plate. The freighter's markings (`ferryDecals()` at the top
-  of scenery/Starfall.js; `ferrySec` was moved to module level for it): hull number on each side and on the deck, the line's
-  name along each side and across the transom, instruction plates by the docking rings, intakes, transom bays and on each
-  engine: 98 figures, 196 triangles, one draw; on the flying ships when near, and on each parked one.
-  A PROJECT EXPECTATION, stated by the owner as general: "I expect decals and textures to be used to keep our models'
-  performance good, if you have been using geometry when a decal would have looked the same if not better, you better fix
-  that when we do our next passes". PINNED BY HIM for a later session: sweep every model for geometry that a decal or the
-  texture would do as well (lettering, signs, panel lines, slats, small lamps, markings), and move it. His idea, not done:
-  give FAR versions a few large decals (the hull number) as cheap detail; it costs one more draw a far ship.
-
-- STARFALL, LAST THINGS OF 13 DECEMBER. (a) THE HOVERING STANDS (prop `saucer`, four of them) had no field: "random stands in
-  the map in other spots that you did not match". Each is under a dome of the same field now (`standDome` in
-  props/standfield.js; Starfall overrides `_stand` to collect them). (b) Z-fighting at a gallery's end: the field's end fans
-  lay in the faces of the stand's stepped sides: moved out (HALF 22.62). (c) THE PARKED SHIPS ARE GONE from behind the stands:
-  "pointless, no one can even see them there, and they are rotated clipping into the wall" (the loop is still there with its
-  limit at 0). The parked prop `shuttle` (tall gear, ramp down) is placed NOWHERE now: the owner has to say where a driver
-  should see one, or the next session picks a spot beside the road and shows him. (d) THE RAMP'S DARK OPENING was missing
-  ("the ship ramp is missing the dark opening I said I wanted"): the black panel had been put above the belly's skin; it
-  hangs under the stripe and plating now. NOT SEEN by the coordinator (no parked ship to look at).
-
-- PARKED SHIPS, WHERE THEY ARE NOW (the owner: "just make some room for them next to the stands"): the last place in each row
-  of galleries (u > 100: s 224, both sides) is a parking stand in place of a gallery: one freighter each side on her tall
-  gear with her ramp down, lying along the road 19 m outside its edge, her decals on her. Seen from the road (dark there: she
-  is on the unlit side). The ramp's dark opening was not seen from below by the coordinator.
-
-- THE APRON BY THE START (the owner: "why have you not stuck a ship in this completely unused open spot?"; "this could fit 2, 3
-  ships easy.. maybe even at angles and ramp facing toward the road"; "you can get rid of those yellow things .. why are these
-  yellow things littered all over like garbage anyways? they don't seem intentionally placed or organized at all"). `park(f,
-  side, a)` in the galleries' loop: three freighters on the pit-side apron (side -1, u 55 / 71 / 87) and one at the end of
-  each row (u 112), each at 52 degrees to the road, nose and ramp towards it, 22 m outside its edge. THE DECK'S DEPOTS
-  (`tankd`: yellow tank clusters, sixteen random tries along the bay) ARE NO LONGER PLACED; their random numbers are still
-  drawn so nothing after them moved. The depots that float in space (`tank`) are untouched: he may mean those too; and what
-  he said about them is fair of any scattered prop: placed by dice, not by purpose.
-
-- THE PARKED SHIPS, CORRECTED (the owner: "I said ramp toward the road and you angled them away, I want to see the ramp while
-  driving, also I suggested to the right of the wall and you put them left of it, you just aren't doing what I said"). "The
-  wall" is the third portal's leg (portals at z = -8, -70, -132; the start gate at -124). Now: two freighters BEYOND it on
-  the pit side (u 76 and 93: z -152 and -186) and one at each row's end (z -224), each at 54 degrees to the road with her
-  nose and ramp towards the road and BACK towards the cars coming. STILL WRONG, seen in a still from the driver's height:
-  the bay's deck is 2.6 m BELOW the road behind a barrier, so from a car only her upper hull shows and THE RAMP IS HIDDEN
-  whichever way she faces. To show the ramp she has to stand at road level: a raised landing pad under each (new prop), or a
-  gap in the barrier. Not done; the owner has been told.
-
-- THE DISTANCE FLICKER IS (ALSO) Z-FIGHTING, AND WHY (the owner's recording of the convoy, split into its 96 frames: the END
-  FACES of the freighter's containers change colour from frame to frame). THE DEPTH BUFFER CANNOT TELL NEAR-TOUCHING FACES
-  APART FAR AWAY: the world camera's near plane is 0.6 m and its far 90 km (render/Graphics.js), 24 bits: about 2 cm at 450
-  m, 10 cm at 1 km, 40 cm at 2 km. ANY TWO FACES CLOSER TOGETHER THAN THAT, ONE IN FRONT OF THE OTHER, FLICKER AT THAT RANGE.
-  That is why "stuff in the distance flickers in current builds and did less in older ones": rounds 12 and 13 added plates,
-  frames, trims and lamps standing a few centimetres proud of what they are on, everywhere. FIXED HERE: the freighter's
-  containers (prop `freighter`: a dark plate stood 10 cm in front of each coloured end; it is a collar short of the end
-  now); the new ship swaps to her far model at 450 m (her plating stands 4 cm proud). A props's `far` version is only drawn
-  for heavy batches (Scatter), so a few big things far off are drawn with every near detail.
-  NOT FIXED, AND WHERE TO LOOK: every other model with parts a few centimetres proud that is seen from far (stations,
-  domes, arrays, the other ships). SUGGESTIONS, the coordinator's own, not asked for by the owner: (1) raise the world
-  camera's near plane (0.6 -> 1.5 m is two and a half times the precision everywhere, at the risk of clipping things that
-  pass very close to the chase camera); (2) a logarithmic or reversed depth buffer (the real cure; every custom shader and
-  the post chain's use of depth would have to follow); (3) far versions that are actually drawn for big distant things.
+### Not verified on his card or in Firefox
+- Fixes made with his browser not connected: the transom slot's glow; surfaces rougher with distance; the parked ships' dark
+  engine wells; the container ends and the 450 m swap.
+- Never looked at by the assistant: the freighter's blinking lights in motion, her belly from below in flight, her look on
+  Medium, the ramp's dark opening from below, the parked ship at the end of the far row from above. The parked ships' far
+  version was judged magnified only.
+- Not seen by him: the construction arm at s 2424, and everything rebuilt in rounds 14 to 17 (suits, asteroids, depots in
+  rows, solar frames with depth, the lattice's gussets and walkway, far versions for ring panels, the Spindle, convoy ships
+  and astronauts, windows as decals on ring panels, domes and capital ships).
+- Everything under the Changed section above. Lap length and jump gaps are from 13 December; the layout file is unchanged
+  since 8 December. Low quality was last loaded clean here in round 15.

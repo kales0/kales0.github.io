@@ -1,4 +1,5 @@
 // Where a quality tier's triangles go, by kind of thing: node tools/tri-budget.mjs [q, default low]
+// (of whichever circuit comes up behind the menu: it names none, and the game now picks that one at random)
 import { chromium } from 'playwright';
 import { resolve } from 'node:path';
 const browser = await chromium.launch({

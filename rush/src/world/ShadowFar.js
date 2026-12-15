@@ -7,7 +7,7 @@ import { InstancedMesh, Sphere, Vector3 } from 'three';
  * A NEAR SQUARE'S SHADOW FROM ITS FAR SHAPE (r14, JOB 1 / the gorge's count). Measured on the owner's card at s 5000 and in the
  * gorge at s 5800: the near versions of the forest giants, stones and houses drawn into the shadow cascades were the largest
  * single cost of the frame (kapok alone 300-314 thousand shadow triangles a frame, of 1.2-1.3 million). A shadow is an outline
- * on the ground; the far versions are built on the near ones' numbers (same outline, same big steps: HANDOFF 4ap), so beyond
+ * on the ground; the far versions are built on the near ones' numbers (same outline, same big steps: docs/archive 4ap), so beyond
  * `near` metres, and in every cascade but the finest, a near square casts the far version's outline instead: a twin of the
  * square in the far geometry, sharing its copies' matrices, drawn only into the shadow maps, while the full square casts
  * nothing there. (The squares are 300-700 m across, so distance alone rarely applies; the cascades on High are 454, 996 and

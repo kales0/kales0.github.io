@@ -713,7 +713,7 @@ export class UI {
           },
         },
         {
-          // (the owner: "dynamic resolution on/off; super sampling on/off (when dynamic is on); and when off, offer options to
+          // (the owner: "dynamic resolution on/off; super sampling on/off <-- (when dynamic is on); and when off.. offer options to
           //  chose your own scale")
           type: 'choice',
           small: true,

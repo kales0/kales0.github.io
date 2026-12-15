@@ -139,6 +139,51 @@ export function paintRoadCanvases(th) {
   a.putImageData(wear, 0, 0);
   return { alb, rgh, nrm };
 }
+
+/**
+ * THE SAME ASPHALT WITH NOTHING PAINTED ON IT: the ground of an open area (TrackMesh `roadOpen`). The road's picture is a road:
+ * kerbs and edge lines at its sides, three rubbered-in lanes and streaks of tyre marks along it, a joint across it every six
+ * metres. Squeezed or stretched to fit a place a hundred metres wide those are what smeared into streaks and "squiggles" (the
+ * owner, of Solstice's Lantern Parade); laid at their true size, edge to edge and over again, they would be lanes and lines
+ * down a place that is meant to have none ("none of the maps with big open areas should be forcing ugly roads down the middle
+ * .. it should feel like a open area to drive and chose your own path"). So an open area is given this: the road's own base,
+ * stone for stone (the same numbers in the same order as `paintRoadCanvases` begins with, so it is the same asphalt and no
+ * "different texture"), with the same wear on it and none of the paint. It repeats every eighteen metres BOTH ways without a
+ * seam (the big tone is made on a torus, the speckle has no neighbours), which the road's picture cannot do across.
+ * One picture, 1024 square: red, green and blue the colour (as the canvas has it: sRGB), and in the fourth channel how rough
+ * it is, which the road keeps in a picture of its own. Bytes, not a canvas: a canvas multiplies colour by its fourth channel.
+ */
+export function paintRoadPlain(th) {
+  const S = 1024,
+    one = typeof document === 'undefined' ? new OffscreenCanvas(1, 1) : Object.assign(document.createElement('canvas'), { width: 1, height: 1 }),
+    g = one.getContext('2d');
+  g.fillStyle = th.asphalt;
+  g.fillRect(0, 0, 1, 1);
+  const base = g.getImageData(0, 0, 1, 1).data, // (the asphalt as the road's own canvas reads it, to the byte)
+    out = new Uint8ClampedArray(S * S * 4),
+    rng = makeRng(77), // (the road's own seed: the same stones)
+    worn = makeRng(7741);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const u = x / S,
+        v = y / S,
+        ax = Math.cos(u * 6.2832),
+        ay = Math.sin(u * 6.2832),
+        bx = Math.cos(v * 6.2832),
+        by = Math.sin(v * 6.2832),
+        big = fbm3(ax * 1.3 + 5, ay * 1.3 + bx * 1.3, by * 1.3, 4),
+        fine = rng(),
+        shade = 0.86 + big * 0.22 + (fine - 0.5) * 0.16,
+        f = 0.93 + worn() * 0.07,
+        k = (y * S + x) * 4;
+      // (in two steps, each rounded to a byte, as the road's canvas is shaded and then worn)
+      for (let c = 0; c < 3; c++) {
+        out[k + c] = base[c] * shade;
+        out[k + c] *= f;
+      }
+      out[k + 3] = 150 + (big - 0.5) * 70 + (fine - 0.5) * 50;
+    }
+  return out;
+}
 void clamp;
 void smoothstep;
-void fbm3;

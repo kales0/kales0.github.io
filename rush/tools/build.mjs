@@ -1,4 +1,7 @@
 // Bundles the game into a single self-contained HTML file (dist/index.html).
+//   node tools/build.mjs                                     → dist/index.html, minified; its map is kept under maps/ by the build's name
+//   node tools/build.mjs src/main.js dist/dev.html --dev     unminified (the entry and the output must both be given before --dev)
+// A failure prints BUILD FAILED on the last line, removes the output and exits 1. It runs tools/registry.mjs first.
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { readdirSync, statSync } from 'node:fs';

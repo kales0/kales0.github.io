@@ -1,4 +1,5 @@
 // Headless: rebinding. Click a key chip, press a key, check the game reads it; conflicts move; defaults restore.
+// Then a still of each of the four cars in the garage (dist/car-0.png … car-3.png).   node tools/bind-test.mjs
 import { chromium } from 'playwright';
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome',

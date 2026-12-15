@@ -165,7 +165,6 @@ export class AudioEngine {
     }
   }
 
-  /** After the flag the music takes over and the car fades into the background; `false` restores the race mix. */
   /** While a race is on the music sits a little further forward. */
   raceMix(on) {
     if (!!this._race === !!on) return;
@@ -173,6 +172,7 @@ export class AudioEngine {
     this._mixSlow = true;
     this.applyVolumes();
   }
+  /** After the flag the music takes over and the car fades into the background; `false` restores the race mix. */
   finishMix(on) {
     if (!!this._finish === !!on) return;
     this._finish = !!on;
@@ -608,11 +608,13 @@ export class AudioEngine {
   }
   /**
    * THE CINDERBACK'S ROAR (the owner, of the first, which was six falling tones: "way too weak I need a deep guttural balrog, a
-   * demonic roar that digs into the bones"). Three and a half seconds, built as a throat is:
-   *   a VOICE: five oscillators an octave apart and a little out of tune, scooping up from 36 Hz to 60 and falling to 25;
-   *   the RATTLE in it: the whole voice chopped twenty to thirty-four times a second, as vocal fry is, which is what makes
+   * demonic roar that digs into the bones"). Five and a quarter seconds, built as a throat is (it was three and a half, and
+   * higher: the numbers here are as it sounds now, after SLOWER AND DEEPER in the code below):
+   *   a VOICE: five oscillators, octaves and a fifth apart and a little out of tune, scooping up from 27 Hz to 44 and
+   *     falling to 18;
+   *   the RATTLE in it: the whole voice chopped fifteen to twenty-five times a second, as vocal fry is, which is what makes
    *     a roar a growl;
-   *   a THROAT: three moving formants (it opens its mouth and shuts it), and the chest under them unfiltered;
+   *   a THROAT: four moving formants (it opens its mouth and shuts it), and the chest under them unfiltered;
    *   driven until it TEARS (a waveshaper), which is also what puts it within reach of small speakers;
    *   BREATH: noise through the same rattle; a THUMP as it starts; and the canyon giving it back twice.
    */
@@ -623,8 +625,8 @@ export class AudioEngine {
     this._roarT = t0;
     const v = Math.min(1, vol),
       // (SLOWER AND DEEPER: the owner, "could you slow down the turtle roar and make it a bit more .. deeper?". Half as long
-      //  again, every event in it that much later; its voice and its rattle three quarters of the pitch they were, its
-      //  throat a fifth lower.)
+      //  again (`SL`), every event in it that much later; its voice and its rattle three quarters of the pitch they were
+      //  (`DP`), its throat lower by a fifth of its pitch (the 0.8 on each formant).)
       SL = 1.5,
       DP = 0.74,
       D = 3.5 * SL,
@@ -732,7 +734,7 @@ export class AudioEngine {
     }
     pre.connect(drive);
     drive.connect(env);
-    // it comes on in a sixth of a second, swells, holds, and dies away over the last second and a half
+    // it comes on in a quarter of a second, swells, holds, and dies away over the last two and a quarter seconds
     env.gain.setValueAtTime(0.0001, t);
     env.gain.exponentialRampToValueAtTime(0.75 * v, t + 0.16 * SL);
     env.gain.linearRampToValueAtTime(0.95 * v, t + 0.9 * SL);

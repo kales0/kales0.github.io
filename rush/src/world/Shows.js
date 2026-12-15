@@ -1,25 +1,36 @@
-// Showmanship: one set piece per Crossroads circuit, set off by the player's approach (or the camera's, in the
-// menus), timed off their speed so the high point lands as they pass, and each one something only that world would do.
+// Showmanship: THE RUNNER. A circuit names its set piece in `meta.theme.extras.show`; the set piece itself is one file in
+// world/shows (found by the build: world/shows/index.js is generated), what they are all made with is world/ShowTools.js, and
+// this file wakes the show as the player comes near (or the camera, in the menus), tells it where they are along the lap
+// and how fast (so its high point lands as they pass), and puts it to sleep behind them. It also lights whatever in a
+// world burns (`FLAMES`) and answers a car going through a ring in a jump gap (`hoopTick`).
 //
-//   Halcyon      The Serpent's Crossing   the leviathan whose coils stand in the jump gaps breaches beside the Harbour
-//                                         Slalom, goes over the road in one long arc and dives the other side. You
-//                                         drive under its belly through what is pouring off it.
-//   Boreas       Avalanche                the slope above the Avalanche Chute lets go. The powder front rolls in,
-//                                         goes over the rim beside you and across the open top, ice blocks with it.
-//   Pyre         The Dragon Wakes         the road runs through the ribcage of something long dead. Fire runs rib to
-//                                         rib ahead of the car, and the skull at the end of it lifts and answers.
-//   High orbit   Convoy Departure         the freighters holding off Solar Sweep light their drives and jump, one
-//                                         after another, as you draw level: flash, shock ring, a trail of light.
+// Each show is something only that world would do. As the files stand:
+//   serpent    Solstice Circuit      the leviathan whose coils stand in the jump gaps breaches beside the Harbour
+//                                    Slalom, goes over the road in one long arc and dives the other side. You
+//                                    drive under its belly through what is pouring off it.
+//   avalanche  Frostbite Peaks       the slope above the Avalanche Chute lets go: it comes down one side, goes over
+//                                    the chute as a roof of snow and on down the other, clods of snow with it, and
+//                                    under it is a whiteout.
+//   dragon     Cinder Crown          the road runs through the ribcage of something long dead. Fire runs rib to
+//                                    rib ahead of the car, and the skull at the end of it lifts and answers.
+//   convoy     Starfall Station      the freighters holding off Solar Sweep light their drives and jump, one
+//                                    after another, as you draw level: flash, shock ring, a trail of light.
+//   spouts     Jade Rapids           the vents in the river bed go off just ahead of the car, a column of spray
+//                                    either side of the road.
+//   breach     Leviathan's Wake      a leviathan goes over each hop of Breach Bay ahead of the car.
+//   deeps      Obsidian Deeps        not one set piece: everything in the canyon that answers a car coming.
+//   broadside  Dreadnought Run       the battleship's deck guns hold their fire until the car is level with each.
 //
 // How it stays cheap:
 //   · every particle is simulated in the vertex shader from its birth record (position, velocity, drag, gravity,
 //     colour ramp row). The CPU writes sixteen floats when one is born and never touches it again, and only the
 //     records written this frame are sent to the GPU.
-//   · fire, smoke, snow, water, shock rings, light trails and the pools of light on the road are all one material and
-//     one draw call per circuit: premultiplied alpha lets additive and solid particles share a blend state, so nothing
-//     is sorted and nothing changes state.
+//   · particle fire, smoke, snow, water, shock rings, light trails and the pools of light on the road are all one
+//     material and one draw call per circuit: premultiplied alpha lets additive and solid particles share a blend
+//     state, so nothing is sorted and nothing changes state. (The fires that burn on props are not particles since
+//     round 17 but soft fire, props/softflame.js: see `flameSoft` below. Only their sparks are particles.)
 //   · the creatures and ships use the materials every world already has. The serpent's body is one tube skinned on
-//     the CPU (700 vertices) only while it is in the air.
+//     the CPU (about 1,100 vertices) only while it is in the air.
 //   · a show is asleep (nothing drawn, nothing ticked) unless the player is within reach of it.
 // None of it touches the car.
 import {
@@ -85,7 +96,6 @@ import {
   ROWS,
   S1,
   SHEET_FRAG,
-  SHEET_VERT,
   SNOW,
   STREAK,
   softRing,
@@ -95,8 +105,6 @@ import {
   V2,
   V3,
   VEIL,
-  VEIL_FRAG,
-  VEIL_VERT,
   WARP,
   WHITE,
   WHITE_C,
@@ -116,14 +124,14 @@ import { SHOWS } from './shows/index.js';
 import { softFlamesAt } from './props/softflame.js';
 
 // Things that burn, in any world: [prop, where on it, how big]. They were glowing cones once, and looked like it.
-// A fourth entry names a prop only the right world has: every world has a `gantry`, but only the fire world's has braziers on
-// it, and without the check the other worlds' start lines had two fires hanging in the air above them.
+// A row whose prop this world does not have is skipped (`flameSetup`). A fourth entry names a prop only the right world has:
+// every world has a `gantry`, but only the fire world's has braziers on it, and without the check the other worlds' start
+// lines had two fires hanging in the air above them.
+// (Two rows for a `bridgehead` stood here: that prop was a prototype deleted on 12 December, and the rows went on 15 December.)
 const FLAMES = [
   ['x_vent', [0, 1.15, 0], 0.5],
-  ['ziggurat', [0, 51.4, 0], 3.6],
+  ['ziggurat', [0, 45, 0], 1.85], // (in the temple's top bowl, whose coals are at y 44.8, and short of the roof over it at 50.6: a soft flame rises 2.8 times its size. It was at 51.4 and 3.6: a fire inside the roof, and none in the bowl.)
   ['smelter', [0, 46.6, 0], 3],
-  ['bridgehead', [15, 20.8, 10], 1.7],
-  ['bridgehead', [-15, 20.8, 10], 1.7],
   ['gantry', [16, 19.9, 0], 1.2, 'ziggurat'],
   ['gantry', [-16, 19.9, 0], 1.2, 'ziggurat'],
 ];
@@ -239,8 +247,10 @@ function hoopTick(sh, S, cam) {
   }
 }
 
-/** Build the circuit's set piece, if its theme names one (`extras.show`), and light whatever in this world burns. */
-/** (A generator: a show's own `setup` may be one too, yielding between its pieces of work, so that building it never holds a frame up.) */
+/**
+ * Build the circuit's set piece, if its theme names one (`extras.show`), and light whatever in this world burns.
+ * (A generator: a show's own `setup` may be one too, yielding between its pieces of work, so that building it never holds a frame up.)
+ */
 export function* showSetup(S) {
   const x = S.ctx.theme && S.ctx.theme.extras,
     def = SHOWS[x && x.show];

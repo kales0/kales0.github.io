@@ -1,5 +1,5 @@
 // A circuit and its routes in plan, with the height written along them, and every place two roads cross with how far apart they are there:
-// node tools/plan2.mjs <id>  → dist/plan2.png (drawn by tools/plan2.py) and the crossings on the console. No browser.
+// node tools/plan2.mjs <id, default deeps> [u0,u1 to zoom on]  → dist/plan2.png (drawn by tools/plan2.py) and the crossings on the console. No browser.
 import { writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { writeLayoutIndex } from './registry.mjs';
