@@ -171,29 +171,40 @@ function layout(flex) {
 }
 const LAKE_OUT = -1; // which side of the line is the outside of the lake's first bend
 export function routes() {
-  const WATER = FLAG.SURFACE | FLAG.RAIL | FLAG.WATER;
   return [
-    // Under the Ice: what is below the holes. A flooded road along the lake bed; it comes up beside the circuit on the far shore.
+    // Under the Ice: what is below the hole. An ICE CAVE (the owner, of the old flooded road seven metres down: "it it not nearly
+    // deep enough", "it looks weirdly artifical down there, I want it to feel like we fell into a ice cave"). The road is not
+    // drawn as a road (`hidden`): world/scenery/IceCave.js draws the cave round it, and the floor where this says the floor is.
+    // In the order a car meets it (t, the share of the way from lakeA to lakeB; 845 m in all, so 0.01 is 8.5 m):
+    //  · the hole (t 0.21-0.25) drops twenty-two metres (8 → -14) into a basin, a frozen pool, ninety metres across and as
+    //    wide as anyone falls: a car leaves the hole going straight on while the lake bends right, so it comes down well out on
+    //    the outside of the bend, the faster the further (at 112 m/s up to ninety metres out from the lake's middle line).
+    //    Nothing is there before t 0.17: the cave's back wall (no road there either);
+    //  · a funnel down a slope of ice (t 0.38-0.53) to the bottom, thirty-two metres under the lake (-24);
+    //  · out under the lake's edge and up a tunnel (t 0.58-0.85), into a cut open to the sky, and up beside the circuit on the
+    //    far shore, a lane alongside from 0.86 as before.
     {
       name: 'Under the Ice',
       label: 'Under the Ice',
-      note: 'Flooded · a little slower',
+      note: 'An ice cave · a little slower',
       from: 'lakeA',
       to: 'lakeB',
       exitSide: -1,
       hw: 10,
       under: true,
+      hidden: true,
       mergeFrom: 0.86,
-      offset(t, f, E) {
-        const out = Math.min(1, Math.max(0, (t - 0.56) / 0.2)),
-          up = Math.min(1, Math.max(0, (t - 0.68) / 0.18)),
-          k = out * out * (3 - 2 * out),
-          l = up * up * (3 - 2 * up);
-        const wide = Math.min(1, Math.max(0, (t - 0.34) / 0.2)),
-          hw = t > 0.9 ? laneTaper(t, 1, 0.1, 9) : f.halfWidth + (9 - f.halfWidth) * wide * wide * (3 - 2 * wide); // as wide as the lake under the holes
-        // (seven metres down, no more: the world's sheet of ground ice lies at 0, the lake at 8, and a road below 0 is under
-        // that sheet, hidden from anyone looking down the ramp or through the hole. And the water stops where the climb starts.)
-        return { lat: -k * (f.halfWidth + hw), lift: -7 * (1 - l), hw, flags: t < 0.68 ? WATER : FLAG.SURFACE | FLAG.RAIL };
+      offset(t, f) {
+        const s = (a, b) => {
+          const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+          return k * k * (3 - 2 * k);
+        };
+        const y = -14 - 10 * s(0.38, 0.53) + 32 * s(0.58, 0.85), // (the lake is at 8)
+          fun = s(0.38, 0.56),
+          out = s(0.56, 0.68),
+          hw = t > 0.9 ? laneTaper(t, 1, 0.1, 9) : 46 + (13 - 46) * fun + (9 - 13) * out,
+          lat = (-48 + 6 * fun) * (1 - out) - (f.halfWidth + hw) * out;
+        return { lat, lift: y - 8, hw, flags: t < 0.165 ? 0 : FLAG.SURFACE | FLAG.RAIL };
       },
     },
     // The Low Road: level, three strips, and then the headwall at sixty degrees.

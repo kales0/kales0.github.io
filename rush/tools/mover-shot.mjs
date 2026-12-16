@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const logs = [];
 page.on('pageerror', (e) => logs.push(e.message));
-await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=${q}&autostart=race&auto=1&sky=256x24&nodr`);
+await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=${q}&autostart=race&auto=1&sky=256x24&nodr&keepgeo`);
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
 await page.waitForTimeout(4000);
 await page.addStyleTag({ content: '#hud, .hud, #announce, #feed, #ui { display: none !important; }' });

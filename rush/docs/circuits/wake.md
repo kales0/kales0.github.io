@@ -78,7 +78,11 @@ many small hops); a kilometre with nothing named after The Blowholes; speed fall
    smooth sheer. The log calls it the wrecked ship's raised bow. The red and the raised bow match the Stalwart (`RED`,
    `stem()`, `sheer()` and the bow door's shell in `world/Stalwart.js`); the three hulks are grey oak ribs
    (`props/floemarks.js`). The stills are not in the working copy: confirm which ship from them before rebuilding.
-2. THE SERPENT (the Colossus): "something is very wrong with his neck here"; "his body turns to abrutpy here,.. like it should be
+2. BUILT 16 December (e1), his eyes not yet: ONE centre line from the tail's root to the skull (`KN`, a curvature table
+   measured from the head; heights one cosine wave through the coils; girth `rAt` kept through every bend); holes laid where
+   the line crosses the ice; a slow wave runs tail to head (2 m lift, 1.3 m swing, nothing at the ice), the head riding on it.
+   2 draws fewer than before. Road clearance at least 11.1 m. From the driver's seat the walls hide most of it, as before.
+   THE SERPENT (the Colossus), as it was: "something is very wrong with his neck here"; "his body turns to abrutpy here,.. like it should be
    a more curvy transition"; "make it more smooth, curvy". He drew a red line over an overhead still. NOT STARTED: he said it
    was for the notes ("oh sorry nto now for your notes").
    WHAT IS WRONG, as the stills show it: where the raised neck comes down to the ice its tube pinches to a waist and flares
@@ -93,11 +97,21 @@ many small hops); a kilometre with nothing named after The Blowholes; speed fall
    It is also an ANIMAL and falls under the animal rule (`../shared/animals.md`). What moves today, by the code: the head
    turns to follow a car, lifts and gapes; the tail lifts and falls about every eleven seconds; its lights breathe. The
    body's lengths do not move.
-3. THE WHALE: "thsi whale is not moving like.. at all.. just kinda bobbing, may as well be dead". Breaks the animal rule.
+3. BUILT 16 December (e2), his eyes not yet: `whaleback` (Leviathan.js, anim `whale`, table `WHALE`) swims: rounds of 58 s
+   along a line of its own: a breath (blow as the blowholes clear, back rolling forward, fin highest, arch and under, about
+   7 s), then a fluke dive further on (flukes up, pale undersides, water pouring off), then back a little to the side. From two
+   humpback clips stepped at 0.25 s. Blow, foam and fluke water from the show's fx (`_whaleTick`). Placed only where its
+   whole line is open water: one in the lead left of the ramp (line centred near s 1166), 26 in all. Not confirmed that the
+   lead one is in view from the driver's seat.
+   THE WHALE, as it was: "thsi whale is not moving like.. at all.. just kinda bobbing, may as well be dead". Breaks the animal rule.
    Reference footage of whales swimming and breaching, frame by frame, first.
    LEAD, not confirmed against his still: the thing that floats in place and heaves is most likely the prop `whaleback` (a
    back in the water, animation `bob`; `scenery/Leviathan.js`, placed by `Wake.js`).
-4. THE MOON: "am I crazy or does it look liek the clouds are physically wrapping around the moon?" He is right. Draw the moon
+4. BUILT 16 December (e3), his eyes not yet: the clouds no longer bend round the moon: `shared/sky-clouds-weather.md`. His
+   follow-ups: "3 was about the clouds seemingly curving around the moon, there was a weird interaction there"; "and if some
+   space is cut out near the moon, cut more beyond so it feel normal, moon only looks bizarre". Wake's twinkling ice glitter
+   is kept off the moon (`skyMask`).
+   THE MOON, as it was: "am I crazy or does it look liek the clouds are physically wrapping around the moon?" He is right. Draw the moon
    behind the clouds.
    LEAD, read in the sky's display shader (`render/Sky.js`, shared code): the clouds are laid first, then the moon's whole
    disc is mixed in over them by what the clouds leave, and since round 13 its dark side is painted the colour of clear

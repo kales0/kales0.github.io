@@ -29,7 +29,7 @@ export async function fingerprint(browser, id) {
       return ((x >>> 0) % 1e9) / 1e9;
     };
   }); // the same dice every time
-  await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=high&sky=64x8&nodr&tod=golden`);
+  await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=high&sky=64x8&nodr&keepgeo&tod=golden`);
   while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(300);
   const snap = () =>
     page.evaluate(() => {

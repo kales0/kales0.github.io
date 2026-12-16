@@ -7,6 +7,8 @@ import { BufferGeometry, BufferAttribute, TorusGeometry, BoxGeometry, ConeGeomet
 import { tubeGeo } from './ShowTools.js';
 import { crabsSetup } from './Crabs.js';
 import { CREATURE, creaturesSetup } from './Creatures.js';
+import { mammothsSetup } from './Mammoths.js';
+import { SURF } from './Surface.js';
 import { propKit } from './SceneryBase.js';
 import { Geo, rgb } from './Geo.js';
 import { Sparks } from '../render/Particles.js';
@@ -232,13 +234,12 @@ function chordGeo(y0, y1, band) {
 
 /** The props a kit adds, ready to merge into a world's own. */
 // what a route stands on: one unit tall, scaled to the drop
+// (what each kit's own obstacles, hoops and heads are made of, unless a colour of theirs says otherwise: world/Surface.js)
+const MADE = { cinder: 'rock', deeps: 'rock', dreadnought: 'metal', frostbite: 'snow', rapids: 'wood', solstice: 'plaster', starfall: 'metal', wake: 'snow' };
 export function extraProps(x) {
   const [K, def] = propKit(),
     kit = kitOf(x);
-  // (what this world's own obstacles, hoops and heads are made of, unless a colour of theirs says otherwise: world/Surface.js)
-  const made = { cinder: 'rock', deeps: 'rock', dreadnought: 'metal', frostbite: 'snow', rapids: 'wood', solstice: 'plaster', starfall: 'metal', wake: 'snow' }[
-    x.kit || ''
-  ];
+  const made = MADE[x.kit || ''];
   kit.props(made ? (name, fn, opts = {}) => def(name, fn, { surf: made, ...opts }) : def);
   const [c, d] = kit.traits.pier || [0xe8d6b8, 0xc9a25a];
   // OVER A FORK: a gantry in four props. The BEAM, one unit wide and stretched to span all the roads (so everything in it is thin
@@ -1011,7 +1012,7 @@ export function* underStep(S) {
     dark = x.underDark || [0.012, 0.07, 0.13];
   for (const r of S.track.routes) {
     if (spent(SL[3])) yield;
-    if (!r.under) continue;
+    if (!r.under || r.hidden) continue; // (a road that is not drawn as a road: the circuit's own scenery draws what it runs through)
     const st = [],
       holes = r.holes.map((h) => ({ j: r.fromMain(h.u), a: h.a, r: h.r })),
       open = r.holes.some((h) => h.open);
@@ -1135,6 +1136,7 @@ export function* obstaclesStep(S) {
   S.sc.group('obstacles');
   if (spent()) yield;
   S._xMove = [];
+  S._mamList = [];
   for (const path of [S.track, ...S.track.routes]) {
     if (spent(SL[7])) yield;
     for (const o of path.obstacles) {
@@ -1148,6 +1150,10 @@ export function* obstaclesStep(S) {
         (S._crabs = S._crabs || []).push({ o, f });
         continue;
       } // these are creatures: see Crabs.js
+      if (o.kind === 'mammoth' && path === S.track) {
+        S._mamList.push({ o, f, sc });
+        continue;
+      } // these walk: see Mammoths.js
       if (CREATURE(o.kind) && path === S.track) {
         const B = S._beasts || (S._beasts = {});
         (B[o.kind] = B[o.kind] || []).push({ o, f });
@@ -1291,6 +1297,8 @@ export function* extrasLife(S) {
   crabsSetup(S);
   if (spent()) yield;
   yield* creaturesSetup(S);
+  if (spent()) yield;
+  if (S._mamList && S._mamList.length) mammothsSetup(S, S._mamList, SURF[MADE[(S.ctx.theme.extras || {}).kit || '']] ?? 0);
   if (spent()) yield;
   const t = S.track;
   for (const m of S._xMove || []) {

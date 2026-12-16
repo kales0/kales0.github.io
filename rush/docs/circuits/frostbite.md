@@ -127,25 +127,57 @@ weather and snow in the air). What it does here:
   end. `tools/taper.mjs` reads the whiteout along the chute.
 
 ### Open, asked for by the owner
-1. THE SHED ROOFS OVER THE CHUTE are seen through the avalanche: "thesr roofs ruin the feeling of the avalanch cause you can see
+1. DONE 16 December: THE GALLERIES ARE GONE from the chute (`_chuteDress` places none; the `snowshed` prop is left defined).
+   He: "so the item was to REMOVE the stupid roofs over the avalanch tunnel and you just lowered them? what was in the notes".
+   The note of 14 December offered two ways ("Take the roofs off ... or have them go under with the slide") and the helper's
+   brief did not pick; it took the second and changed the avalanche to do it, which the note forbade ("The avalanche's own
+   design is his: do not touch it"). shows/avalanche.js is back exactly as it was before 16 December. A note that offers
+   choices for his ask must be settled to what he asked before a helper gets it.
+   The floodlight gantries (`chutemast`, 18), spectators' platforms (`chutedeck`, 3) and the lip snow fence stood
+   2-16 m up through the slide: they now stand only in the pipe's last 280 m where the roof has thinned (`SLIDE_CLEAR`,
+   Frostbite.js): 1 gantry, 1 platform and 16 fence pieces remain. HIS CALL: whether he wants them back along the chute
+   (they cannot reach over the pipe and stay under the roof). The seven ice arches' feet still stand through the roof's edges.
+   THE SHED ROOFS OVER THE CHUTE are seen through the avalanche: "thesr roofs ruin the feeling of the avalanch cause you can see
    them through it". They are the avalanche galleries (`snowshed`, ten bents in every other 340 m stretch; `props/chute.js`,
    placed by `_chuteDress` in `scenery/Frostbite.js`). He said it while round 13's thin front was running. Not looked at
    since the old avalanche went back, nor in the stills of 15 December: look first, they may be buried as before.
-2. MAMMOTHS: "mammoths are animated like shit they are not even trying to walk ot move like animals". They break the animal
+2. BUILT 16 December (e4), his eyes not yet: four legs (it had six), skinned with 23 bones (`props/mammoth.js`), one instanced
+   herd posed on the CPU each frame from a bone texture (`world/Mammoths.js`; `Extras.js` hands mammoth obstacles to
+   `mammothsSetup`): an elephant's lateral-sequence walk from zoo footage stepped frame by frame (about 2.1 s a stride, duty
+   factor 0.77), feet planted without sliding, forefoot folding at the wrist, body roll, head nod, trunk, tail and ears; out of
+   step with each other, the calf quicker; turns limited to 0.75 rad/s. Path, size, collision unchanged. 2 draws as before;
+   a far shape (3 k triangles) beyond 300 m. Below the bar still: the coat and leg hair read as flat strips close up.
+   MAMMOTHS, as it was: "mammoths are animated like shit they are not even trying to walk ot move like animals". They break the animal
    rule. Method in `../shared/animals.md`: reference footage first, frame by frame. Where they are: four cross the far half
    of the lake one behind another (three at six times size, a calf at 3.8), obstacles of kind `mammoth` in the layout; the
    model is kit prop `x_mammoth` (`props/mammoth.js`, SIX legs); `world/Extras.js` moves each as a whole and turns it to face
    its way. Nothing in the model moves: its `anim` does not reach a mover. They are instanced by kind.
-3. THE CHAIRLIFT THAT ENDS AT NOTHING, near 8400 m: the lower station is a bullwheel on a mast over a platform on stilts on
+3. BUILT 16 December (f1), his eyes not yet: both ends of the line end in `liftchalet` (props/liftchalet.js): stone ground
+   storey, timber hall, lit shuttered windows, deep snowy roof, the line entering through a lit portal to the bull wheel and
+   boarding deck inside, a stair and a front door. Wheels at 16.4 m (were 30.4), the cable coming in level. Tower arms shortened
+   (9.3 m) and sheave trains rebuilt so no hanger or grip touches an arm (at least 0.59 m) and the cable lies on the trains,
+   taut over each and sagging between. Old station props in attic/2026-12-16-liftstation.js.
+   THE CHAIRLIFT THAT ENDS AT NOTHING, near 8400 m: the lower station is a bullwheel on a mast over a platform on stilts on
    the sea ice. "chairlift to nothing, add a nice chalet that it connect to / that line terminates in". A proper chalet as the
    terminus: a station hall with the bullwheel under its roof, boarding deck, stairs down, lit windows, snow on the roof, on
    ground or a built footing, not bare stilts (the detail is the assistant's reading of his sentence). Where: `_lift` in
    `scenery/Frostbite.js`; each end tower gets `liftwheel`, `liftstation` and `liftframe`.
-4. THE SKATERS ARE ALL HUMAN: "who do I see no aliens skating? we agreed long ago this universe is not only humans, so when you
+4. BUILT 16 December (e5), his eyes not yet: the 110 skaters are every crowd kind by its shares, each in its own skating pose
+   (`Crowd.js skaters()`); one draw, all nine figures in one instanced shape, each copy folding away the other eight
+   (`SceneryBase._gliders`). Every other figure-maker checked: Starfall's astronauts and spacers were humans only (in hand).
+   THE SKATERS, as they were: "who do I see no aliens skating? we agreed long ago this universe is not only humans, so when you
    add people doing things it is forbidden to do humans only". Draw them from all the crowd's kinds, each in a skating pose
    (`Crowd.js skater()` is the human figure; `SceneryBase.js`, the gliding figures; `crowdKinds`). Then check every other
    figure-maker for the same fault.
-5. UNDER THE LAKE: "when we fall in the hole below the lake 1) it it not nearly deep enough, 2) it looks weirdly artifical down
+5. BUILT 16 December (f2), his eyes not yet: an ice cave (`scenery/IceCave.js`, called from Frostbite.js `steps()`). The hole
+   drops 22 m into a basin 92 m wide; a funnel to 32 m under the lake; the road climbs out through an ice gorge (walls that lean,
+   bulge and overhang, slumped blocks, a rounded snow crest) to join on the far shore. Walls and roof of noise-shaped blue ice
+   and rock in the lake's ice material, the lake's translucent ice as the ceiling, 1315 icicles hanging only from faces that
+   look down. `Ground.cut()` opens the frozen sea where the cave is open (off by default; only the ice ground has it);
+   `Extras.underStep` skips under-routes marked `hidden`. The cave is one draw within 260 m; draws at or under before. 80 falls
+   tested on his card at 30-115 m/s through every hole: all landed and drove out. The lake's side cliffs read only moderately
+   from a distance.
+   UNDER THE LAKE, as it was: "when we fall in the hole below the lake 1) it it not nearly deep enough, 2) it looks weirdly artifical down
    there, I want it to feel like we fell into a ice cave, more natural curved and angled ground, ice, and we are driving back out".
    Lead on the depth: the route runs seven metres under the lake and no more because the world's sheet of ground ice lies at
    height 0 and the lake at 8, and a road below 0 is hidden under that sheet (comment in the layout's `Under the Ice` route).

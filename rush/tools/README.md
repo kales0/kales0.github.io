@@ -94,6 +94,9 @@ In the road, in the air, in the rock, in each other, inside out; and every prop 
 - `float-audit.mjs`: Is anything touching nothing? `node tools/float-audit.mjs <track> [quiet]`
 - `float-band.mjs`: Is anything touching nothing, in ONE STRIP of the world? `BN=4 BI=0 node tools/float-band.mjs <track> [quiet]` (then BI=1, 2, 3)
 - `bury-audit.mjs`: What has been put INSIDE the rock? `node tools/bury-audit.mjs <track> [least fraction buried = 0.5]`
+- `pole-audit.mjs`: What stands in the road? Every post, mast or lamp standard whose foot is on a drivable surface. `node tools/pole-audit.mjs <track> [all] [json]`
+- `mains-probe.mjs`: The Deeps' steam mains: where each run could lie along the walls, and why spans were refused. `node tools/mains-probe.mjs`
+- `awning-audit.mjs`: Does any awning pass through anything, at rest or across its swing, and does each hang from something? `node tools/awning-audit.mjs <track> [out.json]`
 - `clash-audit.mjs`: What stood inside what when this world was built? `node tools/clash-audit.mjs <track> [more tracks…]`
 - `motion-audit.mjs`: What MOVES, followed through time: does it go through anything? `node tools/motion-audit.mjs <track> [seconds=150]`
 - `sky-audit.mjs`: Things that go UP from where they stand, with a road over them: `node tools/sky-audit.mjs <track> "prop:radius,prop:radius" [quality=high]`

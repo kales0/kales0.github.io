@@ -1,0 +1,63 @@
+--- /home/claude/w-awn/src/world/scenery/Deeps.js	2026-12-15 22:56:24.000000000 +0000
++++ /tmp/deepspatch/Deeps.js	2026-12-15 23:53:18.302254138 +0000
+@@ -36,7 +36,7 @@
+ import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
+ import { TrackFrame } from '../../track/Track.js';
+ import { START_U } from '../../game/Race.js';
+-import { NarrowsScenery, NARROWS, deepsSurf, farFrom, keepShape, AWNING_BAYS, AWNING_CLOTH } from './Narrows.js';
++import { NarrowsScenery, NARROWS, deepsSurf, farFrom, keepShape, AWNING_BAYS, AWNING_SWEEP } from './Narrows.js';
+ import { sled } from '../props/sled.js';
+ import { rugAtlas, rugMaterial, RUG_DYES } from '../props/rugs.js';
+ import {
+@@ -11643,7 +11643,7 @@
+     // too was in the chute). Boxes, not triangles: it errs toward taking one down. tools/awning-audit.mjs measures the
+     // result triangle by triangle.
+     {
+-      const HOUSE = /^cliff(house|hall|tower)$/,
++      const HOUSE = /^cliff(house|hall|tower)(_b)?$/, // (a `_b` is its kind built the other way round: its own bays)
+         CB = 24,
+         grid2 = new Map(),
+         awn = [],
+@@ -11682,8 +11682,7 @@
+             }
+         }
+       }
+-      const [CW, CL] = AWNING_CLOTH,
+-        OUTZ = 0.48 + 0.13 * CL, // (the cloth's face at its hem, blown full out)
++      const [[SX0, SY0, SZ0], [SX1, SY1, SZ1]] = AWNING_SWEEP, // (all of it, from the wall's face out, its valance blown full out)
+         why = {},
+         down = [];
+       for (const a of awn) {
+@@ -11691,8 +11690,7 @@
+         const m = a.b.mats,
+           i = a.i,
+           l = [Math.hypot(m[i], m[i + 1], m[i + 2]), Math.hypot(m[i + 4], m[i + 5], m[i + 6]), Math.hypot(m[i + 8], m[i + 9], m[i + 10])],
+-          // (the pole is 0.2 m longer than the cloth at each end; from the wall's face out; from the hem to the top of the pole)
+-          sweep = this._box(m, i, l, [0, (0.08 - CL) / 2, (0.02 + OUTZ) / 2], [CW / 2 + 0.2, (CL + 0.08) / 2, (OUTZ - 0.02) / 2]),
++          sweep = this._box(m, i, l, [(SX0 + SX1) / 2, (SY0 + SY1) / 2, (SZ0 + SZ1) / 2], [(SX1 - SX0) / 2, (SY1 - SY0) / 2, (SZ1 - SZ0) / 2]),
+           near = grid2.get(Math.floor(m[i + 12] / CB) + ',' + Math.floor(m[i + 14] / CB)) || [];
+         // the house it hangs on: the one that has a bay where this awning is
+         let host = null;
+@@ -11717,12 +11715,16 @@
+               break;
+             }
+         if (!bad)
+-          // (the rock: the cloth's outer face and the ends of the pole)
+-          for (const lx of [-CW / 2 - 0.2, 0, CW / 2 + 0.2])
+-            for (const ly of [-CL, -CL / 2, 0]) {
+-              const x = m[i + 12] + m[i] * lx + m[i + 4] * ly + m[i + 8] * OUTZ,
+-                y = m[i + 13] + m[i + 1] * lx + m[i + 5] * ly + m[i + 9] * OUTZ,
+-                z = m[i + 14] + m[i + 2] * lx + m[i + 6] * ly + m[i + 10] * OUTZ;
++          // (the rock: along the canvas from the rail to the valance's hem, at its ends and its middle)
++          for (const lx of [SX0, 0, SX1])
++            for (const [ly, lz] of [
++              [0, 0.05],
++              [SY0 / 2, SZ1 / 2],
++              [SY0, SZ1],
++            ]) {
++              const x = m[i + 12] + m[i] * lx + m[i + 4] * ly + m[i + 8] * lz,
++                y = m[i + 13] + m[i + 1] * lx + m[i + 5] * ly + m[i + 9] * lz,
++                z = m[i + 14] + m[i + 2] * lx + m[i + 6] * ly + m[i + 10] * lz;
+               if (this._hAt(x, z) > y + 0.05) bad = 'the rock';
+             }
+         if (bad) {

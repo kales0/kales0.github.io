@@ -10,7 +10,7 @@ import { extraProps, routesStep, obstaclesStep, gapsStep, underStep, forksStep, 
 import { showSetup, showTick } from './Shows.js';
 import { crabsTick } from './Crabs.js';
 import { creaturesTick } from './Creatures.js';
-import { crowdKinds, skater, FIG_DECL, FIG_WEAR, FIG_CHEER, FIG_COLOUR } from './Crowd.js';
+import { crowdKinds, skaters, FIG_DECL, FIG_WEAR, FIG_CHEER, FIG_COLOUR } from './Crowd.js';
 import { addHook } from '../render/Graphics.js';
 import {
   BatchedMesh,
@@ -3302,16 +3302,53 @@ export class SceneryBase {
     return grp;
   }
   /**
-   * Little figures gliding in figures-of-eight around fixed spots (skaters on a lake).
-   * One instanced, unlit batch; the motion lives in the vertex shader.
+   * Little figures gliding in figures-of-eight around fixed spots (skaters on a lake): every kind of the crowd, each in its own
+   * skating pose (world/Crowd.js `skaters`), as many of each as it has seats in the stands. ONE draw on every card: an
+   * instanced batch whose shape holds all nine figures, each copy folding the eight that are not its own to a point (as the
+   * rivals' batches drop the other designs; a BatchedMesh is a draw a copy where there is no multi-draw, as on ANGLE's
+   * Direct3D 11). Each copy is its own size for its kind; the motion lives in the vertex shader.
    */
   _gliders(points, colors, { radius = [6, 22], speed = 0.55 } = {}) {
     if (!points.length) return null;
-    // (a person in mid stride, arms out for balance: they were five boxes. Half as tall again as a spectator: they are seen
-    //  from the road across a lake.)
-    const figure = skater().scale(1.45, 1.45, 1.45);
-    const mat = new MeshBasicMaterial({ vertexColors: true });
-    const uTime = { value: 0 };
+    // (they were all one human, the owner: "who do I see no aliens skating?". Half as tall again as a spectator: they are seen
+    //  from the road across a lake. The copy's matrix carries the figure's size; the path it glides on is divided by it, so
+    //  a big one and a small one glide as far.)
+    const kinds = skaters(),
+      SC = 1.45;
+    let nv = 0,
+      ni = 0;
+    for (const K of kinds) ((nv += K.geo.attributes.position.count), (ni += K.geo.index.count));
+    const pos = new Float32Array(nv * 3),
+      nor = new Float32Array(nv * 3),
+      col = new Float32Array(nv * 3),
+      surf = new Uint8Array(nv),
+      fig = new Uint8Array(nv),
+      idx = new Uint32Array(ni);
+    let v0 = 0,
+      i0 = 0;
+    kinds.forEach((K, q) => {
+      const g = K.geo,
+        n = g.attributes.position.count,
+        ix = g.index.array;
+      g.scale(SC, SC, SC);
+      pos.set(g.attributes.position.array, v0 * 3);
+      nor.set(g.attributes.normal.array, v0 * 3);
+      col.set(g.attributes.color.array, v0 * 3);
+      surf.set(g.attributes.aSurf.array, v0);
+      fig.fill(q, v0, v0 + n);
+      for (let i = 0; i < ix.length; i++) idx[i0 + i] = ix[i] + v0;
+      v0 += n;
+      i0 += ix.length;
+    });
+    const figure = new BufferGeometry();
+    figure.setAttribute('position', new BufferAttribute(pos, 3));
+    figure.setAttribute('normal', new BufferAttribute(nor, 3));
+    figure.setAttribute('color', new BufferAttribute(col, 3));
+    figure.setAttribute('aSurf', new BufferAttribute(surf, 1));
+    figure.setAttribute('aFig', new BufferAttribute(fig, 1));
+    figure.setIndex(new BufferAttribute(nv > 65535 ? idx : new Uint16Array(idx), 1));
+    const mat = new MeshBasicMaterial({ vertexColors: true }),
+      uTime = { value: 0 };
     this.timeUniforms.push(uTime);
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uTime;
@@ -3320,15 +3357,16 @@ export class SceneryBase {
       sh.uniforms.uSkin = { value: new Vector3(...this.skin) };
       sh.vertexShader = sh.vertexShader
         .replace('#include <color_vertex>', FIG_COLOUR)
-        .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uG; ' + FIG_DECL)
+        .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uG; attribute float aFig; attribute float iFig; ' + FIG_DECL)
         .replace(
           '#include <begin_vertex>',
           '#include <begin_vertex>' +
             FIG_WEAR +
             `
+          if (abs(aFig - iFig) > 0.5) transformed = vec3(0.0, 0.7, 0.0);
           float gp = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.71;
           float ga = uTime * uG.z * (0.6 + fract(gp) * 0.8) + gp * 6.0;
-          float gr = uG.x + fract(gp * 3.7) * uG.y;
+          float gr = (uG.x + fract(gp * 3.7) * uG.y) / max(length(instanceMatrix[0].xyz), 0.1);
           vec2 gd = normalize(vec2(cos(ga), cos(2.0 * ga)) + 1e-4);
           transformed.xz = vec2(transformed.x * gd.y + transformed.z * gd.x, -transformed.x * gd.x + transformed.z * gd.y);
           transformed.x += sin(ga) * gr; transformed.z += sin(2.0 * ga) * gr * 0.5;
@@ -3336,16 +3374,28 @@ export class SceneryBase {
         );
     };
     const im = new InstancedMesh(figure, mat, points.length),
+      which = new Float32Array(points.length),
       M = new Matrix4(),
       c = new Color(),
-      rng = makeRng(77);
+      rng = makeRng(77),
+      pick = () => {
+        let r = rng();
+        for (let q = 0; q < kinds.length; q++) if ((r -= kinds[q].share) < 0) return q;
+        return 0;
+      };
     points.forEach((p, i) => {
-      M.makeTranslation(p.x, p.y, p.z);
+      const q = pick(),
+        K = kinds[q],
+        w = K.wide[0] + rng() * (K.wide[1] - K.wide[0]);
+      which[i] = q;
+      M.makeScale(w, K.tall[0] + rng() * (K.tall[1] - K.tall[0]), w).setPosition(p.x, p.y, p.z);
       im.setMatrixAt(i, M);
       im.setColorAt(i, c.set(rng.pick(colors)));
     });
+    figure.setAttribute('iFig', new InstancedBufferAttribute(which, 1));
     im.frustumCulled = false;
     im.matrixAutoUpdate = false;
+    im.name = 'skaters';
     this.group.add(im);
     return im;
   }
@@ -3532,8 +3582,11 @@ export class SceneryBase {
 const ROT = (a, p) => `{ float c = cos(${a}), s = sin(${a}); ${p} = vec2(${p}.x * c - ${p}.y * s, ${p}.x * s + ${p}.y * c); }`;
 const _smokeV2 = new Vector2();
 let _smokeMax = 0; // (the largest point the card will draw, asked once: `_smoke`)
-/** Vertex (v) and fragment (f) snippets for each kind of motion. `lp` is the instance's phase, `uLife` the time. */
-const LIFE = {
+/**
+ * Vertex (v) and fragment (f) snippets for each kind of motion. `lp` is the instance's phase, `uLife` the time. (Exported so that a world can
+ * add a motion that belongs to one of its own models: Leviathan.js adds `whale`, the whale's swim, made from that model's own table.)
+ */
+export const LIFE = {
   // rooted things lean with the wind, more the taller they are
   sway: {
     v: `float lh = max(position.y, 0.0); float lw = sin(uLife * 1.3 + lp) * 0.6 + sin(uLife * 2.9 + lp * 1.7) * 0.4; transformed.x += lw * lh * lh * 0.0032; transformed.z += lw * lh * lh * 0.0018;`,

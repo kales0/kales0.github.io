@@ -204,3 +204,6 @@ and the whole of it is in `../circuits/deeps-cinderback.md`.
   code uses and a long list of others; one-off meshes with no creature word near them would be missed.
 - The assistant's and reviewers' older remarks on these models (the penguin and the seal weak; the mammoth's leg hair still
   the old locks) are about how they LOOK and are in the circuits' files. They are not his and are not judgements of motion.
+
+- 16 December: Wake's whale swims (`wake.md` 3), the Colossus is one curve with a travelling wave (`wake.md` 2), Frostbite's
+  mammoths walk on four legs (`frostbite.md` 2). All from reference footage stepped frame by frame; none yet seen by him.

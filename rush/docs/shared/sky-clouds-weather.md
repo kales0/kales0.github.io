@@ -143,3 +143,18 @@ This file says HOW each thing works. WHERE it is used and what the owner decided
   that alpha says and leaves alpha alone: no speck over the planet, specks still over a road or rock that crosses it ("but
   only where I am seeing planet, if a road is over the planet I'd like to see tgem where to road is"). No extra draw.
   Nothing else reads the picture's alpha; anything that one day does must know the sky sets it. Seen right on his card.
+
+- A planet or moon in AIR (any sky but space): its night side is drawn as the sky in front of it (`skyHere`), and that was
+  taken after the stars were added, so the stars shone through its dark side ("I see stars through planets / moons in the
+  sky", Solstice's ringed planet, 15 December). The stars are now kept apart (`starsAdd`) and left out of `skyHere`. Space
+  skies were already opaque; Dreadnought's drifting sparks take `skyMask` like Starfall's star dust.
+
+- THE CLOUD DECK IS IN FRONT OF EVERYTHING UP THERE (16 December, e3; "am I crazy or does it look liek the clouds are physically
+  wrapping around the moon?"). Clouds.js used to CUT the cloud across the planet's face (to 5 %, gone by 1.6 radii): a
+  moon-shaped hole in every bank, a dark ring on the Deeps. Now the display shader draws stars, aurora, planet or moon, rings
+  and sun disc first and lays the deck over them; what the planet adds is hidden by `clHide` (the deck's opacity without the
+  far haze, set by clouds()), so a far bank hides a low moon as a near one does. Near the planet the cover is thinned in a
+  broad ragged clear patch (about 3 radii + 0.2 rad, outline bent by slow noise and drifting, up to 75 %), never a cut round
+  the disc ("if some space is cut out near the moon, cut more beyond so it feel normal"). Disc clear min/mean: dusk 93/99,
+  emberdusk 31/86, midnightsun 86/99. The Deeps' moon now glows through thin cloud: his call if too strong.
+- The alpha mark now covers a moon in air too, as much as the cloud leaves it seen; Wake's twinkling glitter takes `skyMask`.

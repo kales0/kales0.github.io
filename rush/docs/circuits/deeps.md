@@ -309,9 +309,23 @@ Done from reviewers' findings on his card, not at his word. If he objects to one
 ### Open, asked for by the owner (14 December unless said; the leads are the assistant's)
 1. to 4. and 8.: BUILT on 15 December (volcano, rugs, the market's floor, the Firefall's seam, the cliff halls and towers): see
    "Changed on 15 December" below.
-5. to 7. (pipes, awnings, poles): WORK DONE AND NOT YET MERGED, stopped by the usage limit: `../../issues/wip-deeps-pipes-
-   awnings-poles.md` says what is finished (the poles, and the awnings on the old hall), what is not (the mains not looked at;
-   the awnings to be measured again on the new hall), and how to finish it.
+5. to 7. (pipes, awnings, poles): BUILT 16 December, seen on his card as stills by the helpers (d4, d6); his eyes not yet.
+   - MAINS (`_mains`, `props/wallworks.js`): 14 runs, 2401 m, along both walls of every stretch, sounded at five heights (8-24 m)
+     and 48 m past each stretch; parts at `MAINS.K` 1.35 (the live main 3.1 m across, the old pipes 0.7 m). A run begins at a
+     boiler house on a battered plinth or comes out of the rock through collars (`pipestart`), and ends into the rock; supports
+     let into the rock; valves, expansion loops. No part in the rock (every vertex tested on his card). EACH RUN IS ONE PROP
+     (`_bakeMains`, `mainsline_<run>_<k>`): 1 to 6 draws a frame from the seats (16 to 35 as separate parts); compact vertices
+     (33 bytes) and CPU copies freed after upload (`#keepgeo` keeps them: every audit tool passes it), so the heap is as before
+     (229 vs 230 MB). The clamp lamps burn steady (they joined the world's light bake). `tools/mains-probe.mjs`.
+   - AWNINGS: a real canvas awning (`awningBuild`, Narrows.js; sizes in `AWNING`): iron rail let into the wall, three arms and
+     a front bar at about 32 degrees, two tie rods, striped canvas sewn from six widths with a sag and a scalloped valance that
+     alone blows (`awn:<bar foot>`). One size, never stretched. Each build declares its own (`AWNING_BAYS`, keyed by build name,
+     `_b` mirrored): a house one over each upper window, a hall two on the colonnade beam's foot in the window bays without
+     lantern or door, a tower one over the first landing's door. 328 hung, 0 clipping, 0 hanging from nothing
+     (`tools/awning-audit.mjs deeps`). About 100 k triangles in all; no draw added.
+   - POLES: the masts of unstrung cloth lines removed; `tools/pole-audit.mjs deeps` lists none in the road (14 wall pilasters
+     and terrace posts 0.5-0.7 m off the walls, by design).
+   His words on each, kept below.
 5. CANYON PIPES: "much too small, this is a big tall canyon and I am driving fast, they could be way larger and more important
    looking, given real space .. also they are clipping into the rock and poorly placed". Props `wallpipe`, `pipeclamp`,
    `pipevalve`, placed by `_works` (`K = 2`: 70 cm a pipe) at 3480 to 4060, 5000 to 5660, 6120 to 6300, 7140 to 7380 and 10380

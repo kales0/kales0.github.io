@@ -17,7 +17,7 @@
 // them like tiles), the body under them `thatch`, hide `plaster` (creased, stained), the ice the kit's own.
 // Radius about 1.3, head at +Z, feet on y = 0. `far`: the same numbers without nails, eyes and tuft, a little coarser round.
 import { BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Vector3 } from 'three';
-import { Geo } from '../Geo.js';
+import { Geo, withLod } from '../Geo.js';
 import { tubeGeo } from '../ShowTools.js';
 
 const FUR = 0x4a3a30,
@@ -640,7 +640,95 @@ function underLayer(m) {
   return geo;
 }
 
-export function mammoth(s, g, far = false) {
+// THE SKELETON (round 18, the owner: "mammoths are animated like shit they are not even trying to walk ot move like animals"). The
+// model is skinned: every vertex names two bones and how much of the first it follows (`aBone`, `aBw`), and world/Mammoths.js
+// poses the bones every frame from where the beast really is and draws the herd as one instanced mesh whose vertex shader does
+// the skinning. Bone numbers (`MB`), and the joints (model units, the rest pose: legs straight down, feet flat on y = 0):
+export const MB = { BODY: 0, SKIRT: 1, HEAD: 2, TRUNK: 3, TAIL: 7, EAR: 9, LEG: 11, N: 23 };
+// the legs, as an elephant's (the nearest living animal): forelegs under the shoulders, hind legs under the haunch, each a column
+// with three joints: shoulder / hip, elbow / knee, wrist / hock; below that the foot. +X is the beast's LEFT. In the order
+// left fore, right fore, left hind, right hind (`MB.LEG + 3 * j` the upper bone, +1 the lower, +2 the foot).
+export const LEGS = [
+  { x: 0.42, z: 0.45, hip: 1.3, knee: 0.8, ankle: 0.27, fore: true },
+  { x: -0.42, z: 0.45, hip: 1.3, knee: 0.8, ankle: 0.27, fore: true },
+  { x: 0.42, z: -0.7, hip: 1.32, knee: 0.74, ankle: 0.27, fore: false },
+  { x: -0.42, z: -0.7, hip: 1.32, knee: 0.74, ankle: 0.27, fore: false },
+];
+export const NECK = [0, 1.72, 0.72], // (the head turns and nods about this)
+  SKIRT_PIVOT = [0, 1.36, -0.05], // (the coat's skirt swings about this, a beat behind the body)
+  EARS = [
+    [0.39, 1.86, 1.0],
+    [-0.39, 1.86, 1.0],
+  ], // (each ear swings about its front edge)
+  TAIL = [
+    [0, 1.552, -1.117],
+    [0, 1.27, -1.22],
+  ], // (the tail's root and its middle)
+  // the trunk's line, from the face to the tip (t 0..1): its four bones turn about the points at t = 0, 1/4, 1/2 and 3/4
+  trunkAt = (t) => [0, 1.45 - t * 1.05 + Math.max(0, t - 0.8) * 1.1, 1.42 + Math.sin(t * 2.6) * 0.32 - Math.max(0, t - 0.75) * 0.5];
+const sstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)),
+  one = (b) => () => [b, b, 1],
+  // a leg's vertex: upper bone above the elbow / knee, lower bone down to the wrist / hock, the foot below; eased across each joint
+  legW = (j) => {
+    const L = LEGS[j],
+      b = MB.LEG + 3 * j;
+    return (x, y) => {
+      if (y > L.knee + 0.08) return [b, b, 1];
+      if (y > L.knee - 0.08) return [b, b + 1, sstep((y - (L.knee - 0.08)) / 0.16)];
+      if (y > L.ankle + 0.045) return [b + 1, b + 1, 1];
+      if (y > L.ankle - 0.045) return [b + 1, b + 2, sstep((y - (L.ankle - 0.045)) / 0.09)];
+      return [b + 2, b + 2, 1];
+    };
+  },
+  // the coat: the body's above the shoulder line, the skirt's below it, eased between
+  coatW = (x, y) => [MB.BODY, MB.SKIRT, sstep((y - 0.82) / 0.5)],
+  // the trunk: the nearest point of its line, then the two bones either side of it
+  trunkW = (() => {
+    const P = [];
+    for (let i = 0; i <= 48; i++) P.push(trunkAt(i / 48));
+    return (x, y, z) => {
+      let best = 1e9,
+        bt = 0;
+      for (let i = 0; i <= 48; i++) {
+        const d = (P[i][0] - x) ** 2 + (P[i][1] - y) ** 2 + (P[i][2] - z) ** 2;
+        if (d < best) {
+          best = d;
+          bt = i / 48;
+        }
+      }
+      const u = Math.max(0, Math.min(2.999, bt * 4 - 0.5)),
+        i0 = Math.floor(u);
+      return [MB.TRUNK + i0, MB.TRUNK + Math.min(3, i0 + 1), 1 - sstep(u - i0)];
+    };
+  })(),
+  // the tail: by how far down its length a vertex is
+  tailW = (x, y, z) => {
+    const [a, b] = TAIL,
+      dy = b[1] - a[1],
+      dz = b[2] - a[2],
+      t = ((y - a[1]) * dy + (z - a[2]) * dz) / (dy * dy + dz * dz); // (0 at the root, 1 at the middle, 2 at the end)
+    return [MB.TAIL, MB.TAIL + 1, 1 - sstep(t - 0.5)];
+  };
+
+/**
+ * The beast, its parts in `s` (solid) and `g` (what glows). `rig` (optional, world/Mammoths.js): { s: [], g: [] } is filled with
+ * [first vertex, one past the last, weights(x, y, z) → [bone, bone, share of the first]] for each part, in the rest pose.
+ */
+export function mammoth(s, g, far = false, rig = null) {
+  let sv = 0,
+    gv = 0;
+  const tag = (fn) => {
+      if (!rig) return;
+      const v = s.p.length / 3;
+      if (v > sv) rig.s.push([sv, v, fn]);
+      sv = v;
+    },
+    gtag = (fn) => {
+      if (!rig) return;
+      const v = g.p.length / 3;
+      if (v > gv) rig.g.push([gv, v, fn]);
+      gv = v;
+    };
   const V = (x, y, z) => new Vector3(x, y, z),
     R = (n) => (far ? Math.max(6, Math.round(n * 0.75)) : n); // (round a section: 12 to 9, 8 to 6, never fewer than six)
   // THE HAIR AND THE BODY UNDER IT
@@ -648,23 +736,28 @@ export function mammoth(s, g, far = false) {
   s.ball(1, 0, 1.3, -0.05, FUR, 0.72, 0.66, 1.05, R(12), FUR2); // (barrel)
   s.ball(0.62, 0, 1.78, 0.32, FUR2, 0.95, 0.72, 1.0, R(10), FUR); // (hump over the shoulders)
   s.ball(0.58, 0, 1.42, -0.72, FUR, 1.05, 0.9, 0.85, R(9), FUR3); // (haunch)
+  tag(one(MB.BODY));
   // (the skirt is the hide's own hanks now (round 16): see `hide`)
   s.surf('paint');
   // THE CAPE: one hide over the hump, the back and the top of the skirt (see `hide`), so the hair is layered and not one fringe,
   // and the back is hair and not a plateau (the ice comes up through it)
   s.add(hide(far ? 44 : 88, far ? 8 : 13, 7), [1, 1, 1]);
   s.add(underLayer(far ? 16 : 32), [1, 1, 1]); // (the dark under-hair behind the hanks: see `underLayer`)
-  // THE LEGS: thigh in its hair, shin, broad foot, toenails
-  for (const k of [-1, 1])
-    for (const [j, z] of [-0.78, -0.12, 0.55].entries()) {
-      const x = k * 0.45;
+  tag(coatW);
+  // THE LEGS: four, as a mammoth has (round 18: there were six, three a side, which no mammoth ever had), each a thigh in its
+  // hair, a shin, a broad foot and toenails, under the shoulders and under the haunch (`LEGS`)
+  for (const [j, Lg] of LEGS.entries()) {
+    {
+      const x = Lg.x,
+        z = Lg.z,
+        k = Math.sign(x);
       s.surf('thatch');
       s.cyl(0.2, 0.25, 0.62, x, 0.5, z, FUR, R(8));
       s.cyl(0.17, 0.2, 0.5, x, 0.1, z, FUR3, R(8)); // (the shin, in its own shorter hair)
       // the hair of the leg, from under the skirt down over the knee to the ankle, so the leg is a column of hair and not a post
       s.surf('paint');
       // (round 17: in hanks like the coat's hem; it was `drape(x, z, 0.98, 0.17, 0.17, 0.27, 0.27, 0.74, 0.1, far ? 9 : 14, seed)`)
-      s.add(legHanks(x, z, 0.98, 5 + j * 3 + (k > 0 ? 1 : 0), far ? 14 : 28, far ? 2 : 3), [1, 1, 1]);
+      s.add(legHanks(x, z, 0.98, 5 + (j >> 1) * 3 + (k > 0 ? 1 : 0), far ? 14 : 28, far ? 2 : 3), [1, 1, 1]);
       s.surf('plaster');
       s.cyl(0.21, 0.25, 0.14, x, 0, z, HIDE, R(10)); // (the foot: broad, its sole on the ice)
       if (!far)
@@ -672,7 +765,9 @@ export function mammoth(s, g, far = false) {
           const a = -0.9 + t * 0.6;
           s.ball(0.055, x + Math.sin(a) * 0.22, 0.05, z + Math.cos(a) * 0.21, NAIL, 1, 0.8, 0.7, 5);
         }
+      tag(legW(j));
     }
+  }
   // THE HEAD: skull, brow, face, eyes, ears, hair down the cheeks
   s.surf('thatch');
   s.ball(0.5, 0, 1.78, 1.02, FUR, 0.85, 1.0, 0.9, R(10), FUR2);
@@ -685,17 +780,17 @@ export function mammoth(s, g, far = false) {
       s.ball(0.08, k * 0.27, 1.92, 1.34, FUR3, 1.3, 0.5, 0.8, 6); // (the brow over it)
     }
     s.surf('thatch');
+    tag(one(MB.HEAD));
     s.ball(0.17, k * 0.42, 1.86, 0.88, FUR3, 0.4, 1, 0.8, R(6)); // (an ear, laid back)
+    tag(one(MB.EAR + (k > 0 ? 0 : 1)));
     s.add(new ConeGeometry(0.12, 0.42, R(6)), FUR2, k * 0.38, 1.56, 1.12, Math.PI + 0.25, 0, -k * 0.3); // (hair down the cheek)
     s.surf('plaster');
   }
+  tag(one(MB.HEAD));
   // THE TRUNK: hanging from the face in a curl, ringed, its tip turned up and closed
   {
     const P = [];
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      P.push(V(0, 1.45 - t * 1.05 + Math.max(0, t - 0.8) * 1.1, 1.42 + Math.sin(t * 2.6) * 0.32 - Math.max(0, t - 0.75) * 0.5));
-    }
+    for (let i = 0; i <= 12; i++) P.push(V(...trunkAt(i / 12)));
     const hide = [0.045, 0.034, 0.028],
       ring = [0.028, 0.021, 0.017];
     s.add(
@@ -709,6 +804,7 @@ export function mammoth(s, g, far = false) {
     );
     const e = P[P.length - 1];
     s.ball(0.06, e.x, e.y, e.z, 0x2a2430, 1, 1, 1, 6); // (its tip: the tube is not left open)
+    tag(trunkW);
   }
   // THE TUSKS OF ICE: out from the lip, down, forward and up again, tapering, lit
   for (const k of [-1, 1]) {
@@ -726,8 +822,10 @@ export function mammoth(s, g, far = false) {
       ),
       [1, 1, 1],
     );
+    gtag(one(MB.HEAD));
     s.cyl(0.11, 0.12, 0.14, k * 0.2, 1.36, 1.28, HIDE, R(7), -1.2, 0); // (the socket in the lip the tusk comes out of)
   }
+  tag(one(MB.HEAD));
   // ICE GROWN OUT OF THE HUMP: six-sided crystals, each with its point, leaning out from the middle
   s.surf(null);
   for (let i = 0; i < 7; i++) {
@@ -740,12 +838,51 @@ export function mammoth(s, g, far = false) {
     q.add(new ConeGeometry(w * 0.7, h * 0.25, 6, 1, true), 0xe8f8ff, 0, h * 0.875, 0, 0, i, 0);
     s.add(q.build(), [1, 1, 1], x, 2.1 - Math.abs(i - 3) * 0.05, z, (z - 0.2) * 0.9, 0, -(i - 3) * 0.16);
   }
+  tag(one(MB.BODY));
   g.ball(0.05, 0, 2.31, 0.22, ICE, 2.6, 0.6, 1.6, 5); // (the light at the crystals' root, where they break through the hair)
+  gtag(one(MB.BODY));
   // THE TAIL and its tuft
   s.surf('thatch');
   // (its root in the haunch, 1.55 up; it hangs down and a little back, 0.2 clear of the rump at its end: the first rebuild had
   //  it leaning the other way, its root a hand's breadth behind the body in the air)
   s.add(new CylinderGeometry(0.04, 0.06, 0.6, R(6)), HIDE, 0, 1.27, -1.22, 0.35, 0, 0);
   if (!far) s.add(new ConeGeometry(0.1, 0.28, 6), FUR3, 0, 0.877, -1.36, 0.35, 0, 0); // (the tuft, flaring from the tail's end)
+  tag(tailW);
   s.surf(null);
+}
+
+/**
+ * The skinned beast for world/Mammoths.js: { solid, glow }, each a built geometry with `aBone` (two bones a vertex) and `aBw` (the
+ * share of the first). `base`: what it is made of where its colours do not say (the kit's, as PropDef gives it). `far`: the far
+ * version, made as PropDef makes one (small parts left out, round sections coarser), with the same bones.
+ */
+export function mammothRig(base = 0, far = false, lod = null) {
+  const build = () => {
+    const s = new Geo(),
+      g = new Geo(),
+      rig = { s: [], g: [] };
+    s.base = base;
+    g.glow = true;
+    mammoth(s, g, far, rig);
+    return [skin(s.build(), rig.s), skin(g.build(false), rig.g)];
+  };
+  const [solid, glow] = lod ? withLod(lod, build) : build();
+  return { solid, glow };
+}
+function skin(geo, parts) {
+  const P = geo.attributes.position,
+    n = P.count,
+    B = new Float32Array(n * 2),
+    W = new Float32Array(n);
+  W.fill(1); // (anything not tagged: the body's)
+  for (const [v0, v1, fn] of parts)
+    for (let v = v0; v < Math.min(v1, n); v++) {
+      const [a, b, w] = fn(P.getX(v), P.getY(v), P.getZ(v));
+      B[v * 2] = a;
+      B[v * 2 + 1] = b;
+      W[v] = w;
+    }
+  geo.setAttribute('aBone', new BufferAttribute(B, 2));
+  geo.setAttribute('aBw', new BufferAttribute(W, 1));
+  return geo;
 }

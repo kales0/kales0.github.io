@@ -433,16 +433,20 @@ void main() {
   vec3 rd = normalize(vDir);
   vec4 baked = textureCube(uSky, rd);
   vec3 col = baked.rgb;
+  // THE CLOUDS (render/Clouds.js) are in front of everything else up there: the stars, the planet or moon and its rings, the
+  // sun's disc. So all of those are drawn first, on the sky behind the deck (seen through what the bake's own veil leaves,
+  // vis), and the deck is laid over the lot at the end, as the cloud beside them is.
+  // (Until 16 December the deck was laid first and the planet mixed in over it: its lit face kept only (0.3 + 0.7 a) of the
+  //  light of any cloud of opacity a over it, so thin cloud thinned where it crossed the moon. The owner, of Wake's moon:
+  //  "am I crazy or does it look liek the clouds are physically wrapping around the moon?")
   float vis = baked.a;
-  // THE CLOUDS (render/Clouds.js): drawn here, every frame, in front of the baked air and behind nothing; what is beyond
-  // them (stars, the planet, the sun's disc) is seen through what they leave
-  {
-    vec4 cl = clouds(rd);
-    col = col * (1.0 - cl.a) + cl.rgb;
-    vis *= 1.0 - cl.a;
-  }
+  vec4 cl = clouds(rd);
 
   // ---- stars near the zenith, twinkling ----
+  // (kept apart in starsAdd: a planet or moon hides them. The night side of a planet in air is drawn as the sky behind it,
+  //  and that sky was taken AFTER the stars were added, so the stars shone through its dark side. The owner, 15 December:
+  //  "I see stars through planets / moons in the sky")
+  vec3 starsAdd = col;
   vec3 sp = rd * 210.0;
   vec3 cell = floor(sp);
   float star = hash13(cell);
@@ -459,15 +463,17 @@ void main() {
     float s2 = hash13(cell2 + 7.0);
     if (s2 > 0.985) { float d2 = length(sp2 - cell2 - 0.5); col += vec3(0.8, 0.86, 1.0) * smoothstep(0.30, 0.0, d2) * (s2 - 0.985) * 46.0; }
   }
+  starsAdd = col - starsAdd;
   if (uAurora > 0.0) col += aurora(rd, uTime) * uAurora * vis;
 
   // ---- ringed planet ----
+  vec3 behindPl = col;
   vec3 C = uPlanet;
   float R = uPlanetR;
   float b = dot(rd, C);
   float disc = b * b - (1.0 - R * R);
   float tPlanet = -1.0;
-  vec3 skyHere = col;
+  vec3 skyHere = col - starsAdd; // (the sky in front of the planet: its air and aurora, not the stars behind it)
   if (disc > 0.0 && b > 0.0) {
     tPlanet = b - sqrt(disc);
     vec3 n = normalize(rd * tPlanet - C);
@@ -525,6 +531,9 @@ void main() {
     col += mix(uPlC, vec3(0.45, 0.75, 1.0), 0.6) * exp(-max(gap, 0.0) * 55.0) * 0.55 * lit * halo;
   }
 
+  // (what the planet changed, kept to be hidden by the clouds as solid as they are: clHide, render/Clouds.js)
+  vec3 plDelta = col - behindPl;
+
   // ---- sun disc: big, soft-edged, far too bright ----
   float mu = dot(rd, uSun);
   float ang = acos(clamp(mu, -1.0, 1.0));
@@ -535,6 +544,10 @@ void main() {
   float limbS = sqrt(max(0.0, 1.0 - (ang / SR) * (ang / SR)));
   vec3 sunCol = uSunDisc * mix(0.55, 1.0, limbS);
   col += sunCol * discS * vis;
+
+  // ---- the deck, over all of it ----
+  col = col * (1.0 - cl.a) + cl.rgb + plDelta * (cl.a - clHide);
+  vis *= 1.0 - cl.a;
   col += uSunDisc * 0.026 * exp(-ang * 22.0) * (0.25 + 0.75 * vis);
 
   // (ALPHA MARKS WHERE A SPACE SKY'S PLANET IS SEEN: 0 on Maelor's face, 1 everywhere else. Nothing reads the picture's alpha
@@ -542,7 +555,9 @@ void main() {
   //  showed across the planet, and the owner, 15 December: "but only where I am seeing planet, if a road is over the planet
   //  I'd like to see tgem where to road is". The road and everything else solid is drawn first and leaves alpha 1, and the
   //  sky is only drawn where nothing is in front of it.)
-  float plSeen = (uSpace > 0.5 && disc > 0.0 && b > 0.0) ? smoothstep(0.0, 0.004, disc) : 0.0;
+  // (A moon in air is marked too, as much as the cloud leaves it seen: Wake's twinkling ice glitter showed over its dark side
+  //  like stars, "I see stars through planets / moons in the sky". Only layers that ask for it read the mark: Wake's glitter.)
+  float plSeen = disc > 0.0 && b > 0.0 ? (uSpace > 0.5 ? smoothstep(0.0, 0.004, disc) : smoothstep(0.0, 0.0012, disc) * (1.0 - clHide)) : 0.0;
   gl_FragColor = vec4(col, 1.0 - plSeen);
 }
 `;

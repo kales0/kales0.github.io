@@ -91,7 +91,9 @@ function fig() {
     },
     /**
      * An arm from the shoulder at (k·0.2, y0): `len` long, r0 thick at the shoulder and r1 at the wrist, with a hand.
-     * `pose` null: made straight up, as part `p`, for the crowd's shader to swing; or radians out from straight down, fixed.
+     * `pose` null: made straight up, as part `p`, for the crowd's shader to swing; or radians out from straight down, fixed;
+     * or [out, back, sweep]: out from straight down, then swung back about the shoulder (negative: forward), then swept back
+     * round it level (negative: forward), as a skater holds an arm.
      */
     arm(p, k, y0, len, r0, r1, c, hand, handC, pose = null) {
       const parts = [[tube(r1, r0, len), c, len / 2]];
@@ -101,8 +103,11 @@ function fig() {
           g.cur = p;
           F.add(geo, col, k * 0.235, y0 + up, 0);
         } else {
+          const [out, back = 0, sweep = 0] = Array.isArray(pose) ? pose : [pose];
           geo.translate(k * 0.035, up, 0);
-          geo.rotateZ(-k * (Math.PI - pose));
+          geo.rotateZ(-k * (Math.PI - out));
+          if (back) geo.rotateX(back);
+          if (sweep) geo.rotateY(k * sweep);
           g.cur = 0;
           F.add(geo, col, k * 0.2, y0, 0);
         }
@@ -110,19 +115,27 @@ function fig() {
       g.cur = 0;
       return F;
     },
-    /** A leg from the hip at (k·x, top) to the ground, and what it stands in. `stride`: swung this far forward (k>0) or back. */
-    leg(k, x, top, r0, r1, c, boot, bootC, stride = 0) {
-      const h = top - (boot ? 0.12 : 0),
+    /**
+     * A leg from the hip at (k·x, top) to the ground, and what it stands in. `stride`: swung this far forward (k>0) or back;
+     * `splay`: out to its own side, as a skater's pushing leg. A leg that is swung is made as long as it must be to reach its
+     * foot on the ground (it was left short, its boot under it on the ground).
+     */
+    leg(k, x, top, r0, r1, c, boot, bootC, stride = 0, splay = 0) {
+      const foot = boot ? 0.12 : 0,
+        dy = Math.cos(splay) * Math.cos(stride), // (how far down the leg runs, a unit of its length)
+        h = splay ? (top - foot) / dy : top - foot,
         geo = tube(r0, r1, h);
       geo.translate(0, -h / 2, 0);
       geo.rotateY(Math.PI);
+      if (splay) geo.rotateZ(k * splay);
       geo.rotateX(-k * stride);
       F.add(geo, c, k * x, top, 0);
       if (boot) {
         const b = new CylinderGeometry(r1 * 1.15, r1 * 1.4, 0.13, 4, 1, true);
         b.rotateY(Math.PI / 4);
         b.scale(1, 1, 1.5);
-        F.add(b, bootC, k * x, 0.065, 0.02 + Math.sin(k * stride) * top);
+        if (splay) F.add(b, bootC, k * x + k * Math.sin(splay) * h, 0.065, 0.02 + Math.sin(k * stride) * Math.cos(splay) * h);
+        else F.add(b, bootC, k * x, 0.065, 0.02 + Math.sin(k * stride) * top);
       }
       return F;
     },
@@ -133,11 +146,41 @@ function fig() {
   return F;
 }
 
+// ── on the ice ─────────────────────────────────────────────────────────────
+// A SKATER is a spectator's own figure in a pose of its own (`sk`, below with `skaters`): its arms (or limbs) held where its
+// kind holds them for balance, fixed (part 0: the crowd's shader swings nothing of it), its legs in a push stride, the pushing
+// leg back and out, and its body bent forward from `hip` by `lean`. Without `sk` every figure is made as it always was.
+const skArm = (sk, k, low = false) => (sk ? (low ? sk.lo : sk.arms)[k > 0 ? 0 : 1] : null),
+  skLeg = (sk, k) => (sk ? [sk.stride, k > 0 ? sk.splay * 0.25 : sk.splay] : [0, 0]);
+/** Everything above `hip` turned forward about it, by nothing at the hip and by `lean` from `span` over it: a back that bends. */
+function bend(geo, sk) {
+  const { hip, lean, span = 0.3 } = sk,
+    P = geo.attributes.position,
+    N = geo.attributes.normal;
+  for (let i = 0; i < P.count; i++) {
+    const y = P.getY(i);
+    if (y <= hip) continue;
+    const t = Math.min(1, (y - hip) / span),
+      a = lean * t * t * (3 - 2 * t),
+      c = Math.cos(a),
+      s = Math.sin(a),
+      z = P.getZ(i),
+      ny = N.getY(i),
+      nz = N.getZ(i);
+    P.setY(i, hip + (y - hip) * c - z * s).setZ(i, (y - hip) * s + z * c);
+    N.setY(i, ny * c - nz * s).setZ(i, ny * s + nz * c);
+  }
+  geo.computeBoundingSphere();
+  geo.computeBoundingBox();
+  return geo;
+}
+const made = (F, sk) => (sk ? bend(F.done(), sk) : F.done());
+
 // ── the six ────────────────────────────────────────────────────────────────
-function human(far, { arms = null, stride = 0 } = {}) {
+function human(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 5;
-  for (const k of [-1, 1]) F.leg(k, 0.088, 0.5, 0.09, 0.07, CLOTH2, !far, GEAR, stride);
+  for (const k of [-1, 1]) F.leg(k, 0.088, 0.5, 0.09, 0.07, CLOTH2, !far, GEAR, ...skLeg(sk, k));
   F.add(
     lat(
       far
@@ -235,14 +278,14 @@ function human(far, { arms = null, stride = 0 } = {}) {
       .add(new PlaneGeometry(0.1, 0.03), GLOW, 0, 0.93, -0.212, 0, Math.PI, 0)
       .part(0);
   }
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.44, 0.052, 0.04, CLOTH, far ? 0 : 0.05, GEAR, arms);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.44, 0.052, 0.04, CLOTH, far ? 0 : 0.05, GEAR, skArm(sk, k));
+  return made(F, sk);
 }
 
-function grey(far) {
+function grey(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 6;
-  for (const k of [-1, 1]) F.leg(k, 0.07, 0.52, 0.06, 0.045, CLOTH2, !far, GEAR);
+  for (const k of [-1, 1]) F.leg(k, 0.07, 0.52, 0.06, 0.045, CLOTH2, !far, GEAR, ...skLeg(sk, k));
   F.add(
     lat(
       [
@@ -298,14 +341,14 @@ function grey(far) {
     F.add(tube(0.06, 0.09, 0.05, 5), METAL, 0, 1.05, 0);
     F.add(new PlaneGeometry(0.03, 0.2), GLOW, 0, 0.8, 0.094);
   }
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.5, 0.036, 0.026, CLOTH, far ? 0 : 0.045, HIDE);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.5, 0.036, 0.026, CLOTH, far ? 0 : 0.045, HIDE, skArm(sk, k));
+  return made(F, sk);
 }
 
-function brute(far) {
+function brute(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 5;
-  for (const k of [-1, 1]) F.leg(k, 0.11, 0.48, 0.115, 0.09, CLOTH2, !far, GEAR);
+  for (const k of [-1, 1]) F.leg(k, 0.11, 0.48, 0.115, 0.09, CLOTH2, !far, GEAR, ...skLeg(sk, k));
   F.add(
     lat(
       far
@@ -379,13 +422,13 @@ function brute(far) {
     for (const k of [-1, 1]) F.add(new PlaneGeometry(0.035, 0.018), GLOW, k * 0.045, 1.215, 0.108);
   }
   for (const k of [-1, 1]) {
-    F.arm(k > 0 ? 1 : 2, k, 0.98, 0.42, 0.07, 0.055, HIDE, far ? 0 : 0.07, HIDE);
-    F.arm(k > 0 ? 3 : 4, k, 0.76, 0.36, 0.06, 0.048, HIDE, far ? 0 : 0.06, HIDE);
+    F.arm(k > 0 ? 1 : 2, k, 0.98, 0.42, 0.07, 0.055, HIDE, far ? 0 : 0.07, HIDE, skArm(sk, k));
+    F.arm(k > 0 ? 3 : 4, k, 0.76, 0.36, 0.06, 0.048, HIDE, far ? 0 : 0.06, HIDE, skArm(sk, k, true));
   }
-  return F.done();
+  return made(F, sk);
 }
 
-function robed(far) {
+function robed(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 6;
   F.add(
@@ -454,13 +497,25 @@ function robed(far) {
     }
     F.part(0);
   }
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.42, 0.075, 0.055, CLOTH, far ? 0 : 0.04, HIDE);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.42, 0.075, 0.055, CLOTH, far ? 0 : 0.04, HIDE, skArm(sk, k));
+  return made(F, sk);
 }
 
-function machine(far) {
+function machine(far, sk = null) {
   const F = fig();
   for (const k of [-1, 1]) {
+    if (sk) {
+      // (on the ice its feet are its skates: the legs swung and splayed as a skater's, each foot flat on the ice where its leg ends)
+      const [st, sp] = skLeg(sk, k),
+        h = 0.43 / (Math.cos(st) * Math.cos(sp)),
+        leg = tube(0.05, 0.05, h, 4);
+      leg.translate(0, -h / 2, 0);
+      leg.rotateZ(k * sp);
+      leg.rotateX(-k * st);
+      F.add(leg, METAL, k * 0.1, 0.52, 0);
+      F.add(new BoxGeometry(0.13, 0.09, 0.22), GEAR, k * 0.1 + k * Math.sin(sp) * h, 0.045, 0.03 + Math.sin(k * st) * Math.cos(sp) * h);
+      continue;
+    }
     F.add(tube(0.05, 0.05, 0.44, 4), METAL, k * 0.1, 0.3, 0);
     F.add(new BoxGeometry(0.13, 0.09, 0.22), GEAR, k * 0.1, 0.045, 0.03);
   }
@@ -481,11 +536,11 @@ function machine(far) {
       .add(knob(0.022), GLOW, 0.06, 1.49, -0.02)
       .part(0);
   }
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.4, 0.04, 0.04, METAL, far ? 0 : 0.055, GEAR);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.4, 0.04, 0.04, METAL, far ? 0 : 0.055, GEAR, skArm(sk, k));
+  return made(F, sk);
 }
 
-function slug(far) {
+function slug(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 6;
   F.add(
@@ -539,14 +594,14 @@ function slug(far) {
     if (!far) F.add(new PlaneGeometry(0.03, 0.03), BLACK, x, 1.15 + h, z + 0.046, 0, 0, Math.PI / 4);
   }
   F.part(0);
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.3, 0.05, 0.035, HIDE, far ? 0 : 0.04, HIDE);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.3, 0.05, 0.035, HIDE, far ? 0 : 0.04, HIDE, skArm(sk, k));
+  return made(F, sk);
 }
 
-function snout(far) {
+function snout(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 6;
-  for (const k of [-1, 1]) F.leg(k, 0.1, 0.36, 0.1, 0.085, CLOTH2, !far, GEAR);
+  for (const k of [-1, 1]) F.leg(k, 0.1, 0.36, 0.1, 0.085, CLOTH2, !far, GEAR, ...skLeg(sk, k));
   F.add(
     lat(
       [
@@ -608,15 +663,27 @@ function snout(far) {
   F.part(5)
     .add(new ConeGeometry(0.055, 0.34, 4, 1, true), HIDE, 0, 0.99, 0.215, Math.PI - 0.22, 0, 0)
     .part(0);
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.36, 0.06, 0.05, HIDE, far ? 0 : 0.058, HIDE);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.36, 0.06, 0.05, HIDE, far ? 0 : 0.058, HIDE, skArm(sk, k));
+  return made(F, sk);
 }
 
-function bird(far) {
+function bird(far, sk = null) {
   const F = fig(),
     S = far ? 4 : 6,
     YEL = own(0.88, 0.6, 0.16);
   for (const k of [-1, 1]) {
+    if (sk) {
+      // (its bare legs in the stride, from under the body to its feet flat on the ice)
+      const [st, sp] = skLeg(sk, k),
+        h = 0.36 / (Math.cos(st) * Math.cos(sp)),
+        leg = tube(0.028, 0.022, h, 3);
+      leg.translate(0, -h / 2, 0);
+      leg.rotateZ(k * sp);
+      leg.rotateX(-k * st);
+      F.add(leg, YEL, k * 0.09, 0.38, 0);
+      if (!far) F.add(knob(0.06), YEL, k * 0.09 + k * Math.sin(sp) * h, 0.025, 0.04 + Math.sin(k * st) * Math.cos(sp) * h, 0, 0, 0, 1.3, 0.35, 2.1);
+      continue;
+    }
     F.add(tube(0.028, 0.022, 0.36, 3), YEL, k * 0.09, 0.2, 0);
     if (!far) F.add(knob(0.06), YEL, k * 0.09, 0.025, 0.04, 0, 0, 0, 1.3, 0.35, 2.1);
   }
@@ -680,11 +747,11 @@ function bird(far) {
     F.add(tube(0.1, 0.12, 0.04, 5), METAL, 0, 1.07, 0);
     F.add(new PlaneGeometry(0.04, 0.04), GLOW, 0, 0.92, 0.2, -0.3, 0, Math.PI / 4);
   }
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.34, 0.07, 0.025, HIDE, 0, HIDE);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.34, 0.07, 0.025, HIDE, 0, HIDE, skArm(sk, k));
+  return made(F, sk);
 }
 
-function cart(far) {
+function cart(far, sk = null) {
   const F = fig();
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * 6.283 + Math.PI;
@@ -704,13 +771,13 @@ function cart(far) {
       .add(knob(0.02), GLOW, -0.06, 1.41, -0.03)
       .part(0);
   }
-  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.34, 0.03, 0.03, METAL, far ? 0 : 0.05, GEAR);
-  return F.done();
+  for (const k of [-1, 1]) F.arm(k > 0 ? 1 : 2, k, 0.98, 0.34, 0.03, 0.03, METAL, far ? 0 : 0.05, GEAR, skArm(sk, k));
+  return made(F, sk);
 }
 
 /**
  * The kinds: the share of the seats each takes, its near shape and its plain far one, how broad and how tall it is made (from, to). The near shapes are made
- * when asked for; `skater` is the human with its arms held out and its legs in a stride, for a shader that swings nothing.
+ * when asked for. (Each kind's skater: `skaters`, below.)
  */
 // ── the speck: what a spectator is when he is a few pixels high ────────────────
 // Past the distance where a figure is under about eight pixels tall (about a hundred and sixty metres from the seat at the start's
@@ -749,83 +816,220 @@ function tiny({ low, body, head, arms, four = false, hy = 1.2, hr = 0.13, bw = 0
   return F.done();
 }
 
+// each kind's share of the seats, and how broad and how tall it is made (from, to): the crowd's and the skaters'
+const KIND = [
+  { share: 0.28, wide: [0.96, 1.1], tall: [0.94, 1.08] },
+  { share: 0.1, wide: [0.82, 0.92], tall: [1.16, 1.34] },
+  { share: 0.1, wide: [1.12, 1.3], tall: [1.0, 1.14] },
+  { share: 0.11, wide: [0.95, 1.1], tall: [0.98, 1.14] },
+  { share: 0.1, wide: [0.9, 1.1], tall: [0.9, 1.12] },
+  { share: 0.09, wide: [0.95, 1.2], tall: [0.7, 0.95] },
+  { share: 0.09, wide: [0.8, 0.98], tall: [0.52, 0.66] },
+  { share: 0.07, wide: [0.72, 0.9], tall: [0.56, 0.72] },
+  { share: 0.06, wide: [0.8, 1.0], tall: [0.5, 0.64] },
+];
 export function crowdKinds() {
   return [
     {
-      share: 0.28,
+      ...KIND[0],
       near: human(false),
       far: human(true),
       tiny: tiny({ low: CLOTH2, body: CLOTH, head: SKIN, arms: CLOTH }),
-      wide: [0.96, 1.1],
-      tall: [0.94, 1.08],
     },
     {
-      share: 0.1,
+      ...KIND[1],
       near: grey(false),
       far: grey(true),
       tiny: tiny({ low: CLOTH2, body: CLOTH, head: HIDE, arms: CLOTH, hy: 1.3, hr: 0.17, bw: 0.15 }),
-      wide: [0.82, 0.92],
-      tall: [1.16, 1.34],
     },
     {
-      share: 0.1,
+      ...KIND[2],
       near: brute(false),
       far: brute(true),
       tiny: tiny({ low: CLOTH2, body: HIDE, head: HIDE, arms: HIDE, four: true, bw: 0.26 }),
-      wide: [1.12, 1.3],
-      tall: [1.0, 1.14],
     },
     {
-      share: 0.11,
+      ...KIND[3],
       near: robed(false),
       far: robed(true),
       tiny: tiny({ low: CLOTH, body: CLOTH, head: HIDE, arms: CLOTH, hy: 1.25, hr: 0.15, bw: 0.24 }),
-      wide: [0.95, 1.1],
-      tall: [0.98, 1.14],
     },
     {
-      share: 0.1,
+      ...KIND[4],
       near: machine(false),
       far: machine(true),
       tiny: tiny({ low: GEAR, body: CLOTH, head: METAL, arms: METAL, bw: 0.22 }),
-      wide: [0.9, 1.1],
-      tall: [0.9, 1.12],
     },
     {
-      share: 0.09,
+      ...KIND[5],
       near: slug(false),
       far: slug(true),
       tiny: tiny({ low: HIDE, body: HIDE, head: HIDE, arms: HIDE, hy: 1.25, hr: 0.12, bw: 0.3 }),
-      wide: [0.95, 1.2],
-      tall: [0.7, 0.95],
     },
     {
-      share: 0.09,
+      ...KIND[6],
       near: snout(false),
       far: snout(true),
       tiny: tiny({ low: CLOTH2, body: CLOTH, head: HIDE, arms: HIDE, hy: 1.22, hr: 0.2, bw: 0.24 }),
-      wide: [0.8, 0.98],
-      tall: [0.52, 0.66],
     },
     {
-      share: 0.07,
+      ...KIND[7],
       near: bird(false),
       far: bird(true),
       tiny: tiny({ low: HIDE, body: CLOTH, head: HIDE, arms: HIDE, hy: 1.2, hr: 0.15, bw: 0.25 }),
-      wide: [0.72, 0.9],
-      tall: [0.56, 0.72],
     },
     {
-      share: 0.06,
+      ...KIND[8],
       near: cart(false),
       far: cart(true),
       tiny: tiny({ low: GEAR, body: CLOTH, head: METAL, arms: METAL, bw: 0.26, legs: 0.4 }),
-      wide: [0.8, 1.0],
-      tall: [0.5, 0.64],
     },
   ];
 }
-export const skater = () => human(false, { arms: 1.15, stride: 0.42 });
+// THE SKATERS (Frostbite's Mirror Lake). The owner, of skaters who were all human: "who do I see no aliens skating? we agreed
+// long ago this universe is not only humans, so when you add people doing things it is forbidden to do humans only". So every
+// kind of the crowd skates, as many of each as there are of it in the stands, each in the way its body skates (`sk`: arms
+// [out, back, sweep] for its left (+x, the side of the leg that is forward) then its right, and `lo` for the lower pair; the stride; the splay of the pushing leg; the bend):
+//   HUMAN   bent at the hips, the pushing leg back and out, the arms out and swinging against the stride;
+//   GREY    tall and stiff, hardly bent, its long arms held out level and a little forward like a rope walker's;
+//   BRUTE   down in a speed skater's crouch, the upper hands behind its back and the lower arms out for balance;
+//   ROBED   no legs to see: it glides on what is under its robe, upright, its sleeves spread and swept back;
+//   MACHINE the stride of a skater on its foot plates, its arms straight out level, as a machine would hold them;
+//   SLUG    it slides on its own foot, the whole of it leaning into the way it goes, its short arms out;
+//   SNOUT   short legs in a long push, its arms swinging wide;
+//   BIRD    leaning far forward, its wings out and swept back, its bare feet in the stride;
+//   CART    on its wheels, its neck leaned into the way it goes and its two grabbers held out wide.
+/** Every kind's skater: { share, geo, wide, tall } (the crowd's own shares and sizes), each made on the crowd's frame. */
+export function skaters() {
+  const S = [
+    [
+      human,
+      {
+        stride: 0.36,
+        splay: 0.34,
+        hip: 0.5,
+        lean: 0.34,
+        arms: [
+          [1.1, 0.35, 0.1],
+          [1.1, -0.35, -0.1],
+        ],
+      },
+    ],
+    [
+      grey,
+      {
+        stride: 0.24,
+        splay: 0.26,
+        hip: 0.52,
+        lean: 0.12,
+        arms: [
+          [1.5, 0, -0.18],
+          [1.5, 0, -0.18],
+        ],
+      },
+    ],
+    [
+      brute,
+      {
+        stride: 0.4,
+        splay: 0.42,
+        hip: 0.48,
+        lean: 0.62,
+        arms: [
+          [0.22, 1.5, 0.35],
+          [0.22, 1.5, 0.35],
+        ],
+        lo: [
+          [1.3, 0.15, 0.1],
+          [1.3, -0.15, 0.1],
+        ],
+      },
+    ],
+    [
+      robed,
+      {
+        stride: 0,
+        splay: 0,
+        hip: 0.3,
+        span: 0.6,
+        lean: 0.14,
+        arms: [
+          [1.3, 0, 0.3],
+          [1.3, 0, 0.3],
+        ],
+      },
+    ],
+    [
+      machine,
+      {
+        stride: 0.3,
+        splay: 0.3,
+        hip: 0.52,
+        lean: 0.2,
+        arms: [
+          [1.55, 0, 0],
+          [1.55, 0, 0],
+        ],
+      },
+    ],
+    [
+      slug,
+      {
+        stride: 0,
+        splay: 0,
+        hip: 0.12,
+        span: 0.9,
+        lean: 0.3,
+        arms: [
+          [1.3, 0.25, 0],
+          [1.3, -0.25, 0],
+        ],
+      },
+    ],
+    [
+      snout,
+      {
+        stride: 0.42,
+        splay: 0.36,
+        hip: 0.36,
+        lean: 0.3,
+        arms: [
+          [1.25, 0.45, 0],
+          [1.25, -0.45, 0],
+        ],
+      },
+    ],
+    [
+      bird,
+      {
+        stride: 0.3,
+        splay: 0.28,
+        hip: 0.38,
+        span: 0.4,
+        lean: 0.6,
+        arms: [
+          [1.5, 0, 0.75],
+          [1.5, 0, 0.75],
+        ],
+      },
+    ],
+    [
+      cart,
+      {
+        stride: 0,
+        splay: 0,
+        hip: 0.45,
+        span: 0.5,
+        lean: 0.32,
+        arms: [
+          [1.45, 0, -0.25],
+          [1.45, 0, -0.25],
+        ],
+      },
+    ],
+  ];
+  return KIND.map((K, q) => ({ ...K, geo: S[q][0](false, S[q][1]) }));
+}
 
 // ── the shader ─────────────────────────────────────────────────────────────
 /** After `#include <common>` in the vertex shader of an unlit instanced material that draws these figures. */

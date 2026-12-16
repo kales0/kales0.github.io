@@ -23,11 +23,12 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { SceneryBase, propKit } from '../SceneryBase.js';
+import { SceneryBase, propKit, LIFE } from '../SceneryBase.js';
 import { iceLook } from '../../render/Ice.js';
 import { Geo } from '../Geo.js';
 import { sweepGeo, rockFar, rockFarGeo, ringsGeo, rgb3, mix3 } from './Monsoon.js';
 import { Sparks } from '../../render/Particles.js';
+import { MIST, DROP, FOAM, PUFF, STREAK } from '../ShowTools.js';
 import { pierHead, pierGirder, girderStretch } from '../props/icepier.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 
@@ -694,18 +695,21 @@ function leviathanProps() {
     s.surf(null);
   };
   def('seal', (s) => seal(s, null, false), { anim: 'swing', far: (s) => seal(s, null, true) });
-  // THE BACK OF A WHALE lying at the surface, nose to +Z. (It was stretched balls and a cut-out fluke.) One body from the snout
-  // to the tail stock, swept along a spine that lies awash: the boss of the head forward, broad and low through the back, the
-  // hump and the fin behind it, then the stock narrowing and rising out of the water, flattened side to side as a whale's
-  // is, to the flukes; and the flukes themselves, each a blade thick at its leading edge and thin at its trailing one, a
-  // notch between them. The paired blowholes in the head behind their splash guard (the spout comes from there: `_smoke`
-  // in Wake.js puts it at 0, 2.4, 9), barnacles crusted round them, and pale scars raked along the back.
-  // (lod: false: 37 of them, never drawn far.)
+  // A WHALE THAT SWIMS (the owner, 14 December, of the back that lay here and heaved: "thsi whale is not moving like.. at all..
+  // just kinda bobbing, may as well be dead"). The whole animal, nose to +Z, its spine STRAIGHT along y = 0: the shader
+  // (`LIFE.whale`, below the kit) lays that spine along the line the whale swims and bends the body to it, so the body is
+  // swept through close stations (a ring every metre and a half or so) and bends smoothly. The boss of the head forward,
+  // broad and deep through the back, the hump and the fin behind it, the stock narrowing and flattened side to side as a
+  // whale's is, to the flukes, each a blade thick at its leading edge and thin at its trailing one, a notch between them,
+  // pale underneath. The paired blowholes behind their splash guard (the blow comes from there: `WHALE.blowhole`), barnacles
+  // crusted round them, pale scars raked along the back. It has no flippers: they are never above the water.
+  // (lod: false: some forty of them, never drawn far.)
   const WH = rgb3(P.whale),
     WHD = rgb3(0x28344a),
     WHL = rgb3(0x5a6a84),
-    WSCAR = rgb3(0xa9b4c4);
-  const hide = (g) => {
+    WSCAR = rgb3(0xa9b4c4),
+    WPALE = rgb3(0xc8ccd2);
+  const hide = (g, pale = 0) => {
     const p = g.attributes.position,
       n = g.attributes.normal,
       c = new Float32Array(p.count * 3);
@@ -718,6 +722,16 @@ function leviathanProps() {
       let col = mix3(WH, WHD, smoothstep((n.getY(k) - 0.3) / 0.6) * 0.6);
       col = mix3(col, WHL, Math.max(0, mot - 0.55) * 2.4);
       col = mix3(col, WSCAR, Math.max(0, scar - 0.7) * 3.5 * smoothstep(n.getY(k)));
+      // (the underside of the flukes, which is what is seen as they go up: white, broken by the dark in blotches and along the edge)
+      if (pale)
+        col = mix3(
+          col,
+          WPALE,
+          pale *
+            smoothstep((-n.getY(k) - 0.2) / 0.5) *
+            (0.5 + 0.5 * smoothstep((fbm3(x * 0.9, 0, z * 1.3, 3) - 0.4) * 5)) *
+            (1 - smoothstep((Math.abs(x) - 4.6) * 1.5)),
+        );
       c[k * 3] = col[0];
       c[k * 3 + 1] = col[1];
       c[k * 3 + 2] = col[2];
@@ -728,29 +742,47 @@ function leviathanProps() {
   def(
     'whaleback',
     (s) => {
-      // [z, y of the middle, half width, half height above, half height below]
-      const sp = [
-        [15.6, -0.9, 0.4, 0.35, 0.4],
-        [14.2, -0.35, 1.9, 1.05, 1.4],
-        [12.2, -0.15, 3.0, 1.62, 2.4],
-        [9.6, -0.15, 3.7, 1.86, 2.9],
-        [6, -0.5, 4.6, 1.92, 3.3],
-        [1, -0.9, 5.6, 2.24, 3.6],
-        [-4, -1.1, 5.4, 2.4, 3.4],
-        [-9, -1.0, 4.0, 2.12, 2.8],
-        [-13, -0.55, 2.4, 1.76, 2.0],
-        [-16.4, 0.15, 1.1, 1.45, 1.45],
-        [-19, 1.05, 0.62, 0.95, 0.95],
-        [-20.9, 1.75, 0.42, 0.55, 0.55],
-        [-21.7, 2.0, 0.2, 0.3, 0.3],
+      // [z, half width, half height above, half height below] at the old stations, then a ring every metre and a half between them
+      // (Catmull-Rom through each column), so that the body bends without corners when the shader arches it
+      const st = [
+        [15.6, 0.4, 0.35, 0.4],
+        [14.2, 1.9, 1.05, 1.4],
+        [12.2, 3.0, 1.62, 2.4],
+        [9.6, 3.7, 1.86, 2.9],
+        [6, 4.6, 1.92, 3.3],
+        [1, 5.6, 2.24, 3.6],
+        [-4, 5.4, 2.4, 3.4],
+        [-9, 4.0, 2.12, 2.8],
+        [-13, 2.4, 1.76, 2.0],
+        [-16.4, 1.1, 1.45, 1.45],
+        [-19, 0.62, 0.95, 0.95],
+        [-20.9, 0.42, 0.55, 0.55],
+        [-21.7, 0.2, 0.3, 0.3],
       ];
+      const sp = [];
+      for (let i = 0; i + 1 < st.length; i++) {
+        const a = st[Math.max(0, i - 1)],
+          b = st[i],
+          c = st[i + 1],
+          d = st[Math.min(st.length - 1, i + 2)],
+          m = Math.max(1, Math.round((b[0] - c[0]) / 1.5));
+        for (let j = 0; j < m; j++) {
+          const t = j / m,
+            t2 = t * t,
+            t3 = t2 * t;
+          sp.push(
+            b.map((_, q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3)),
+          );
+        }
+      }
+      sp.push(st[st.length - 1]);
       s.surf('paint'); // (skin, wet: smooth)
       s.add(
         hide(
           sweepGeo(
-            sp.map(([z, y]) => [0, y, z]),
+            sp.map(([z]) => [0, 0, z]),
             (t, j, m, i) => {
-              const [, , w, hu, hd] = sp[i],
+              const [, w, hu, hd] = sp[i],
                 a = (j / m) * 6.2832,
                 sn = Math.sin(a);
               return [Math.cos(a) * w, sn * (sn > 0 ? hu : hd)];
@@ -761,11 +793,11 @@ function leviathanProps() {
         ),
         [1, 1, 1],
       );
-      // the fin on the hump: a blade raked back, thick at its root and leading edge
+      // the fin on the hump: a blade raked back, thick at its root and leading edge (its root sunk in the back, which is 2.4 high there)
       const fin = [];
       for (let i = 0; i <= 4; i++) {
         const t = i / 4;
-        fin.push([0, 0.9 + t * 1.9, -3.2 - t * 1.9 - t * t * 0.6]);
+        fin.push([0, 2.0 + t * 1.9, -3.2 - t * 1.9 - t * t * 0.6]);
       }
       s.add(
         hide(
@@ -789,7 +821,7 @@ function leviathanProps() {
         const F = [];
         for (let i = 0; i <= 5; i++) {
           const t = i / 5;
-          F.push([k * t * 5.4, 2.05 + t * 0.35 + Math.sin(t * Math.PI) * 0.15, -21.5 - t * 1.6 - t * t * 0.9]);
+          F.push([k * t * 5.4, 0.05 + t * 0.35 + Math.sin(t * Math.PI) * 0.15, -21.5 - t * 1.6 - t * t * 0.9]);
         }
         s.add(
           hide(
@@ -797,7 +829,7 @@ function leviathanProps() {
               F,
               (t, j, m) => {
                 const a = (j / m) * 6.2832,
-                  chord = 2.3 * (1 - t * 0.68),
+                  chord = 2.9 * (1 - t * 0.62),
                   th = 0.34 * (1 - t * 0.72),
                   u = Math.cos(a);
                 return [-Math.sin(a) * th * (u > 0 ? 1 : 0.35), u * chord * (u > 0 ? 0.3 : 0.7)];
@@ -805,15 +837,16 @@ function leviathanProps() {
               8,
               { up: [0, 0, -1], caps: true, flat: true },
             ),
+            1,
           ),
           [1, 1, 1],
         );
       }
       // the blowholes behind their guard: a ridge of skin, and the two slits, dark, let into the top of the head
-      s.add(new SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), P.whale, 0, 1.6, 10.0, 0, 0, 0, 1.0, 0.32, 0.6);
-      for (const k of [-1, 1]) s.add(new BoxGeometry(0.2, 0.12, 0.85), P.tar, k * 0.24, 1.73, 9.25, 0, k * 0.3, 0);
+      s.add(new SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), P.whale, 0, 1.75, 10.0, 0, 0, 0, 1.0, 0.32, 0.6);
+      for (const k of [-1, 1]) s.add(new BoxGeometry(0.2, 0.12, 0.85), P.tar, k * 0.24, 1.88, 9.25, 0, k * 0.3, 0);
       const r = makeRng(17),
-        boss = (x, z) => -0.15 + 1.86 * Math.sqrt(Math.max(0, 1 - (x / 3.7) ** 2)) * (1 - Math.abs(z - 9.6) * 0.02);
+        boss = (x, z) => 1.86 * Math.sqrt(Math.max(0, 1 - (x / 3.7) ** 2)) * (1 - Math.abs(z - 9.6) * 0.02);
       for (let i = 0; i < 9; i++) {
         const x = r.range(-1.5, 1.5),
           z = r.range(10.6, 12.4);
@@ -821,7 +854,7 @@ function leviathanProps() {
       }
       s.surf(null);
     },
-    { anim: 'bob', lod: false }, // (37 of them: never drawn far)
+    { anim: 'whale', lod: false }, // (some forty of them: never drawn far)
   );
   // A WHOLE ONE, nose to +Z, 66 m with its tusk (round 15, the review's W2: "254 triangles .. from the side a few flat facets, a
   // long tusk, and two flipper SLABS standing off the body like boards"). Built as `whaleback` is: the body swept through
@@ -1257,6 +1290,169 @@ function leviathanProps() {
     s.add(new BoxGeometry(3, 0.08, 0.9), P.belly, 4.6, 0, -0.5, 0, 0.4, 0);
   });
   return K;
+}
+
+// ── THE WHALE'S SWIM ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// (The owner, 14 December, of the whale's back that lay in the lead by the ramp and heaved on a sine: "thsi whale is not moving
+//  like.. at all.. just kinda bobbing, may as well be dead". Every whaleback now swims, comes up, blows, rolls and sounds.)
+// FROM REFERENCE, frame by frame (two clips of humpbacks off Boston on Wikimedia Commons, `Humpback whales in Boston.webm` and
+// `Boston Whale Watch Aug 2009.ogv`, stepped a quarter of a second at a time). A BREATH, from the head breaking water to the
+// back gone (4.75 s for a whale of 14 m): the head comes up at a shallow climb and the blow goes up AT ONCE, as the blowholes
+// clear (a bushy column, full height in a quarter of a second, drifting and gone in about 1.5 s); the head flattens and goes
+// down while the back comes up behind it, so what shows rolls back along the body as the animal goes forward and down; the fin
+// is highest about 3 s after the blow; then the back arches (the hump before the stock) and slides under; a smooth footprint of
+// water is left. A SOUNDING (the dive with the flukes): the same roll, then the back arches higher for about a second, the
+// stock comes up and the flukes lift trailing edge first, stand nearly upright with their pale undersides to whoever is
+// behind (about 2.5 s from first showing to gone), water pouring off them, and slide straight down.
+// HOW: the body is built with its spine straight (`whaleback` in the kit). Its head swims along a path through the surface,
+// climbing at `a1`, turning over at curvature `k` and going down at `a2`; every part of the body follows where the head has
+// been (each point's angle is the path's angle where the head was that far back), and the spine is laid out by adding up those
+// angles from the nose back, so the body never stretches. A sounding also turns the rear of the body up (`b`, from `zb` back) as
+// it goes over, which lifts the stock and stands the flukes up. Its rounds: a breath, then a sounding further on; it swims on
+// under water, turns, and comes back the other way a little to one side, a breath and a sounding; and so on. Each copy is at a
+// time of its own. The shader (`LIFE.whale`) and `whaleState` / `whalePoint` (which put the blow, the foam and the water off the
+// flukes where the shader puts the body) are made from the one table below, so they cannot disagree.
+export const WHALE = {
+  ZH: 15.6, // (the nose; the stock ends at ZE and the flukes reach 2.8 behind it)
+  ZE: -21.7,
+  v: 6, // (along its path, in its own units: 4.3 m/s at the lead's 0.72)
+  S0: -4, // (where along the path the head is as a round begins: just under)
+  N: 16, // (steps in adding up the spine's angles)
+  cycle: 58,
+  // [starts at (s), kind (0 breath, 1 sounding), way (+1 along its own +Z, -1 back), where along the line, how far to one side]
+  ev: [
+    [0, 0, 1, -42, 0],
+    [12, 1, 1, -14, 0],
+    [29, 0, -1, 42, 5],
+    [41, 1, -1, 14, 5],
+  ],
+  // (show: how long after its start the round is drawn at all; by then it is well under. Measured from the outline, side on:
+  //  a breath shows from S -2 to S 41.5, a sounding from S -2.5 to S 49.5)
+  kinds: [
+    { a1: 0.2, a2: 0.55, k: 0.055, yap: -0.1, b: -0.22, b0: 18, b1: 32, b2: 9000, b3: 9001, zb: -6, show: (46 + 4) / 6 },
+    { a1: 0.2, a2: 1.35, k: 0.08, yap: -0.1, b: 0.95, b0: 26, b1: 42, b2: 50, b3: 66, zb: -9, show: (54 + 4) / 6 },
+  ],
+  reach: 58 + 26 + 6, // (the furthest any part of it goes from where it was placed, in its own units: the line's end, its length, a side)
+  blowhole: [0, 1.95, 9.4],
+  // [z, half width, half height above]: what the foam is laid round
+  body: [
+    [15.6, 0.4, 0.35],
+    [12.2, 3.0, 1.62],
+    [6, 4.6, 1.92],
+    [1, 5.6, 2.24],
+    [-4, 5.4, 2.4],
+    [-9, 4.0, 2.12],
+    [-13, 2.4, 1.76],
+    [-19, 0.62, 0.95],
+    [-21.7, 0.2, 0.3],
+    [-22.5, 5.0, 0.5],
+    [-24.4, 3.0, 0.4],
+  ],
+};
+const _wsm = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Where a whale is in its rounds: `lp` is its copy's phase (as the shader's `lifePhase`), `time` the shaders' clock. */
+export function whaleState(lp, time) {
+  const C = WHALE.cycle,
+    T = (((time + (lp * 0.1234 - Math.floor(lp * 0.1234)) * C) % C) + C) % C;
+  let e = 0;
+  for (let i = 1; i < WHALE.ev.length; i++) if (T >= WHALE.ev[i][0]) e = i;
+  const [t0, kind, dir, u, xo] = WHALE.ev[e],
+    K = WHALE.kinds[kind],
+    tau = T - t0,
+    S = WHALE.S0 + WHALE.v * tau;
+  return { e, kind, dir, u, xo, tau, S, K, vis: tau <= K.show, bb: K.b * _wsm(K.b0, K.b1, S) * (1 - _wsm(K.b2, K.b3, S)) };
+}
+function _wpath(s, K) {
+  const { a1, a2, k } = K,
+    y0 = K.yap - (1 - Math.cos(a1)) / k,
+    za = Math.sin(a1) / k,
+    L = (a1 + a2) / k;
+  if (s < 0) return [s * Math.cos(a1) - za, y0 + s * Math.sin(a1)];
+  if (s < L) {
+    const th = a1 - k * s;
+    return [(Math.sin(a1) - Math.sin(th)) / k - za, y0 + (Math.cos(th) - Math.cos(a1)) / k];
+  }
+  return [(Math.sin(a1) + Math.sin(a2)) / k + (s - L) * Math.cos(a2) - za, y0 + (Math.cos(a2) - Math.cos(a1)) / k - (s - L) * Math.sin(a2)];
+}
+function _wth(z, st) {
+  const K = st.K,
+    t = Math.min(K.a1, Math.max(-K.a2, K.a1 - K.k * Math.max(st.S - (WHALE.ZH - z), 0))),
+    w = _wsm(K.zb, WHALE.ZE, z);
+  return t - st.bb * w * Math.sqrt(w);
+}
+/** A point of the whale's own (straight) body, x y z, where the shader puts it this moment: in its copy's space. */
+export function whalePoint(st, x, y, z, out = [0, 0, 0]) {
+  const zc = Math.max(z, WHALE.ZE),
+    d = (WHALE.ZH - zc) / WHALE.N;
+  let [cz, cy] = _wpath(st.S, st.K);
+  for (let i = 0; i < WHALE.N; i++) {
+    const a = _wth(WHALE.ZH - (i + 0.5) * d, st);
+    cz -= Math.cos(a) * d;
+    cy -= Math.sin(a) * d;
+  }
+  const th = _wth(zc, st),
+    c = Math.cos(th),
+    s = Math.sin(th);
+  cz += c * (z - zc) - s * y;
+  cy += s * (z - zc) + c * y;
+  out[0] = x * st.dir + st.xo;
+  out[1] = cy;
+  out[2] = cz * st.dir + st.u;
+  return out;
+}
+/** The same in the vertex shader: every copy of `whaleback` swims (and is drawn as nothing while it is under, between rounds). */
+{
+  const f = (x) => (+x).toFixed(4),
+    W = WHALE,
+    [B, D] = W.kinds,
+    v4 = (a, b, c, d) => `vec4(${f(a)}, ${f(b)}, ${f(c)}, ${f(d)})`,
+    ev = W.ev
+      .slice(1)
+      .map(([t0, kind, dir, u, xo]) => `if (T >= ${f(t0)}) { t0 = ${f(t0)}; dv = ${f(kind)}; dir = ${f(dir)}; u = ${f(u)}; xo = ${f(xo)}; }`)
+      .join(' ');
+  const fn = `
+    vec2 wPath(float s, vec4 P) {
+      float y0 = P.w - (1.0 - cos(P.x)) / P.z, za = sin(P.x) / P.z, L = (P.x + P.y) / P.z;
+      if (s < 0.0) return vec2(s * cos(P.x) - za, y0 + s * sin(P.x));
+      if (s < L) { float th = P.x - P.z * s; return vec2((sin(P.x) - sin(th)) / P.z - za, y0 + (cos(th) - cos(P.x)) / P.z); }
+      return vec2((sin(P.x) + sin(P.y)) / P.z + (s - L) * cos(P.y) - za, y0 + (cos(P.y) - cos(P.x)) / P.z - (s - L) * sin(P.y));
+    }
+    float wTh(float z, float S, vec4 P, float bb, float zb) {
+      float t = clamp(P.x - P.z * max(S - (${f(W.ZH)} - z), 0.0), -P.y, P.x);
+      float w = clamp((z - zb) / (${f(W.ZE)} - zb), 0.0, 1.0); w = w * w * (3.0 - 2.0 * w);
+      return t - bb * w * sqrt(w);
+    }
+    bool wPose(vec3 p, out vec3 q, out float th, out float dir) {
+      float lp = lifePhase(), T = mod(uLife + fract(lp * 0.1234) * ${f(W.cycle)}, ${f(W.cycle)});
+      float t0 = ${f(W.ev[0][0])}, dv = ${f(W.ev[0][1])}, u = ${f(W.ev[0][3])}, xo = ${f(W.ev[0][4])};
+      dir = ${f(W.ev[0][2])};
+      ${ev}
+      float tau = T - t0;
+      vec4 P = mix(${v4(B.a1, B.a2, B.k, B.yap)}, ${v4(D.a1, D.a2, D.k, D.yap)}, dv);
+      vec4 Q = mix(${v4(B.b0, B.b1, B.b2, B.b3)}, ${v4(D.b0, D.b1, D.b2, D.b3)}, dv);
+      vec3 Z = mix(vec3(${f(B.b)}, ${f(B.zb)}, ${f(B.show)}), vec3(${f(D.b)}, ${f(D.zb)}, ${f(D.show)}), dv);
+      th = 0.0;
+      q = vec3(0.0, -80.0, 0.0);
+      if (tau > Z.z) return false;
+      float S = ${f(W.S0)} + ${f(W.v)} * tau;
+      float bb = Z.x * smoothstep(Q.x, Q.y, S) * (1.0 - smoothstep(Q.z, Q.w, S));
+      float zc = max(p.z, ${f(W.ZE)}), d = (${f(W.ZH)} - zc) / ${f(W.N)};
+      vec2 c = wPath(S, P);
+      for (int i = 0; i < ${W.N}; i++) { float a = wTh(${f(W.ZH)} - (float(i) + 0.5) * d, S, P, bb, Z.y); c -= vec2(cos(a), sin(a)) * d; }
+      th = wTh(zc, S, P, bb, Z.y);
+      vec2 t2 = vec2(cos(th), sin(th));
+      c += t2 * (p.z - zc) + vec2(-t2.y, t2.x) * p.y;
+      q = vec3(p.x * dir + xo, c.y, c.x * dir + u);
+      return true;
+    }`;
+  LIFE.whale = {
+    fn,
+    n: `{ vec3 wq; float wth, wdr; if (wPose(position, wq, wth, wdr)) { float wc = cos(wth), ws = sin(wth); objectNormal = vec3(objectNormal.x * wdr, objectNormal.z * ws + objectNormal.y * wc, (objectNormal.z * wc - objectNormal.y * ws) * wdr); } }`,
+    v: `{ vec3 wq; float wth, wdr; wPose(position, wq, wth, wdr); transformed = wq; }`,
+  };
 }
 
 export class LeviathanScenery extends SceneryBase {
@@ -1922,13 +2118,180 @@ export class LeviathanScenery extends SceneryBase {
         r = rng.range(900, 3000),
         x = cx + Math.cos(a) * r,
         z = cz + Math.sin(a) * r;
-      if (this.groundAt(x, z, -9) < -6 && this.occ.free(x, z, 20, -4, 10)) sc.add('whaleback', x, 0.4, z, a, rng.range(0.7, 1.5));
+      // (a whale swims a line of its own and back, a hundred metres and more at sea (`WHALE`): it is put only where all of that line
+      //  is open water. Its size is drawn as before, whether or not it fits, so that nothing placed after it moves.)
+      if (this.groundAt(x, z, -9) < -6 && this.occ.free(x, z, 20, -4, 10)) {
+        const k = rng.range(0.7, 1.5);
+        if (this._whaleFits(x, z, a, k, (px, pz) => this.groundAt(px, pz, -9) < -6 && this.occ.free(px, pz, 4, -4, 10) && !this.roadNear(px, -50, 80, pz, 12)))
+          sc.add('whaleback', x, 0, z, a, k);
+      }
     }
     if (spent()) yield;
     yield;
   }
 
+  /**
+   * Does a swimming whale (`whaleback`, `WHALE`) fit here, placed at x, z facing `a` at scale `k`? Every place any part of it comes up
+   * along its line, both ways and to its side, must pass `ok(x, z)` (open water, no ice, road or pier).
+   */
+  _whaleFits(x, z, a, k, ok) {
+    const sx = Math.sin(a),
+      cz = Math.cos(a),
+      L = WHALE.reach - 26; // (where its rounds come up: the line, and what shows of the body either side of each place)
+    for (let u = -L; u <= L; u += 8)
+      for (const w of [-8, 0, 8, 13]) {
+        const px = x + (sx * u + cz * w) * k,
+          pz = z + (cz * u - sx * w) * k;
+        if (!ok(px, pz)) return false;
+      }
+    return true;
+  }
+  /**
+   * The swimming whales' breath and the water they break (the circuit's own particles, the show's `fx`): the blow as the blowholes
+   * clear, foam where the body cuts the surface, water pouring off the flukes as they stand up. Each whale's rounds are worked out
+   * here from the same table as the shader's (`whaleState`), within 1400 m of the camera; nothing is kept per frame but a flag.
+   * Also, once: each batch of them is told how far its copies swim from where they were placed, so it is not culled too soon.
+   */
+  _whaleTick(dt, time, camera) {
+    if (!this._whales) {
+      this._whales = [];
+      const m = new Matrix4();
+      for (const b of (this.sc && this.sc.built) || [])
+        if (b.prop === 'whaleback') {
+          const im = b.solid,
+            A = im.instanceMatrix.array;
+          let big = 0;
+          for (let i = 0; i < im.count; i++) {
+            m.fromArray(A, i * 16);
+            const k = Math.hypot(A[i * 16], A[i * 16 + 1], A[i * 16 + 2]);
+            big = Math.max(big, k);
+            this._whales.push({ M: m.clone(), k, lp: A[i * 16 + 12] * 0.37 + A[i * 16 + 14] * 0.71 + A[i * 16 + 13] * 0.13, e: -1, blew: false, f: 0, d: 0 });
+          }
+          if (im.boundingSphere) im.boundingSphere.radius += WHALE.reach * big;
+          if (im.boundingBox) im.boundingBox.expandByScalar(WHALE.reach * big);
+        }
+      // (when each kind of round blows: the moment the blowholes come clear of the water, found once from the table)
+      this._whaleBlow = WHALE.kinds.map((K, kind) => {
+        const ev = WHALE.ev.find((e) => e[1] === kind);
+        for (let tau = 0; tau < K.show; tau += 0.02) {
+          const st = whaleState(0, ev[0] + tau);
+          if (whalePoint(st, ...WHALE.blowhole)[1] > 0) return tau;
+        }
+        return 0.5;
+      });
+    }
+    const fx = this._show && this._show.fx;
+    if (!fx || !(dt > 0) || !this._whales.length) return;
+    const c = camera.position,
+      p = [0, 0, 0],
+      q = new Vector3(),
+      r = (a, b) => a + Math.random() * (b - a),
+      H = WHALE.body,
+      at = (z) => {
+        // (half width and height of the body at z, from the table)
+        for (let i = 1; i < H.length; i++)
+          if (z >= H[i][0]) {
+            const t = (z - H[i][0]) / (H[i - 1][0] - H[i][0]);
+            return [H[i][1] + (H[i - 1][1] - H[i][1]) * t, H[i][2] + (H[i - 1][2] - H[i][2]) * t];
+          }
+        return [H[H.length - 1][1], H[H.length - 1][2]];
+      };
+    for (const w of this._whales) {
+      const e = w.M.elements;
+      w.d = Math.hypot(e[12] - c.x, e[14] - c.z);
+      if (w.d > 1400) continue;
+      const st = whaleState(w.lp, time),
+        k = w.k;
+      if (st.e !== w.e) {
+        w.e = st.e;
+        w.blew = false;
+      }
+      if (!st.vis) continue;
+      // the blow: a bushy column of breath, straight up from the blowholes, full height at once, then it drifts and thins
+      if (!w.blew && st.tau >= this._whaleBlow[st.kind]) {
+        w.blew = true;
+        if (st.tau < this._whaleBlow[st.kind] + 0.5) {
+          q.fromArray(whalePoint(st, ...WHALE.blowhole, p)).applyMatrix4(w.M);
+          const s = Math.sqrt(k / 0.72),
+            y = Math.max(q.y, 0.2);
+          // (a column, not a plume: a dense white core of spray low down and a broader mist round and over it, puffs at every height
+          //  at once; full height in a quarter of a second, as the reference's is, then it drifts down the wind and thins over two to
+          //  three seconds. Tried on his card, 16 December: a mist alone read as a faint wisp against the ice.)
+          for (let i = 0; i < 26; i++) {
+            const h = r(0.05, 1);
+            fx.emit(
+              FOAM,
+              PUFF,
+              q.x + r(-0.4, 0.4) * k,
+              y + r(0, 0.6) * k,
+              q.z + r(-0.4, 0.4) * k,
+              r(-0.6, 0.6),
+              (5 + 14 * h) * s,
+              r(-0.6, 0.6),
+              r(1.3, 2.2),
+              r(0.9, 1.4) * k,
+              (1.6 + 2.6 * h) * k,
+              0,
+              2.6,
+              0,
+              i * 0.008,
+            );
+          }
+          for (let i = 0; i < 34; i++) {
+            const h = r(0.1, 1);
+            fx.emit(
+              MIST,
+              PUFF,
+              q.x + r(-0.6, 0.6) * k,
+              y + r(0, 1) * k,
+              q.z + r(-0.6, 0.6) * k,
+              r(-1, 1) + 1.4 * h,
+              (4 + 15 * h) * s,
+              r(-1, 1) + 0.7 * h,
+              r(2.4, 3.8),
+              r(1.2, 1.8) * k,
+              (3 + 3.5 * h + r(0, 1)) * k,
+              0,
+              2.2,
+              0,
+              0.05 + i * 0.006,
+            );
+          }
+          for (let i = 0; i < 30; i++) fx.emit(DROP, STREAK, q.x, y, q.z, r(-3, 3), r(8, 15) * s, r(-3, 3), r(1.0, 1.8), 0.16, 0.06, 9.8, 0.4, 0.04, i * 0.01);
+        }
+      }
+      if (w.d > 900) continue;
+      // foam where the body cuts the water (more of it near the camera), and the spray thrown off what comes up through it
+      w.f += dt * (w.d < 400 ? 45 : 12);
+      while (w.f >= 1) {
+        w.f -= 1;
+        const z = r(-24.4, 15.6),
+          [hw, hu] = at(z),
+          top = whalePoint(st, 0, hu, z, p)[1],
+          mid = whalePoint(st, 0, 0, z, p)[1];
+        if (top < -0.3 || mid > 0.6) continue; // (under, or standing clear of the water)
+        const side = Math.random() < 0.5 ? -1 : 1;
+        q.fromArray(whalePoint(st, side * hw * r(0.6, 1.05), 0, z, p)).applyMatrix4(w.M);
+        fx.emit(FOAM, PUFF, q.x, 0.25 * k, q.z, r(-1.5, 1.5), r(0.2, 1.2), r(-1.5, 1.5), r(1.4, 2.6), r(1.0, 1.6) * k, r(2.6, 4.2) * k, 1.5, 1.2);
+      }
+      // the flukes standing up: water runs off them and falls from the trailing edge, and they leave a burst of foam as they go
+      if (st.kind === 1) {
+        w.g = (w.g || 0) + dt * (w.d < 400 ? 60 : 20);
+        while (w.g >= 1) {
+          w.g -= 1;
+          const t = r(-1, 1),
+            at2 = Math.abs(t),
+            z = -21.5 - at2 * 1.6 - at2 * at2 * 0.9 - 0.7 * 2.3 * (1 - at2 * 0.68);
+          q.fromArray(whalePoint(st, t * 5.2, 0.3, z, p)).applyMatrix4(w.M);
+          if (q.y < 0.5 * k) continue;
+          fx.emit(DROP, STREAK, q.x, q.y, q.z, r(-0.6, 0.6), r(-1, 0.5), r(-0.6, 0.6), r(0.8, 1.4), 0.14 * Math.sqrt(k), 0.05, 9.8, 0.2, 0.05);
+        }
+      }
+    }
+  }
+
   tick(dt, time, camera) {
+    this._whaleTick(dt, time, camera);
     if (!this.splash) return;
     // a vent near the driver lets go every so often
     this._ventT = (this._ventT || 1) - dt;

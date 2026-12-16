@@ -227,6 +227,10 @@ went to other circuits only.
 - A QUESTION TO PUT TO HIM, not a task: he said of Frostbite's arch "we overuse circles to jump through". Each Solar Skip
   has hoops in its gap. Whether that remark reaches here has not been asked.
 - No animals here. Figures: astronauts and spacers in hardsuits at the cranes and buoys, and the crowds in the stands.
+  (16 December, f3: the astronauts and spacers are six of the crowd's kinds, human 0.30, grey 0.14, brute 0.14, robed 0.12,
+  machine 0.18, snout 0.12, each in its own suit (`astroB(kind)`, table `SUIT`); slug, bird and cart do not go outside (the
+  reasons are in the comment above `SUIT`). One shape per batch holds all six and each copy folds away the others (`sfsuit`,
+  `sfsuitspin` on `LIFE`): draws as before. His rule: "when you add people doing things it is forbidden to do humans only".)
 
 ### How it is built (where to look)
 - Layout `track/layouts/starfall.js` (theme: kit `starfall`, show `convoy`, `gapClear`, `noPiers`). Sky preset `orbit`

@@ -469,7 +469,13 @@ float cIn(vec2 uv, float h, float cov, vec3 churn, float lod, out float e, out f
   }
   return d;
 }
+// HOW MUCH OF WHAT IS BEYOND THE DECK (the planet or moon) a ray's clouds hide, set by clouds() beside what it returns. A far
+// cloud melts into the sky (its haze), and what it returns is thinned with it: right for the air's colour, but a cloud is
+// no less solid for being far off, and the moon behind it is still hidden. (Taken from the thinned opacity, a low moon
+// shone through every far bank, as if in front of it.)
+float clHide;
 vec4 clouds(vec3 rd) {
+  clHide = 0.0;
   // a shell, not a plane (a plane has no horizon: its clouds would crowd up to the skyline and stop)
   float ry = max(rd.y, 0.0);
   float k = 1.0 / (ry + 0.07 * (1.0 - ry) * (1.0 - ry));
@@ -495,18 +501,22 @@ vec4 clouds(vec3 rd) {
   float cov = uCA.x + (bank - bankW) * 0.25 + (bankW - 0.5) * 0.08;
   // THE PLANET IS NEVER WHOLLY HIDDEN, AND NEVER KEPT CLEAR (the owner: "don't try to fully avoid covering the planets
   // cause that will look unnatural, I just need at least 30% not covered when it is a very cloudy sky .. 100% uncovered when
-  // the sky is otherwise full of clouds would be weird"). The weather crosses its face as it crosses the rest of the sky;
-  // but across the face the deck is broken: rifts in it, a radius or so wide, ragged (their edges are the weather's own
-  // noise) and slowly shifting, so that whatever bank lies over the planet, about half of the face shows through it.
-  // A sky with no cloud near the planet shows all of it, as it would.
+  // the sky is otherwise full of clouds would be weird"). The weather crosses its face as it crosses the rest of the sky,
+  // only thinner in a BROAD, RAGGED CLEAR PATCH of that part of the sky: some three of its radii and a fifth of a radian
+  // across before it starts to fade, its outline bent by slow broad noise and drifting, the planet somewhere in it but not
+  // pinned to the middle. Banks thin out as they drift into it, as weather does.
+  // (Until 16 December the cut was a ring of rifts hugging the disc, gone by 1.6 radii: a hole the shape of the moon in
+  // every bank, the banks seeming to bend round it. The owner, of Wake's moon: "am I crazy or does it look liek the clouds
+  // are physically wrapping around the moon?" .. "and if some space is cut out near the moon, cut more beyond so it feel
+  // normal, moon only looks bizarre".)
   if (uPlanetR > 1e-4) {
-    float x = acos(clamp(dot(rd, uPlanet), -1.0, 1.0)) / asin(min(uPlanetR, 0.99));   // in planet radii
-    if (x < 1.6) {
-      vec3 t1 = normalize(cross(uPlanet, vec3(0.0, 1.0, 0.02))), t2 = cross(uPlanet, t1);
-      vec2 pc = vec2(dot(rd, t1), dot(rd, t2)) / uPlanetR;                           // across its face, in its radii
-      float wob = textureLod(uCN, uvA * 2.5 + vec2(0.71, 0.23), max(lod + 0.3, 0.0)).b;
-      float rift = 0.5 + 0.27 * sin(pc.x * 2.5 + pc.y * 0.8 + tm * 0.011) + 0.23 * sin(pc.y * 3.1 - pc.x * 1.3 - tm * 0.007 + 1.9) + (wob - 0.5) * 0.28;
-      cov *= 1.0 - 0.95 * smoothstep(0.35, 0.47, rift) * (1.0 - smoothstep(1.0, 1.6, x));
+    float ca = dot(rd, uPlanet), S = 3.0 * asin(min(uPlanetR, 0.99)) + 0.2;          // S: the patch's reach (radians)
+    vec3 t1 = normalize(cross(uPlanet, vec3(0.0, 1.0, 0.02))), t2 = cross(uPlanet, t1);
+    vec2 q = vec2(dot(rd, t1), dot(rd, t2)) / S;                                       // across the sky round it
+    if (ca > 0.0 && dot(q, q) < 2.25) {                                                // (bent by 0.42 at most: none past 1.5)
+      vec2 wn = textureLod(uCN, q * 0.3 + vec2(0.43, 0.17) + vec2(0.00031, -0.00022) * tm, 5.0).ab;
+      q += (wn - 0.5) * 0.6;                                                           // (its outline, bent and drifting)
+      cov *= 1.0 - 0.75 * (1.0 - smoothstep(0.25, 1.05, length(q))) * smoothstep(0.0, 0.3, ca);
     }
   }
   cov = clamp(cov, 0.0, 0.97);
@@ -573,7 +583,8 @@ vec4 clouds(vec3 rd) {
     hP = h; dP = d; h += inside ? dh : clamp(-d * far, dh, 3.0 * dh);
   }
   // far ones melt into the sky behind them, and there are none right down on the skyline
-  float haze = exp(-length(gp) * uCA.z / uCD.w) * smoothstep(0.012, 0.07, rd.y);
+  float skyline = smoothstep(0.012, 0.07, rd.y), haze = exp(-length(gp) * uCA.z / uCD.w) * skyline;
+  clHide = (1.0 - T) * skyline;
   return vec4(acc, 1.0 - T) * haze;
 }
 `;

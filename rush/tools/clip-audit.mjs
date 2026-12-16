@@ -10,7 +10,7 @@ for (const id of (process.argv[2] || 'solstice').split(',')) {
   const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
-  await page.goto('file://' + process.cwd() + '/dist/index.html#q=' + (process.argv[3] || 'high') + '&sky=128x16&nodr&track=' + id);
+  await page.goto('file://' + process.cwd() + '/dist/index.html#q=' + (process.argv[3] || 'high') + '&sky=128x16&nodr&keepgeo&track=' + id);
   while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
   const out = await page
     .evaluate(() => {

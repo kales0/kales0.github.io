@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 const [, , id = 'deeps', s = '6900', q = 'medium'] = process.argv;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=${q}&autostart=race&auto=1&sky=128x16&nodr`);
+await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=${q}&autostart=race&auto=1&sky=128x16&nodr&keepgeo`);
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
 await page.waitForTimeout(3000);
 await page.evaluate((s) => window.__game.debugTeleport(+s, 80), s);

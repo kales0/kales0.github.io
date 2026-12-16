@@ -4,16 +4,14 @@ The entry point for a new chat. Then `docs/README.md` (what to read for which jo
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797368595-d265` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797406675-a358` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.
 - Old copies anywhere (`rush-dec9.html`, `agents/avalanche-before-round13.js`, old trees) are reference only: "just be very
   careful you don't get confused and think the old sourse is our current code".
 - No `.gitignore` in `rush/`. Nothing can be deleted on his PC.
-- UNFINISHED: the Deeps' pipes, awnings and poles (stopped by the usage limit): `issues/wip-deeps-pipes-awnings-poles.md`,
-  code in his folder under `agents/wip/d4/`. The poles fix is done and looked at; the awnings must be measured again on the
-  rebuilt cliff hall; the steam mains were never looked at.
+- Nothing running. Every helper of 16 December is merged and published.
 
 ## 2. How he wants the work done
 `docs/02-owner-rules.md` is the full text; read it whole. The points that bite most often: short replies, bottom line first,
@@ -24,8 +22,7 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 (`docs/05-working-method.md`, "Helpers").
 
 ## 3. Open work, his asks, in his order (nothing here is started without him unless he said to)
-1. DEEPS LEFTOVERS (his 14 December list): volcano, rugs, market floor, firefall seam and the cliff halls and towers are
-   BUILT (section 4). Pipes, awnings and poles: unfinished, see section 1.
+1. DEEPS LEFTOVERS: all BUILT (section 4).
 2. SOLSTICE NIGHT RE-REVIEW, district by district, old and new stills, he picks the level: "a general ambient brightness is
    lazy and terrible game design". With it: "could that tunnel just feel darker" (the Barrel); "why does the road here have
    squiggles?" (Lantern Parade: BUILT, section 4); crowd in the start stands too dark; Lantern Bay's lost
@@ -33,10 +30,8 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 3. LOST LIGHT, every circuit: "I suspect these rings are much dimmer then they used to be ..we need to check for other rings and
    spots we likely dimmed too much"; arches, hoops, pads and runways are back to full strength; kerb lines, lamps, signs, bloom
    and contrast have not been compared with the old build on any circuit.
-4. WAKE: serpent body one smooth curve; a whale that swims; the moon behind the clouds; detail back in the clear tunnel ice is
-   the assistant's own debt, not his ask.
-5. FROSTBITE: shed roofs over the chute seen through the avalanche; mammoths' walk; chairlift chalet; ice cave under the lake;
-   skaters of all species.
+4. WAKE: serpent, whale and moon BUILT (section 4); detail back in the clear tunnel ice is the assistant's own debt, not his ask.
+5. FROSTBITE: all BUILT (section 4).
 6. EVERY OPEN AREA, every circuit: no road forced down the middle. Questions for him per place in section 5.
 7. "Below-bar leftovers" (his answer on what goes first): Cinder's show skull and brazier stand, Frostbite's bonfire, Starfall's
    lattice at distance, Deeps' `cliffhall` and `clifftower` (d5).
@@ -50,7 +45,19 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 11. His invitation, not a task: "feel free to improve these holograms ... maybe those arrows could be crisper or look better
     somehow, I have no idea .. I am open to ideas" (four ideas offered, none shown).
 
-## 4. Built 15 December, waiting on his eyes (seen on his card in Chrome as stills only: not in Firefox, not in motion)
+## 4. Built 16 December, waiting on his eyes (helpers' stills on his card; not Firefox, not seen in motion by him)
+- No stars through a planet's or moon's dark side (Solstice's ringed planet; `shared/sky-clouds-weather.md`); Maelor without a
+  dark line round its limb; Starfall's star dust and Dreadnought's sparks kept off the planet, over a road crossing it kept.
+- Deeps: steam mains, canvas awnings, no poles in the road (`circuits/deeps.md` 5-7).
+- Wake: the serpent one curve with a travelling wave; the whale swims; clouds in front of the moon (`circuits/wake.md` 2-4).
+- Frostbite: mammoths walk on four legs; skaters of every kind; the chute's gallery roofs REMOVED (his ask) and the avalanche
+  as it was; the floodlight gantries and stands moved to the chute's end (HIS CALL: back along the chute?); chalets at both chairlift ends
+  (`circuits/frostbite.md` 1-4); an ice cave under the lake (5).
+- Starfall: the astronauts and spacers are six of the crowd's kinds (`issues/reports/f3-spacers.md`).
+- Found, not his ask: after a forced context loss on the Deeps the picture stays dark (speed lines only) on his card, in the
+  build before today's too (d6-mains report).
+
+## 4b. Built 15 December, waiting on his eyes (seen on his card in Chrome as stills only: not in Firefox, not in motion)
 - Day headlamps switch on measured brightness of the picture, nothing by section or circuit (`docs/shared/cars-and-driving.md`).
   The Deeps reads dark nearly everywhere, so its lamps are on almost all lap.
 - Avalanche: the ring was two shells round the camera, now gone; snow thickens by distance, the chute darkens under the roof,

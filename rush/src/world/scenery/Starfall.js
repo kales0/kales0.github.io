@@ -17,6 +17,7 @@ import {
   Float32BufferAttribute,
   Frustum,
   InstancedMesh,
+  InstancedBufferAttribute,
   Sphere,
   Color,
   Group,
@@ -30,11 +31,11 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { SceneryBase, propKit } from '../SceneryBase.js';
+import { SceneryBase, propKit, LIFE } from '../SceneryBase.js';
 import { Geo } from '../Geo.js';
 import { flameSpots, softFlames } from '../props/softflame.js';
 import { makeRng, fbm3, ridged3 } from '../../core/math.js';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sparks } from '../../render/Particles.js';
 import { spindle, spindleWash, SPINDLE_STOREYS } from '../props/spindle.js';
 import { plumes } from '../../render/Plume.js';
@@ -171,6 +172,22 @@ const UP = new Vector3(0, 1, 0);
 // group, which holds no drawn mesh any more), and a copy behind the camera is put in none. `far` is the distance at which a
 // copy takes its far shape (null: never; a kind without a far version is always near); the glow is the near one at any
 // distance (as `_lodMover` left it). Kinds not listed are drawn as before.
+// EVERY KIND IN ONE DRAW (f3). The astronauts and spacers are drawn as one shape holding every kind's suit (`suitShape` in the
+// props), each vertex marked with its kind (`aFig`); each copy carries its kind in the blue of its tint (1 + kind: a copy with no
+// tint is the human) and folds every vertex that is not its kind's to a point, as the skaters do (SceneryBase `_gliders`). The tint
+// is taken back out of its colour. `sfsuit` for those that hold still or are moved by their own hand, `sfsuitspin` for those
+// that tumble (the engine's `spin`, then the fold).
+const SUIT_FOLD = {
+  fn: 'attribute float aFig;',
+  v: `{ float sfK = 0.0;
+    #ifdef USE_INSTANCING_COLOR
+      sfK = floor(instanceColor.b - 0.5);
+      vColor.b /= max(instanceColor.b, 1.0);
+    #endif
+    if (abs(aFig - sfK) > 0.5) transformed = vec3(0.0); }`,
+};
+LIFE.sfsuit = SUIT_FOLD;
+LIFE.sfsuitspin = { fn: SUIT_FOLD.fn, v: LIFE.spin.v + '\n' + SUIT_FOLD.v };
 const BATCHED = { x_hoop: null, x_hoop2: null, x_hauler: null, astronaut: 120, freighter: 1400, sat: 'auto', dish: 'auto' };
 /** A geometry object of its own over the same vertex data (as SceneryBase's views: one vertex array state a batch). */
 function geoView(g) {
@@ -4026,13 +4043,91 @@ function starProps() {
   // (FAR, from 120 m: the same builder: torso, hip ring, every limb bent at the same joints, the joints, the helmet and its
   //  visor, the pack and its tanks and jets, the boots, the case. Left out: light-lines, pouches, bellows, rims, cuffs, rings
   //  and the tether, a few centimetres thick at his size.)
-  const astroB = (s, g, far, work = false) => {
-    const N = far ? 4 : 6,
+  //
+  // THE KINDS IN SUITS (f3, 16 December). The owner: "who do I see no aliens skating? we agreed long ago this universe is not
+  // only humans, so when you add people doing things it is forbidden to do humans only". The people out here were all this one
+  // human. Now the station's crew outside are the crowd's kinds (world/Crowd.js), each in a suit made for its own body, on this
+  // same builder and doing the same jobs (adrift on a line with its case; at work on a buoy with the cutter in its right hand,
+  // tethered to the buoy, its case clipped on): the cutter, the tether, the case and the work lamp are where they were for every
+  // kind, so the flame (`flameSpots('spacer')`), the clip and the clamp hold for all. `SUIT[k]` says how the human's suit is made
+  // over for kind k: the torso `tw` wide, `td` deep, `th` tall (each point of the body x·tw, y·th + ty, z·td; the pack rides on
+  // the back wherever that is), limbs `lr` thick, arms `arm` long (the right one reaching the cutter, `ik`), legs `leg` long,
+  // gloves `hand`, boots `boot`; its suit colour, its trim, its chest light. And each its own helmet. The human is made exactly as
+  // before. Which kinds go outside, and how often (`share`, the crowd's shares as a guide):
+  //   0 HUMAN, 1 GREY (thin limbs, a tall dome of a helmet on a long collar, a wide black visor), 2 BRUTE (broad, its second pair
+  //   of arms on a ring round its lower body, a squat helmet with a slit visor over a tusked respirator), 3 ROBED (no legs to suit:
+  //   its suit is a robe of hard shell from the hip ring to a hem of jets, bell sleeves, a tall domed helmet and its beard of
+  //   tentacles in four jointed sleeves down its chest), 4 MACHINE (no suit: its own frame, chassis, struts and drums, a head
+  //   with a lit visor band, the locator on its mast; a thruster unit on its back, grippers for hands), 5 SNOUT (short and squat,
+  //   a great round helmet, its horns in sheaths, its trunk in a ringed sleeve down to its chest). The machines take more of the
+  //   outside work than their share of the stands: it is what a machine is for.
+  //   NOT OUTSIDE: the SLUG (a body of soft wet hide, no bones to brace on a line; it would need not a suit but a tank), the BIRD
+  //   (its arms are wings with no hands: it cannot hold a cutter or a line), the CART (it goes on wheels, and out here there is
+  //   nothing to roll on; the station has its drones for what a cart would do).
+  // prettier-ignore
+  const SUIT = [
+    // 0 the human, as he always was
+    { share: 0.3, tw: 1, td: 1, th: 1, ty: 0, lr: 1, arm: 1, leg: 1, hand: 1, boot: [1, 1, 1], hull: P.hull, trim: P.panel, line: [1.8, 0.8, 3.4] },
+    // 1 the grey: narrow and tall, thin long limbs, long fingers, narrow boots; a pale lilac suit
+    { share: 0.14, tw: 0.78, td: 0.86, th: 1.1, ty: 0, lr: 0.72, arm: 1.22, leg: 1.2, hand: 0.85, boot: [0.8, 0.9, 1.2], hull: 0xc2b4e2, trim: 0x7c7298, line: [0.3, 2.6, 2.1] },
+    // 2 the brute: broad and deep, thick limbs, big hands and boots, four arms; a heavy suit in olive
+    { share: 0.14, tw: 1.3, td: 1.16, th: 1.02, ty: 0, lr: 1.28, arm: 1.0, leg: 0.92, hand: 1.3, boot: [1.3, 1.1, 1.15], hull: 0x8a855e, trim: 0x5c5a46, line: [3.4, 2.1, 0.5], four: true },
+    // 3 the robed one: its robe of shell, wine red with gold
+    { share: 0.12, tw: 1.04, td: 1.02, th: 1, ty: 0, lr: 1.04, arm: 1, leg: 1, hand: 1, boot: [1, 1, 1], hull: 0x6e2a3e, trim: 0xb8893c, line: [3.4, 2.3, 0.4], skirt: true },
+    // 4 the machine: its frame is drawn by itself (`machineBody`), in its yellow; tw/th/ty here only set its thruster unit on its back, smaller
+    { share: 0.18, machine: true, tw: 0.82, td: 1, th: 0.8, ty: 0.12, lr: 1, arm: 1, leg: 1, hand: 1, boot: [1, 1, 1], hull: 0xd09a30, trim: P.panel, line: [0.3, 2.6, 2.1] },
+    // 5 the snout: short and squat, thick short limbs; a sea-green suit
+    { share: 0.12, tw: 1.14, td: 1.1, th: 0.62, ty: 0, lr: 1.22, arm: 0.8, leg: 0.56, hand: 1.15, boot: [1.2, 1, 0.9], hull: 0x52877a, trim: 0x96b2a6, line: [0.6, 3.0, 0.9] },
+  ];
+  const V3 = (a) => new Vector3(a[0], a[1], a[2]);
+  /** An arm of upper length U and forearm F from shoulder S reaching wrist W (as near as it can), the elbow bent towards `pole`: [elbow, wrist]. */
+  const ik = (S, W, U, F, pole) => {
+    const d = V3(W).sub(V3(S)),
+      L = Math.min(d.length(), (U + F) * 0.995);
+    d.normalize();
+    const a = (U * U - F * F + L * L) / (2 * L),
+      h = Math.sqrt(Math.max(0, U * U - a * a)),
+      p = V3(pole);
+    p.addScaledVector(d, -p.dot(d)).normalize();
+    const E = V3(S).addScaledVector(d, a).addScaledVector(p, h),
+      Wc = V3(S).addScaledVector(d, L);
+    return [E.toArray(), Wc.toArray()];
+  };
+  /** A lathe from a profile [r, y] bottom to top (its faces outward), without the slivers of no size where it meets the axis. */
+  const lathe = (prof, seg, phi0 = 0, phiL = Math.PI * 2) => {
+    const geo = new LatheGeometry(
+        prof.map(([r, y]) => new Vector2(r, y)),
+        seg,
+        phi0,
+        phiL,
+      ),
+      P3 = geo.attributes.position,
+      ix = geo.index.array,
+      keep = [],
+      same = (p, q) => Math.abs(P3.getX(p) - P3.getX(q)) + Math.abs(P3.getY(p) - P3.getY(q)) + Math.abs(P3.getZ(p) - P3.getZ(q)) < 1e-6;
+    for (let i = 0; i < ix.length; i += 3)
+      if (!same(ix[i], ix[i + 1]) && !same(ix[i + 1], ix[i + 2]) && !same(ix[i], ix[i + 2])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    geo.setIndex(keep);
+    return geo;
+  };
+  /** The radius of a profile at height y. */
+  const rAt = (prof, y) => {
+    for (let i = 1; i < prof.length; i++)
+      if (y <= prof[i][1]) {
+        const [r0, y0] = prof[i - 1],
+          [r1, y1] = prof[i];
+        return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-6, y1 - y0);
+      }
+    return prof[prof.length - 1][0];
+  };
+  const astroB = (s, g, far, work = false, kind = 0) => {
+    const Q = SUIT[kind],
+      N = far ? 4 : 6,
       NL = far ? 4 : 8; // (r17: the limbs eight-sided near: six read as square tubes at 10-20 m, "toy robots")
-    // the torso: the hard shell, the chest plate standing proud on it
-    // (r17, the review's W1 "boxy limbs and torso": the shell's section was eight straight sides; near it is a rounded
-    //  section of fourteen points (a squared ellipse, flatter across the chest than round the flanks) in five rings from the
-    //  hip up through the chest to the shoulders' slope. Far it is the old eight-sided shell, the same outline.)
+    const { tw, td, th, ty } = Q,
+      bz = -0.36 * (td - 1),
+      T = (x, y, z) => [x * tw, y * th + ty, z * td], // (a point of the human's body, on this kind's build)
+      TB = (x, y, z) => [x * tw, y * th + ty, z + bz]; // (a point of the pack, which rides on the back wherever that is)
     const sec = (w, d, y, k = 1) => ({
       pts: far
         ? [
@@ -4062,67 +4157,15 @@ function starProps() {
       m.computeVertexNormals();
       return m;
     };
-    s.surf('paint');
-    s.add(
-      upright(
-        loft(
-          far
-            ? [sec(0.36, 0.27, -0.05), sec(0.44, 0.31, 0.3), sec(0.53, 0.36, 0.85), sec(0.4, 0.3, 1.24)]
-            : [sec(0.36, 0.27, -0.05), sec(0.43, 0.31, 0.3), sec(0.52, 0.36, 0.8), sec(0.5, 0.35, 1.08), sec(0.38, 0.29, 1.26)],
-        ),
-        !far,
-      ),
-      P.hull,
-    );
-    if (!far) {
-      // the chest plate: a shallow shell on the front of the chest, a few centimetres proud
-      s.surf('metal');
-      s.add(
-        loft(
-          [
-            [0.42, 0.62, 0.0],
-            [0.5, 0.95, 0.05],
-            [0.36, 1.18, 0.0],
-          ].map(([w, y, dz]) => ({
-            pts: [
-              [w, 0.0],
-              [w * 0.7, 0.07],
-              [-w * 0.7, 0.07],
-              [-w, 0.0],
-              [-w * 0.8, -0.1],
-              [w * 0.8, -0.1],
-            ].map(([x, z]) => [x, z + 0.33 + dz]),
-            z: y,
-          })),
-        ).rotateX(-Math.PI / 2),
-        P.panel,
-      );
-      g.box(0.5, 0.045, 0.04, 0, 0.84, 0.44, [1.8, 0.8, 3.4]); // the light-line across it
-      g.box(0.05, 0.2, 0.04, 0.22, 0.98, 0.43, [0.3, 2.6, 2.1]);
-    }
-    // the waist: a bellows of rings down to the hip ring and its belt
-    s.surf('cloth');
-    s.add(new CylinderGeometry(0.36, 0.34, 0.42, N), P.panel, 0, -0.18, 0);
-    s.surf('metal');
-    if (!far) for (const y of [-0.13]) s.add(new TorusGeometry(0.355, 0.035, 3, 8), P.grey, 0, y, 0, Math.PI / 2, 0, 0);
-    s.add(new CylinderGeometry(0.4, 0.38, 0.2, far ? 5 : 10), P.grey, 0, -0.42, 0);
-    if (!far) {
-      for (const a of [0.9, 2.2]) {
-        const x = Math.sin(a) * 0.39,
-          z = Math.cos(a) * 0.39;
-        s.add(new BoxGeometry(0.16, 0.18, 0.1), P.dark, x, -0.46, z, 0, a, 0); // (the pouches on the belt, rounded by their lids)
-      }
-      s.add(new TorusGeometry(0.07, 0.022, 3, 6), P.grey, -0.4, -0.45, 0.12, 0, Math.PI / 2 - 0.3, 0); // the D-ring for the tether
-    }
     // a rounded limb from a to b, tapering, carried a little into the next so that no joint shows a gap
-    const limb = (a, b, r, rb) => {
+    const limb = (a, b, r, rb, col = Q.hull) => {
       const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         L = Math.hypot(...d),
         e = (rb * 0.5) / L,
         b2 = [b[0] + d[0] * e, b[1] + d[1] * e, b[2] + d[2] * e];
       s.surf('cloth');
-      if (far) rod3(s, P.hull, a, b2, r + rb);
-      else tube(s, P.hull, a, b2, r, NL, rb);
+      if (far) rod3(s, col, a, b2, r + rb);
+      else tube(s, col, a, b2, r, NL, rb);
       s.surf('metal');
     };
     const joint = (p, r, big = false) => {
@@ -4140,7 +4183,7 @@ function starProps() {
             [p[0] + d.x * t, p[1] + d.y * t, p[2] + d.z * t],
             [p[0] + d.x * (t + 0.035), p[1] + d.y * (t + 0.035), p[2] + d.z * (t + 0.035)],
           ),
-          P.panel,
+          Q.trim,
         );
       }
     };
@@ -4156,56 +4199,8 @@ function starProps() {
         P.grey,
       );
     };
-    s.surf('metal');
-    const arms = [
-      [
-        [0.52, 1.05, 0],
-        [0.95, 0.66, 0.2],
-        [1.04, 0.22, 0.56],
-      ],
-      [
-        [-0.52, 1.05, 0],
-        [-1.0, 1.32, 0.06],
-        [-1.3, 1.86, 0.3],
-      ],
-    ];
-    for (const [sh, el, wr] of arms) {
-      const k = Math.sign(sh[0]);
-      joint(sh, 0.2);
-      limb(sh, el, 0.17, 0.15);
-      joint(el, 0.15, true);
-      bellows(el, wr, 0.16, 2); // (r17: two rings over the elbow, the joint reads as a suit's)
-      limb(el, wr, 0.15, 0.125);
-      cuff(wr, el, 0.15);
-      // the shoulder guard over the joint: a shell, its rim
-      if (!far) s.add(new SphereGeometry(0.31, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2), P.panel, sh[0] * 0.98, sh[1] + 0.05, sh[2], 0, 0, -k * 0.55);
-      // the gloved hand: the palm and fingers in one rounded mass, the thumb
-      const d = new Vector3(wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]).normalize(),
-        h = [wr[0] + d.x * 0.17, wr[1] + d.y * 0.17, wr[2] + d.z * 0.17];
-      // (r16: the far version had no hands, so the cutter's light hung off the end of the arm: the hand is kept, plainer)
-      s.add(new SphereGeometry(0.12, N, far ? 2 : 3), P.grey, h[0], h[1], h[2], 0, 0, 0, 1.15, 1.25, 0.8);
-      if (!far) tube(s, P.grey, [h[0] - d.x * 0.06, h[1] - d.y * 0.06, h[2] - d.z * 0.06], [h[0] + 0.02, h[1] + 0.04, h[2] + 0.14], 0.04, 6, 0.035);
-    }
-    for (const [hp, kn, an] of [
-      [
-        [0.21, -0.45, 0],
-        [0.3, -1.12, 0.18],
-        [0.3, -1.84, -0.04],
-      ],
-      [
-        [-0.21, -0.45, 0],
-        [-0.28, -1.05, -0.08],
-        [-0.3, -1.8, -0.3],
-      ],
-    ]) {
-      joint(hp, 0.2);
-      limb(hp, kn, 0.2, 0.18);
-      joint(kn, 0.17, true);
-      bellows(kn, an, 0.19, 2);
-      limb(kn, an, 0.18, 0.14);
-      cuff(an, kn, 0.17);
-      if (!far) s.add(new SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), P.panel, kn[0], kn[1], kn[2] + 0.1, Math.PI / 2 - 0.2, 0, 0); // the knee cop
-      // the boot, lofted from heel to toe, on its sole and the mag plate under that
+    // the boot, lofted from heel to toe, on its sole and the mag plate under that (a machine's foot is the same block, plainer)
+    const boot = (an, B = Q.boot) => {
       const bt = loft(
         [
           [-0.22, 0.16, 0.2],
@@ -4224,44 +4219,249 @@ function starProps() {
           z,
         })),
       );
-      if (far) s.box(0.34, 0.24, 0.6, an[0], an[1] - 0.32, an[2] + 0.08, P.grey);
-      else s.add(bt, P.grey, an[0], an[1] - 0.3, an[2]);
-      s.box(0.38, 0.07, 0.64, an[0], an[1] - 0.36, an[2] + 0.07, P.dark); // (its sole)
-      if (!far) s.box(0.24, 0.04, 0.3, an[0], an[1] - 0.39, an[2] + 0.04, P.black); // (the mag plate)
+      if (far) s.box(0.34 * B[0], 0.24 * B[1], 0.6 * B[2], an[0], an[1] - 0.32 * B[1], an[2] + 0.08 * B[2], P.grey);
+      else s.add(bt, P.grey, an[0], an[1] - 0.3 * B[1], an[2], 0, 0, 0, B[0], B[1], B[2]);
+      s.box(0.38 * B[0], 0.07, 0.64 * B[2], an[0], an[1] - 0.36 * B[1], an[2] + 0.07 * B[2], P.dark); // (its sole)
+      if (!far) s.box(0.24 * B[0], 0.04, 0.3 * B[2], an[0], an[1] - 0.39 * B[1], an[2] + 0.04 * B[2], P.black); // (the mag plate)
+    };
+    // the human's arms (right: the cutter; left: up and out) and legs, as he holds them
+    const ARMS = [
+      [
+        [0.52, 1.05, 0],
+        [0.95, 0.66, 0.2],
+        [1.04, 0.22, 0.56],
+      ],
+      [
+        [-0.52, 1.05, 0],
+        [-1.0, 1.32, 0.06],
+        [-1.3, 1.86, 0.3],
+      ],
+    ];
+    const LEGS = [
+      [
+        [0.21, -0.45, 0],
+        [0.3, -1.12, 0.18],
+        [0.3, -1.84, -0.04],
+      ],
+      [
+        [-0.21, -0.45, 0],
+        [-0.28, -1.05, -0.08],
+        [-0.3, -1.8, -0.3],
+      ],
+    ];
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+      addk = (a, d, k) => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
+    // where the tether starts (the D-ring at the left hip), and where it goes
+    const DR = Q.machine ? [-0.42, -0.47, 0.14] : T(-0.42, -0.47, 0.14),
+      [ex, ey, ez] = work ? [1.12, -1.33, 1.53] : [-1.42, -2.72, 1.24],
+      tpts = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6,
+        sag = Math.sin(t * Math.PI);
+      tpts.push([
+        DR[0] + (ex - DR[0]) * t - sag * (work ? 0.1 : 0.35),
+        DR[1] + (ey - DR[1]) * t - sag * (work ? 0.45 : -0.25),
+        DR[2] + (ez - DR[2]) * t + sag * 0.18,
+      ]);
     }
-    // the helmet: the neck ring, the shell, the visor of dark glass in its rim, the highlight across the glass, lamps, aerial
-    // (r16: kept in the far version too, plainer: without it the head floated free of the shoulders)
-    s.add(new CylinderGeometry(0.3, 0.34, far ? 0.2 : 0.16, far ? 6 : 10), P.grey, 0, 1.28, 0);
-    s.surf('paint');
-    s.add(new SphereGeometry(0.46, far ? 6 : 9, far ? 4 : 6), P.hull, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08);
-    s.add(new SphereGeometry(0.478, far ? 4 : 10, far ? 1 : 3, Math.PI * 0.5 - 1.05, 2.1, 1.05, 0.95), P.black, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08); // (r17: near 10 x 3, its rim round, not a row of flats)
-    s.surf('metal');
-    if (!far) {
-      // the highlight on the glass: two thin pale streaks lying on the curve of the visor, as the light lies on a curved pane
-      for (const [az, el, w] of [
-        [-0.42, 0.28, 0.22],
-        [-0.2, 0.36, 0.09],
-      ]) {
-        const nx = Math.sin(az) * Math.cos(el),
-          ny = Math.sin(el),
-          nz = Math.cos(az) * Math.cos(el);
-        g.add(new BoxGeometry(w, 0.022, 0.01), [0.5, 0.56, 0.68], nx * 0.486, 1.7 + ny * 0.51, nz * 0.524, -el, az, -0.35);
+    // where the case is clipped at work: to the left thigh (or the robe), wherever this kind's is
+    let caseAt = [-0.84, -0.95, 0.05];
+    // the human's right hand, on the cutter: every kind's is put there
+    const hand0 = (() => {
+      const [, el, wr] = ARMS[0],
+        d = V3(wr).sub(V3(el)).normalize();
+      return V3(wr).addScaledVector(d, 0.17).toArray();
+    })();
+    /** An arm from S whose hand (hl from the wrist along the forearm) is at Hp: [elbow, wrist]. */
+    const reach = (S, Hp, U, F, pole, hl) => {
+      let W = Hp,
+        r = null;
+      for (let i = 0; i < 4; i++) {
+        r = ik(S, W, U, F, pole);
+        const d = V3(r[1]).sub(V3(r[0])).normalize();
+        W = V3(Hp).addScaledVector(d, -hl).toArray();
       }
-      for (const k of [-1, 1]) {
-        s.add(new CylinderGeometry(0.09, 0.1, 0.16, 6), P.dark, k * 0.47, 1.74, 0.08, 0, 0, (k * Math.PI) / 2); // (the lamp housings)
-        g.ball(0.075, k * 0.5, 1.74, 0.17, [4.6, 4.6, 4.1], 1, 1, 1, 5);
+      return ik(S, W, U, F, pole);
+    };
+    if (Q.machine) {
+      caseAt = [-0.79, -0.95, 0.05]; // (against the cover of its thigh)
+      machineBody(s, g, far, Q, { ARMS, LEGS, boot, upright });
+    } else {
+      // the torso: the hard shell, the chest plate standing proud on it
+      // (r17, the review's W1 "boxy limbs and torso": the shell's section was eight straight sides; near it is a rounded
+      //  section of fourteen points (a squared ellipse, flatter across the chest than round the flanks) in five rings from the
+      //  hip up through the chest to the shoulders' slope. Far it is the old eight-sided shell, the same outline.)
+      const R = (w, d, y) => sec(w * tw, d * td, y * th + ty);
+      s.surf('paint');
+      s.add(
+        upright(
+          loft(
+            far
+              ? [R(0.36, 0.27, -0.05), R(0.44, 0.31, 0.3), R(0.53, 0.36, 0.85), R(0.4, 0.3, 1.24)]
+              : [R(0.36, 0.27, -0.05), R(0.43, 0.31, 0.3), R(0.52, 0.36, 0.8), R(0.5, 0.35, 1.08), R(0.38, 0.29, 1.26)],
+          ),
+          !far,
+        ),
+        Q.hull,
+      );
+      if (!far) {
+        // the chest plate: a shallow shell on the front of the chest, a few centimetres proud
+        s.surf('metal');
+        s.add(
+          loft(
+            [
+              [0.42, 0.62, 0.0],
+              [0.5, 0.95, 0.05],
+              [0.36, 1.18, 0.0],
+            ].map(([w, y, dz]) => ({
+              pts: [
+                [w, 0.0],
+                [w * 0.7, 0.07],
+                [-w * 0.7, 0.07],
+                [-w, 0.0],
+                [-w * 0.8, -0.1],
+                [w * 0.8, -0.1],
+              ].map(([x, z]) => [x * tw, (z + 0.33 + dz) * td]),
+              z: y * th + ty,
+            })),
+          ).rotateX(-Math.PI / 2),
+          Q.trim,
+        );
+        g.box(0.5 * tw, 0.045, 0.04, 0, 0.84 * th + ty, 0.44 * td, Q.line); // the light-line across it
+        g.box(0.05, 0.2, 0.04, 0.22 * tw, 0.98 * th + ty, 0.43 * td, [0.3, 2.6, 2.1]);
       }
-      // THE BROW LAMP that finds him from the road (the brief: lights that read at 150 m): a bar over the visor in its housing,
-      // a strip of white light the width of his helmet, as bright as the glow is allowed to bloom
-      // (r17, the review's W1 "a cube head lamp": it was a box on his brow. Now the housing is a band lying on the helmet's
-      //  curve over the visor, the strip of light let into it along the same curve)
-      s.add(new CylinderGeometry(0.325, 0.42, 0.13, 10, 1, true, -0.62, 1.24), P.dark, 0, 2.0, 0.0, 0, 0, 0, 1, 1, 1.08);
-      g.add(new CylinderGeometry(0.367, 0.41, 0.06, 10, 1, true, -0.55, 1.1), [5, 5, 4.6], 0, 2.0, 0.0, 0, 0, 0, 1, 1, 1.08);
-      tube(s, P.dark, [-0.3, 2.0, -0.2], [-0.42, 2.46, -0.32], 0.02, 4); // the stub aerial
-      g.ball(0.035, 0.36, 1.92, 0.3, [0.3, 2.6, 2.1], 1, 1, 1, 5); // (its status lamp, a bead, not a cube)
+      // the waist: a bellows of rings down to the hip ring and its belt
+      s.surf('cloth');
+      s.add(new CylinderGeometry(0.36, 0.34, 0.42, N), Q.trim, 0, -0.18 * th + ty, 0, 0, 0, 0, tw, th, td);
+      s.surf('metal');
+      if (!far) for (const y of [-0.13]) s.add(new TorusGeometry(0.355, 0.035, 3, 8), P.grey, 0, y * th + ty, 0, Math.PI / 2, 0, 0, tw, td, 1);
+      s.add(new CylinderGeometry(0.4, 0.38, 0.2, far ? 5 : 10), P.grey, 0, -0.42 * th + ty, 0, 0, 0, 0, tw, th, td);
+      if (!far) {
+        for (const a of [0.9, 2.2]) {
+          const x = Math.sin(a) * 0.39 * tw,
+            z = Math.cos(a) * 0.39 * td;
+          s.add(new BoxGeometry(0.16, 0.18, 0.1), P.dark, x, -0.46 * th + ty, z, 0, a, 0); // (the pouches on the belt, rounded by their lids)
+        }
+        s.add(new TorusGeometry(0.07, 0.022, 3, 6), P.grey, ...T(-0.4, -0.45, 0.12), 0, Math.PI / 2 - 0.3, 0); // the D-ring for the tether
+      }
+      // THE ARMS. The human's as they were; any other kind's from its own shoulders, its right hand on the cutter where his is
+      // (`ik`), its left held as his is, at its own length. The brute's lower pair from the ring round its lower body: at work
+      // the lower right steadies the cutter's tail and the lower left holds the tether by the D-ring; adrift, both out.
+      s.surf('metal');
+      const lr = Q.lr,
+        arms = [];
+      if (!kind) for (const a of ARMS) arms.push([...a, 1]);
+      else {
+        const U = len(ARMS[0][0], ARMS[0][1]) * Q.arm,
+          F = len(ARMS[0][1], ARMS[0][2]) * Q.arm,
+          Sr = T(...ARMS[0][0]),
+          Sl = T(...ARMS[1][0]);
+        arms.push([Sr, ...reach(Sr, hand0, U, F, [1, 0, -0.4], 0.17 * Q.hand), 1]);
+        const El = addk(Sl, sub(ARMS[1][1], ARMS[1][0]), Q.arm);
+        arms.push([Sl, El, addk(El, sub(ARMS[1][2], ARMS[1][1]), Q.arm), 1]);
+        if (Q.four) {
+          const S2r = [0.6, 0.22, 0.06],
+            S2l = [-0.6, 0.22, 0.06],
+            hold = tpts[0].map((v, i) => v + (tpts[1][i] - v) * 0.55), // (a hand on the line, a little way out from the D-ring)
+            hl = 0.17 * Q.hand * 0.9;
+          arms.push([S2r, ...reach(S2r, work ? [1.12, -0.08, 0.86] : [1.25, -0.5, 0.55], U * 0.85, F * 0.85, [1, -0.4, -0.6], hl), 0.82]);
+          arms.push([S2l, ...reach(S2l, hold, U * 0.85, F * 0.85, [-1, -0.2, -0.6], hl), 0.82]);
+          // (the ring the lower pair turn in, round the lower body)
+          if (!far) s.add(new TorusGeometry(0.5, 0.05, 4, 16), Q.trim, 0, 0.22, 0.02, Math.PI / 2, 0, 0, 1.12, 0.76, 1);
+        }
+      }
+      for (const [sh, el, wr, sz] of arms) {
+        const k = Math.sign(sh[0]),
+          A = lr * sz;
+        joint(sh, 0.2 * A);
+        limb(sh, el, 0.17 * A, 0.15 * A);
+        joint(el, 0.15 * A, true);
+        bellows(el, wr, 0.16 * A, 2); // (r17: two rings over the elbow, the joint reads as a suit's)
+        // (the robed one's sleeves open out to the wrist, as its robe's do)
+        limb(el, wr, 0.15 * A, (Q.skirt ? 0.19 : 0.125) * A);
+        cuff(wr, el, (Q.skirt ? 0.2 : 0.15) * A);
+        // the shoulder guard over the joint: a shell, its rim
+        if (!far) s.add(new SphereGeometry(0.31 * A, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2), Q.trim, sh[0] * 0.98, sh[1] + 0.05 * A, sh[2], 0, 0, -k * 0.55);
+        // the gloved hand: the palm and fingers in one rounded mass, the thumb
+        const H = Q.hand * (sz < 1 ? 0.9 : 1),
+          d = new Vector3(wr[0] - el[0], wr[1] - el[1], wr[2] - el[2]).normalize(),
+          h = [wr[0] + d.x * 0.17 * H, wr[1] + d.y * 0.17 * H, wr[2] + d.z * 0.17 * H];
+        // (r16: the far version had no hands, so the cutter's light hung off the end of the arm: the hand is kept, plainer)
+        s.add(new SphereGeometry(0.12 * H, N, far ? 2 : 3), P.grey, h[0], h[1], h[2], 0, 0, 0, 1.15, 1.25 * (kind === 1 ? 1.3 : 1), 0.8);
+        if (!far)
+          tube(
+            s,
+            P.grey,
+            [h[0] - d.x * 0.06 * H, h[1] - d.y * 0.06 * H, h[2] - d.z * 0.06 * H],
+            [h[0] + 0.02 * H, h[1] + 0.04 * H, h[2] + 0.14 * H],
+            0.04 * H,
+            6,
+            0.035 * H,
+          );
+      }
+      if (Q.skirt) caseAt = robe(s, g, far, Q, T);
+      else {
+        const legs = kind
+          ? LEGS.map(([hp0, kn0, an0]) => {
+              const hp = T(hp0[0], hp0[1], hp0[2]),
+                kn = addk(hp, sub(kn0, hp0), Q.leg);
+              hp[2] = hp0[2];
+              return [hp, kn, addk(kn, sub(an0, kn0), Q.leg)];
+            })
+          : LEGS;
+        for (const [hp, kn, an] of legs) {
+          joint(hp, 0.2 * lr);
+          limb(hp, kn, 0.2 * lr, 0.18 * lr);
+          joint(kn, 0.17 * lr, true);
+          bellows(kn, an, 0.19 * lr, 2);
+          limb(kn, an, 0.18 * lr, 0.14 * lr);
+          cuff(an, kn, 0.17 * lr);
+          if (!far) s.add(new SphereGeometry(0.15 * lr, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), Q.trim, kn[0], kn[1], kn[2] + 0.1 * lr, Math.PI / 2 - 0.2, 0, 0); // the knee cop
+          boot(an);
+        }
+        if (kind) {
+          // (the case on the left thigh, against it)
+          const [hp, kn] = legs[1],
+            m = addk(hp, sub(kn, hp), 0.6);
+          caseAt = [m[0] - 0.19 * lr - 0.34, m[1], m[2] + 0.05];
+        }
+      }
+      // the helmet: the neck ring, the shell, the visor of dark glass in its rim, the highlight across the glass, lamps, aerial
+      // (r16: kept in the far version too, plainer: without it the head floated free of the shoulders)
+      if (!kind) {
+        s.add(new CylinderGeometry(0.3, 0.34, far ? 0.2 : 0.16, far ? 6 : 10), P.grey, 0, 1.28, 0);
+        s.surf('paint');
+        s.add(new SphereGeometry(0.46, far ? 6 : 9, far ? 4 : 6), P.hull, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08);
+        s.add(new SphereGeometry(0.478, far ? 4 : 10, far ? 1 : 3, Math.PI * 0.5 - 1.05, 2.1, 1.05, 0.95), P.black, 0, 1.7, 0, 0, 0, 0, 1, 1.05, 1.08); // (r17: near 10 x 3, its rim round, not a row of flats)
+        s.surf('metal');
+        if (!far) {
+          // the highlight on the glass: two thin pale streaks lying on the curve of the visor, as the light lies on a curved pane
+          for (const [az, el, w] of [
+            [-0.42, 0.28, 0.22],
+            [-0.2, 0.36, 0.09],
+          ]) {
+            const nx = Math.sin(az) * Math.cos(el),
+              ny = Math.sin(el),
+              nz = Math.cos(az) * Math.cos(el);
+            g.add(new BoxGeometry(w, 0.022, 0.01), [0.5, 0.56, 0.68], nx * 0.486, 1.7 + ny * 0.51, nz * 0.524, -el, az, -0.35);
+          }
+          for (const k of [-1, 1]) {
+            s.add(new CylinderGeometry(0.09, 0.1, 0.16, 6), P.dark, k * 0.47, 1.74, 0.08, 0, 0, (k * Math.PI) / 2); // (the lamp housings)
+            g.ball(0.075, k * 0.5, 1.74, 0.17, [4.6, 4.6, 4.1], 1, 1, 1, 5);
+          }
+          // THE BROW LAMP that finds him from the road (the brief: lights that read at 150 m): a bar over the visor in its housing,
+          // a strip of white light the width of his helmet, as bright as the glow is allowed to bloom
+          // (r17, the review's W1 "a cube head lamp": it was a box on his brow. Now the housing is a band lying on the helmet's
+          //  curve over the visor, the strip of light let into it along the same curve)
+          s.add(new CylinderGeometry(0.325, 0.42, 0.13, 10, 1, true, -0.62, 1.24), P.dark, 0, 2.0, 0.0, 0, 0, 0, 1, 1, 1.08);
+          g.add(new CylinderGeometry(0.367, 0.41, 0.06, 10, 1, true, -0.55, 1.1), [5, 5, 4.6], 0, 2.0, 0.0, 0, 0, 0, 1, 1, 1.08);
+          tube(s, P.dark, [-0.3, 2.0, -0.2], [-0.42, 2.46, -0.32], 0.02, 4); // the stub aerial
+          g.ball(0.035, 0.36, 1.92, 0.3, [0.3, 2.6, 2.1], 1, 1, 1, 5); // (its status lamp, a bead, not a cube)
+        }
+      } else helmetOf(s, g, far, kind, Q, T(0, 1.26, 0)[1]);
     }
     // the pack on his back: chamfered, its tanks, a cluster of jets at each corner, the main jets between, the lamp on top
-    if (far) s.box(0.84, 1.8, 0.56, 0, -0.56, -0.58, P.panel);
+    if (far) s.box(0.84 * tw, 1.8 * th, 0.56, ...TB(0, -0.56, -0.58), P.panel);
     else
       s.add(
         loft(
@@ -4280,53 +4480,51 @@ function starProps() {
               [-w, -0.44],
               [-w, 1.1],
               [-w * 0.8, 1.24],
-            ],
-            z,
+            ].map(([x, y]) => [x * tw, y * th + ty]),
+            z: z + bz,
           })),
         ).rotateX(0),
         P.panel,
       );
     for (const k of [-1, 1]) {
-      s.add(new CylinderGeometry(0.12, 0.12, 1.3, N), P.grey, k * 0.5, 0.34, -0.68);
+      s.add(new CylinderGeometry(0.12, 0.12, 1.3, N), P.grey, ...TB(k * 0.5, 0.34, -0.68), 0, 0, 0, 1, th, 1);
       if (!far)
         for (const y of [1.18, -0.5]) {
-          s.box(0.16, 0.16, 0.16, k * 0.5, y - 0.08, -0.82, P.dark);
+          s.box(0.16, 0.16, 0.16, ...TB(k * 0.5, y - 0.08, -0.82), P.dark);
           if (!far) {
-            tube(s, P.black, [k * 0.58, y, -0.82], [k * 0.68, y, -0.82], 0.025, 4, 0.045, true);
+            tube(s, P.black, TB(k * 0.58, y, -0.82), TB(k * 0.68, y, -0.82), 0.025, 4, 0.045, true);
             // (r17: one jet a corner, not two: a figure's worth of triangles back for his limbs)
           }
         }
       if (!far) {
-        s.add(new CylinderGeometry(0.08, 0.14, 0.22, N, 1, true), P.dark, k * 0.2, -0.66, -0.72);
-        s.add(new CylinderGeometry(0.08, 0.08, 0.02, N), P.dark, k * 0.2, -0.56, -0.72);
+        s.add(new CylinderGeometry(0.08, 0.14, 0.22, N, 1, true), P.dark, ...TB(k * 0.2, -0.66, -0.72));
+        s.add(new CylinderGeometry(0.08, 0.08, 0.02, N), P.dark, ...TB(k * 0.2, -0.56, -0.72));
       }
-      if (!far) g.add(new CircleGeometry(0.11, 9), [0.3, 2.6, 2.1], k * 0.2, -0.775, -0.72, Math.PI / 2, 0, 0);
+      if (!far) g.add(new CircleGeometry(0.11, 9), [0.3, 2.6, 2.1], ...TB(k * 0.2, -0.775, -0.72), Math.PI / 2, 0, 0);
     }
     // (r17, W1: the pack's two umbilicals, from its flanks round under each arm to the connectors either side of the chest)
-    if (!far)
+    if (!far && !Q.machine)
       for (const k of [-1, 1]) {
-        const H = [
-          [k * 0.44, 0.62, -0.42],
-          [k * 0.53, 0.52, -0.12],
-          [k * 0.5, 0.46, 0.2],
-          [k * 0.3, 0.5, 0.36],
-        ];
+        const H = [T(k * 0.44, 0.62, -0.42), T(k * 0.53, 0.52, -0.12), T(k * 0.5, 0.46, 0.2), T(k * 0.3, 0.5, 0.36)];
         for (let i = 0; i < 3; i++) tube(s, P.black, H[i], H[i + 1], 0.045, 5, 0.045, true);
-        s.box(0.14, 0.12, 0.07, k * 0.3, 0.44, 0.33, P.dark);
+        s.box(0.14, 0.12, 0.07, ...T(k * 0.3, 0.44, 0.33), P.dark);
       }
     // the pack's lights: a strobe in a housing on its top, and a strip of light down each of its back edges, the length of him
     // (and on a short whip over the pack his locator, the size of a fist, red: the one light of him a driver sees at 150 m)
-    s.cyl(0.1, 0.12, 0.08, 0, 1.2, -0.58, P.dark, 6);
+    s.cyl(0.1, 0.12, 0.08, ...TB(0, 1.2, -0.58), P.dark, 6);
     // (r16: the whip and the locator's foot are kept far off: the locator's light is drawn with the far version, and hung in the air)
     // (r17, the review's SF4: the whip was 5 cm thick at a figure 4.3 m tall drawn at half that, under a pixel even on the props
     //  sheet, and the locator on it a 0.4 m drum of light 1.1 m over the pack: "a small pale cube hangs above the helmet". Now
     //  the whip is a seen one, 10 cm at its boss tapering to 4, rising from the pack's right shoulder beside the helmet, not
     //  over it; the locator a red bead the size of a fist in a collar at its tip. The whip is held into the far version.)
-    s.cyl(0.085, 0.1, 0.07, 0.3, 1.19, -0.66, P.dark, far ? 5 : 8);
-    s.held(() => tube(s, P.grey, [0.3, 1.24, -0.66], [0.4, 1.98, -0.74], 0.05, far ? 4 : 6, 0.022));
-    s.cyl(0.06, 0.06, 0.05, 0.4, 1.96, -0.74, P.dark, far ? 5 : 8);
-    g.ball(0.075, 0.4, 2.06, -0.74, [5, 0.6, 0.4], 1, 1, 1, 6);
-    for (const k of [-1, 1]) g.box(0.18, 1.3, 0.05, k * 0.28, -0.3, -0.875, [0.5, 3.8, 3.3]);
+    // (f3: a machine's locator is the lamp on its own mast: `machineBody`)
+    if (!Q.machine) {
+      s.cyl(0.085, 0.1, 0.07, ...TB(0.3, 1.19, -0.66), P.dark, far ? 5 : 8);
+      s.held(() => tube(s, P.grey, TB(0.3, 1.24, -0.66), TB(0.4, 1.98, -0.74), 0.05, far ? 4 : 6, 0.022));
+      s.cyl(0.06, 0.06, 0.05, ...TB(0.4, 1.96, -0.74), P.dark, far ? 5 : 8);
+      g.ball(0.075, ...TB(0.4, 2.06, -0.74), [5, 0.6, 0.4], 1, 1, 1, 6);
+    }
+    for (const k of [-1, 1]) g.box(0.18, 1.3 * th, 0.05, ...TB(k * 0.28, -0.3, -0.875), [0.5, 3.8, 3.3]);
     // the cutter in his right hand (r16: its body kept far off too, so its light is in his hand, not beside it)
     s.add(zcyl(0.07, 0.08, 0.48, P.dark, far ? 5 : 8), [1, 1, 1], 1.12, 0.12, 0.78);
     if (!far) {
@@ -4336,19 +4534,8 @@ function starProps() {
       // (at work, its flame: soft fire, `flameSpots('spacer')` below)
       // the tether: from the D-ring, slack in a long curve, to the tool case (at work: to the clip on what he is working on), with a
       // line of light along its whole length (the brief: findable from the road)
-      const [ex, ey, ez] = work ? [1.12, -1.33, 1.53] : [-1.42, -2.72, 1.24],
-        pts = [];
-      for (let i = 0; i <= 6; i++) {
-        const t = i / 6,
-          sag = Math.sin(t * Math.PI);
-        pts.push([
-          -0.42 + (ex + 0.42) * t - sag * (work ? 0.1 : 0.35),
-          -0.47 + (ey + 0.47) * t - sag * (work ? 0.45 : -0.25),
-          0.14 + (ez - 0.14) * t + sag * 0.18,
-        ]);
-      }
       for (let i = 0; i < 6; i++) {
-        tube(g, [3.4, 2.1, 0.5], pts[i], pts[i + 1], 0.055, 4, 0.055, true); // (r17: the 3 cm solid line that lay hidden inside this one is gone; open: its segments meet end to end)
+        tube(g, [3.4, 2.1, 0.5], tpts[i], tpts[i + 1], 0.055, 4, 0.055, true); // (r17: the 3 cm solid line that lay hidden inside this one is gone; open: its segments meet end to end)
       }
     }
     // AT WORK, his work lamp: clamped to the buoy's upper cone on a short arm, its head over his shoulder looking down at the
@@ -4385,7 +4572,7 @@ function starProps() {
     }
     // the tool case at the end of the line: chamfered, a handle, latches, a lamp (at work it is clipped to his thigh)
     {
-      const [cx, cy, cz] = work ? [-0.84, -0.95, 0.05] : [-1.42, -2.92, 1.24];
+      const [cx, cy, cz] = work ? caseAt : [-1.42, -2.92, 1.24];
       if (far) s.box(0.8, 0.4, 0.6, cx, cy - 0.2, cz, P.grey);
       else
         s.add(
@@ -4421,11 +4608,312 @@ function starProps() {
     }
     s.surf(null);
   };
-  def('astronaut', (s, g) => astroB(s, g, false), { anim: 'spin', far: (s) => astroB(s, NOGLOW(), true) });
+  // THE HELMETS OF THE OTHER KINDS (the human's is in astroB): each a lathe of its own outline on the neck ring at `top` (the top
+  // of the torso shell), its visor of dark glass let into the same outline, the highlight across the glass, a lamp either side,
+  // the brow lamp in its band over the visor, the stub aerial and its bead; and what each kind's head needs of it.
+  function helmetOf(s, g, far, kind, Q, top) {
+    // [neck ring: r, height, lift], the outline [r, y] from its foot up, its depth, the visor's band (from, to, arc), the
+    // lamps' height, the brow band's height, and where it sits forward
+    // prettier-ignore
+    const H = {
+      // the grey: its long neck in a tall collar, a dome taller than it is wide and widest high up, the visor a wide black band
+      1: { neck: [0.23, 0.42, 0.04], prof: [[0.22, 0], [0.31, 0.08], [0.41, 0.28], [0.49, 0.55], [0.52, 0.8], [0.5, 0.98], [0.42, 1.14], [0.27, 1.27], [0, 1.32]], zs: 1.06, vis: [0.34, 0.84, 2.2], lamp: 0.58, brow: 0.98, fz: 0.02 },
+      // the brute: low and broad, set forward on a wide ring (its head is carried low), a slit of a visor
+      2: { neck: [0.36, 0.12, 0.0], prof: [[0.36, 0], [0.48, 0.1], [0.54, 0.28], [0.53, 0.46], [0.46, 0.62], [0.31, 0.74], [0, 0.8]], zs: 1.0, vis: [0.36, 0.53, 1.9], lamp: 0.3, brow: 0.67, fz: 0.08 },
+      // the robed one: a tall dome for its domed head, a tall narrow visor
+      3: { neck: [0.3, 0.16, 0.0], prof: [[0.3, 0], [0.41, 0.12], [0.46, 0.36], [0.46, 0.66], [0.41, 0.92], [0.3, 1.12], [0.15, 1.24], [0, 1.28]], zs: 1.04, vis: [0.3, 0.8, 1.6], lamp: 0.5, brow: 0.95, fz: 0.0 },
+      // the snout: a great round helmet for its great head
+      5: { neck: [0.32, 0.14, 0.0], prof: [[0.34, 0], [0.5, 0.1], [0.6, 0.3], [0.62, 0.55], [0.57, 0.8], [0.44, 0.98], [0.24, 1.1], [0, 1.14]], zs: 1.0, vis: [0.5, 0.8, 2.0], lamp: 0.55, brow: 0.94, fz: 0.0 },
+    }[kind];
+    const [nr, nh, lift] = H.neck,
+      hb = top + nh + lift - 0.02, // (the helmet's foot, on its ring)
+      fz = H.fz,
+      prof = H.prof,
+      zs = H.zs,
+      at = (y, az, out = 0) => {
+        const r = rAt(prof, y) + out;
+        return [Math.sin(az) * r, hb + y, fz + Math.cos(az) * r * zs];
+      };
+    s.add(new CylinderGeometry(nr * 0.92, nr, nh + 0.04, far ? 6 : 10), P.grey, 0, top + lift + nh / 2, fz * 0.5);
+    s.surf('paint');
+    s.add(lathe(prof, far ? 6 : 12), Q.hull, 0, hb, fz, 0, 0, 0, 1, 1, zs);
+    // the visor: the outline itself, a little proud, over the arc of the face
+    const [v0, v1, arc] = H.vis,
+      vp = [];
+    for (let i = 0; i <= (far ? 1 : 4); i++) {
+      const y = v0 + ((v1 - v0) * i) / (far ? 1 : 4);
+      vp.push([rAt(prof, y) * 1.03 + 0.006, y]);
+    }
+    s.add(lathe(vp, far ? 4 : 10, -arc / 2, arc), P.black, 0, hb, fz, 0, 0, 0, 1, 1, zs);
+    s.surf('metal');
+    if (far) return;
+    // the visor's rim, a band of the trim round its top and bottom edge
+    for (const y of [v0 - 0.025, v1 + 0.025]) {
+      const r = rAt(prof, y) * 1.03 + 0.012;
+      s.add(new CylinderGeometry(r, r, 0.05, 12, 1, true, -arc / 2 - 0.06, arc + 0.12), Q.trim, 0, hb + y, fz, 0, 0, 0, 1, 1, zs);
+    }
+    // the highlight on the glass
+    const vm = (v0 + v1) / 2;
+    for (const [az, dy, w] of [
+      [-0.42, 0.06, 0.22],
+      [-0.2, 0.1, 0.09],
+    ]) {
+      const p = at(vm + dy * (v1 - v0) * 2, az, 0.02);
+      g.add(new BoxGeometry(w, 0.022, 0.01), [0.5, 0.56, 0.68], p[0], p[1], p[2], -0.3, az, -0.35);
+    }
+    // the lamps either side
+    for (const k of [-1, 1]) {
+      const r = rAt(prof, H.lamp);
+      s.add(new CylinderGeometry(0.09, 0.1, 0.16, 6), P.dark, k * (r + 0.01), hb + H.lamp, fz + 0.08, 0, 0, (k * Math.PI) / 2);
+      g.ball(0.075, k * (r + 0.04), hb + H.lamp, fz + 0.17, [4.6, 4.6, 4.1], 1, 1, 1, 5);
+    }
+    // the brow lamp in its band, lying on the outline over the visor
+    {
+      const y = H.brow,
+        r0 = rAt(prof, y - 0.065) + 0.012,
+        r1 = rAt(prof, y + 0.065) + 0.012;
+      s.add(new CylinderGeometry(r1, r0, 0.13, 10, 1, true, -0.62, 1.24), P.dark, 0, hb + y, fz, 0, 0, 0, 1, 1, zs);
+      g.add(new CylinderGeometry(r1 + 0.012, r0 + 0.012, 0.06, 10, 1, true, -0.55, 1.1), [5, 5, 4.6], 0, hb + y, fz, 0, 0, 0, 1, 1, zs);
+    }
+    // the stub aerial at the back, and its bead
+    {
+      const y = prof[prof.length - 1][1] * 0.72,
+        a = at(y, -2.4, -0.03);
+      tube(s, P.dark, a, [a[0] - 0.1, a[1] + 0.46, a[2] - 0.12], 0.02, 4);
+      const b = at(H.brow - 0.1, 0.75, 0.01);
+      g.ball(0.035, b[0], b[1], b[2], [0.3, 2.6, 2.1], 1, 1, 1, 5);
+    }
+    if (kind === 2) {
+      // THE BRUTE'S RESPIRATOR under the visor: a drum standing out of the helmet's lower face, its grille, a filter either
+      // side, and its tusks in two sheaths of bone-white hard shell curving up from either side of it
+      const y = hb + 0.16,
+        z = fz + 0.42;
+      s.add(new CylinderGeometry(0.13, 0.17, 0.32, 10), Q.trim, 0, y, z + 0.2, Math.PI / 2, 0, 0);
+      s.add(new CircleGeometry(0.115, 10), P.black, 0, y, z + 0.365);
+      s.add(new TorusGeometry(0.125, 0.02, 4, 12), P.grey, 0, y, z + 0.36);
+      for (let i = -1; i <= 1; i++) s.add(new BoxGeometry(0.18, 0.016, 0.01), P.grey, 0, y + i * 0.045, z + 0.368);
+      for (const k of [-1, 1]) {
+        s.add(along(new CylinderGeometry(0.075, 0.075, 0.22, 8), at(0.12, k * 0.78, -0.04), at(0.12, k * 0.78, 0.18)), P.dark, 0, 0, 0);
+        s.add(along(new ConeGeometry(0.055, 0.36, 8), [k * 0.12, y - 0.08, z + 0.28], [k * 0.3, y + 0.24, z + 0.46]), 0xd8d0b2, 0, 0, 0);
+      }
+    } else if (kind === 3) {
+      // THE ROBED ONE'S BEARD: its tentacles in four jointed sleeves from under the helmet's chin down onto its chest, each a
+      // run of hard segments with a ring at every joint and a cap at its end
+      for (const x of [-0.14, -0.047, 0.047, 0.14]) {
+        const pts = [
+          [x, hb + 0.2, fz + 0.36],
+          [x * 1.1, hb - 0.05, fz + 0.47],
+          [x * 1.2, hb - 0.3, fz + 0.475],
+          [x * 1.24, hb - 0.52, fz + 0.48],
+        ];
+        for (let i = 0; i < 3; i++) tube(s, Q.hull, pts[i], pts[i + 1], 0.05 - i * 0.004, 6, 0.046 - i * 0.004);
+        for (let i = 1; i < 3; i++) s.add(along(new CylinderGeometry(0.058, 0.058, 0.04, 8), pts[i], mix(pts[i], pts[i + 1], 0.15)), Q.trim, 0, 0, 0);
+        s.add(new SphereGeometry(0.045, 6, 3), Q.trim, ...pts[3]);
+      }
+    } else if (kind === 5) {
+      // THE SNOUT'S HORNS in two sheaths of the suit's own shell, a collar of trim where each leaves the helmet; and its TRUNK in a
+      // ringed sleeve from the helmet's lower face down to the port on its chest
+      for (const k of [-1, 1]) {
+        const a = [k * 0.4, hb + 0.86, fz - 0.02],
+          b = [k * 0.7, hb + 1.2, fz - 0.08];
+        s.add(along(new ConeGeometry(0.1, len(a, b), 8), a, b), Q.hull, 0, 0, 0);
+        s.add(along(new CylinderGeometry(0.115, 0.125, len(a, b) * 0.14, 10), mix(a, b, 0.18), mix(a, b, 0.32)), Q.trim, 0, 0, 0);
+      }
+      const T5 = [
+        [0, hb + 0.34, fz + 0.54],
+        [0, hb + 0.12, fz + 0.66],
+        [0, hb - 0.12, fz + 0.64],
+        [0, hb - 0.32, fz + 0.54],
+      ];
+      for (let i = 0; i < 3; i++) tube(s, Q.hull, T5[i], T5[i + 1], 0.1 - i * 0.008, 8, 0.092 - i * 0.008);
+      for (let i = 0; i < 3; i++)
+        for (const t of [0.3, 0.7]) {
+          const p = mix(T5[i], T5[i + 1], t);
+          s.add(along(new CylinderGeometry(0.108 - i * 0.008, 0.108 - i * 0.008, 0.03, 8, 1, true), p, mix(p, T5[i + 1], 0.12)), Q.trim, 0, 0, 0);
+        }
+      s.add(along(new CylinderGeometry(0.11, 0.12, 0.08, 8), T5[3], [0, T5[3][1] - 0.06, T5[3][2] - 0.04]), P.grey, 0, 0, 0); // (the port it plugs into)
+    }
+  }
+  // THE ROBED ONE'S SUIT BELOW THE WAIST: no legs to suit (its kind stands in its robe to the ground, and walks, if it walks, under
+  // it): a robe of hard shell from the hip ring flaring to a hem, two bands of its trim round it and a strip down the front, the
+  // hem a ring with four jets under it to hold it where it works. Returns where its case is clipped at work.
+  function robe(s, g, far, Q, T) {
+    const y0 = T(0, -0.42, 0)[1] - 0.06,
+      prof = [
+        [0.6, -1.62],
+        [0.64, -1.54],
+        [0.6, -1.3],
+        [0.53, -0.9],
+        [0.47, -0.5],
+        [0.43, -0.25],
+        [0.41, -0.02],
+      ].map(([r, y]) => [r, y]),
+      zs = 0.9;
+    s.surf('paint');
+    s.add(lathe(prof, far ? 6 : 14), Q.hull, 0, y0, 0, 0, 0, 0, Q.tw, 1, Q.td * zs);
+    s.surf('metal');
+    // its underside: a dark plate closing the hem
+    s.add(new CircleGeometry(0.6, far ? 6 : 14), P.dark, 0, y0 - 1.6, 0, Math.PI / 2, 0, 0, Q.tw, Q.td * zs, 1);
+    if (far) return [-0.84, -0.95, 0.05];
+    for (const y of [-0.55, -1.22]) {
+      const r = rAt(prof, y) + 0.012;
+      s.add(new CylinderGeometry(r - 0.004, r + 0.004, 0.07, 14, 1, true), Q.trim, 0, y0 + y, 0, 0, 0, 0, Q.tw, 1, Q.td * zs);
+    }
+    s.add(new TorusGeometry(0.62, 0.035, 4, 16), P.grey, 0, y0 - 1.58, 0, Math.PI / 2, 0, 0, Q.tw, Q.td * zs, 1);
+    // the strip down its front, on the shell (three lengths, following its outline), its light-line let into it
+    for (let i = 0; i < 3; i++) {
+      const ya = -0.08 - i * 0.47,
+        yb = ya - 0.47,
+        a = [0, y0 + ya, rAt(prof, ya) * Q.td * zs + 0.004],
+        b = [0, y0 + yb, rAt(prof, yb) * Q.td * zs + 0.004];
+      bar(s, Q.trim, a, b, 0.07, 0.016);
+      g.add(along(new BoxGeometry(0.025, len(a, b) * 0.8, 0.012), mix(a, b, 0.1), mix(a, b, 0.9)), Q.line, 0, 0, 0.012);
+    }
+    // the jets under the hem, lit
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2,
+        x = Math.sin(a) * 0.44 * Q.tw,
+        z = Math.cos(a) * 0.44 * Q.td * zs;
+      s.add(new CylinderGeometry(0.06, 0.1, 0.14, 8, 1, true), P.dark, x, y0 - 1.67, z);
+      g.add(new CircleGeometry(0.075, 8), [0.3, 2.6, 2.1], x, y0 - 1.735, z, Math.PI / 2, 0, 0);
+    }
+    const yc = -0.95,
+      r = rAt(prof, yc - y0) * Q.tw;
+    return [-r - 0.34, yc, 0.05];
+  }
+  // A MACHINE OUT AT WORK (the crowd's machine, at a spacer's size): no suit, its own frame. A chassis in its colour, chamfered,
+  // broad at the shoulder, the inset panel on its chest with its status light and vents; a spine in rings down to its pelvis;
+  // actuator drums for shoulders, elbows and knees; struts for limbs, each under a cover of its colour, a ram along the shins;
+  // grippers of three fingers for hands; feet that are its mag plates. Its head a drum with the visor band lit across its face,
+  // its lamps either side, and the mast with the locator on its tip. Its arms and legs are held as the human holds his.
+  function machineBody(s, g, far, Q, { ARMS, LEGS, boot, upright }) {
+    const M = Q.hull,
+      NL = far ? 4 : 8,
+      oct = (w, d, y) => ({
+        pts: [
+          [w, d * 0.6],
+          [w * 0.62, d],
+          [-w * 0.62, d],
+          [-w, d * 0.6],
+          [-w, -d * 0.6],
+          [-w * 0.62, -d],
+          [w * 0.62, -d],
+          [w, -d * 0.6],
+        ],
+        z: y,
+      });
+    s.surf('paint');
+    s.add(upright(loft([oct(0.3, 0.22, 0.02), oct(0.44, 0.3, 0.42), oct(0.53, 0.34, 0.84), oct(0.5, 0.33, 1.1), oct(0.36, 0.26, 1.26)])), M);
+    s.add(upright(loft([oct(0.28, 0.2, -0.62), oct(0.38, 0.27, -0.52), oct(0.37, 0.26, -0.32), oct(0.26, 0.2, -0.22)])), M);
+    s.surf('metal');
+    // the spine, in rings
+    s.add(new CylinderGeometry(0.14, 0.16, 0.36, far ? 6 : 10), P.grey, 0, -0.1, 0);
+    if (!far) {
+      for (const y of [-0.18, -0.08, 0.02]) s.add(new TorusGeometry(0.155, 0.025, 3, 10), P.dark, 0, y, 0, Math.PI / 2, 0, 0);
+      // the chest: the inset panel, its status light, its vents
+      s.add(new BoxGeometry(0.5, 0.32, 0.04), P.dark, 0, 0.78, 0.35);
+      g.box(0.34, 0.035, 0.02, 0, 0.86, 0.372, Q.line);
+      for (let i = 0; i < 3; i++) s.box(0.3, 0.022, 0.012, 0, 0.66 + i * 0.05, 0.372, P.black);
+      g.box(0.05, 0.05, 0.02, 0.19, 0.69, 0.372, [3.4, 2.1, 0.5]);
+      s.add(new TorusGeometry(0.07, 0.022, 3, 6), P.grey, -0.4, -0.45, 0.12, 0, Math.PI / 2 - 0.3, 0); // the D-ring for the tether
+    }
+    // the arms: shoulder drums, struts under their covers, elbow drums, the grippers
+    for (const [sh, el, wr] of ARMS) {
+      const k = Math.sign(sh[0]),
+        u = V3(el).sub(V3(sh)),
+        f = V3(wr).sub(V3(el)),
+        ax = new Vector3().crossVectors(u, f).normalize(),
+        d = f.clone().normalize();
+      s.add(new CylinderGeometry(0.17, 0.17, 0.26, far ? 6 : 12), P.grey, k * 0.56, 1.05, 0, 0, 0, Math.PI / 2);
+      if (!far) s.add(new CylinderGeometry(0.12, 0.12, 0.03, 10), M, k * 0.705, 1.05, 0, 0, 0, Math.PI / 2);
+      tube(s, P.grey, sh, el, 0.085, NL);
+      s.add(
+        along(new CylinderGeometry(0.11, 0.11, 0.22, far ? 6 : 10), V3(el).addScaledVector(ax, -0.11).toArray(), V3(el).addScaledVector(ax, 0.11).toArray()),
+        P.grey,
+        0,
+        0,
+        0,
+      );
+      tube(s, P.grey, el, wr, 0.075, NL);
+      if (!far) {
+        tube(s, M, mix(sh, el, 0.2), mix(sh, el, 0.8), 0.13, NL, 0.115);
+        tube(s, M, mix(el, wr, 0.18), mix(el, wr, 0.78), 0.11, NL, 0.095);
+        s.add(along(new CylinderGeometry(0.09, 0.09, 0.06, 8), wr, V3(wr).addScaledVector(d, 0.06).toArray()), P.dark, 0, 0, 0);
+      }
+      // the gripper: a palm, three fingers closed round what it holds
+      const p0 = V3(wr).addScaledVector(d, 0.05),
+        p1 = V3(wr).addScaledVector(d, 0.2);
+      s.add(along(new CylinderGeometry(0.07, 0.09, 0.15, far ? 4 : 8), p0.toArray(), p1.toArray()), P.dark, 0, 0, 0);
+      if (!far) {
+        const e1 = ax.clone(),
+          e2 = new Vector3().crossVectors(d, e1).normalize();
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2 + 0.5,
+            o = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)),
+            b0 = p1.clone().addScaledVector(o, 0.06),
+            b1 = b0.clone().addScaledVector(d, 0.1).addScaledVector(o, 0.04),
+            b2 = b1.clone().addScaledVector(d, 0.06).addScaledVector(o, -0.06);
+          tube(s, P.grey, b0.toArray(), b1.toArray(), 0.026, 5, 0.024);
+          tube(s, P.grey, b1.toArray(), b2.toArray(), 0.024, 5, 0.018);
+        }
+      }
+    }
+    // the legs: hip, strut, cover, knee drum, shin strut and its ram, the foot that is its mag plate
+    for (const [hp, kn, an] of LEGS) {
+      tube(s, P.grey, hp, kn, 0.1, NL);
+      s.add(new CylinderGeometry(0.13, 0.13, 0.3, far ? 6 : 10), P.grey, kn[0], kn[1], kn[2], 0, 0, Math.PI / 2);
+      tube(s, P.grey, kn, an, 0.09, NL);
+      if (!far) {
+        s.add(new SphereGeometry(0.14, 8, 4), P.grey, hp[0], hp[1], hp[2]);
+        tube(s, M, mix(hp, kn, 0.15), mix(hp, kn, 0.78), 0.155, NL, 0.135);
+        tube(s, M, mix(kn, an, 0.15), mix(kn, an, 0.6), 0.13, NL, 0.11);
+        tube(s, P.dark, [kn[0], kn[1] - 0.1, kn[2] - 0.13], [an[0], an[1] + 0.2, an[2] - 0.1], 0.03, 5); // (the ram)
+        s.add(new SphereGeometry(0.1, 8, 4), P.grey, an[0], an[1], an[2]);
+      }
+      boot(an, [1.05, 0.8, 1]);
+    }
+    // the neck and the head: a drum, its domed top, the visor band lit across its face, a lamp either side
+    s.add(new CylinderGeometry(0.1, 0.12, 0.22, far ? 5 : 8), P.grey, 0, 1.34, 0);
+    s.add(new CylinderGeometry(0.3, 0.32, 0.4, far ? 8 : 14), P.panel, 0, 1.62, 0);
+    s.add(new SphereGeometry(0.3, far ? 8 : 14, far ? 2 : 3, 0, Math.PI * 2, 0, Math.PI / 2), P.panel, 0, 1.819, 0, 0, 0, 0, 1, 0.35, 1);
+    s.add(new CylinderGeometry(0.316, 0.322, 0.17, far ? 6 : 14, 1, true, -1.15, 2.3), P.black, 0, 1.63, 0);
+    if (far) {
+      g.add(new CylinderGeometry(0.32, 0.32, 0.06, 6, 1, true, -1.05, 2.1), [0.3, 2.6, 2.1], 0, 1.63, 0);
+      return;
+    }
+    g.add(new CylinderGeometry(0.322, 0.322, 0.06, 14, 1, true, -1.05, 2.1), [0.3, 2.6, 2.1], 0, 1.63, 0);
+    for (const y of [1.535, 1.725]) s.add(new CylinderGeometry(0.33, 0.33, 0.025, 14, 1, true, -1.2, 2.4), P.grey, 0, y, 0);
+    for (const k of [-1, 1]) {
+      s.add(new CylinderGeometry(0.08, 0.09, 0.14, 6), P.dark, k * 0.33, 1.68, 0.1, 0, 0, (k * Math.PI) / 2);
+      g.ball(0.065, k * 0.36, 1.68, 0.18, [4.6, 4.6, 4.1], 1, 1, 1, 5);
+    }
+    // the mast and its locator, red, the light of it a driver sees from far off
+    s.held(() => tube(s, P.grey, [0.12, 1.84, -0.1], [0.17, 2.52, -0.16], 0.045, 6, 0.022));
+    s.cyl(0.06, 0.06, 0.05, 0.17, 2.48, -0.16, P.dark, 8);
+    g.ball(0.075, 0.17, 2.6, -0.16, [5, 0.6, 0.4], 1, 1, 1, 6);
+  }
+  // (the props: the human's as always, for whatever asks for 'astronaut' or 'spacer' by name; the scenery draws each copy as its
+  //  own kind from `suitShape` below, all the kinds in one shape, each copy folding away those that are not its own)
+  def('astronaut', (s, g) => astroB(s, g, false), { anim: 'sfsuitspin', tintGlow: true, far: (s) => astroB(s, NOGLOW(), true) });
   // THE SAME SPACER AT WORK beside the road: clipped to a marker buoy of the course by his tether, his cutter's flame on its band,
   // his case clipped to his thigh. He holds still at his work (he is on a short line and both hands are busy): no tumble.
   flameSpots('spacer', [{ p: [1.12, 0.12, 1.02], h: 0.46, r: 0.08, kind: 'torch', dir: 'z', bright: 1.2 }]); // (the cutter's flame, off its nozzle)
-  def('spacer', (s, g) => astroB(s, g, false, true), { far: (s) => astroB(s, NOGLOW(), true, true) });
+  def('spacer', (s, g) => astroB(s, g, false, true), { anim: 'sfsuit', tintGlow: true, far: (s) => astroB(s, NOGLOW(), true, true) });
+  // EVERY KIND IN ONE SHAPE: kind k's near solid, near glow and far solid built here, each vertex marked with its kind (`aFig`),
+  // the kinds one after another in one geometry. Built when the scenery asks (`_suits`), not by the props' worker.
+  const suitShape = (work, k, far) => {
+    const s = new Geo(),
+      g = new Geo();
+    g.glow = true;
+    if (far) g.coarse = true;
+    astroB(s, g, far, work, k);
+    const out = [s.build(), far || g.empty ? null : g.build(false)];
+    for (const o of out) if (o) o.setAttribute('aFig', new BufferAttribute(new Float32Array(o.attributes.position.count).fill(k), 1));
+    return out;
+  };
+  K.astronaut.suitShape = (k, far) => suitShape(false, k, far);
+  K.spacer.suitShape = (k, far) => suitShape(true, k, far);
+  K.astronaut.suitShares = K.spacer.suitShares = SUIT.map((q) => q.share);
   // WRECKAGE, tumbling: a hull plate torn along one edge, its stiffeners on the back broken off short, the frame
   // still along its other edge, a blanket of foil on its face with one corner peeled up off the tear, a length of
   // truss wrenched out of the frame, a cable trailing from it, and the nav lamp on the corner still alight.
@@ -4592,7 +5080,19 @@ export class StarfallScenery extends SceneryBase {
     return starProps();
   }
   steps() {
-    return [this._bay, this._ring, this._hydro, this._sunfields, this._lattice, this._spindle, this._reentry, this._yards, this._everywhere, this._deep];
+    return [
+      this._bay,
+      this._ring,
+      this._hydro,
+      this._sunfields,
+      this._lattice,
+      this._spindle,
+      this._reentry,
+      this._yards,
+      this._everywhere,
+      this._deep,
+      this._suits,
+    ];
   }
 
   // THE PLASMA SPOUTS beside the Sunfields' jumps (r13, GPU2 STARFALL-H8): each emitter (kit `x_spout`, put down by Extras.js,
@@ -4606,7 +5106,110 @@ export class StarfallScenery extends SceneryBase {
         new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(0, ry, 0)), new Vector3(1, 1, 1)),
       );
   }
+  // WHO IS OUT THERE (f3). Every astronaut and spacer placed is given its kind, in turn down a golden-ratio sequence through the
+  // kinds' shares (each prop counted on its own: the mix is the shares to within a copy or two, and no two neighbours along the
+  // buoys are likely to be one kind), written in the blue of its tint (see SUIT_FOLD); and the one shape that holds every kind's
+  // suit is built, near, glow and far, a kind at a time.
+  *_suits() {
+    const W = this.props.astronaut.suitShares,
+      cum = [];
+    let t = 0;
+    for (const w of W) cum.push((t += w));
+    this._suitPick = (i) => {
+      const u = (((i + 0.5) * 0.6180339887) % 1) * t;
+      let k = 0;
+      while (k < cum.length - 1 && u >= cum[k]) k++;
+      return k;
+    };
+    const n = { astronaut: 0, spacer: 0 };
+    for (const b of this.sc.batches.values()) {
+      if (!(b.prop in n)) continue;
+      for (let i = 0; i < b.mats.length / 16; i++) {
+        b.cols[i * 3] = b.cols[i * 3 + 1] = 1;
+        b.cols[i * 3 + 2] = 1 + this._suitPick(n[b.prop]++);
+      }
+      b.tinted = true;
+    }
+    this.stats.suits = n;
+    if (spent()) yield;
+    const G = (this._suitGeo = {});
+    for (const prop of ['astronaut', 'spacer']) {
+      const P = this.props[prop],
+        near = [],
+        glow = [],
+        far = [];
+      for (let k = 0; k < W.length; k++) {
+        const [a, b] = P.suitShape(k, false);
+        near.push(a);
+        glow.push(b);
+        if (spent()) yield;
+        far.push(P.suitShape(k, true)[0]);
+        if (spent()) yield;
+      }
+      const one = (list, keep = false) => {
+        const m = mergeGeometries(list);
+        if (!keep) for (const q of list) q.dispose();
+        m.computeBoundingSphere();
+        m.computeBoundingBox();
+        return m;
+      };
+      G[prop] = { solid: one(near), glow: one(glow, prop === 'spacer'), lod: one(far), glowK: prop === 'spacer' ? glow : null };
+      if (spent()) yield;
+    }
+  }
+  /** The material a batch of suits is drawn with: the fold (and, placed adrift, the tumble). */
+  _suitMat(glow, spin = false) {
+    const m = this._lifeMat(spin ? 'sfsuitspin' : 'sfsuit', glow);
+    if (!glow) m.alphaToCoverage = false; // (no decals on them: see SceneryBase `_ownGeometry`'s note on the plain material)
+    return m;
+  }
   afterScatter() {
+    // (f3: the placed astronauts and spacers were cut into squares and given their far shapes as the human's (so as many draws
+    //  as before); now each batch is given the shape that holds every kind: `_suits`)
+    if (this._suitGeo)
+      for (const b of this.sc._all || []) {
+        const G = this._suitGeo[b.prop];
+        if (!G) continue;
+        b.solid.geometry = G.solid;
+        if (b.glow) b.glow.geometry = G.glow;
+        if (b.lo) b.lo.geometry = G.lod;
+        for (const m of [b.solid, b.glow, b.lo]) {
+          if (!m) continue;
+          if (!m.material.isMeshBasicMaterial) m.material.alphaToCoverage = false;
+          m.computeBoundingSphere();
+          m.computeBoundingBox();
+        }
+        b.r = b.solid.boundingSphere.radius;
+        // THE SPACERS' LIGHTS STAY IN THE BAKE. A spacer's glow was drawn with the plain glow material and so baked with the other
+        // props' lights into one draw a square of the land (Scatter `bakeGlow`); folded by kind it would be a draw of its own a
+        // square (six more at a spacer seen from the road, measured on his card). So each square's glow is made here, every copy's
+        // own kind's lights where it is, as one copy in world space with the plain glow material: the bake takes it as it took them.
+        // (The astronauts' glows tumble, so they were never baked: they stay folded.)
+        if (G.glowK && b.glow && b.glow.count > 0) {
+          const g = b.glow,
+            M = g.instanceMatrix.array,
+            C = g.instanceColor ? g.instanceColor.array : null,
+            parts = [],
+            m4 = new Matrix4();
+          for (let i = 0; i < g.count; i++) {
+            const q = G.glowK[C ? Math.max(0, Math.round(C[i * 3 + 2] - 1)) : 0].clone();
+            q.deleteAttribute('aFig');
+            parts.push(q.applyMatrix4(m4.fromArray(M, i * 16)));
+          }
+          const geo = mergeGeometries(parts);
+          for (const q of parts) q.dispose();
+          geo.computeBoundingSphere();
+          geo.computeBoundingBox();
+          g.geometry = geo;
+          g.material = this.glowMat;
+          g.instanceColor = null;
+          g.instanceMatrix.array.set(m4.identity().elements, 0);
+          g.instanceMatrix.needsUpdate = true;
+          g.count = 1;
+          g.computeBoundingSphere();
+          g.computeBoundingBox();
+        }
+      }
     this._fires = softFlames(this, { anims: { x_drone: 'bob' } }); // (r16: the spacers' cutters and the drones' lift jets, soft fire, one draw)
     // (r15: the parked freighters take their far shape at 450 m, the distance the flying ones take theirs; the engine's rule for
     //  a thing their size would have it at 120 m, where her engines and gear are still plain to see)
@@ -6013,20 +6616,28 @@ export class StarfallScenery extends SceneryBase {
           this.group.add(im);
           return im;
         };
-      if (!P.solid.boundingSphere) P.solid.computeBoundingSphere();
-      const bs = P.solid.boundingSphere;
+      // (f3: the astronauts round the crane are every kind too: the shape that holds them all, each copy its own, `_suits`)
+      const suit = this._suitGeo && this._suitGeo[k],
+        S = suit || P;
+      if (!S.solid.boundingSphere) S.solid.computeBoundingSphere();
+      const bs = S.solid.boundingSphere;
       b.c = bs.center.clone();
       b.r = bs.radius;
-      b.near = mk(P.solid, this.propMat);
-      b.glow = mk(P.glow, this.glowMat);
+      b.near = mk(S.solid, suit ? this._suitMat(false) : this.propMat);
+      b.glow = mk(S.glow, suit ? this._suitMat(true) : this.glowMat);
       let d = BATCHED[k];
       if (d === 'auto') {
         // (the engine's own rule for a placed copy (Scatter `lodAt`), by its size at the scale it flies at)
         const size = 2 * b.r * b.ships[0].scale.x;
         d = size > 30 ? Math.min(900, Math.max(350, size * 9)) : Math.min(350, Math.max(120, size * 6));
       }
-      b.far = d && P.lod ? mk(P.lod, this.propMat) : null;
+      b.far = d && P.lod ? mk(S.lod, suit ? this._suitMat(false) : this.propMat) : null;
       b.d2 = b.far ? d * d : Infinity;
+      if (suit) {
+        b.kinds = b.ships.map((_, i) => 1 + this._suitPick(i + 7));
+        for (const m of [b.near, b.glow, b.far])
+          if (m) m.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3).setUsage(DynamicDrawUsage);
+      }
     }
   }
 
@@ -6043,17 +6654,33 @@ export class StarfallScenery extends SceneryBase {
       const b = this._batches[k];
       let nn = 0,
         nf = 0;
-      for (const g of b.ships) {
+      const K = b.kinds,
+        kind = (m, i, j) => {
+          const a = m.instanceColor.array;
+          a[i * 3] = a[i * 3 + 1] = 1;
+          a[i * 3 + 2] = K[j];
+        };
+      for (let j = 0; j < b.ships.length; j++) {
+        const g = b.ships[j];
         if (!g.visible) continue;
         g.updateMatrix();
         FS.center.copy(b.c).applyMatrix4(g.matrix).applyMatrix4(W);
         FS.radius = b.r * Math.max(g.scale.x, g.scale.y, g.scale.z) * 1.05;
         if (!FR.intersectsSphere(FS)) continue;
         const far = b.far && cp.distanceToSquared(FS.center) > b.d2;
-        if (far) b.far.setMatrixAt(nf++, g.matrix);
-        else b.near.setMatrixAt(nn++, g.matrix);
-        if (b.glow) b.glow.setMatrixAt(nn + nf - 1, g.matrix);
+        if (far) {
+          if (K) kind(b.far, nf, j);
+          b.far.setMatrixAt(nf++, g.matrix);
+        } else {
+          if (K) kind(b.near, nn, j);
+          b.near.setMatrixAt(nn++, g.matrix);
+        }
+        if (b.glow) {
+          b.glow.setMatrixAt(nn + nf - 1, g.matrix);
+          if (K) kind(b.glow, nn + nf - 1, j);
+        }
       }
+      if (K) for (const m of [b.near, b.far, b.glow]) if (m && m.count !== undefined) m.instanceColor.needsUpdate = true;
       b.near.count = nn;
       b.near.instanceMatrix.needsUpdate = nn > 0;
       if (b.far) {

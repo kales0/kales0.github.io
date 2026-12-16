@@ -2132,29 +2132,13 @@ export class WakeScenery extends LeviathanScenery {
     //     either side, the floe beyond, and reaches the floe at s 1230; the road's corridor in Occupancy keeps any berg seventy
     //     metres off, and the two that 3c placed (97 and 125 m out) stand on the floe twenty-five metres under the deck, below the
     //     seat's eye. What belongs at an open lead in the Sound, and is seen from a ramp looking down on it: a WHALE surfacing in
-    //     the lead beside the ramp (the circuit's own creature; the spout comes with it, `_smoke` takes every whaleback), and the
+    //     the lead beside the ramp (the circuit's own creature; it swims and blows: see below), and the
     //     two great bergs aground at the lead's edge, tall enough to stand over the deck.)
     {
       const at3d = (s, side, o) => {
         const f = this.frame(s / ds);
         return { f, x: f.p.x + f.r.x * side * (f.hw + o), z: f.p.z + f.r.z * side * (f.hw + o), yaw: Math.atan2(f.t.x, f.t.z) };
       };
-      // the whale: in the lead left of the ramp, swimming with it toward the floe, only where the water is deep all round
-      for (const [s, o] of [
-        [1196, 17],
-        [1190, 20],
-        [1204, 15],
-      ]) {
-        const { x, z, yaw } = at3d(s, -1, o);
-        let deep = this.meshGround(x, z, -1e9) < -5;
-        for (let j = 0; deep && j < 10; j++) {
-          const a = (j / 10) * 6.2832;
-          if (this.meshGround(x + Math.cos(a) * 9, z + Math.sin(a) * 9, -1e9) > -4) deep = false;
-        }
-        if (!deep || !this.occ.free(x, z, 9, -4, 4) || this.roadNear(x, -4, 6, z, 6)) continue;
-        sc.add('whaleback', x, 0.4, z, yaw - 0.25, 0.72);
-        break;
-      }
       // two GREAT BERGS framing the ramp's foot, one each side, aground at the lead's edge: from the seat the deck is thirty metres
       // wide and hides everything under its own level, so what dresses this stretch must stand well over the deck, as the Great
       // Wave ahead does: blocks of fifty metres (k 3.4-3.8), as near as the road's corridor lets them (seventy to a hundred
@@ -2195,6 +2179,29 @@ export class WakeScenery extends LeviathanScenery {
         sc.group('verge');
         bergs++;
         done3d[side] = true;
+      }
+      // THE WHALE IN THE LEAD (`whaleback`: it swims, `WHALE` in Leviathan.js): it comes up along a line of its own, a breath and
+      // then a sounding with its flukes up, turns under water and comes back the other way, some eighty metres of lead at this size.
+      // So the line is laid along the lead left of the ramp, and every place on it where any of the whale comes up must be open,
+      // deep water: no floe, nothing placed (the bergs above), no road or pier within eight metres of it from the sea to the deck.
+      // The nearest such line to where the ramp comes down over the lead (s 1196, which the seat looks down on) is taken.
+      {
+        const ok = (px, pz) =>
+          this.meshGround(px, pz, -1e9) < -5 && this.occ.free(px, pz, 3, -4, 8) && !this.roadNear(px, -40, 60, pz, 8) && !sc.anyNear(px, pz, 6);
+        let put = false;
+        // (measured: the lead is open on this side from about s 1050 to s 1210, twenty to thirty-five metres off the deck's edge; a line
+        //  centred near s 1166 runs from under the landing to where the ramp meets the floe)
+        for (const ds3 of [-30, -20, -40, -50, -60, -70, -80, -90, -100])
+          for (const o of [21, 25, 17, 29]) {
+            if (put) break;
+            for (const turn of [0, 0.12, -0.12]) {
+              const { x, z, yaw } = at3d(1196 + ds3, -1, o);
+              if (!this._whaleFits(x, z, yaw + turn, 0.72, ok)) continue;
+              sc.add('whaleback', x, 0, z, yaw + turn, 0.72);
+              put = true;
+              break;
+            }
+          }
       }
     }
     // 4 · the ice marks: a pole with a pennant every 70 m or so each side, 38-60 m out from the road's edge (where the bank has
@@ -2441,7 +2448,18 @@ export class WakeScenery extends LeviathanScenery {
     this._weather({ count: 1300, box: 520, color: [1.2, 1.3, 1.5], size: 1.3, vel: [9, -6, 3], sway: 6, alpha: 0.45, seed: 4, streak: 0.017 });
     // diamond dust in the low sun
     if (spent()) yield;
-    this._weather({ count: 700, box: 200, color: [3.0, 2.0, 2.2], size: 0.2, vel: [1.2, -0.8, 0.6], sway: 3, additive: true, twinkle: 0.9, seed: 5 });
+    this._weather({
+      count: 700,
+      box: 200,
+      color: [3.0, 2.0, 2.2],
+      size: 0.2,
+      vel: [1.2, -0.8, 0.6],
+      sway: 3,
+      additive: true,
+      twinkle: 0.9,
+      seed: 5,
+      skyMask: true,
+    }); // (skyMask: not over the moon: Sky.js)
     // breath: off every blowhole, off every back in the open water, and the Stalwart's two funnels
     if (spent()) yield;
     this.vents = this._emitters('blowhole', [0.6, 0.9, -0.6]); // (round 15: the head lies lower, its guard's top at 0.65)
@@ -2459,20 +2477,8 @@ export class WakeScenery extends LeviathanScenery {
       range: 1600,
       seed: 3,
     });
-    if (spent()) yield;
-    this._smoke(this._emitters('whaleback', [0, 2.4, 9]), {
-      per: 3,
-      color: [1.0, 0.9, 0.94],
-      rise: 16,
-      spread: 2.4,
-      size: 5,
-      life: 3.4,
-      wind: [2, 1],
-      alpha: 0.5,
-      grow: 1.5,
-      range: 1800,
-      seed: 6,
-    });
+    // (the whales' blow is no longer a fountain that never stops: it goes up at the moment each one's blowholes clear the water,
+    //  from Leviathan.js `_whaleTick`)
     if (spent()) yield;
     if (this.funnels)
       this._smoke(this.funnels, { per: 12, color: [0.2, 0.18, 0.22], rise: 60, spread: 8, size: 15, life: 9, wind: [9, 4], alpha: 0.55, grow: 2.2, seed: 8 });

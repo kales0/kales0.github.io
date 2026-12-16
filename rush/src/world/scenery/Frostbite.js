@@ -32,6 +32,7 @@ import {
 } from 'three';
 import { frostTexture } from '../../render/TrackMesh.js';
 import { iceLook } from '../../render/Ice.js';
+import { iceCave } from './IceCave.js';
 import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, hipGeo, rgb } from '../Geo.js';
 import { shore } from '../Terrain.js';
@@ -41,6 +42,7 @@ import { FLAG } from '../../track/Track.js';
 import { iceberg } from '../props/iceberg.js';
 import { icePalace } from '../props/icepalace.js';
 import { chuteMast, snowShed, chuteDeck, lipFence, openBox, CHUTEDECK_SEATS, PIPE, SHED, LIPFENCE } from '../props/chute.js';
+import { liftChalet, LIFTCHALET } from '../props/liftchalet.js';
 
 const SL = slots(26); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -80,7 +82,9 @@ const G = {
   white: [2.2, 2.5, 2.8],
 };
 // (how far the lift's cable sags at the middle of a span, at most: see `liftcable`)
+const SLIDE_CLEAR = 280; // (metres before the avalanche chute's end where the slide's roof has thinned away: shows/avalanche.js)
 const LIFT_SAG = 1.4,
+  LIFT_TRAIN = 1.6, // (half the length of the cable's run over a sheave train: from the first sheave's top to the last's)
   GRIP_PIN = -0.22; // (the height of the pin the car hangs on, under the cable's top, 0.5 out)
 const BRIGHT = [0xff4f6a, 0x39c8e6, 0xffd34a, 0x9a6bff, 0x52d68a, 0xff8a3a];
 const ICESPIKES = ['icespike', 'icespike2', 'icespike3', 'icespike4'];
@@ -2094,13 +2098,15 @@ function frostProps() {
         s.surf(null);
       }
       s.cyl(1.0, 1.0, 0.25, 0, 14.5, 0, P.navy, 8); // (a flange where the tube's two lengths are bolted)
-      s.beam(11, 0.8, 0.8, 0, 30, 0, P.steel);
+      // (the arm ends INBOARD of the cable, at the sheave train's inner plate: it reached 0.5 m past the cable, across the path of
+      //  the cars' hangers, and an outer lug stood under their grips; measured over a whole cycle, 16 December, they ran into both)
+      s.beam(9.3, 0.8, 0.8, 0, 30, 0, P.steel);
       for (const k of [-1, 1]) {
         rod(s, P.steel, [k * 0.6, 26.4, 0], [k * 4.2, 29.7, 0], 0.3);
         // (the sheave trains are their own prop, `liftsheave`, hung on a pin at each end of the arm and tilted to the cable: on
         //  this mountain the cable leaves some towers at forty-five degrees, and a level train had the cable and the cars'
-        //  grips running through the ends of it. Here: the pin's lugs, either side of where the rocker hangs)
-        for (const dx of [-0.3, 0.3]) s.box(0.1, 0.66, 0.5, k * 5 + dx, 30.4, 0, P.navy);
+        //  grips running through the ends of it. Here: the lug the pin comes in to, on the arm's end, inboard of the train)
+        s.box(0.1, 0.58, 0.4, k * 4.6, 30.4, 0, P.navy);
         s.surf('metal');
         s.box(0.08, 1, 0.08, k * 3.2, 28.9, 0.75, P.dstone);
         s.surf(null);
@@ -2115,7 +2121,7 @@ function frostProps() {
       for (const z of [-0.75, 0.75]) s.box(6.6, 0.07, 0.07, 0, 29.85, z, P.dstone);
       s.surf(null);
       s.surf('snow')
-        .add(new CylinderGeometry(0.42, 0.42, 10.4, 7, 1), P.snow, 0, 30.42, 0, 0, 0, Math.PI / 2, 0.5, 1, 1, P.shade)
+        .add(new CylinderGeometry(0.42, 0.42, 9.2, 7, 1), P.snow, 0, 30.42, 0, 0, 0, Math.PI / 2, 0.5, 1, 1, P.shade)
         .surf(null); // (the snow lying along the arm: a rounded ridge on it, not a slab over it)
       s.surf('metal');
       s.box(0.12, 1.2, 0.12, 0, 30.4, 0, P.dstone);
@@ -2130,7 +2136,7 @@ function frostProps() {
         s.box(2.6, 0.8, 2.6, 0, 0, 0, P.stone);
         s.surf(null);
         s.add(new CylinderGeometry(0.6, 1.1, 29.4, 5, 1, true), P.steel, 0, 15.3, 0);
-        s.beam(11, 0.8, 0.8, 0, 30, 0, P.steel);
+        s.beam(9.3, 0.8, 0.8, 0, 30, 0, P.steel);
         for (const k of [-1, 1]) rod(s, P.steel, [k * 0.6, 26.4, 0], [k * 4.2, 29.7, 0], 0.3);
         s.surf('metal');
         s.box(7, 0.12, 1.6, 0, 28.8, 0, P.dstone);
@@ -2159,18 +2165,23 @@ function frostProps() {
     rope.computeVertexNormals();
     s.surf('iron').add(rope, P.cable).surf(null);
   });
-  // A SHEAVE TRAIN: the rocker a lift's cable runs over at each end of a tower's arm. Origin: the pin it swings on (the top of
-  // the arm's end); +z along the cable, tilted with it where it is put. A beam with a side plate each side of the wheels, four
-  // sheaves with their rubber liners, the axle bosses, the pin through the lugs, and a guard at each end that keeps the cable on.
+  // A SHEAVE TRAIN: the rocker a lift's cable runs over at each end of a tower's arm. Origin: the pin it swings on; +x towards
+  // the tower (inboard), +z along the cable, tilted with it where it is put. A beam with a side plate each side of the wheels,
+  // four sheaves with their rubber liners, the axle bosses, and the pin out through the inner plate to the lug on the arm's end.
   // The tops of the sheaves are 0.85 over the pin, where the cable is.
+  // (NOTHING OUTBOARD OF THE CABLE OR OVER IT: the cars' grips hold the cable from outside and their hangers hang outboard; on a
+  //  real lift the arm and the train's mounting are all on the tower's side and the grip rides over the sheaves. Here there were
+  //  guards over the cable that its own rope passed through, keeper posts either side that the grips' jaws ran into, and the arm and an outer lug
+  //  reaching past the cable: measured over a whole cycle of the cars on 16 December, grips and hangers ran through them at
+  //  20 of 24 trains and 2 of 10 towers.)
   def(
     'liftsheave',
     (s) => {
       s.surf('metal');
-      s.box(0.3, 0.22, 3.5, 0, 0.0, 0, P.navy); // the beam
-      for (const x of [-0.17, 0.17]) s.box(0.05, 0.5, 3.3, x, 0.18, 0, P.navy); // (its side plates)
-      s.cyl(0.13, 0.13, 0.62, 0, 0.05, 0, P.steel, 7, 0, Math.PI / 2); // (the pin, across)
-      s.cyl(0.2, 0.2, 0.06, 0, 0.05, 0.31, P.steel, 6, Math.PI / 2); // (its nut)
+      s.box(0.3, 0.22, 3.0, 0, 0.0, 0, P.navy); // the beam
+      for (const x of [-0.17, 0.17]) s.box(0.05, 0.36, 2.9, x, 0.16, 0, P.navy); // (its side plates, just round the end axles: their tops 0.33 under the sheaves' crowns, so a grip coming on over the end of a tilted train clears them)
+      s.cyl(0.13, 0.13, 0.655, 0.1225, 0.05, 0, P.steel, 7, 0, Math.PI / 2); // (the pin, from the outer plate in to the lug at the arm's end)
+      s.cyl(0.09, 0.09, 0.04, -0.215, 0.05, 0, P.steel, 6, 0, Math.PI / 2); // (its nut, on the outer plate)
       for (let i = 0; i < 4; i++) {
         const z = -1.3 + i * 0.867;
         s.add(new CylinderGeometry(0.4, 0.4, 0.24, 10), P.red, 0, 0.4, z, 0, 0, Math.PI / 2); // a sheave
@@ -2179,8 +2190,6 @@ function frostProps() {
           .surf('metal'); // (its liner: closed, the rim of it standing out of the sheave could be seen into)
         s.add(new CylinderGeometry(0.1, 0.1, 0.46, 6), P.steel, 0, 0.4, z, 0, 0, Math.PI / 2); // (the axle through the plates)
       }
-      for (const z of [-1.72, 1.72]) s.add(new BoxGeometry(0.42, 0.08, 0.36), P.steel, 0, 0.92, z, 0, 0, 0); // (the guards over the cable at its ends)
-      for (const z of [-1.72, 1.72]) for (const x of [-0.19, 0.19]) s.box(0.04, 0.64, 0.12, x, 0.3, z, P.steel);
       s.surf(null);
     },
     {},
@@ -2210,267 +2219,10 @@ function frostProps() {
     },
     { cast: true },
   );
-  // A STATION OF THE LIFT, round each end tower. (The cars went round the bull wheel twenty metres up with nowhere to get on or
-  // off: the top tower stood in the snow right behind a chalet.) Origin: the end tower's foot; the line runs away along -z, the
-  // cars come round the wheel on the +z side, their doors outward. A platform at the cars' floor (the keel is 20.4 over the foot)
-  // all round the outside of the cars' path: a half ring round the far side of the wheel and a straight deck along each side of
-  // the line, on a ring girder and steel columns braced down to footings; a yellow boarding edge with an amber light strip under
-  // its lip; a rail round the outside; a canopy on posts over the deck with snow on it and a warm strip of light under its inner
-  // edge; a booth for the attendant with lit windows; and a stair tower down to the snow on the +x side, flights turning at
-  // landings, inside a braced frame. (The cars' rocking dies away as they come in: see the mover.)
-  const ST = { r0: 7.05, r1: 10.6, top: 20.3, slab: 0.42, z1: -12, roof: 24.3, rr: 11.1 };
-  const stationArc = (s, r0, r1, y0, y1, col, seg = 14) =>
-    s.add(
-      new LatheGeometry(
-        [
-          [r0, y0],
-          [r0, y1],
-          [r1, y1],
-          [r1, y0],
-          [r0, y0],
-        ].map(([a, b]) => new Vector2(a, b)),
-        seg,
-        -Math.PI / 2,
-        Math.PI,
-      ),
-      col,
-    );
-  // (in two props: `liftstation`, the deck, canopy and booth, which cast shadows; `liftframe`, the columns, the bracing, the rails
-  //  and the stair tower, a great many thin members, which do not: their shadows cost more than everything else on the lift)
-  function liftStation(s, g, part) {
-    const { r0, r1, top, slab, z1, roof, rr } = ST,
-      yb = top - slab,
-      far = false,
-      S0 = s,
-      G0 = g,
-      sink = new Geo(),
-      pick = (p) => (p === part ? [S0, G0] : [sink, sink]);
-    [s, g] = pick('deck');
-    // the deck: the half ring and the two straight runs (each 5 cm into the ring, so no seam opens at z 0)
-    s.surf('metal');
-    stationArc(s, r0, r1, yb, top, P.dstone, 10);
-    for (const k of [-1, 1]) s.box(r1 - r0, slab, -z1 + 0.05, (k * (r0 + r1)) / 2, yb, z1 / 2 + 0.025, P.dstone);
-    // the girders under it: one under each edge, deeper at the outside
-    stationArc(s, r1 - 0.45, r1, yb - 0.75, yb, P.navy, 10);
-    if (!far) stationArc(s, r0, r0 + 0.3, yb - 0.45, yb, P.navy, 10);
-    for (const k of [-1, 1]) {
-      s.box(0.45, 0.75, -z1, k * (r1 - 0.225), yb - 0.75, z1 / 2, P.navy);
-      if (!far) s.box(0.3, 0.45, -z1, k * (r0 + 0.15), yb - 0.45, z1 / 2, P.navy);
-    }
-    [s, g] = pick('frame');
-    // the columns: round the ring at the girder, and two along each straight run; each on a footing, braced to the next
-    const cols = [];
-    for (let i = 0; i <= 4; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 4;
-      cols.push([Math.sin(a) * (r1 - 0.25), Math.cos(a) * (r1 - 0.25)]);
-    }
-    for (const k of [-1, 1]) for (const z of [-5.5, z1 + 0.4]) cols.push([k * (r1 - 0.25), z]);
-    for (const [x, z] of cols) {
-      s.cyl(0.26, 0.3, yb - 0.75 + 2.5, x, -2.5, z, P.steel, far ? 6 : 8);
-      if (!far) {
-        s.cyl(0.42, 0.42, 0.3, x, yb - 1.05, z, P.navy, 8); // (the cap plate under the girder)
-        s.cyl(0.4, 0.44, 0.5, x, 0.35, z, P.navy, 8); // (the base flange)
-      }
-      s.surf('concrete');
-      s.box(1.5, 1.6, 1.5, x, -1.2, z, P.stone); // (the footing, most of it in the ground)
-      s.surf('metal');
-    }
-    [s, g] = pick('frame');
-    // bracing: an X between each pair of neighbouring columns round the ring, in two tiers, and a ring of struts at mid height
-    const ring = cols.slice(0, 5);
-    if (!far)
-      for (let i = 0; i + 1 < ring.length; i++) {
-        const [ax, az] = ring[i],
-          [bx, bz] = ring[i + 1];
-        for (const [y0, y1] of [
-          [1.2, 9.8],
-          [10.2, 18.6],
-        ]) {
-          rod(s, P.navy, [ax, y0, az], [bx, y1, bz], 0.14);
-          rod(s, P.navy, [ax, y1, az], [bx, y0, bz], 0.14);
-        }
-        rod(s, P.steel, [ax, 10, az], [bx, 10, bz], 0.2);
-      }
-    for (const k of [-1, 1]) {
-      const x = k * (r1 - 0.25);
-      if (!far)
-        for (const [y0, y1] of [
-          [1.2, 9.8],
-          [10.2, 18.6],
-        ]) {
-          rod(s, P.navy, [x, y0, -5.5], [x, y1, z1 + 0.4], 0.14);
-          rod(s, P.navy, [x, y1, -5.5], [x, y0, z1 + 0.4], 0.14);
-        }
-      rod(s, P.steel, [x, 10, -5.5], [x, 10, z1 + 0.4], 0.2);
-    }
-    [s, g] = pick('deck');
-    // the boarding edge: a yellow nosing standing 4 cm proud along the inner edge, and under its lip a strip of amber light
-    s.surf('paint');
-    stationArc(s, r0, r0 + 0.35, top, top + 0.04, P.mustard, 10);
-    for (const k of [-1, 1]) s.box(0.35, 0.04, -z1 + 0.05, k * (r0 + 0.175), top, z1 / 2 + 0.025, P.mustard);
-    s.surf('metal');
-    {
-      stationArc(g, r0 - 0.04, r0 + 0.02, top - 0.17, top - 0.07, G.warm, 10);
-      for (const k of [-1, 1]) g.add(new BoxGeometry(0.06, 0.1, -z1), G.warm, k * (r0 - 0.01), top - 0.12, z1 / 2);
-    }
-    [s, g] = pick('frame');
-    // the rail round the outside: posts, a top rail and a mid rail, the arcs as part tori; open where the stair lands (+x, z -7.1 .. -5.3)
-    const railR = r1 - 0.12;
-    s.surf('metal');
-    for (const y of [1.05, 0.55]) {
-      s.add(new TorusGeometry(railR, y > 1 ? 0.045 : 0.03, 4, far ? 10 : 14, Math.PI), P.steel, 0, top + y, 0, Math.PI / 2, 0, 0);
-      s.box(0.09, 0.09, -z1, -railR, top + y - 0.045, z1 / 2, P.steel);
-      for (const [za, zb] of [
-        [z1, -7.15],
-        [-5.25, 0],
-      ])
-        s.box(0.09, 0.09, zb - za, railR, top + y - 0.045, (za + zb) / 2, P.steel);
-    }
-    if (!far) {
-      for (let i = 0; i <= 8; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI) / 8;
-        s.box(0.07, 1.08, 0.07, Math.sin(a) * railR, top, Math.cos(a) * railR, P.steel);
-      }
-      for (const k of [-1, 1]) for (const z of [-2.5, -5.2, -7.1, -9.6, z1 + 0.05]) s.box(0.07, 1.08, 0.07, k * railR, top, z, P.steel);
-      // (the end of the straight runs, at the line's side: a rail across, so nobody walks off the end)
-      for (const k of [-1, 1]) s.box(r1 - r0 - 0.4, 0.09, 0.09, (k * (r0 + r1)) / 2 + k * 0.2, top + 1.0, z1 + 0.05, P.steel);
-    }
-    [s, g] = pick('deck');
-    // the canopy: posts up from the rail line, a roof of panels over the deck, snow on it, a warm strip along its inner edge
-    const pr = r1 - 0.35;
-    const posts = [];
-    for (let i = 0; i <= 4; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 4;
-      posts.push([Math.sin(a) * pr, Math.cos(a) * pr]);
-    }
-    for (const k of [-1, 1]) for (const z of [-4.2, -8.0, z1 + 0.3]) posts.push([k * pr, z]);
-    for (const [x, z] of posts) s.cyl(0.13, 0.13, roof - top, x, top, z, P.navy, far ? 5 : 7);
-    stationArc(s, r0 - 0.05, rr, roof, roof + 0.3, P.navy, 10);
-    for (const k of [-1, 1]) s.box(rr - r0 + 0.05, 0.3, -z1 + 0.05, (k * (r0 - 0.05 + rr)) / 2, roof, z1 / 2 + 0.025, P.navy);
-    if (!far) {
-      // (the roof's ribs, under it, over each post)
-      for (const [x, z] of posts.slice(0, 5)) {
-        const a = Math.atan2(x, z),
-          L = rr - r0;
-        s.add(new BoxGeometry(0.16, 0.26, L), P.steel, Math.sin(a) * (r0 + L / 2), roof - 0.13, Math.cos(a) * (r0 + L / 2), 0, a, 0);
-      }
-      for (const k of [-1, 1]) for (const z of [-4.2, -8.0, z1 + 0.3]) s.box(rr - r0, 0.26, 0.16, (k * (r0 + rr)) / 2, roof - 0.26, z, P.steel);
-    }
-    s.surf('snow');
-    stationArc(s, r0 + 0.1, rr - 0.1, roof + 0.3, roof + 0.52, P.snow, 10);
-    for (const k of [-1, 1]) s.box(rr - r0 - 0.2, 0.22, -z1 - 0.15, (k * (r0 + rr)) / 2, roof + 0.3, z1 / 2 + 0.1, P.snow);
-    s.surf('metal');
-    {
-      stationArc(g, r0 + 0.05, r0 + 0.2, roof - 0.06, roof, G.warm, 10);
-      for (const k of [-1, 1]) g.add(new BoxGeometry(0.08, 0.06, -z1), G.warm, k * (r0 + 0.12), roof - 0.04, z1 / 2);
-    }
-    [s, g] = pick('deck');
-    // the attendant's booth, on the -x run at the line's end: walls, a roof with snow on it, lit windows in proud frames, a door
-    {
-      const bx = -(r0 + r1) / 2 - 0.15,
-        bz = z1 + 2.1,
-        W = 2.6,
-        D = 3.2,
-        H = 2.5;
-      s.surf('plaster');
-      s.box(W, H, D, bx, top, bz, P.red);
-      s.surf('metal');
-      s.box(W + 0.3, 0.18, D + 0.3, bx, top + H, bz, P.navy);
-      s.surf('snow');
-      s.box(W + 0.1, 0.16, D + 0.1, bx, top + H + 0.18, bz, P.snow);
-      s.surf('metal');
-      // (windows on the three sides that look at the cars: frames 5 cm proud, the lit glass 3 cm proud inside them)
-      for (const [nx, nz, w] of [[1, 0, 2.2]]) {
-        const cx = bx + nx * (W / 2),
-          cz = bz + nz * (D / 2),
-          wx = nz ? w : 0.05,
-          wz = nx ? w : 0.05;
-        s.box(wx + 0.16 * nz + 0.1 * nx, 0.1, wz + 0.16 * nx + 0.1 * nz, cx + nx * 0.05, top + 1.0, cz + nz * 0.05, P.navy);
-        s.box(wx + 0.16 * nz + 0.1 * nx, 0.1, wz + 0.16 * nx + 0.1 * nz, cx + nx * 0.05, top + 2.0, cz + nz * 0.05, P.navy);
-        g.add(new BoxGeometry(nz ? w : 0.04, 0.9, nx ? w : 0.04), G.warm, cx + nx * 0.03, top + 1.55, cz + nz * 0.03);
-        if (!far) s.add(new BoxGeometry(nz ? 0.08 : 0.1, 0.9, nx ? 0.08 : 0.1), P.navy, cx + nx * 0.05, top + 1.55, cz + nz * 0.05); // (the mullion)
-      }
-      // (the door, on the end towards the wheel, stood proud of the wall, a lamp over it)
-      if (!far) {
-        s.box(1.0, 2.1, 0.08, bx - 0.4, top, bz + D / 2 + 0.04, P.navy);
-        s.box(0.12, 0.06, 0.06, bx - 0.1, top + 1.0, bz + D / 2 + 0.1, P.steel);
-        g.add(new BoxGeometry(0.3, 0.12, 0.12), G.warm, bx - 0.4, top + 2.3, bz + D / 2 + 0.08);
-      }
-    }
-    [s, g] = pick('frame');
-    // THE STAIR TOWER: down to the snow on the +x side, x 10.6 .. 14.8, z -12.4 .. -5.3: seven flights of fourteen steps, turning
-    // at a landing at each end, in a frame of four corner posts braced on its outer faces
-    const X0 = r1,
-      X1 = 14.8,
-      ZA = -11.05,
-      ZB = -7.15,
-      ZL0 = -12.45,
-      ZL1 = -5.3,
-      NF = 7,
-      R = top / NF,
-      NS = 14,
-      xm = (X0 + X1) / 2;
-    s.surf('metal');
-    for (const [x, z] of [
-      [X0 + 0.12, ZL0 + 0.12],
-      [X1 - 0.12, ZL0 + 0.12],
-      [X0 + 0.12, ZL1 - 0.12],
-      [X1 - 0.12, ZL1 - 0.12],
-    ]) {
-      s.box(0.24, top + 1.1 + 2.5, 0.24, x, -2.5, z, P.navy);
-      s.surf('concrete');
-      s.box(1.0, 1.4, 1.0, x, -1.1, z, P.stone);
-      s.surf('metal');
-    }
-    s.surf('concrete');
-    s.box(X1 - X0 + 1.2, 0.8, 2.6, xm, -0.65, ZL0 + 0.65, P.stone); // (the pad at the foot)
-    s.surf('metal');
-    for (let i = 0; i < NF; i++) {
-      const y0 = i * R,
-        up = i % 2 === 0, // (even flights climb +z on the deck side, odd ones come back -z on the outer side)
-        xa = up ? X0 + 0.2 : xm + 0.1,
-        xb = up ? xm - 0.1 : X1 - 0.2,
-        za = up ? ZA : ZB,
-        zb = up ? ZB : ZA,
-        run = zb - za;
-      // the landing it arrives at (the last is the deck's own level and meets the deck at x 10.6)
-      const zl = up ? [ZB, ZL1] : [ZL0, ZA];
-      s.box(X1 - X0, 0.18, zl[1] - zl[0], xm, y0 + R - 0.18, (zl[0] + zl[1]) / 2, P.dstone);
-      if (!far) s.box(X1 - X0, 0.2, 0.12, xm, y0 + R - 0.38, up ? zl[1] - 0.06 : zl[0] + 0.06, P.navy);
-      // the stringers, one each side of the flight
-      for (const x of [xa + 0.06, xb - 0.06]) rod(s, P.navy, [x, y0 - 0.05, za], [x, y0 + R - 0.15, zb], far ? 0.1 : 0.12);
-      // the treads
-      if (!far)
-        for (let k = 1; k < NS; k++) {
-          const t = k / NS;
-          s.box(xb - xa - 0.24, 0.05, Math.abs(run) / NS + 0.03, (xa + xb) / 2, y0 + R * t - 0.05, za + run * (t - 0.5 / NS), P.dstone);
-        }
-      else rod(s, P.dstone, [(xa + xb) / 2, y0 - 0.1, za], [(xa + xb) / 2, y0 + R - 0.2, zb], 0.1);
-      // the hand rail on the open side of the flight, on two posts
-      if (!far) {
-        const xr = up ? xb - 0.06 : xa + 0.06; // (on the side of the well between the flights)
-        rod(s, P.steel, [xr, y0 + 1.0, za + run * 0.08], [xr, y0 + R + 0.95, zb], 0.05);
-        for (const t of [0.15, 0.85]) s.box(0.05, 0.95, 0.05, xr, y0 + R * t, za + run * t, P.steel);
-      }
-      // the frame's bracing on its outer face (x 14.8) and its two ends, a storey a flight
-      if (!far) {
-        rod(s, P.navy, [X1 - 0.12, y0 + 0.2, ZL0 + 0.12], [X1 - 0.12, y0 + R - 0.2, ZL1 - 0.12], 0.1);
-        rod(s, P.navy, [X1 - 0.12, y0 + R - 0.2, ZL0 + 0.12], [X1 - 0.12, y0 + 0.2, ZL1 - 0.12], 0.1);
-        rod(s, P.navy, [X0 + 0.12, y0 + 0.2, ZL0 + 0.12], [X0 + 0.12, y0 + R - 0.2, ZL1 - 0.12], 0.1);
-        rod(s, P.navy, [X0 + 0.12, y0 + R - 0.2, ZL0 + 0.12], [X0 + 0.12, y0 + 0.2, ZL1 - 0.12], 0.1);
-        for (const z of [ZL0 + 0.12, ZL1 - 0.12])
-          rod(s, P.navy, [X0 + 0.12, i % 2 ? y0 + 0.2 : y0 + R - 0.2, z], [X1 - 0.12, i % 2 ? y0 + R - 0.2 : y0 + 0.2, z], 0.1);
-      }
-    }
-    // a guard rail round the top landing's outer sides and a lamp on the stair's corner post
-    s.box(0.07, 0.07, ZL1 - ZB, X1 - 0.12, top + 1.0, (ZB + ZL1) / 2, P.steel);
-    s.box(X1 - X0, 0.07, 0.07, xm, top + 1.0, ZL1 - 0.12, P.steel);
-    s.surf(null);
-    [s, g] = pick('deck'); // (the lamp with the other lights, so the frame has no lit part and no draw of its own for one)
-    g.box(0.24, 0.3, 0.24, X1 - 0.12, top + 1.4, ZL1 - 0.12, G.warm);
-  }
-  def('liftstation', (s, g) => liftStation(s, g, 'deck'), { cast: true, lod: false });
-  def('liftframe', (s, g) => liftStation(s, g, 'frame'), { lod: false });
+  // THE STATIONS AT BOTH ENDS OF THE LINE (`liftchalet`, props/liftchalet.js): a chalet the line runs into, its hall round the
+  // bull wheel. (They were a horseshoe platform 20 m up on steel stilts round the end tower, the owner's "chairlift to nothing":
+  // shelved in attic/2026-12-16-liftstation.js.)
+  def('liftchalet', (s, g) => liftChalet(s, g, false, P, G, rod), { cast: true, far: (s, g) => liftChalet(s, g, true, P, G, rod) });
   // A CAR OF THE LIFT, in two parts. The GRIP (`gondolagrip`) holds the cable and lies along it, pitched as the cable is (on
   // this mountain a span climbs at forty-five degrees: a grip that stayed level stood off the cable at both ends of its
   // jaw); the CAR (`gondola`) hangs plumb from the grip's pin, as a real one does. skyLife turns the grip with the cable and
@@ -3391,6 +3143,7 @@ export class FrostbiteScenery extends SceneryBase {
       this._summit,
       this._chute,
       this._crevasse,
+      iceCave, // (under Mirror Lake; before the lake, so nothing is put on the frozen sea over it: world/scenery/IceCave.js)
       this._lake,
       this._glacier,
       this._lift,
@@ -3425,7 +3178,7 @@ export class FrostbiteScenery extends SceneryBase {
           icepalace: 64,
           lodgestand: 22,
           mast: 4,
-          liftstation: 15,
+          liftchalet: LIFTCHALET.r,
         };
         return this._keepOff(R, ['chalet', 'icespike', 'icespike2', 'icespike3', 'icespike4', 'snowman', 'lantern', 'penguin', 'drift'], 1.1);
       },
@@ -3521,7 +3274,7 @@ export class FrostbiteScenery extends SceneryBase {
           z = b.mats[i + 14],
           crown = (b.prop === 'pine' ? 3 : 6) * Math.hypot(b.mats[i], b.mats[i + 1], b.mats[i + 2]);
         let hit = toLift(x, z) < 8 + crown;
-        for (let e = 0; e < E.length && !hit; e += 2) hit = Math.hypot(E[e] - x, E[e + 1] - z) < 17 + crown; // (the stations' ground)
+        for (let e = 0; e < E.length && !hit; e += 2) hit = Math.hypot(E[e] - x, E[e + 1] - z) < LIFTCHALET.r + 3 + crown; // (the stations' ground: the chalets at the ends)
         for (let f = 0; f < fires.length && !hit; f += 3) hit = Math.hypot(fires[f] - x, fires[f + 1] - z) < 6 * fires[f + 2] + crown;
         if (hit) cut(b, i);
       }
@@ -3936,14 +3689,29 @@ export class FrostbiteScenery extends SceneryBase {
         return true;
       },
       yawOf = (f) => Math.atan2(f.t.x, f.t.z);
-    // the snow fence along both lips, all the way down where the pipe is whole (ten metres a piece)
+    // NOTHING STANDS UP THROUGH THE AVALANCHE. (The owner, of the gallery roofs over the chute: "thesr roofs ruin the feeling of
+    // the avalanch cause you can see them through it".) The slide's roof of snow (shows/avalanche.js) lies 15 m over the floor,
+    // on the lips, over the whole pipe from where it lets go until it thins away towards the end: gone `SLIDE_CLEAR` metres
+    // before the pipe's end (its roof thins from 560 m before the end and is gone at 260). There are no galleries (removed, his word). The floodlight gantries (27.5 m
+    // high), the spectators' platforms (their deck 16 m up, the people on it) and the snow fence along the lips (2.4 m over
+    // them) cannot be under it and still do what they are for (light the pipe over its lips, look into it, fence its lips),
+    // and they stood 2 to 16 m up through it, measured, every one of them; lifting the roof over them all would be another
+    // avalanche. So they stand only where the slide's roof never is: the pipe's last stretch. (16 December.)
+    let pipeEnd = Math.round(this.feature('Avalanche Chute').u0);
+    {
+      const T = this.track,
+        f0 = this.feature('Avalanche Chute').u0;
+      while (pipeEnd < f0 + 1400 && pipeEnd < T.count - 2 && T.kc[pipeEnd + 1] > 0.02) pipeEnd++; // (as the show finds the pipe's end)
+    }
+    const clearOfSlide = (u) => u > pipeEnd - SLIDE_CLEAR / this.track.ds;
+    // the snow fence along both lips, where the pipe is whole (ten metres a piece)
     {
       const du = LIPFENCE.len / this.track.ds;
       let i = 0;
       for (let u = u0; u < u1; u += du) {
         if (spent(SL[3])) yield;
         const f = pipeAt(u);
-        if (!f || f.hw * f.kc < 1.7 || Math.abs(f.t.y + PIPE.fall / Math.hypot(1, PIPE.fall)) > 0.01 || this.routeBeside(u)) continue; // (its slats are laid to the steady fall)
+        if (!f || f.hw * f.kc < 1.7 || Math.abs(f.t.y + PIPE.fall / Math.hypot(1, PIPE.fall)) > 0.01 || this.routeBeside(u) || !clearOfSlide(u)) continue; // (its slats are laid to the steady fall)
         // (every other piece a hair taller: where two pieces' slats overlap on a straight they are 3 cm apart, not one plane)
         sc.add('lipfence', f.p.x, f.p.y, f.p.z, yawOf(f), 1, null, i++ % 2 ? 1.002 : 1);
         put.fence = i;
@@ -3955,32 +3723,18 @@ export class FrostbiteScenery extends SceneryBase {
       for (const o of [20, 64, 106]) {
         const u = P + o,
           f = pipeAt(u);
-        if (!f || this.routeBeside(u) || !footOK(f, [-15.6, 15.6])) continue;
+        if (!f || this.routeBeside(u) || !footOK(f, [-15.6, 15.6]) || !clearOfSlide(u)) continue;
         sc.add('chutemast', f.p.x, f.p.y, f.p.z, yawOf(f));
         put.mast++;
-        // (each mast stands up through the avalanche's roof when it runs; the roof does not part round it: see `snowHoles` in `_hover`)
       }
       if (spent()) yield;
       if (period % 2 === 0) {
-        // the gallery: ten bents 4.5 m apart, only where the whole of it is on the steady fall (its roof is laid to 1 in 7.2)
-        const n = 10,
-          du = SHED.bay / this.track.ds,
-          fs = [];
-        for (let i = 0; i < n; i++) {
-          const f = pipeAt(P + 122 + i * du);
-          if (!f || Math.abs(f.t.y + PIPE.fall / Math.hypot(1, PIPE.fall)) > 0.006 || this.routeBeside(f.u) || !footOK(f, [-SHED.X, SHED.X])) break;
-          fs.push(f);
-        }
-        if (fs.length === n) {
-          // (every other bent a hair taller, so where two bays' boards overlap on a straight they are 5 cm apart, not one plane)
-          fs.forEach((f, i) => sc.add('snowshed', f.p.x, f.p.y, f.p.z, yawOf(f), 1, null, i % 2 ? 1.0022 : 1));
-          put.shed++;
-          // (the avalanche runs OVER a gallery, as it is built for: shows/avalanche.js lifts its roof of snow over this one)
-          (this.snowSheds = this.snowSheds || []).push([fs[0].p.clone(), fs[n - 1].p.clone(), SHED.ridge, SHED.X]);
-        }
+        // (NO GALLERIES. Their roofs over the pipe were taken off on 16 December, at the owner's word: "thesr roofs ruin the
+        //  feeling of the avalanch cause you can see them through it"; and "the item was to REMOVE the stupid roofs over the
+        //  avalanch tunnel". The `snowshed` prop stays defined for nothing; these stretches are left open.)
       } else {
         const f = pipeAt(P + 135);
-        if (f && !this.routeBeside(f.u)) {
+        if (f && !this.routeBeside(f.u) && clearOfSlide(f.u)) {
           // (on the side away from the next stand; turned so its +x looks out to that side)
           const side = period % 4 === 1 ? -1 : 1,
             yaw = yawOf(f),
@@ -3988,7 +3742,6 @@ export class FrostbiteScenery extends SceneryBase {
             ry = lx.dot(f.r) * side > 0 ? yaw : yaw + Math.PI;
           if (footOK(f, [16.2 * side, 19.6 * side])) {
             sc.add('chutedeck', f.p.x, f.p.y, f.p.z, ry);
-            // (the avalanche's roof does not part round the platform and the people on it: see `snowHoles` in `_hover`)
             const cs = Math.cos(ry),
               sn = Math.sin(ry),
               face = Math.atan2(-cs, sn); // (they look across the pipe: along the deck's -x)
@@ -4603,13 +4356,20 @@ export class FrostbiteScenery extends SceneryBase {
       for (let i = 0; i + 1 < ks.length && add < 0; i++) {
         const A = path[ks[i]],
           B = path[ks[i + 1]],
-          ya = this.groundAt(A.x, A.z) + 31.7,
-          yb = this.groundAt(B.x, B.z) + 31.7;
+          // (an end of the line is its station's wheel, lower than a tower's arm, and the cable runs out of it level for
+          //  `mouth` metres before it climbs: see below)
+          endA = i === 0,
+          endB = i + 1 === ks.length - 1,
+          ya = this.groundAt(A.x, A.z) + (endA ? LIFTCHALET.wheel : 30.4) + 1.3,
+          yb = this.groundAt(B.x, B.z) + (endB ? LIFTCHALET.wheel : 30.4) + 1.3,
+          span = path[ks[i + 1]].d - path[ks[i]].d;
         let worst = 0,
           wk = -1;
         for (let k = ks[i] + 1; k < ks[i + 1]; k++) {
-          const t = (k - ks[i]) / (ks[i + 1] - ks[i]),
-            q = path[k],
+          const q = path[k],
+            da = q.d - A.d,
+            m = LIFTCHALET.mouth,
+            t = Math.max(0, Math.min(1, (da - (endA ? m : 0)) / (span - (endA ? m : 0) - (endB ? m : 0)))),
             short = this.groundAt(q.x, q.z) + 1.5 + 11.3 - (ya + (yb - ya) * t);
           if (short > worst) {
             worst = short;
@@ -4627,37 +4387,31 @@ export class FrostbiteScenery extends SceneryBase {
       const q = path[k],
         y = this.groundAt(q.x, q.z),
         a = path[Math.max(0, k - 2)],
-        b = path[Math.min(NP, k + 2)];
-      sc.add('liftpylon', q.x, y, q.z, Math.atan2(b.x - a.x, b.z - a.z), 1);
-      pts.push(new Vector3(q.x, y + 30.4, q.z));
+        b = path[Math.min(NP, k + 2)],
+        end = k === ks[0] || k === ks[ks.length - 1];
+      // (the ends are the stations' wheels, carried in their halls on a mast of their own: no tower there)
+      if (!end) sc.add('liftpylon', q.x, y, q.z, Math.atan2(b.x - a.x, b.z - a.z), 1);
+      pts.push(new Vector3(q.x, y + (end ? LIFTCHALET.wheel : 30.4), q.z));
+    }
+    // THE CABLE COMES INTO EACH STATION LEVEL, through its portal, over a train of sheaves on a frame `mouth` metres out from
+    // the wheel (the stations' wheels are lower than the towers' arms: a cable straight from the wheel to the next tower would
+    // have gone out through the roof). So the line has a point there, at the wheel's height.
+    // (the top end first: splicing in the bottom one moves every index after it)
+    for (const [e, n] of [
+      [pts.length - 1, pts.length - 2],
+      [0, 1],
+    ]) {
+      const E = pts[e],
+        N = pts[n],
+        h = Math.hypot(N.x - E.x, N.z - E.z) || 1,
+        mo = new Vector3(E.x + ((N.x - E.x) / h) * LIFTCHALET.mouth, E.y, E.z + ((N.z - E.z) / h) * LIFTCHALET.mouth);
+      if (e === 0) pts.splice(1, 0, mo);
+      else pts.splice(pts.length - 1, 0, mo);
     }
     if (spent()) yield;
-    this.liftLine = pts;
-    // the cable itself: both sides, tower to tower, on top of the sheaves, sagging between them; a span sags less where the
-    // cars (11.3 m under the cable's top) would come within 1.5 m of the snow under them
-    const sags = (this.liftSag = []);
-    for (let k = 0; k + 1 < pts.length; k++) {
-      const a = pts[k],
-        b = pts[k + 1],
-        Z = b.clone().sub(a),
-        len = Z.length();
-      Z.multiplyScalar(1 / len);
-      const X = new Vector3(Z.z, 0, -Z.x).normalize(),
-        Y = new Vector3().crossVectors(Z, X);
-      let S = LIFT_SAG;
-      for (let f = 0.05; f < 0.96; f += 0.05)
-        for (const sd of [-5, 5]) {
-          const x = a.x + (b.x - a.x) * f - X.x * sd,
-            z = a.z + (b.z - a.z) * f - X.z * sd,
-            room = a.y + (b.y - a.y) * f + 1.3 - 11.3 - 1.5 - this.groundAt(x, z);
-          S = Math.min(S, Math.max(0.15, room / (4 * f * (1 - f))));
-        }
-      sags.push(S);
-      for (const sd of [-5, 5])
-        sc.addBasis('liftcable', (a.x + b.x) / 2 - X.x * sd, (a.y + b.y) / 2 + 1.3, (a.z + b.z) / 2 - X.z * sd, X, Y, Z, 1, S / LIFT_SAG, len + 0.2);
-    }
     // the sheave trains: at each tower, both ends of its arm, tilted to the mean of the cable's slope in and out (a rocker swings
     // to its cable), turned along it; the tops of their sheaves are under the cable where it lies over the tower
+    const along = [];
     for (let k = 0; k < pts.length; k++) {
       const a = pts[Math.max(0, k - 1)],
         c = pts[Math.min(pts.length - 1, k + 1)],
@@ -4668,15 +4422,67 @@ export class FrostbiteScenery extends SceneryBase {
         Z = new Vector3(dir.x * Math.cos(pitch), Math.sin(pitch), dir.z * Math.cos(pitch)),
         X = new Vector3(dir.z, 0, -dir.x),
         Y = new Vector3().crossVectors(Z, X);
+      along.push([Z, Y]);
       // (the two end towers carry the bull wheel the cable turns round instead: the cars go up one side and down the other)
       if (k === 0 || k === pts.length - 1) {
         sc.add('liftwheel', p.x, p.y, p.z, Math.atan2(dir.x, dir.z), 1);
-        // (and the station round it: its +z away from the line)
+        // (and the station round it, the chalet the line runs into: its +z away from the line)
         const s = k === 0 ? -1 : 1;
-        sc.add('liftstation', p.x, p.y - 30.4, p.z, Math.atan2(dir.x * s, dir.z * s), 1);
-        sc.add('liftframe', p.x, p.y - 30.4, p.z, Math.atan2(dir.x * s, dir.z * s), 1);
+        sc.add('liftchalet', p.x, p.y - LIFTCHALET.wheel, p.z, Math.atan2(dir.x * s, dir.z * s), 1);
         (this.liftEnds ||= []).push(p.x, p.z);
-      } else for (const sd of [-5, 5]) sc.addBasis('liftsheave', p.x - X.x * sd, p.y + 0.36, p.z - X.z * sd, X, Y, Z);
+      } else
+        for (const sd of [-5, 5]) {
+          // (each train's +x towards the tower, where the arm holds it: the one on the other side turned half round about y)
+          const k = sd > 0 ? 1 : -1;
+          sc.addBasis('liftsheave', p.x - X.x * sd, p.y + 0.36, p.z - X.z * sd, X.clone().multiplyScalar(k), Y, Z.clone().multiplyScalar(k));
+        }
+    }
+    // THE CABLE LIES ON THE TRAINS. (It ran straight from tower to tower and the cars with it, so where the line breaks over a
+    // tower, up to forty-five degrees on this mountain, the cable and the cars' grips passed up to 0.8 m under the ends of the
+    // tilted train, through its beam and plates: measured over a whole cycle on 16 December.) So the line the cable and the cars
+    // follow has two points at each tower, the ends of its trains, on the line of the sheaves' tops: over the train the cable is
+    // straight along it, taut; from one train's end it spans, sagging, to the next one's. The ends of the line are the wheels.
+    const line = [];
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      if (k === 0 || k === pts.length - 1) line.push(p);
+      else {
+        // (on the line of the sheaves' crowns: 0.94 over the pin square to the tilted train, the pin 0.36 over the arm. Kept
+        //  in the line's own reckoning, the cable's top less 1.3. Where the train is tilted this is lower than the arm's top
+        //  + 1.3 and a little back along the line: the cable laid at that height went 0.2 m into the sheaves on the steep towers)
+        const [Z, Y] = along[k],
+          c = p.clone().addScaledVector(Y, 0.94);
+        c.y += 0.36 - 1.3;
+        for (const s of [-1, 1]) line.push(c.clone().addScaledVector(Z, s * LIFT_TRAIN));
+      }
+    }
+    if (spent()) yield;
+    this.liftLine = line;
+    // the cable itself: both sides, from train to train, sagging between them; a span sags less where the cars (11.3 m under
+    // the cable's top) would come within 1.5 m of the snow under them
+    const sags = (this.liftSag = []);
+    for (let k = 0; k + 1 < line.length; k++) {
+      const a = line[k],
+        b = line[k + 1],
+        Z = b.clone().sub(a),
+        len = Z.length();
+      Z.multiplyScalar(1 / len);
+      const X = new Vector3(Z.z, 0, -Z.x).normalize(),
+        Y = new Vector3().crossVectors(Z, X),
+        // (over a train, and the short level run inside a station from the wheel to its portal's train, it is held taut)
+        train = len < 2 * LIFT_TRAIN + 0.01 && k % 2 === 1;
+      let S = train ? 0.01 : k === 0 || k === line.length - 2 ? 0.08 : LIFT_SAG;
+      if (!train)
+        for (let f = 0.05; f < 0.96; f += 0.05)
+          for (const sd of [-5, 5]) {
+            const x = a.x + (b.x - a.x) * f - X.x * sd,
+              z = a.z + (b.z - a.z) * f - X.z * sd,
+              room = a.y + (b.y - a.y) * f + 1.3 - 11.3 - 1.5 - this.groundAt(x, z);
+            S = Math.min(S, Math.max(0.15, room / (4 * f * (1 - f))));
+          }
+      sags.push(S);
+      for (const sd of [-5, 5])
+        sc.addBasis('liftcable', (a.x + b.x) / 2 - X.x * sd, (a.y + b.y) / 2 + 1.3, (a.z + b.z) / 2 - X.z * sd, X, Y, Z, 1, S / LIFT_SAG, len + 0.2);
     }
     yield;
     this._line('pine', u0, u1, 3, 44, { rng: makeRng(5), jitter: 60, sc: [0.9, 2.1], r: 2 });
@@ -5483,6 +5289,10 @@ export class FrostbiteScenery extends SceneryBase {
           Y: Ys,
           S: (this.liftSag && this.liftSag[k]) || 0,
           p: Math.asin((b.y - a.y) / l),
+          i: segs.length,
+          // (the cable's slope where it comes onto this piece and where it leaves it, sag and all)
+          p0: Math.asin((b.y - a.y) / l) - Math.atan((((this.liftSag && this.liftSag[k]) || 0) * 4) / l),
+          p1: Math.asin((b.y - a.y) / l) + Math.atan((((this.liftSag && this.liftSag[k]) || 0) * 4) / l),
         });
         Ltot += l;
       }
@@ -5494,7 +5304,15 @@ export class FrostbiteScenery extends SceneryBase {
           let k = 0;
           while (k < segs.length - 1 && segs[k].d0 + segs[k].l < d) k++;
           return segs[k];
-        };
+        },
+        // (the top of the cable at d along the line, sag and all, on the line itself)
+        cableAt = (d) => {
+          const g = segAt(Math.max(0, Math.min(Ltot, d))),
+            f = Math.min(1, Math.max(0, (d - g.d0) / g.l)),
+            sg = g.S * 4 * f * (1 - f);
+          return [g.a.x + (g.b.x - g.a.x) * f - g.Y.x * sg, g.a.y + (g.b.y - g.a.y) * f - g.Y.y * sg, g.a.z + (g.b.z - g.a.z) * f - g.Y.z * sg];
+        },
+        GRIP_HALF = 0.6;
       // (ALL TEN IN THREE DRAWS: the cars, their lit ports and their grips, each one instanced mesh of ten, the matrices written
       //  each frame; they were ten groups of three meshes, thirty draws wherever the lift was in view. Shadows as before: none.)
       const N = 10,
@@ -5544,10 +5362,26 @@ export class FrostbiteScenery extends SceneryBase {
               oz = g.D[0] * sd;
               // (on the cable as it sags: down, square to the chord, by S at the middle; the grip lies along it, so its pitch is
               //  the chord's less the sag's slope there. The car's own +z runs down the line going up and up it coming down.)
-              const sg = g.S * 4 * f * (1 - f),
-                tl = g.p - Math.atan((g.S * 4 * (1 - 2 * f)) / g.l);
+              const sg = g.S * 4 * f * (1 - f);
+              let tl = g.p - Math.atan((g.S * 4 * (1 - 2 * f)) / g.l),
+                lift = 0;
+              // (WHERE THE CABLE BENDS UP, coming off a train onto a span that climbs more steeply or onto a train from a span
+              //  that fell more, a grip 1.1 m long pitched as the cable under its middle dug its end into the train's plates: there
+              //  the grip bridges the bend, both ends on the cable, its middle lifted off it. Where the cable bends down, over a
+              //  crest, the grip as the cable under its middle has both ends in the air over it, as it should.)
+              const pa = segs[g.i - 1],
+                pb = segs[g.i + 1],
+                da = d - g.d0,
+                db = g.d0 + g.l - d;
+              if ((pa && da < GRIP_HALF && g.p0 > pa.p1) || (pb && db < GRIP_HALF && pb.p0 > g.p1)) {
+                const A = cableAt(d - GRIP_HALF),
+                  B = cableAt(d + GRIP_HALF),
+                  C = cableAt(d);
+                tl = Math.atan2(B[1] - A[1], Math.hypot(B[0] - A[0], B[2] - A[2]));
+                lift = Math.max(0, (A[1] + B[1]) / 2 - C[1]);
+              }
               x = g.a.x + (g.b.x - g.a.x) * f + ox * R - g.Y.x * sg;
-              y = g.a.y + (g.b.y - g.a.y) * f - g.Y.y * sg;
+              y = g.a.y + (g.b.y - g.a.y) * f - g.Y.y * sg + lift;
               z = g.a.z + (g.b.z - g.a.z) * f + oz * R - g.Y.z * sg;
               pitch = up ? tl : -tl;
               rock = Math.min(1, Math.min(d, Ltot - d) / 25); // (steadied by the guides as it comes into a station, still in it)

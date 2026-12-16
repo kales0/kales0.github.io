@@ -27,7 +27,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: COLS * CW, height: ROWS * CH } });
 const logs = [];
 page.on('pageerror', (e) => logs.push(e.message));
-await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=${q}&autostart=race&auto=1&sky=64x8&nodr`, { timeout: 0 });
+await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=${q}&autostart=race&auto=1&sky=64x8&nodr&keepgeo`, { timeout: 0 });
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
 await page.waitForTimeout(2500);
 const names = await page.evaluate(([ONLY, MOTION, FAR]) => {

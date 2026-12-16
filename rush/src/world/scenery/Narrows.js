@@ -61,7 +61,73 @@ const LIME = [1.34, 1.31, 1.27],
   WALL = [0.114, 0.08, 0.127];
 const WASH = [0xe8d2c8, 0xd8a8b0, 0xf0e0c0, 0xc8b0d8, 0xb8d8d0];
 const CLIFFWASH = [0xffffff, 0xf2eef6, 0xf8f0ea, 0xece8f2, 0xf6f2ee];
+const CANVAS = [0.86, 0.8, 0.74]; // (the awnings' canvas under the house's colour: heavy, and dulled by the ash)
 const FILLERS = new Set(['spikeplant', 'slab', 'stall', 'whirligig', 'urn', 'lampstick']);
+
+// WHERE AN AWNING HANGS ON EACH HOUSE OF THE CLIFF TOWN (the owner, 14 December: "the houses with giving awings which si fine but
+// they are placed like shit, clipped into columns here and curtains here"). The awning is a blind: a pole 0.45 m off a wall on
+// two brackets, a cloth hung from it that the wind blows OUTWARD only (`awning`, `LIFE.awn`). It used to be put at one place
+// on every house by arithmetic from the days the houses were boxes (1.2 m to one side of the middle, the side depending on
+// which wall of the canyon the house was on, six metres wide and 3.4 m long whatever was there): on a `cliffhouse` it hung
+// through the house's own red shade over its left window, across the door and up against a buttress; on a `cliffhall` across
+// two columns of the arcade, its brackets in the air under the architrave; on a `clifftower` out past one end of the balcony
+// it hung under, its brackets in the air too. Measured (tools/awning-audit.mjs): 189 awnings, 116 through something, 126
+// hung from nothing, not one of them right.
+// Then (16 December) the blind itself was rebuilt: it was a pole on two brackets with a sheet hung straight down from it,
+// stretched to each bay (its timber 6 cm wide on a hall), and on the owner's card it read as a flag or a bedsheet in front
+// of the window. Now it is a CANVAS AWNING (`awning`, `AWNING`): an iron rail let into the wall, the canvas laid from it out
+// and down at about 32 degrees to an iron front bar on three arms, held up by two tie rods from plates let into the wall
+// above, a scalloped valance hung from the bar. It is built at its true size, one size, and placed at the house's own scale
+// (never stretched): 2.4 m wide, the bar 1.15 m out and 0.72 m down, the valance's hem 0.96 m under the rail, the plates
+// 0.38 m over it. So it shades ONE opening, and a house with two windows has two.
+// Each house says where its awnings go, in its own metres; that is the only place one goes. A row is for one BUILD (the
+// name the house is added under: a `_b` is its kind built the other way round, mirrored in X, so its bays are the mirror):
+//   [x, y, z]: the middle of the rail, its height, and the face of the wall (or the beam) it is let into there.
+//   cliffhouse  TWO, one over each window of the upper storey (x -3.0 and 1.0, panes y 8.5 to 10.0, shutters standing 0.4 m
+//               off the wall to 1.02 m either side of each): the rail at 11.2, the plates at 11.58 under the lime band
+//               (11.9), where the storey's face is at z -2.469 (it leans back); the right one moved in to 0.85 to stay clear
+//               of the stair lamp at x 2.15 to 2.45. The canvas passes 0.7 m over the lintels and the shutters' tops and the
+//               hem stops at 10.24, 0.24 m over the panes' head: from the front or below it never covers a pane (at 11.0 it
+//               did, seen from above, on the owner's card).
+//   cliffhall   TWO, on the face of the colonnade's beam (`hallBuild`: the beam is z -1.56 to 0, y 5.7 to 7) in each of the
+//               two bays that have no lantern hung in them and no door: the bays of the windows at x = -5.4 and 2.6,
+//               between the columns at -7.4 / -3.4 and 0.6 / 4.6 (`_b`: 5.4 and -2.6). The rail at the foot of the beam's
+//               face (5.85), the plates on it at 6.23; the awning is inside the capitals (their faces are 1.35 m either
+//               side of the bay's middle; the awning's ends 1.22) and wholly in front of the columns' line, out over the
+//               gallery, its hem at 4.9: the colonnade's walk is shaded and stays five metres high.
+//   clifftower  ONE, over the door of the first landing (`towerBuild`: the door is x -0.75 to 0.75, y 0 to 2.6, its lintel
+//               to 3.02 and 0.19 m proud): the rail at 3.22, where the face is at z -0.944, between the lintel and the sill
+//               of the stair's first light (x 1.12 to 2.48 from 3.44; its shutter's leaf from x 1.08), the plates at
+//               x 0.85, y 3.6, clear of both; the lantern by the door (x -1.55, out 0.3 to 0.8) is clear of its end. The
+//               hem is 2.26 m over the landing. The same either way round: `_b` alike.
+// Change a house's front and these change with it: tools/awning-audit.mjs deeps measures every one, every triangle of it
+// and the valance across its whole swing, against every triangle near it, and whether the rail and each plate is IN the wall.
+export const AWNING_BAYS = {
+  cliffhouse: [
+    [-3.0, 11.2, -2.469],
+    [0.85, 11.2, -2.469],
+  ],
+  cliffhall: [
+    [-5.4, 5.85, 0],
+    [2.6, 5.85, 0],
+  ],
+  cliffhall_b: [
+    [5.4, 5.85, 0],
+    [-2.6, 5.85, 0],
+  ],
+  clifftower: [[0, 3.22, -0.944]],
+  clifftower_b: [[0, 3.22, -0.944]],
+};
+/** The awning as it is built (`awning`): W wide; the bar P out and D down from the rail; the valance V deep and its scallops
+ * HEM more at their middles; the tie rods' plates A over the rail, SC either side of the middle; the canvas sags SAG. */
+export const AWNING = { W: 2.4, P: 1.15, D: 0.72, A: 0.38, V: 0.16, HEM: 0.08, SC: 0.85, SAG: 0.09 };
+/** The box everything of an awning is in, the valance blown full out (min, max, in its own metres): for a circuit's `_settle`. */
+export const AWNING_SWEEP = [
+  [-1.3, -0.98, 0.0],
+  [1.3, 0.46, 1.22],
+];
+/** (Kept for scenery/Deeps.js until it reads `AWNING_SWEEP`: the width and the depth of the old box it builds from these.) */
+export const AWNING_CLOTH = [2.4, 1.0];
 
 /**
  * WHAT THE DEEPS IS MADE OF, where a colour does not say (the walls of this town are washes of colour laid on where a house is
@@ -673,8 +739,8 @@ function narrowsProps() {
     // under a cloth shade on poles, with a water jar and a ladder up to the upper roof, where the chimney pots are. Windows sunk
     // deep in the wall with their lit panes at the back, lintels, sills and shutters; a planked door under a lamp; the gallery
     // out over the drop, planked, on struts, with its rail; a ladder down from it. Kept where the scenery needs them: the upper
-    // roof at (-1, 12.4..13, -6.4) for the geode crown, the front wall plain about (3.3, 4.6) for the geode eye, the front at
-    // z = -1.5 and y = 5.4 for the awning.
+    // roof at (-1, 12.4..13, -6.4) for the geode crown, the front wall plain about (3.3, 4.6) for the geode eye, and the face of
+    // the upper storey over its two windows, under the lime band, for the awning (`AWNING_BAYS`).
     const top = LIME,
       up = [WALL[0] * 1.1, WALL[1] * 1.1, WALL[2] * 1.1];
     s.surf('rock');
@@ -965,7 +1031,8 @@ function narrowsProps() {
    * a battered foot, quoins of dressed stone up its front corners, every opening CUT in the wall (`punched`), landings of
    * stone on corbels with the town's timber rails, a lantern by each door and its light and soot on the wall. `m`: -1 is
    * the same tower built the other way round; `alt`: its head has merlons, not corner piers, and its watch room no bell.
-   * Kept where the scenery needs them: the landing at 6.6..6.9 with its front edge at z = 1.5 (an awning hangs under it).
+   * Kept where the scenery needs them: the wall over the first door, between its lintel (to 3.02) and the first light's sill (from 3.44), and up to 3.7 within
+   * 0.9 of the middle (an awning is let into it: `AWNING_BAYS`).
    */
   const towerBuild = (m, alt) => (s, g) => {
     const far = !!s.far, // (far: the same walls and openings; trims, rails and shutters left out, the corbel tables one stone each)
@@ -1095,7 +1162,7 @@ function narrowsProps() {
       s.surf(null);
     }
     // THE LANDINGS: a slab of stone on corbels, the town's timber rail round it. The first two are as wide as the tower
-    // (the second is the one an awning hangs under); the third is half of it, to the side the stair has turned to.
+    // the third is half of it, to the side the stair has turned to.
     const corbel = (x, y, z, len, deep) =>
       s.add(
         prism(
@@ -1265,7 +1332,7 @@ function narrowsProps() {
    * (`punched`), with a lintel, a sill, shutters folded back, and the door's two leaves, one ajar on the light of the room;
    * a cornice with its dentils, a parapet with a coping, chimneys (or, `alt`, the loft's lit windows along the back).
    * `m`: -1 is the same hall built the other way round, so a row of them is not one stamp.
-   * Kept where the scenery needs them: the beam's face at z = 0, y 5.7..7 (an awning hangs on it); the roof at 8.8.
+   * Kept where the scenery needs them: the beam's face at z = 0, y 5.7..7 (an awning hangs on it in the bays at x = -5.4 and 2.6: `AWNING_BAYS`); the roof at 8.8.
    */
   const hallBuild = (m, alt) => (s, g) => {
     const far = !!s.far, // (far: the same walls and openings; lintels, sills, shutters, rails and the hoist's tackle left out)
@@ -1559,17 +1626,128 @@ function narrowsProps() {
       far: farFrom(fn),
     });
   }
-  def(
-    'awning',
-    (s) => {
-      // (the pole stands 0.45 m off the wall on two brackets and the cloth hangs from it, clear of the wall, and is blown
-      //  outward only: `awn`. It was a beam against the wall with the cloth 6 cm in front of it, swinging 25 cm both ways.)
-      s.beam(6.4, 0.16, 0.16, 0, 0, 0.45, P.dwood);
-      for (const x of [-2.9, 2.9]) s.box(0.14, 0.14, 0.7, x, -0.07, 0.15, P.dwood);
-      s.add(new BoxGeometry(6, 3.4, 0.06, 4, 4, 1), [1, 1, 1], 0, -1.7, 0.45);
-    },
-    { anim: 'awn:0' },
-  );
+  /**
+   * A CANVAS AWNING over a window or a door (`AWNING`, `AWNING_BAYS`; 16 December: it was a pole on two brackets with a sheet
+   * hung straight down from it, stretched to each bay, and on the owner's card it read as a flag or a bedsheet in front of
+   * the window, its timber stretched to 6 cm). Built at its true size, never stretched: an iron rail let into the wall at
+   * its origin (y 0, its face z 0), the canvas laid from the rail OUT and DOWN at about 32 degrees to an iron front bar,
+   * carried on an iron arm along each edge and one down its middle and held up by two tie rods from plates let into the
+   * wall above; the canvas sags a little in each of its two panels, wraps over the bar and hangs in front of it as a scalloped valance. Heavy canvas of the town, dulled
+   * by the ash and darkened by soot nearest the wall; its colour is the house's (the tint), its top lit and its underside in
+   * its own shade, warmed by the fire below (`fireBake`). The frame and the canvas stand still; only the valance under the bar
+   * is blown, outward (`awn`, whose `top` is the bar's foot). Far: the rail, the bar, the canvas and the valance, plain.
+   */
+  const awningBuild = (far) => (s) => {
+    const { W, P: PJ, D, A, V, HEM, SC, SAG } = AWNING,
+      half = W / 2,
+      ns = far ? 1 : 6, // (the canvas is sewn from six widths, a pale and a dark in turn, each ending in a scallop of the valance)
+      sub = 2, // (each width two columns across, so that the canvas sags in it)
+      nt = far ? 1 : 3,
+      sw = W / ns,
+      tone = (i) => (far || i % 2 ? 1.12 : 0.66), // (the pale widths are the sun-faded ones)
+      sheet = (pts, cols, nx, ny) => {
+        // a grid (nx + 1 by ny + 1 points, row by row) as one smooth surface, its own colour at each point
+        const ix = [];
+        for (let j = 0; j < ny; j++)
+          for (let i = 0; i < nx; i++) {
+            const a = j * (nx + 1) + i,
+              b = a + 1,
+              c = a + nx + 1,
+              d = c + 1;
+            ix.push(a, c, b, b, c, d);
+          }
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3));
+        geo.setAttribute('color', new BufferAttribute(new Float32Array(cols), 3));
+        geo.setIndex(ix);
+        geo.computeVertexNormals();
+        s.add(geo, CANVAS);
+      },
+      // a round bar from a to b, open at its ends (they are in the rail, a plate or the bar)
+      bar = (a, b, r) => {
+        const dx = b[0] - a[0],
+          dy = b[1] - a[1],
+          dz = b[2] - a[2],
+          L = Math.hypot(dx, dy, dz);
+        s.add(
+          new CylinderGeometry(r, r, L, 4, 1, true),
+          P.iron,
+          (a[0] + b[0]) / 2,
+          (a[1] + b[1]) / 2,
+          (a[2] + b[2]) / 2,
+          Math.atan2(dz, dy),
+          0,
+          -Math.asin(dx / L),
+        );
+      };
+    // the rail, half its depth in the wall; the front bar
+    s.surf('iron');
+    s.beam(W + 0.04, 0.07, 0.08, 0, 0, 0.01, P.iron);
+    s.beam(W + 0.04, 0.05, 0.05, 0, -D, PJ, P.iron);
+    if (!far) {
+      // an arm along each edge and one down the middle, from the rail to the bar, under the canvas; the tie rods from their
+      // plates to the bar (each through an eyelet in the canvas to the bar under it)
+      for (const x of [-half + 0.03, 0, half - 0.03]) bar([x, -0.02, 0.04], [x, -D - 0.01, PJ - 0.02], 0.02);
+      for (const k of [-1, 1]) {
+        s.beam(0.09, 0.14, 0.07, k * SC, A, 0.01, P.iron);
+        bar([k * SC, A, 0.035], [k * SC, -D, PJ], 0.013);
+      }
+    }
+    // the canvas: from the top of the rail to the top of the bar, sagging in its two panels between the arms; its top and its
+    // underside 1.5 cm under it, width by width (sewn: each its own strip, so the stripes are sharp). Rows run from the wall
+    // out: t 0 at the rail.
+    s.surf('cloth');
+    const at = (u, t, under) => {
+      const sag = far ? 0 : SAG * Math.sin(Math.PI * ((u * 2) % 1)) * Math.sin(Math.PI * t);
+      return [-half + W * u, 0.036 + (-D + 0.026 - 0.036) * t - sag - (under ? 0.015 : 0), 0.045 + (PJ + 0.025 - 0.045) * t];
+    };
+    const cw = far ? 1 : sub;
+    for (let w = 0; w < ns; w++) {
+      const top = [],
+        topC = [],
+        und = [],
+        undC = [];
+      for (let j = 0; j <= nt; j++)
+        for (let i = 0; i <= cw; i++) {
+          const u = (w + i / cw) / ns,
+            t = j / nt,
+            k = tone(w) * (0.78 + 0.3 * t); // (soot nearest the wall, where the smoke of the house comes up under it)
+          top.push(...at(u, t, false));
+          topC.push(k, k, k);
+          // (the underside: its points in the other order, so that it looks down; the light through it shows the stripes)
+          und.push(...at((w + 1 - i / cw) / ns, t, true));
+          const ku = tone(w) * 0.42;
+          undC.push(ku, ku, ku);
+        }
+      sheet(top, topC, cw, nt);
+      sheet(und, undC, cw, nt);
+    }
+    // the valance: from the top of the bar down in front of it, a scallop to each width (three segments); its face and back
+    const m = far ? 1 : 3;
+    for (let w = 0; w < ns; w++) {
+      const fr = [],
+        frC = [],
+        bk = [],
+        bkC = [];
+      for (let j = 0; j <= 1; j++)
+        for (let i = 0; i <= m; i++) {
+          const f = i / m,
+            x0 = -half + sw * w,
+            y = j ? -D - V - (far ? 0.6 : Math.sin(Math.PI * f)) * HEM : -D + 0.026,
+            kf = tone(w) * (j ? 0.78 : 0.95); // (the hem darker: worn and sooted)
+          fr.push(x0 + sw * f, y, PJ + 0.03);
+          frC.push(kf, kf, kf);
+          bk.push(x0 + sw * (1 - f), y, PJ + 0.018);
+          const kb = tone(w) * 0.42;
+          bkC.push(kb, kb, kb);
+        }
+      sheet(fr, frC, m, 1);
+      sheet(bk, bkC, m, 1);
+    }
+    s.surf(null);
+    fireBake(s, 0.8);
+  };
+  def('awning', awningBuild(false), { anim: 'awn:' + (-AWNING.D - 0.025).toFixed(3), far: awningBuild(true) });
   def(
     'lanternline',
     (s, g) => {
@@ -2111,18 +2289,16 @@ export class NarrowsScenery extends SceneryBase {
           this.sc.add(kind, w.x, w.y, w.z, w.ry, s, rng.pick(this.cliffWash || CLIFFWASH));
           if (this._houseExtra) this._houseExtra(prop, w, s, rng, kind !== prop); // (what a circuit that borrows this town builds on to it)
           if (rng() < 0.5) {
-            // an awning hangs ON its house: on the front of a house, from the arcade of a hall, under a tower's first balcony.
-            // (It used to be put 3.4 m out from the wall, five metres in front of the face it belongs to: tools/float-audit.mjs)
-            // (ON A HALL it is a blind in one bay of the colonnade (the owner: "awnings .. placed like shit, clipped into columns
-            //  here"): under the beam, between two capitals, over the window two bays from the door, and no wider than the bay
-            //  (0.42 of the hall's size: 2.7 m). It was six metres of cloth hung across the door and three columns. `xl`: where
-            //  along the front, in the house's own metres; a house's and a tower's are 1.2 to one side, as they were.)
-            const hall = prop === 'cliffhall',
-              [zl, yl] = prop === 'cliffhouse' ? [0.14 - 1.5 * s, 5.4 * s] : hall ? [0.02 * s, 5.86 * s] : [1.3 * s, 6.6 * s - 0.1],
-              fx = -w.R.x * side,
-              fz = -w.R.z * side,
-              xl = hall ? (kind !== prop ? 2.6 : -2.6) * side * s : 1.2 * s;
-            this.sc.add('awning', w.x + fx * zl + w.R.z * xl, w.y + yl, w.z + fz * zl - w.R.x * xl, w.ry, hall ? 0.42 * s : s, rng.pick(CLOTH));
+            // the awnings hang ON their house, where the house says they belong (`AWNING_BAYS`): over each upper window of a
+            // house, on the beam of a hall's colonnade in its two plain bays, over a tower's first door. One colour for the house.
+            // The bays are the BUILD's (`kind`: a `_b` is mirrored). (Whether it is CLEAR there, of what is built round the
+            // house afterwards, is asked when everything stands: a circuit's `_settle`.)
+            const tint = rng.pick(CLOTH),
+              c = Math.cos(w.ry),
+              sn = Math.sin(w.ry);
+            // (one size, at the house's own scale: an awning is built at its true size and never stretched: `awning`)
+            for (const [bx, by, bz] of AWNING_BAYS[kind])
+              this.sc.add('awning', w.x + (bx * c + bz * sn) * s, w.y + by * s, w.z + (-bx * sn + bz * c) * s, w.ry, s, tint);
           }
         }
       }

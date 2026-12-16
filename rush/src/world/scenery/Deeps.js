@@ -13,11 +13,15 @@ import {
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
+  DataUtils,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
+  Float16BufferAttribute,
   IcosahedronGeometry,
   LatheGeometry,
+  Matrix3,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -36,10 +40,26 @@ import { lavaCascade, joinRuns } from '../LavaRun.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 import { TrackFrame } from '../../track/Track.js';
 import { START_U } from '../../game/Race.js';
-import { NarrowsScenery, NARROWS, deepsSurf, farFrom, keepShape } from './Narrows.js';
+import { NarrowsScenery, NARROWS, deepsSurf, farFrom, keepShape, AWNING_BAYS, AWNING_SWEEP } from './Narrows.js';
 import { sled } from '../props/sled.js';
 import { rugAtlas, rugMaterial, RUG_DYES } from '../props/rugs.js';
-import { wallpipe, pipeclamp, pipevalve, cablestation, gondola, cablelamp } from '../props/wallworks.js';
+import {
+  MAINS,
+  wallpipe,
+  pipeclamp,
+  pipearm,
+  pipecorbel,
+  pipevalve,
+  pipeloop,
+  pipeend,
+  pipestart,
+  pipehouse,
+  pipeone,
+  branchtee,
+  cablestation,
+  gondola,
+  cablelamp,
+} from '../props/wallworks.js';
 import { propKit } from '../SceneryBase.js';
 import { landColour } from '../Terrain.js';
 import { applySurface, surfaceKey } from '../../render/SurfaceTex.js';
@@ -77,6 +97,9 @@ const frontArch = unseen(frontArch0),
 //  distance (world/Scatter.js), and a square is drawn while its nearest edge is within the kind's `reach`, so a bigger square
 //  leaves nothing out; it only draws a few more copies past their reach, in their far shape.)
 const TOWN_CELL = 300;
+// THE SHELF IN FRONT OF A WALL THAT STANDS IN A ROAD (the market's terraces): the wall that is drawn stands this far inside where a
+// car is stopped, and what is fixed to it below the height of a car stands out no further: room for a step, a jar, a drainpipe.
+const SHELF = 0.45;
 const FALL_ROLL = 10; // (metres of flow a fall's chute stands for: Lava.js lavaFallMaterial `roll`, one for every wall fall)
 const SL = slots(148); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -1087,51 +1110,10 @@ function deepsProps() {
         },
         { anim: 'stream', reach: 560 },
       );
-    // what a line is tied to where there is no wall for it: one unit tall (scale Y)
-    // (REBUILT, 12 December: it was one square box, and its grain read as a stack of bricks. Now a forged iron pole the way a
-    //  smith makes one long enough: a tapered pipe in two lengths with a collar where they are sleeved together, standing in
-    //  a footing of the canyon's own stone with a flange and four bolts on it; a cleat a man's height up, the line's tail
-    //  made off round it; at the head a cap, and an eye on a stub for the line to run through. It is put on the street's
-    //  edge nine to eleven metres tall: it is made in metres for eleven and squeezed to one unit, so that what is round on it
-    //  stays round wherever it is stretched back to its height.)
-    {
-      const H = 11,
-        IR = 0x3a3040,
-        DK = 0x231d26,
-        STONE = 0x4c4258,
-        mastGeo = (lite) => {
-          const q = new Geo();
-          q.surf('rock');
-          q.add(facet(new CylinderGeometry(0.42, 0.5, 0.55, 6)), STONE, 0, 0.17, 0);
-          q.surf('iron');
-          q.cyl(0.26, 0.28, 0.06, 0, 0.44, 0, DK, 8);
-          if (!lite)
-            for (let i = 0; i < 4; i++) {
-              const a = i * 1.5708 + 0.4;
-              q.cyl(0.03, 0.03, 0.08, Math.cos(a) * 0.2, 0.47, Math.sin(a) * 0.2, DK, 6);
-            }
-          q.cyl(0.1, 0.13, 5.6, 0, 0.5, 0, IR, 8);
-          q.cyl(0.13, 0.13, 0.32, 0, 5.6, 0, DK, 8);
-          q.cyl(0.08, 0.1, H - 5.75, 0, 5.75, 0, IR, 8);
-          q.cyl(0.13, 0.11, 0.14, 0, H - 0.08, 0, DK, 8);
-          q.add(new SphereGeometry(0.1, 8, 4, 0, 6.2832, 0, Math.PI / 2), DK, 0, H + 0.06, 0);
-          if (!lite) {
-            // the cleat, its two horns, and the tail of the line round it
-            q.box(0.06, 0.32, 0.08, 0.13, 1.7, 0, DK);
-            q.add(new CylinderGeometry(0.035, 0.035, 0.5, 6), DK, 0.19, 1.86, 0, Math.PI / 2, 0, 0);
-            q.surf('cloth');
-            q.add(new TorusGeometry(0.1, 0.022, 4, 8), 0x4a3a2e, 0.19, 1.86, 0, 0, Math.PI / 2, 0);
-            q.add(new CylinderGeometry(0.022, 0.022, H - 2.1, 5, 1, true), 0x4a3a2e, 0.14, 1.86 + (H - 2.1) / 2, 0.02);
-            q.surf('iron');
-          }
-          // the eye at the head
-          q.box(0.05, 0.05, 0.32, 0, H - 0.4, 0.16, DK);
-          q.add(new TorusGeometry(0.1, 0.025, 4, 10), DK, 0, H - 0.4, 0.38, 0, 0, 0);
-          q.surf(null);
-          return q.build();
-        };
-      def('mast', (s) => s.add(mastGeo(false), [1, 1, 1], 0, 0, 0, 0, 0, 0, 1, 1 / H, 1), { reach: 520 });
-    }
+    // (THERE IS NO `mast` ANY MORE. It was "what a line is tied to where there is no wall for it", and the only lines it was ever put
+    //  under were the market's shade lines, which have not been strung since lines of flags were forbidden low over a road
+    //  (`_stringLine`): thirty-two of them stood in the market's streets holding nothing, two in the open street. The owner:
+    //  "just random poles in the middle of the road here wtf". See `_bazaar`.)
     // the line itself: one unit long in X (scale it to the length of a piece). (A rope, round: it was a square bar; the colour of
     // tarred hemp, not black.)
     // (closed at its ends: where a line meets its anchor the last piece is let into the rock, and its end was seen open from below;
@@ -5360,9 +5342,19 @@ function marketProps(def, lean, { tube, bolt, wheel, caged, both, ibeam, facet }
       s.far = true;
       fn(s, new Geo());
     };
-    def('wallpipe', wallpipe, { reach: 700, far: farOf(wallpipe) });
+    // (THE STEAM MAINS: ten parts, each drawn as copies of one shape with a far version of its own. What reaches to the rock is one
+    //  unit long and scaled to what was measured: `pipearm`, `pipeone`. None casts a shadow: nothing on the walls does at dusk.)
+    def('wallpipe', wallpipe, { reach: 900, far: farOf(wallpipe) });
     def('pipeclamp', pipeclamp, { reach: 700, glowAnim: 'flicker', far: farOf(pipeclamp) });
-    def('pipevalve', pipevalve, { reach: 600, far: farOf(pipevalve) });
+    def('pipearm', pipearm, { reach: 600, far: farOf(pipearm) });
+    def('pipecorbel', pipecorbel, { reach: 600, far: farOf(pipecorbel) });
+    def('pipevalve', pipevalve, { reach: 700, far: farOf(pipevalve) });
+    def('pipeloop', pipeloop, { reach: 900, far: farOf(pipeloop) });
+    def('pipeend', pipeend, { reach: 900, far: farOf(pipeend) });
+    def('pipestart', pipestart, { reach: 900, far: farOf(pipestart) });
+    def('pipehouse', pipehouse, { reach: 1200, far: farOf(pipehouse) });
+    def('pipeone', pipeone, { reach: 700, far: farOf(pipeone) });
+    def('branchtee', branchtee, { reach: 500, far: farOf(branchtee) });
     // (r14 had it `lod: false`: the automatic far version lost the lit front and the name board. r15: a hand-made far version, the
     //  builder with `s.far` (props/wallworks.js), which keeps the door, window, lamps, vent and board; it fills no glow of its own,
     //  so the near version's lights, every one, are drawn with it)
@@ -5985,6 +5977,8 @@ export class DeepsScenery extends NarrowsScenery {
         if (along > -2 && along < cl + 2 && off < c.w * 0.7 + 1.5 && y > c.y - 12 && y < c.y + 3) return;
       }
     }
+    // (every line strung is remembered, so that what is built on the walls afterwards can keep clear of it: `_mains`)
+    (this._lines = this._lines || []).push({ A: A.clone(), B: B.clone(), sag });
     const sc = this.sc,
       UPV = new Vector3(0, 1, 0),
       span = A.distanceTo(B),
@@ -8224,7 +8218,6 @@ export class DeepsScenery extends NarrowsScenery {
       Z = BAZAAR,
       baz = this.feature('The Bazaar'),
       ds = t.ds,
-      SHELF = 0.45, // the walls stand this far inside where a car is stopped: room for a step, a jar, a drainpipe
       UPV = new Vector3(0, 1, 0);
     if (spent()) yield;
     const at = (s, lat, up = 0) => {
@@ -8824,27 +8817,20 @@ export class DeepsScenery extends NarrowsScenery {
     }
     if (spent()) yield;
     yield;
-    // shade over two of the streets, eleven metres up, wherever they are
-    for (let s = 70; s < 380; s += 78) {
-      if (spent(SL[37])) yield;
-      for (const k of ['C', 'D']) {
-        if (spent(SL[70])) yield;
-        // (lines of cloth from roof to roof across the street, the wind along the street)
-        // (each end on a mast at the street's edge, hard against the houses: the houses are not all tall enough to tie it to)
-        const sq = s + (k === 'D' ? 39 : 0);
-        for (const [ds2, h, sag] of [
-          [0, 10.6, 1.6],
-          [7, 9, 1.1],
-        ]) {
-          const q0 = sq + ds2,
-            c0 = Z.streets[k].at(q0),
-            A = at(q0, c0 - Z.street + 0.25, h),
-            B = at(q0, c0 + Z.street - 0.25, h + 0.4);
-          for (const e of [A, B]) sc.add('mast', e.p.x, e.f.p.y, e.p.z, 0, 1, null, e.p.y - e.f.p.y + 0.3);
-          this._stringLine(A.p, B.p, sag, B.T, rng, 1.6);
-        }
-      }
-    }
+    // NO SHADE LINES OVER THE STREETS, AND NO MASTS IN THEM (the owner, 14 December, from 3394,29,-2082: "just random poles in the
+    // middle of the road here wtf"; and before, of a sign: "I do not like this having poles in the middle of the road"). There
+    // used to be lines of cloth across two of the streets here, nine to eleven metres up, "each end on a mast at the street's
+    // edge, hard against the houses". Three things were wrong with that, all measured:
+    //   - the masts were put down BEFORE the line was strung, and the line never was: `_stringLine` strings nothing that is less
+    //     than twenty metres over a road (his rule for flags: "preferred we just hang flags generally high up"), and the whole
+    //     floor of the market is road. All sixteen lines were refused; all thirty-two masts stood there holding nothing.
+    //   - "hard against the houses" was a quarter of a metre INTO the street from its edge, on a stone foot a metre across: every
+    //     one of them stood where a car hard against the wall drives (the shelf in front of a wall is 0.45 m: `SHELF`).
+    //   - nothing asked whether there was a house at the street's edge at all. Where street D runs into street B (343 m and
+    //     350 m along) there is none: two of the masts stood in the open street, ten and thirteen metres from any wall.
+    // So they are gone, with the calls that strung nothing (no number was drawn for them: the rest of the market is as it was).
+    // Nothing of the kind may stand in a road anywhere on this circuit: `_onRoad`, asked for every post in `_settle`;
+    // tools/pole-audit.mjs is the measure.
     // a bowl of fire at each corner of the way in and the way out
     if (spent()) yield;
     for (const s of [-30, Z.len + 30]) {
@@ -9110,9 +9096,19 @@ export class DeepsScenery extends NarrowsScenery {
       if (spent(SL[50])) yield;
       for (const side of [1, -1]) {
         if (spent(SL[49])) yield;
+        // (ITS GUYS CLEAR OF THE ROAD: a windsock is held by three guys to plates 4.6 m from its mast, and at 3.4 m from the kerb
+        //  one plate of each was a metre inside the road with its guy through the kerb: tools/pole-audit.mjs, seven of them. It
+        //  stands 5.6 m off now, and on the ground that is there (3.4 m under the road), not 1.2 m under the road's level on
+        //  nothing; where the ground has fallen more than five metres away there is none.)
         const fr = this.frame(u),
-          d = fr.hw + 3.4;
-        if (fr.n.y > 0.8) sc.add('windsock', fr.p.x + fr.r.x * side * d, fr.p.y - 1.2, fr.p.z + fr.r.z * side * d, this.wind, 1, rng.pick(CLOTHS));
+          d = fr.hw + 5.6,
+          wx = fr.p.x + fr.r.x * side * d,
+          wz = fr.p.z + fr.r.z * side * d,
+          wy = this._hAt(wx, wz);
+        if (fr.n.y > 0.8) {
+          const tint = rng.pick(CLOTHS); // (drawn whether or not it is stood: the colours of the rest are as they were)
+          if (wy > fr.p.y - 5) sc.add('windsock', wx, wy, wz, this.wind, 1, tint);
+        }
       }
     }
     if (spent()) yield;
@@ -9418,9 +9414,10 @@ export class DeepsScenery extends NarrowsScenery {
         [6120, 6300],
         [7140, 7380],
         [10380, 10740],
-      ].map(([a, b]) => [a / ds, b / ds]),
-      K = 2; // (the mains are big: seventy centimetres a pipe, read from the road a hundred metres off)
+      ].map(([a, b]) => [a / ds, b / ds]);
     void F;
+    // (the hoists are chosen here, as they always were, but put up after the mains are laid, and only where the mains are not)
+    const hoists = [];
     for (const [u0, u1] of stretches) {
       if (spent()) yield;
       // ── THE CABLEWAY: one across the canyon over the middle of a stretch (two over a long one)
@@ -9432,51 +9429,16 @@ export class DeepsScenery extends NarrowsScenery {
         for (let tr = 0; tr < 10; tr++)
           if (this._cableway(um + ((tr % 5) - 2) * (12 / ds), [40, 46, 64, 36, 72][(tr + k) % 5] + rng() * 4, rng, inHouse)) break;
       }
-      // ── THE HEAT MAINS: up the rock every forty to sixty metres, a side at a time
-      let side = rng() < 0.5 ? 1 : -1;
-      for (let u = u0 + 6; u < u1 - 6; u += (40 + rng() * 22) / ds) {
-        if (spent(SL[89])) yield;
-        side = -side;
-        const f = this.frame(t._ix(Math.round(u))),
-          R = new Vector3(f.r.x, 0, f.r.z);
-        if (R.lengthSq() < 0.3) continue;
-        R.normalize().multiplyScalar(side);
-        const H = 34 + rng() * 34,
-          pts = [];
-        let last = null;
-        for (let y = f.p.y + 2.5; y < f.p.y + 2.5 + H; y += 3.2) {
-          const hit = this._wall(f.p.x, f.p.z, R.x, R.z, y, f.hw + 4, 220);
-          if (!hit) break;
-          const P = new Vector3(hit.x - R.x * 0.75 * K, y, hit.z - R.z * 0.75 * K);
-          // (a ledge, or an overhang: the run ends under it. The foot of the wall is a slope of about one in one: it is followed)
-          if (last) {
-            const dd = (P.x - last.x) * R.x + (P.z - last.z) * R.z;
-            if (dd > 4.6 || dd < -0.8) break;
-          }
-          if (inHouse(P.x, P.y, P.z, 3) || this.roadNear(P.x, y - 5, y + 5, P.z, 4)) break;
-          pts.push(P);
-          last = P;
+      // (THE HEAT MAINS used to be put up here, a pair of small pipes straight up the rock every forty to sixty metres. They are
+      //  the STEAM MAINS now and are laid when everything else in every stretch stands: `_mains`, below. The numbers they drew
+      //  are still drawn, one for one, so that the lamp lines and the hoists that follow stand exactly where they stood.)
+      {
+        let was = rng() < 0.5;
+        for (let u = u0 + 6; u < u1 - 6; u += (40 + rng() * 22) / ds) {
+          const f = this.frame(t._ix(Math.round(u)));
+          if (f.r.x * f.r.x + f.r.z * f.r.z >= 0.3) was = rng() < 2;
         }
-        if (pts.length < 6) continue;
-        const out = new Vector3(-R.x, 0, -R.z);
-        for (let i = 0; i + 1 < pts.length; i++) {
-          const a = pts[i],
-            b = pts[i + 1],
-            d = b.clone().sub(a),
-            len = d.length();
-          d.normalize();
-          const Y = out.clone().addScaledVector(d, -out.dot(d)).normalize(),
-            Z = new Vector3().crossVectors(d, Y);
-          sc.addBasis('wallpipe', a.x, a.y, a.z, d, Y, Z, len, K, K);
-          if (i % 2 === 1) sc.addBasis('pipeclamp', a.x, a.y, a.z, d, Y, Z, K, K, K);
-        }
-        // its two ends turn into the rock, each through a collar, with a valve on each pipe
-        const UP = new Vector3(0, 1, 0);
-        for (const P of [pts[0], pts[pts.length - 1]]) {
-          const X = R.clone(),
-            Z = new Vector3().crossVectors(X, UP);
-          sc.addBasis('pipevalve', P.x, P.y, P.z, X, UP, Z, K, K, K);
-        }
+        void was;
       }
       // ── THE LAMP LINES over the road, every sixty to ninety metres, across from wall to wall and skewed
       for (let u = u0 + 15; u < u1 - 10; u += (60 + rng() * 30) / ds) {
@@ -9497,11 +9459,931 @@ export class DeepsScenery extends NarrowsScenery {
         if (spent(SL[89])) yield;
         for (const sd of [1, -1]) {
           const p = this._onWall(t._ix(Math.round(u)), sd, 18 + rng() * 14);
-          if (p && p.d < p.f.hw + 90 && rng() < 0.45 && !inHouse(p.x, p.y, p.z, 6)) sc.add('hoist', p.x, p.y, p.z, p.ry, 1);
+          if (p && p.d < p.f.hw + 90 && rng() < 0.45 && !inHouse(p.x, p.y, p.z, 6)) hoists.push(p);
         }
       }
       yield;
     }
+    yield* this._mains(stretches);
+    const MB = this._mainsBoxes || [];
+    for (const p of hoists)
+      if (!MB.some((b) => [0, 1, 2].every((k) => Math.abs((p.x - b.c.x) * b.u[k].x + (p.y - b.c.y) * b.u[k].y + (p.z - b.c.z) * b.u[k].z) < b.e[k] + 4)))
+        sc.add('hoist', p.x, p.y, p.z, p.ry, 1);
+  }
+  // ── THE STEAM MAINS ──────────────────────────────────────────────────────
+  /**
+   * The trunk mains of every stretch (world/props/wallworks.js says what they are and why each part is as it is). The owner, of
+   * the pipes this replaces: "much too small .. they could be way larger and more important looking, given real space .. also
+   * they are clipping into the rock and poorly placed". So nothing here is put by arithmetic from the road: every place is
+   * MEASURED, and a run is only laid where the measurements allow all of it.
+   *   WHERE: both walls of a stretch (and 48 m past its ends) are sounded at five heights (`LIFTS`); the wall and height with
+   *     the longest run is laid, the next if that cannot be, and the other wall too if it has six spans or more of its own. The
+   *     line stands as near the rock as the rock allows: the rock is looked for at the height of the return's underside, of
+   *     the live main's middle, over its top and at the foot of the bents' posts (the walls lean back at 50 to 60 degrees, so
+   *     the rock is nearest there), every four metres, and the line is kept `GAP` clear of the nearest.
+   *   STRAIGHT: the line is drawn in spans of twenty-four metres, each dead straight, every point of it tried against the rock
+   *     again (a wall bulges between two soundings) and moved out until it is clear.
+   *   CLEAR OF EVERYTHING ELSE: a span is refused if any of it comes near a house or a cable station (`_seated`), a chute or
+   *     the fall of lava off its end, a road or a route, a strung line of flags or lamps (`_lines`), or the box of anything
+   *     already placed (a hoist, a crystal, a boulder, a sign). A run is a row of good spans, `ROW` at the least.
+   *   CARRIED: a bent every twelve metres. Each of its two tie beams runs back level to where the rock really is, and its strut
+   *     rakes down to where the rock really is, and at each of the three a block of basalt is let in: only if there is rock
+   *     behind the block as well as at its face. A span whose bents cannot be seated is refused.
+   *   BEGUN AND ENDED: a boiler house at the run's first flange, seated as the cliff houses are (its front and walkway in the
+   *     open, its back, its footing and its battered plinth in the rock, its stack clear); where none can be seated the run comes
+   *     out of the rock as it goes into it at its far end: both mains turn through quarter bends, each through its own collar.
+   *     Laid at MAINS.K times the parts' built size (wallworks.js). The hoists of `_works` go up after, clear of `_mainsBoxes`.
+   *   AND ON IT: a valve station inside each end, an expansion loop in the middle of a run (two on a long one), and branches up
+   *     the rock to the houses that stand over it.
+   *   DRAWN: each run baked into one prop (`_bakeMains`): one draw a run, near or far; its lights join the world's baked lights.
+   * What is laid is kept (`this.mains`) for tools/pipe-audit.mjs, which measures the built thing against every triangle near it;
+   * every part and where it stands, `this._mainsParts`.
+   */
+  *_mains(stretches) {
+    const t = this.track,
+      ds = t.ds,
+      sc = this.sc.group('works'),
+      P = this.sc.props,
+      // (every part is built at one size and laid at MAINS.K times it: every measure the laying uses is scaled here)
+      K = MAINS.K,
+      sk = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v * K])),
+      RL = MAINS.R * K,
+      RR = MAINS.r * K,
+      DZ = MAINS.DZ * K,
+      PIECE = MAINS.PIECE * K,
+      ARM = MAINS.ARM.map((v) => v * K),
+      OUT = MAINS.OUT * K,
+      STRUT = MAINS.STRUT.map((v) => v * K),
+      LOOP = sk(MAINS.LOOP),
+      END = sk(MAINS.END),
+      HOUSE = sk(MAINS.HOUSE),
+      BR = MAINS.BR * K,
+      POST = (MAINS.R + 0.6) * K, // how far behind the mains' axis the back of a bent's posts is
+      LIFTS = [15, 11, 19, 8, 24], // the heights over the road the live main's axis is tried at, on each wall (the first that gives the longest run)
+      GAP = 1.0, // rock no nearer a pipe's skin than this
+      STEP = 2, // a sounding every two samples of the road (four metres)
+      SPAN = 6, // soundings to a span (twenty-four metres)
+      ROW = 3, // the fewest spans a run is laid in (with its boiler house and its end, some ninety metres of works)
+      EXT = 48, // a run may go on this far past either end of its stretch (the stretches are where the road had nothing near it; the mains need not stop at their edge)
+      UP = new Vector3(0, 1, 0),
+      seated = this._seated || (this._seated = []),
+      lines = this._lines || [],
+      runs = [],
+      // EVERY PART OF A RUN IS RECORDED, NOT PLACED (`put`, the same arguments as Scatter's `addBasis`), and when the run is laid
+      // its parts are BAKED into one shape a stretch of it (`bake`, below): on his card the frame is bound by draws, and eleven
+      // kinds of part, each its near, far and lit shape in every square, were sixteen to thirty-five draws a frame from the
+      // driver's seat. What each part is, and where, is kept (`_mainsParts`) for what asks about it later (the awnings).
+      parts = (this._mainsParts = []),
+      put = (prop, px, py, pz, X, Y, Z, sx = 1, sy = 1, sz = 1) => {
+        const det = X.x * (Y.y * Z.z - Y.z * Z.y) - X.y * (Y.x * Z.z - Y.z * Z.x) + X.z * (Y.x * Z.y - Y.y * Z.x);
+        if (det < 0) sz = -sz;
+        const e = [X.x * sx, X.y * sx, X.z * sx, 0, Y.x * sy, Y.y * sy, Y.z * sy, 0, Z.x * sz, Z.y * sz, Z.z * sz, 0, px, py, pz, 1];
+        parts.push({ prop, e });
+        runParts.push({ prop, e });
+      },
+      // (the room each laid run takes, kept for what is put on the walls after it: the hoists. A box: middle `c`, axes `u`, half sizes `e`)
+      kept = (this._mainsBoxes = []),
+      keep = (o, X, Y, Z, x0, x1, y0, y1, z0, z1) =>
+        kept.push({
+          c: o
+            .clone()
+            .addScaledVector(X, (x0 + x1) / 2)
+            .addScaledVector(Y, (y0 + y1) / 2)
+            .addScaledVector(Z, (z0 + z1) / 2),
+          u: [X, Y, Z],
+          e: [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2],
+        }),
+      refused = {}, // (why spans were refused, counted: for whoever asks why a wall has no main on it)
+      byPlace = {}, // (the same, by stretch, wall and height)
+      no = (k) => {
+        refused[k] = (refused[k] || 0) + 1;
+        const w = (byPlace[at0] = byPlace[at0] || {});
+        w[k] = (w[k] || 0) + 1;
+      },
+      inHouse = (x, y, z, pad) => seated.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + pad && y > o.y - pad && y < o.y + o.h + pad),
+      // a chute, or the fall of lava off its end (which goes all the way down): anything under the chute's level near its line
+      inFall = (x, y, z, pad) => {
+        for (const c of this.chutes || []) {
+          const dx = c.x1 - c.x0,
+            dz = c.z1 - c.z0,
+            k = Math.max(-0.15, Math.min(1.25, ((x - c.x0) * dx + (z - c.z0) * dz) / (dx * dx + dz * dz || 1)));
+          if (Math.hypot(x - c.x0 - dx * k, z - c.z0 - dz * k) < c.w / 2 + pad && y < c.y + 6 + pad) return true;
+        }
+        return false;
+      },
+      nearLine = (x, y, z, pad) => {
+        for (const L of lines) {
+          const dx = L.B.x - L.A.x,
+            dy = L.B.y - L.A.y,
+            dz = L.B.z - L.A.z,
+            k = Math.max(0, Math.min(1, ((x - L.A.x) * dx + (y - L.A.y) * dy + (z - L.A.z) * dz) / (dx * dx + dy * dy + dz * dz || 1)));
+          if (Math.hypot(x - L.A.x - dx * k, y - (L.A.y + dy * k - L.sag * 4 * k * (1 - k)) + 0, z - L.A.z - dz * k) < pad + 3.6) return true; // (3.6: a pennant hangs that far under its line)
+        }
+        return false;
+      };
+    if (spent()) yield;
+    // the box of everything placed so far, to keep clear of (Scatter's batches: every prop of every step before this one)
+    const CB = 24,
+      grid = new Map();
+    for (const b of this.sc.batches.values()) {
+      if (spent()) yield;
+      const g = P[b.prop] && (P[b.prop].solid || P[b.prop].glow);
+      if (!g) continue;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const bb = g.boundingBox,
+        mid = [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2],
+        half = [(bb.max.x - bb.min.x) / 2, (bb.max.y - bb.min.y) / 2, (bb.max.z - bb.min.z) / 2],
+        m = b.mats;
+      for (let i = 0; i < m.length; i += 16) {
+        const l = [Math.hypot(m[i], m[i + 1], m[i + 2]), Math.hypot(m[i + 4], m[i + 5], m[i + 6]), Math.hypot(m[i + 8], m[i + 9], m[i + 10])];
+        if (l[0] < 1e-6 || l[1] < 1e-6 || l[2] < 1e-6) continue;
+        const q = this._box(m, i, l, mid, half),
+          rr = Math.hypot(q.e[0], q.e[1], q.e[2]);
+        q.prop = b.prop;
+        for (let gx = Math.floor((q.c[0] - rr) / CB); gx <= Math.floor((q.c[0] + rr) / CB); gx++)
+          for (let gz = Math.floor((q.c[2] - rr) / CB); gz <= Math.floor((q.c[2] + rr) / CB); gz++) {
+            const k = gx + ',' + gz;
+            (grid.get(k) || grid.set(k, []).get(k)).push(q);
+          }
+      }
+    }
+    // does the box (middle `c`, on axes X, Y, Z, half sizes `e`) meet anything placed?
+    const meets = (c, X, Y, Z, e) => {
+      const A = { c: [c.x, c.y, c.z], u: [X.toArray(), Y.toArray(), Z.toArray()], e },
+        rr = Math.hypot(e[0], e[1], e[2]);
+      for (let gx = Math.floor((c.x - rr) / CB); gx <= Math.floor((c.x + rr) / CB); gx++)
+        for (let gz = Math.floor((c.z - rr) / CB); gz <= Math.floor((c.z + rr) / CB); gz++)
+          for (const q of grid.get(gx + ',' + gz) || []) if (this._boxesMeet(A, q)) return q.prop;
+      return null;
+    };
+    // the rock, along a level line from (x, y, z) towards `dir` (unit, level): how far to its face, between d0 and d1 (null: none)
+    const rockAt = (x, y, z, dir, d0, d1) => {
+      if (this._hAt(x + dir.x * d0, z + dir.z * d0) >= y) return d0;
+      let lo = d0,
+        hi = -1;
+      for (let d = d0 + 0.75; d <= d1 + 1e-6; d += 0.75)
+        if (this._hAt(x + dir.x * d, z + dir.z * d) >= y) {
+          hi = d;
+          break;
+        } else lo = d;
+      if (hi < 0) return null;
+      for (let i = 0; i < 7; i++) {
+        const m = (lo + hi) / 2;
+        if (this._hAt(x + dir.x * m, z + dir.z * m) < y) lo = m;
+        else hi = m;
+      }
+      return hi;
+    };
+    // is a point of the pair's axis line clear of the rock? (the return's underside and its rock side, the live main's rock side and top)
+    const clearOfRock = (p, Y) =>
+      this._hAt(p.x, p.z) < p.y - DZ - RR - GAP &&
+      this._hAt(p.x - Y.x * (POST + 0.3), p.z - Y.z * (POST + 0.3)) < p.y - 4.4 * K &&
+      this._hAt(p.x - Y.x * (RR + GAP), p.z - Y.z * (RR + GAP)) < p.y - DZ - RR - 0.25 &&
+      this._hAt(p.x - Y.x * (RL + GAP), p.z - Y.z * (RL + GAP)) < p.y - RL - 0.25 &&
+      this._hAt(p.x - Y.x * (RL + GAP * 0.5), p.z - Y.z * (RL + GAP * 0.5)) < p.y + RL * 0.5;
+    // A BLOCK LET INTO THE ROCK at `h` (on the rock's face), looking out along Y: is the rock really there (behind the block and over it)?
+    const letIn = (h, Y, s = 1) =>
+      this._hAt(h.x - Y.x * 1.3 * s, h.z - Y.z * 1.3 * s) > h.y + 0.5 * s && this._hAt(h.x + Y.x * 0.6 * s, h.z + Y.z * 0.6 * s) < h.y + 0.4 * s;
+    // A BENT at `q` on the line (X along, Y out, Z up): where its beams and its strut meet the rock, or null if it cannot be seated
+    const bentAt = (q, X, Y, Z) => {
+      const back = new Vector3(-Y.x, 0, -Y.z).normalize(),
+        out = { q: q.clone(), arms: [], strut: null };
+      for (const hz of ARM) {
+        const a = q.clone().addScaledVector(Z, hz - 0.2 * K),
+          d = rockAt(a.x, a.y, a.z, back, 0.3, 11);
+        // (the bent's posts stand behind the pipes, (R + 0.6) K back from their axis: the rock must be behind them, at their foot too)
+        if (d === null || d < POST) return null;
+        const h = a.clone().addScaledVector(back, d);
+        if (!letIn(h, Y, K)) return null;
+        out.arms.push({ h: h.addScaledVector(Z, 0.2 * K), d });
+      }
+      // the strut: from under the outer end of the lower beam, raking down and back at about fifty degrees, to the first rock it meets
+      const gp = q
+          .clone()
+          .addScaledVector(Y, STRUT[0])
+          .addScaledVector(Z, STRUT[1] - 0.3 * K),
+        dir = back.clone().multiplyScalar(0.64).addScaledVector(UP, -0.77).normalize();
+      let f = null;
+      for (let d = 0.6; d <= 11; d += 0.3) {
+        const p = gp.clone().addScaledVector(dir, d);
+        if (this._hAt(p.x, p.z) >= p.y) {
+          f = p;
+          break;
+        }
+      }
+      if (!f || f.distanceTo(gp) < 1.2 * K || !letIn(f, Y, K)) return null;
+      {
+        const foot = q
+          .clone()
+          .addScaledVector(back, POST)
+          .addScaledVector(Z, -4.4 * K);
+        if (this._hAt(foot.x, foot.z) > foot.y) return null;
+      }
+      out.strut = { g: gp, f };
+      // (and nothing placed stands where its beams run)
+      const mid = q
+        .clone()
+        .addScaledVector(Z, (ARM[0] + ARM[1]) / 2 - 0.2 * K)
+        .addScaledVector(back, out.arms[0].d / 2);
+      if (meets(mid, X, Y, Z, [0.4, out.arms[0].d / 2, (ARM[0] - ARM[1]) / 2 + 0.4])) return null;
+      return out;
+    };
+    const frameOf = (a, b) => {
+      const X = b.clone().sub(a).normalize(),
+        Y = new Vector3().crossVectors(UP, X).normalize(),
+        Z = new Vector3().crossVectors(X, Y);
+      return { X, Y, Z, len: a.distanceTo(b) };
+    };
+    let runParts = [];
+    if (spent()) yield;
+    let flip = 1,
+      at0 = '';
+    for (const [u0, u1] of stretches) {
+      if (spent()) yield;
+      // ── both walls are sounded, and the one with the longer run is piped
+      const found = [];
+      for (const side of [flip, -flip])
+        for (const LIFT of LIFTS) {
+          if (spent()) yield;
+          at0 = Math.round(u0 * ds) + (side > 0 ? ' R ' : ' L ') + LIFT;
+          // the line, sounding by sounding, in the order the mains run (+X): with the lap on the right-hand wall, against it on the left
+          const st = [];
+          for (let u = u0 - EXT / ds; u <= u1 + EXT / ds; u += STEP) {
+            const f = this.frame(t._ix(Math.round(u))),
+              R = new Vector3(f.r.x, 0, f.r.z);
+            if (R.lengthSq() < 0.3) {
+              st.push(null);
+              continue;
+            }
+            R.normalize().multiplyScalar(side);
+            const y = f.p.y + LIFT;
+            let o = Infinity;
+            for (const [h, need] of [
+              [-DZ - RR - 0.4, RR + GAP],
+              [-DZ, RR + GAP],
+              [0, RL + GAP],
+              [RL + 0.4, RL + GAP * 0.5],
+              [-4.4 * K, POST + 0.3], // (the foot of the bent's posts, behind the pipes: the walls lean back, so the rock is nearest here)
+            ]) {
+              const w = this._wall(f.p.x, f.p.z, R.x, R.z, y + h, f.hw + 6, 190);
+              o = w ? Math.min(o, w.d - need) : -1;
+            }
+            st.push(o > f.hw + 8 ? { f, R, y, o } : null);
+          }
+          if (side < 0) st.reverse();
+          // spans: every SPAN soundings a corner of the line; its distance out is the least its neighbours allow, so the chord is outside them all
+          const V = [];
+          for (let i = 0; i + SPAN < st.length; i += SPAN) {
+            let o = Infinity,
+              ok = !!st[i];
+            for (let k = Math.max(0, i - 2); k < Math.min(st.length, i + 3); k++) {
+              if (!st[k]) ok = ok && Math.abs(k - i) > 1;
+              else o = Math.min(o, st[k].o);
+            }
+            V.push(ok && o < Infinity ? { s: st[i], o } : null);
+          }
+          const at = (v) => new Vector3(v.s.f.p.x + v.s.R.x * v.o, v.s.y, v.s.f.p.z + v.s.R.z * v.o);
+          // each span tried: straight between its two corners, clear of the rock all along (moved out if not), clear of everything else, its bents seated
+          const good = [];
+          for (let i = 0; i + 1 < V.length; i++) {
+            if (spent()) yield;
+            good.push(null);
+            if (!V[i] || !V[i + 1]) {
+              no('no wall at its height');
+              continue;
+            }
+            let fr = null,
+              a = null,
+              b = null;
+            for (let tries = 0; tries < 24 && !fr; tries++) {
+              a = at(V[i]);
+              b = at(V[i + 1]);
+              const g = frameOf(a, b);
+              let bad = false;
+              for (let d = 0; d <= g.len + 0.01 && !bad; d += 2) if (!clearOfRock(a.clone().addScaledVector(g.X, d), g.Y)) bad = true;
+              if (bad) {
+                // (out from the rock by half a metre, both corners: the spans either side are tried again as they then stand, below)
+                V[i].o -= 0.5;
+                V[i + 1].o -= 0.5;
+              } else fr = g;
+            }
+            if (!fr || V[i].o < V[i].s.f.hw + 8 || V[i + 1].o < V[i + 1].s.f.hw + 8) {
+              no('the rock in its way');
+              continue;
+            }
+            let why = null;
+            for (let d = 0; d <= fr.len + 0.01 && !why; d += 3) {
+              const p = a.clone().addScaledVector(fr.X, d);
+              if (inHouse(p.x, p.y - DZ / 2, p.z, 5.5)) why = 'a house';
+              else if (inFall(p.x, p.y, p.z, 7)) why = 'a fall';
+              else if (this.roadNear(p.x, p.y - 12, p.y + 12, p.z, 7)) why = 'a road';
+              else if (nearLine(p.x, p.y - DZ / 2, p.z, 3)) why = 'a line';
+            }
+            if (!why)
+              why = meets(
+                a
+                  .clone()
+                  .addScaledVector(fr.X, fr.len / 2)
+                  .addScaledVector(fr.Z, (RL - DZ - RR) / 2),
+                fr.X,
+                fr.Y,
+                fr.Z,
+                [fr.len / 2, RL + 0.7, (RL + DZ + RR) / 2 + 0.7],
+              );
+            if (why) {
+              no(why);
+              continue;
+            }
+            good[i] = { a, b, ...fr, i };
+          }
+          // (a span moved out after its neighbour was passed is tried once more as it now stands)
+          for (let i = 0; i + 1 < V.length; i++)
+            if (good[i]) {
+              const a = at(V[i]),
+                b = at(V[i + 1]),
+                g = frameOf(a, b);
+              let bad = false;
+              for (let d = 0; d <= g.len + 0.01 && !bad; d += 2) if (!clearOfRock(a.clone().addScaledVector(g.X, d), g.Y)) bad = true;
+              good[i] = bad ? null : { a, b, ...g, i };
+              if (bad) no('the rock in its way');
+            }
+          // the bents of each good span (3 m and 15 m along it; either may be moved a metre and a half to find its rock)
+          for (const g of good) {
+            if (spent()) yield;
+            if (!g) continue;
+            g.bents = [];
+            for (const d0 of [3, 15]) {
+              let bt = null;
+              for (const dd of [0, 1.5, -1.5, 2.6]) {
+                bt = bentAt(g.a.clone().addScaledVector(g.X, d0 + dd), g.X, g.Y, g.Z);
+                if (bt) {
+                  bt.d = d0 + dd;
+                  break;
+                }
+              }
+              if (bt) g.bents.push(bt);
+            }
+            if (g.bents.length < 2) {
+              good[g.i] = null;
+              no('no rock for a bent');
+            }
+          }
+          // rows of good spans
+          let row = [];
+          const rows = [];
+          for (let i = 0; i <= good.length; i++) {
+            if (good[i]) row.push(good[i]);
+            else {
+              if (row.length >= ROW) rows.push(row);
+              else if (row.length) no('too short a row', row.length);
+              row = [];
+            }
+          }
+          found.push({ side, lift: LIFT, rows, len: rows.reduce((n, r) => n + r.length, 0) });
+          (byPlace[at0] = byPlace[at0] || {}).spans = good.map((g) => (g ? '#' : '.')).join('');
+        }
+      // the wall and height with the longest run first; if nothing can be laid there (no seat for its house, no rock for its end),
+      // the next. And a run on the other wall too, if it has one of its own of six spans or more
+      found.sort((a, b) => b.len - a.len);
+      const laidOn = new Set();
+      for (const pick of found) {
+        if (!pick.len || laidOn.has(pick.side) || (laidOn.size && pick.len < 6)) continue;
+        const before = runs.length;
+        for (const row0 of pick.rows) {
+          if (spent()) yield;
+          // ── WHERE A RUN TURNS INTO THE ROCK, at the end of span `g` (s = 1) or at its start (s = -1): each main through a quarter
+          // bend towards the rock, its stub on into it, its collar where the rock is; or null if the rock is not there for it
+          const rockEnd = (g, s) => {
+            const P = s > 0 ? g.b : g.a,
+              back = new Vector3(-g.Y.x, 0, -g.Y.z).normalize(),
+              e1 = P.clone()
+                .addScaledVector(g.X, s * END.Rb)
+                .addScaledVector(back, END.Rb),
+              e2 = P.clone()
+                .addScaledVector(g.X, s * END.rb)
+                .addScaledVector(back, END.rb)
+                .addScaledVector(g.Z, -DZ),
+              d1 = rockAt(e1.x, e1.y, e1.z, back, 0.2, 12),
+              d2 = rockAt(e2.x, e2.y, e2.z, back, 0.2, 12),
+              h1 = d1 === null ? null : e1.clone().addScaledVector(back, d1),
+              h2 = d2 === null ? null : e2.clone().addScaledVector(back, d2),
+              tip = P.clone().addScaledVector(g.X, (s * END.Rb) / 2);
+            return h1 &&
+              h2 &&
+              letIn(h1, g.Y, 2.6 * K) &&
+              letIn(h2, g.Y, 1.3 * K) &&
+              clearOfRock(tip, g.Y) &&
+              !inHouse(tip.x, tip.y, tip.z, 6) &&
+              !inFall(tip.x, tip.y, tip.z, 8) &&
+              !meets(
+                P.clone()
+                  .addScaledVector(g.X, s * (END.Rb / 2 + 0.6))
+                  .addScaledVector(back, 2)
+                  .addScaledVector(g.Z, (RL - DZ - RR) / 2),
+                g.X,
+                g.Y,
+                g.Z,
+                [END.Rb / 2 + 1.8, 3.4, (RL + DZ + RR) / 2 + 0.6],
+              )
+              ? { g, s, P, e1, e2, d1, d2, h1, h2, back }
+              : null;
+          };
+          // ── THE BOILER HOUSE, behind the first flange of the run (or of the next span, if the first will not seat it). Where
+          // neither will, the run comes OUT of the rock as it goes into it at its far end: from the works it feeds, through a collar
+          let row = row0,
+            house = null,
+            start = null;
+          for (let tr = 0; tr < 2 && row.length >= ROW && !house; tr++) {
+            const g = row[0],
+              o = g.a,
+              pt = (x, y, z) => o.clone().addScaledVector(g.X, x).addScaledVector(g.Y, y).addScaledVector(g.Z, z),
+              mid = pt(-(HOUSE.L + 0.7) / 2, (HOUSE.front - HOUSE.back) / 2, (HOUSE.roof + HOUSE.floor) / 2);
+            let ok = true;
+            for (const x of [-HOUSE.L + 0.4, -HOUSE.L / 2, -1]) {
+              const f = pt(x, HOUSE.front - 0.3, 0),
+                bk = pt(x, -HOUSE.back + 0.5, 0),
+                ft = pt(x, HOUSE.front - 4.1 * K, 0);
+              // its front at the eaves in the open; its back wall's foot in the rock; the lowest course of its footing on rock; the drum and what leaves it clear
+              if (this._hAt(f.x, f.z) > o.y + HOUSE.roof - 1.2) ok = false;
+              if (this._hAt(bk.x, bk.z) < o.y + HOUSE.floor + 1) ok = false;
+              if (this._hAt(ft.x, ft.z) < o.y + HOUSE.floor - 2.4) ok = false;
+              if (!clearOfRock(pt(x, 0, 0.45 * K), g.Y)) ok = false;
+              // and the foot of its plinth (wallworks.js: ten units down, battered back) in the rock, front edge and all
+              const pf = pt(x, HOUSE.front - 6.8 * K, HOUSE.floor - 10 * K);
+              if (this._hAt(pf.x, pf.z) < pf.y + 0.5) ok = false;
+              // the walkway along its front, at its floor, in the open (a house in a hollow had it buried)
+              const wk = pt(x, HOUSE.front + 1.3 * K, HOUSE.floor);
+              if (this._hAt(wk.x, wk.z) > wk.y - 0.2) ok = false;
+            }
+            // and its stack, from the roof up, clear of the rock that leans back over the house
+            for (const z of [0, 3, 6, 8.5]) {
+              const sp = pt(-HOUSE.L + 1.5 * K, ((MAINS.HOUSE.front - MAINS.HOUSE.back) / 2) * K - 1.7 * K, HOUSE.roof + z * K);
+              if (this._hAt(sp.x, sp.z) > sp.y - 0.3) ok = false;
+            }
+            if (
+              ok &&
+              (inHouse(mid.x, mid.y, mid.z, 7) ||
+                inFall(mid.x, mid.y, mid.z, 10) ||
+                this.roadNear(mid.x, mid.y - 14, mid.y + 16, mid.z, 9) ||
+                nearLine(mid.x, mid.y + 3, mid.z, 6))
+            )
+              ok = false;
+            if (
+              ok &&
+              meets(pt(-(HOUSE.L + 0.7) / 2, (HOUSE.front - HOUSE.back) / 2 + 0.6, 0.6), g.X, g.Y, g.Z, [
+                HOUSE.L / 2,
+                (HOUSE.front + HOUSE.back) / 2 + 0.8,
+                9.2,
+              ])
+            )
+              ok = false;
+            if (ok) house = { g, mid };
+            else row = row.slice(1);
+          }
+          if (!house) {
+            row = row0;
+            while (row.length >= ROW && !(start = rockEnd(row[0], -1))) row = row.slice(1);
+          }
+          if (!house && !start) {
+            no('no seat for the boiler house, no rock for a start');
+            continue;
+          }
+          // ── and its far end, at the last span that will take it
+          let end = null;
+          while (row.length >= ROW && !(end = rockEnd(row[row.length - 1], 1))) row = row.slice(0, -1);
+          if (!end) {
+            no('no rock for the end');
+            continue;
+          }
+          // ── LAID. The house.
+          runParts = [];
+          const run = {
+              side: pick.side,
+              spans: row.map((g) => [g.a.toArray(), g.b.toArray()]),
+              loops: [],
+              valves: [],
+              bents: [],
+              risers: [],
+              house: null,
+              start: null,
+              end: null,
+            },
+            h0 = row[0];
+          run.frame = { X: h0.X.toArray(), Y: h0.Y.toArray(), Z: h0.Z.toArray() };
+          if (house) {
+            put('pipehouse', h0.a.x, h0.a.y, h0.a.z, h0.X, h0.Y, h0.Z, K, K, K);
+            keep(h0.a, h0.X, h0.Y, h0.Z, -HOUSE.L - 1, 0, -HOUSE.back - 1, HOUSE.front + 2, HOUSE.floor - 6, HOUSE.roof + 11);
+            seated.push({ x: house.mid.x, y: h0.a.y + HOUSE.floor - 4, z: house.mid.z, r: 8.5, h: 22 });
+            run.house = { o: h0.a.toArray(), X: h0.X.toArray(), Y: h0.Y.toArray(), Z: h0.Z.toArray() };
+          }
+          // which spans carry a loop (the middle of the run; a third and two thirds of a long one), and which a valve station (inside each end)
+          const n = row.length,
+            loopAt = new Set(n >= 12 ? [Math.round(n / 3), Math.round((2 * n) / 3)] : n >= 4 ? [Math.round(n / 2)] : []),
+            valveAt = new Set(n >= 5 ? [1, n - 2] : [1]);
+          for (const k of [...loopAt]) {
+            // (a loop stands LOOP.H over the line: that too must be clear, of the rock and of what is placed)
+            const g = row[k],
+              c = g.a.clone().addScaledVector(g.X, g.len / 2);
+            let ok = g.len >= LOOP.W + 9;
+            for (const x of [-LOOP.W / 2 + LOOP.Rb, 0, LOOP.W / 2 - LOOP.Rb])
+              for (const z of [LOOP.H * 0.5, LOOP.H]) {
+                const p = c.clone().addScaledVector(g.X, x).addScaledVector(g.Z, z);
+                if (this._hAt(p.x - g.Y.x * (RL + GAP), p.z - g.Y.z * (RL + GAP)) > p.y - RL - 0.25 || inHouse(p.x, p.y, p.z, 5) || nearLine(p.x, p.y, p.z, 3))
+                  ok = false;
+              }
+            if (ok && meets(c.clone().addScaledVector(g.Z, (LOOP.H + RL) / 2), g.X, g.Y, g.Z, [LOOP.W / 2 + 0.6, RL + 0.7, (LOOP.H + RL) / 2 + 0.7]))
+              ok = false;
+            if (!ok) loopAt.delete(k);
+          }
+          for (let k = 0; k < n; k++) {
+            if (spent()) yield;
+            const g = row[k],
+              pt = (d, y = 0, z = 0) => g.a.clone().addScaledVector(g.X, d).addScaledVector(g.Y, y).addScaledVector(g.Z, z),
+              l0 = (g.len - LOOP.W) / 2,
+              parts = loopAt.has(k)
+                ? [
+                    [0, l0],
+                    [l0 + LOOP.W, g.len],
+                  ]
+                : [[0, g.len]];
+            keep(g.a, g.X, g.Y, g.Z, -1, g.len + (k === n - 1 ? END.Rb + 2 : 1), -12, RL + 1.6, -12, LOOP.H + RL + 1);
+            // the lengths of main, six metres or near it, each a hand's breadth into the next (so that where the line turns a degree or two there is no gap)
+            for (const [p0, p1] of parts) {
+              const m = Math.max(1, Math.round((p1 - p0) / PIECE)),
+                pl = (p1 - p0) / m;
+              for (let j = 0; j < m; j++) {
+                const p = pt(p0 + j * pl);
+                put('wallpipe', p.x, p.y, p.z, g.X, g.Y, g.Z, pl + 0.06, K, K);
+              }
+            }
+            if (loopAt.has(k)) {
+              const p = pt(l0);
+              put('pipeloop', p.x, p.y, p.z, g.X, g.Y, g.Z, K, K, K);
+              run.loops.push({ o: p.toArray(), X: g.X.toArray(), Y: g.Y.toArray(), Z: g.Z.toArray() });
+              // a stay from the rock to each leg of the live main's loop, half way up it
+              const back = new Vector3(-g.Y.x, 0, -g.Y.z).normalize();
+              for (const x of [LOOP.Rb, LOOP.W - LOOP.Rb]) {
+                const a = pt(l0 + x, 0, LOOP.H / 2),
+                  d = rockAt(a.x, a.y, a.z, back, 0.3, 12);
+                if (d === null) continue;
+                const h = a.clone().addScaledVector(back, d);
+                if (!letIn(h, g.Y, K)) continue;
+                put('pipearm', h.x, h.y + 0.2 * K, h.z, g.X, g.Y, g.Z, K, d - RL + 0.2, K);
+                put('pipecorbel', h.x, h.y + 0.2 * K, h.z, g.X, g.Y, g.Z, K, K, K);
+              }
+            }
+            // the bents (in a span with a loop the second stands beyond it)
+            for (const bt of g.bents) {
+              let b = bt;
+              if (loopAt.has(k) && bt.d > l0 - 1.2 && bt.d < l0 + LOOP.W + 1.2) {
+                b = null;
+                for (const d of [l0 + LOOP.W + 2.2, l0 + LOOP.W + 3.6, l0 - 2.2])
+                  if (!b && d < g.len - 0.5 && Math.abs(d - g.bents[0].d) > 2) {
+                    b = bentAt(pt(d), g.X, g.Y, g.Z);
+                    if (b) b.d = d;
+                  }
+                if (!b) continue;
+              }
+              put('pipeclamp', b.q.x, b.q.y, b.q.z, g.X, g.Y, g.Z, K, K, K);
+              for (const a of b.arms) {
+                put('pipearm', a.h.x, a.h.y, a.h.z, g.X, g.Y, g.Z, K, a.d + OUT, K);
+                put('pipecorbel', a.h.x, a.h.y, a.h.z, g.X, g.Y, g.Z, K, K, K);
+              }
+              const sy = b.strut.g.clone().sub(b.strut.f),
+                sl = sy.length();
+              sy.normalize();
+              put('pipearm', b.strut.f.x, b.strut.f.y, b.strut.f.z, g.X, sy, new Vector3().crossVectors(g.X, sy), K, sl + 0.3 * K, K);
+              put('pipecorbel', b.strut.f.x, b.strut.f.y + 0.2 * K, b.strut.f.z, g.X, g.Y, g.Z, K, K, K);
+              run.bents.push({ q: b.q.toArray(), arms: b.arms.map((a) => [a.h.toArray(), a.d]), strut: [b.strut.g.toArray(), b.strut.f.toArray()] });
+            }
+            // a valve station: on the second length of the span, if nothing stands over it
+            if (valveAt.has(k) && !loopAt.has(k)) {
+              const p = pt(1.5 * PIECE);
+              if (
+                !inHouse(p.x, p.y + 3 * K, p.z, 4) &&
+                !nearLine(p.x, p.y + 3 * K, p.z, 3) &&
+                !meets(pt(1.5 * PIECE, 0.6 * K, 2.4 * K), g.X, g.Y, g.Z, [2.6 * K, RL + 1.4 * K, 3.4 * K])
+              ) {
+                put('pipevalve', p.x, p.y, p.z, g.X, g.Y, g.Z, K, K, K);
+                run.valves.push(p.toArray());
+              }
+            }
+            // (what is built on the walls after this keeps clear of the run as it does of a house)
+            for (let d = 3; d < g.len; d += 6) {
+              const p = pt(d);
+              (this._pipes = this._pipes || []).push({ x: p.x, y: p.y - DZ / 2, z: p.z, r: 3 });
+            }
+          }
+          // ── the far end (and the start, if it has no boiler house): the two bends, each main's stub on into the rock, each stub's collar
+          for (const en of [end, start]) {
+            if (!en) continue;
+            const g = en.g,
+              nb = en.back; // (a stub runs along -Y: its own frame is X = -Y, Y = X, Z = Z)
+            put(en.s > 0 ? 'pipeend' : 'pipestart', en.P.x, en.P.y, en.P.z, g.X, g.Y, g.Z, K, K, K);
+            for (const [e, d, h, rr, ks] of [
+              [en.e1, en.d1, en.h1, RL, 2.6 * K],
+              [en.e2, en.d2, en.h2, RR, 1.3 * K],
+            ]) {
+              put('pipeone', e.x, e.y, e.z, nb, g.X, g.Z, d + 1.4 * ks, rr, rr);
+              put('pipecorbel', h.x, h.y + 0.2 * ks, h.z, g.X, g.Y, g.Z, ks, ks, ks);
+            }
+            keep(en.P, g.X, g.Y, g.Z, -END.Rb - 2, END.Rb + 2, -14, RL + 1.6, -DZ - RR - 2, RL + 2);
+            run[en.s > 0 ? 'end' : 'start'] = {
+              o: en.P.toArray(),
+              X: g.X.toArray(),
+              Y: g.Y.toArray(),
+              Z: g.Z.toArray(),
+              stubs: [
+                [en.e1.toArray(), en.h1.toArray(), RL],
+                [en.e2.toArray(), en.h2.toArray(), RR],
+              ],
+            };
+          }
+          // ── BRANCHES: where a house stands over the run, a line leaves the top of the live main through a valve and climbs the rock to it
+          {
+            let last = -99;
+            for (let k = 1; k < n - 1; k++) {
+              if (spent()) yield;
+              const g = row[k];
+              if (loopAt.has(k) || valveAt.has(k) || k - last < 2) continue;
+              const q = g.a.clone().addScaledVector(g.X, 9),
+                back = new Vector3(-g.Y.x, 0, -g.Y.z).normalize();
+              // the house it serves: the lowest one standing over this place, eleven to forty-five metres up the rock from the main
+              let hs = null;
+              for (const o of seated) {
+                const along = (o.x - q.x) * g.X.x + (o.z - q.z) * g.X.z,
+                  off = (o.x - q.x) * back.x + (o.z - q.z) * back.z;
+                if (Math.abs(along) < o.r + 3 && off > 2 && off < 34 && o.y > q.y + 11 && o.y < q.y + 45 && o.h < 30 && (!hs || o.y < hs.y)) hs = o;
+              }
+              if (!hs) continue;
+              // up the rock, 1.1 m off it, a corner every three metres of height, to four metres under the house
+              const top = hs.y - 4,
+                pts = [q.clone().addScaledVector(g.Z, RL + 1.6 * K)];
+              let ok = true;
+              for (let y = pts[0].y + 2.6; y < top && ok; y += 3) {
+                const d = rockAt(q.x, y, q.z, back, 0.2, 30);
+                if (d === null || d < 0.8) {
+                  ok = false;
+                  break;
+                }
+                let off = 1.1,
+                  p = null;
+                for (let tr = 0; tr < 6 && !p; tr++, off += 0.4) {
+                  const c = new Vector3(q.x + back.x * (d - off), y, q.z + back.z * (d - off));
+                  if (this._hAt(c.x, c.z) < y - BR - 0.45) p = c;
+                }
+                if (!p) ok = false;
+                else pts.push(p);
+              }
+              if (!ok || pts.length < 4) continue;
+              // every length of it clear of the rock, of houses, of lines and of what is placed
+              const segs = [];
+              for (let i = 0; i + 1 < pts.length && ok; i++) {
+                const a = pts[i],
+                  b = pts[i + 1],
+                  X = b.clone().sub(a),
+                  len = X.length();
+                X.normalize();
+                const Y = g.Y.clone().addScaledVector(X, -g.Y.dot(X)).normalize(),
+                  Z = new Vector3().crossVectors(X, Y);
+                for (const f of [0.25, 0.5, 0.75]) {
+                  const p = a.clone().lerp(b, f);
+                  if (
+                    this._hAt(p.x, p.z) > p.y - BR - 0.3 ||
+                    (i > 0 && inHouse(p.x, p.y, p.z, 2.2)) ||
+                    nearLine(p.x, p.y, p.z, 1.2) ||
+                    inFall(p.x, p.y, p.z, 4)
+                  )
+                    ok = false;
+                }
+                if (ok && i > 0 && meets(a.clone().lerp(b, 0.5), X, Y, Z, [len / 2, BR + 0.3, BR + 0.3])) ok = false;
+                segs.push({ a, X, Y, Z, len });
+              }
+              // and its end: level into the rock, through a collar
+              const e = pts[pts.length - 1],
+                de = ok ? rockAt(e.x, e.y, e.z, back, 0.1, 6) : null,
+                he = de === null ? null : e.clone().addScaledVector(back, de);
+              if (!ok || !he || !letIn(he, g.Y, 0.7 * K)) continue;
+              put('branchtee', q.x, q.y, q.z, g.X, g.Y, g.Z, K, K, K);
+              for (const sg of segs) {
+                put('pipeone', sg.a.x, sg.a.y, sg.a.z, sg.X, sg.Y, sg.Z, sg.len + 0.05, BR, BR);
+                keep(sg.a, sg.X, sg.Y, sg.Z, 0, sg.len, -1.5, 1.5, -1.5, 1.5);
+              }
+              put('pipeone', e.x, e.y, e.z, back, g.X, g.Z, de + 0.9, BR, BR);
+              put('pipecorbel', he.x, he.y + 0.14 * K, he.z, g.X, g.Y, g.Z, 0.7 * K, 0.7 * K, 0.7 * K);
+              // a stay to the rock at every second corner: a short beam and its block, small
+              for (let i = 2; i < pts.length - 1; i += 2) {
+                const a = pts[i],
+                  d = rockAt(a.x, a.y - 0.1, a.z, back, 0.1, 5);
+                if (d === null) continue;
+                const h = a.clone().addScaledVector(back, d);
+                h.y -= 0.1;
+                if (!letIn(h, g.Y, 0.5 * K)) continue;
+                put('pipearm', h.x, h.y + 0.1 * K, h.z, g.X, g.Y, g.Z, 0.5 * K, d + 0.1, 0.5 * K);
+                put('pipecorbel', h.x, h.y + 0.1 * K, h.z, g.X, g.Y, g.Z, 0.5 * K, 0.5 * K, 0.5 * K);
+              }
+              run.risers.push({ pts: pts.map((p) => p.toArray()), end: he.toArray() });
+              last = k;
+            }
+          }
+          run.lift = pick.lift;
+          run.baked = yield* this._bakeMains(runParts, h0.a, h0.X, h0.Y, h0.Z, runs.length);
+          runs.push(run);
+        }
+        if (runs.length > before) {
+          laidOn.add(pick.side);
+          flip = -pick.side; // (the next stretch looks at the other wall first)
+        }
+      }
+    }
+    this.mains = { runs, refused, byPlace, R: RL, r: RR, DZ, BR };
+    this.stats.mains =
+      runs.length +
+      ' runs, ' +
+      Math.round(runs.reduce((n, r) => n + r.spans.reduce((m, [a, b]) => m + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), 0), 0)) +
+      ' m; ' +
+      runs.reduce((n, r) => n + r.bents.length, 0) +
+      ' bents, ' +
+      runs.reduce((n, r) => n + r.loops.length, 0) +
+      ' loops, ' +
+      runs.reduce((n, r) => n + r.valves.length, 0) +
+      ' valve stations, ' +
+      runs.reduce((n, r) => n + r.risers.length, 0) +
+      ' branches';
+  }
+  /**
+   * ONE RUN OF THE STEAM MAINS, BAKED: every part `_mains` recorded for it (its near shape, its far shape and its lights, each
+   * moved to where it stands) put together into ONE prop of its own, `mainsline_<run>_<k>`, placed once, in the run's own frame
+   * (X along it from its first flange, Y out of the rock, Z up). A run longer than LEN is cut into pieces of about equal length.
+   * So a piece of run is one draw, near or far, wherever it is seen from; its lamps and lit windows, which neither flicker nor
+   * have a far shape of their own, join the lights the world bakes together (Scatter `bakeGlow`) and cost no draw of their own.
+   * (The name has `line` in it: Declash.js leaves lines alone, as it left the parts, none of which had anything in it.)
+   * Returns how many pieces.
+   */
+  *_bakeMains(list, O, X, Y, Z, runIx) {
+    const P = this.sc.props,
+      LEN = 330,
+      F = new Matrix4().makeBasis(X, Y, Z),
+      along = (e) => (e[12] - O.x) * X.x + (e[13] - O.y) * X.y + (e[14] - O.z) * X.z;
+    let len = 0;
+    for (const r of list) len = Math.max(len, along(r.e));
+    const n = Math.max(1, Math.round(len / LEN)),
+      L = len / n,
+      bins = Array.from({ length: n }, () => []);
+    for (const r of list) bins[Math.max(0, Math.min(n - 1, Math.floor(along(r.e) / L)))].push(r);
+    for (let k = 0; k < n; k++) {
+      if (spent()) yield;
+      if (!bins[k].length) continue;
+      const Oc = O.clone().addScaledVector(X, (k + 0.5) * L),
+        Fi = F.clone().setPosition(Oc).invert(),
+        { solid, lod, glow } = this._mainsPiece(bins[k], Fi),
+        name = 'mainsline_' + runIx + '_' + k;
+      P[name] = {
+        solid,
+        glow,
+        lod,
+        lodGlow: null,
+        made: true,
+        farMade: true,
+        cast: false,
+        ownFar: true,
+        air: null,
+        reach: 1400,
+        lights: false,
+        cell: 0,
+        tintGlow: false,
+        anim: null,
+        glowAnim: null,
+        mat: null,
+      };
+      this._mainsRelease(name, bins[k], Fi);
+      this.sc.group('works').addBasis(name, Oc.x, Oc.y, Oc.z, X, Y, Z, 1, 1, 1);
+    }
+    return n;
+  }
+  /**
+   * One piece of a run of the mains, built: its parts' near shapes, far shapes and lights moved into the piece's frame (`Fi`:
+   * world to piece) and put together. The near and far shapes are kept SMALL (they were 41 MB for the canyon as plain floats):
+   * normals as 16-bit fractions, colours as 16-bit fractions (8 bits banded the dark steels), the surface as a byte, the decal
+   * numbers as half floats (a decal's u and v run to about 4.3, the cell to 30: a half holds them to a few thousandths).
+   * The lights stay plain floats: the world's light bake reads them (Scatter `bakeGlow`), and they are a few hundred kB.
+   */
+  _mainsPiece(bin, Fi) {
+    const P = this.sc.props,
+      M = new Matrix4(),
+      E = new Matrix4(),
+      NM = new Matrix3(),
+      V = new Vector3(),
+      // (written straight into the piece's own arrays, part by part: nothing is copied on the way, so loading leaves no
+      //  heap of clones behind it for the collector)
+      build = (key, compact) => {
+        const shapes = [];
+        let nv = 0,
+          ni = 0,
+          byteSurf = true;
+        for (const r of bin) {
+          const d = P[r.prop],
+            g = key === 'lod' ? d.lod || d.solid : d[key];
+          if (!g) continue;
+          shapes.push([g, r.e]);
+          nv += g.attributes.position.count;
+          ni += g.index.count;
+          if (compact) for (const v of g.attributes.aSurf.array) if (!(v >= 0 && v <= 255 && v === Math.round(v))) byteSurf = false;
+        }
+        if (!shapes.length) return null;
+        const Pa = new Float32Array(nv * 3),
+          Na = compact ? new Int16Array(nv * 3) : new Float32Array(nv * 3),
+          Ca = compact ? new Uint16Array(nv * 3) : new Float32Array(nv * 3),
+          Sa = compact && byteSurf ? new Uint8Array(nv) : new Float32Array(nv),
+          Da = compact ? new Uint16Array(nv * 4) : new Float32Array(nv * 4),
+          Ia = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni),
+          h1 = compact ? DataUtils.toHalfFloat(1) : 1;
+        let v = 0,
+          o = 0;
+        for (const [g, e] of shapes) {
+          M.multiplyMatrices(Fi, E.fromArray(e));
+          NM.getNormalMatrix(M);
+          const a = g.attributes,
+            gp = a.position,
+            gn = a.normal,
+            gc = a.color.array,
+            gs = a.aSurf.array,
+            gd = a.aDecal ? a.aDecal.array : null,
+            gi = g.index.array,
+            v0 = v;
+          for (let i = 0; i < gp.count; i++, v++) {
+            V.fromBufferAttribute(gp, i).applyMatrix4(M);
+            Pa[v * 3] = V.x;
+            Pa[v * 3 + 1] = V.y;
+            Pa[v * 3 + 2] = V.z;
+            V.fromBufferAttribute(gn, i).applyMatrix3(NM).normalize();
+            for (let j = 0; j < 3; j++) {
+              const n = j ? (j > 1 ? V.z : V.y) : V.x,
+                c = gc[i * 3 + j];
+              Na[v * 3 + j] = compact ? Math.round(Math.max(-1, Math.min(1, n)) * 32767) : n;
+              Ca[v * 3 + j] = compact ? Math.round(Math.max(0, Math.min(1, c)) * 65535) : c;
+            }
+            Sa[v] = gs[i];
+            for (let j = 0; j < 4; j++) Da[v * 4 + j] = gd ? (compact ? DataUtils.toHalfFloat(gd[i * 4 + j]) : gd[i * 4 + j]) : j === 3 ? h1 : 0;
+          }
+          for (let i = 0; i < gi.length; i++) Ia[o++] = gi[i] + v0;
+        }
+        const out = new BufferGeometry();
+        out.setAttribute('position', new BufferAttribute(Pa, 3));
+        out.setAttribute('normal', new BufferAttribute(Na, 3, compact));
+        out.setAttribute('color', new BufferAttribute(Ca, 3, compact));
+        out.setAttribute('aSurf', new BufferAttribute(Sa, 1, false));
+        out.setAttribute('aDecal', compact ? new Float16BufferAttribute(Da, 4) : new BufferAttribute(Da, 4));
+        out.setIndex(new BufferAttribute(Ia, 1));
+        out.computeBoundingSphere();
+        out.computeBoundingBox();
+        return out;
+      };
+    return { solid: build('solid', true), lod: build('lod', true), glow: build('glow', false) };
+  }
+  /**
+   * A baked piece's near and far shapes LET GO on the page once the card has them (each attribute's `onUpload`): 41 MB of the
+   * canyon's memory otherwise held twice. Kept when the address has `#keepgeo` (the audits that read shapes set it: tools/
+   * pole-, float-, bury-, awning-audit and the rest that read a prop's points). If the card drops the game and gives it back
+   * (Game.js: three.js uploads everything again as it is next drawn), the piece is BUILT AGAIN from its parts first, by a
+   * listener that runs before the game's own (capture), and let go again once uploaded.
+   */
+  _mainsRelease(name, bin, Fi) {
+    if (typeof location === 'undefined' || /[#&]keepgeo\b/.test(location.hash || '')) return;
+    const P = this.sc.props,
+      free = function () {
+        this.array = null;
+      },
+      arm = (g) => {
+        for (const a of Object.values(g.attributes)) a.onUpload(free);
+        g.index.onUpload(free);
+      };
+    arm(P[name].solid);
+    arm(P[name].lod);
+    (this._mainsAgain = this._mainsAgain || []).push({ name, bin, Fi });
+    if (this._mainsBack || typeof window === 'undefined') return;
+    this._mainsBack = () => {
+      if (!this.group || !this.group.parent) {
+        window.removeEventListener('webglcontextrestored', this._mainsBack, true);
+        return;
+      }
+      for (const o of this._mainsAgain) {
+        const d = P[o.name],
+          fresh = this._mainsPiece(o.bin, o.Fi);
+        for (const key of ['solid', 'lod']) {
+          const g = d[key],
+            f = fresh[key];
+          for (const [k, a] of Object.entries(g.attributes)) {
+            a.array = f.attributes[k].array;
+            a.needsUpdate = true;
+          }
+          g.index.array = f.index.array;
+          g.index.needsUpdate = true;
+        }
+        if (fresh.glow) fresh.glow.dispose();
+      }
+    };
+    window.addEventListener('webglcontextrestored', this._mainsBack, true);
   }
   /** A cableway across the canyon at lap position u, `lift` over the road: a station on each wall, two ropes, cabins on them. */
   _cableway(u, lift, rng, inHouse) {
@@ -10858,6 +11740,121 @@ export class DeepsScenery extends NarrowsScenery {
     this.titan = { c, F, X, yI, SZ, u, cracks, vents: new Float32Array(vents), kerbs: new Float32Array(kerbs), u0: rf.u0, u1: rf.u1 };
   }
 
+  // ── boxes: what a placed thing takes up, for the questions asked once everything stands ──
+  /** The box (centre `c`, half sizes `e`, on the unit axes `u`) of a shape's own box (middle `mid`, half sizes `half`) under the placement at `i` of `m`, whose columns are `l` long. */
+  _box(m, i, l, mid, half) {
+    return {
+      c: [
+        m[i + 12] + m[i] * mid[0] + m[i + 4] * mid[1] + m[i + 8] * mid[2],
+        m[i + 13] + m[i + 1] * mid[0] + m[i + 5] * mid[1] + m[i + 9] * mid[2],
+        m[i + 14] + m[i + 2] * mid[0] + m[i + 6] * mid[1] + m[i + 10] * mid[2],
+      ],
+      u: [
+        [m[i] / l[0], m[i + 1] / l[0], m[i + 2] / l[0]],
+        [m[i + 4] / l[1], m[i + 5] / l[1], m[i + 6] / l[1]],
+        [m[i + 8] / l[2], m[i + 9] / l[2], m[i + 10] / l[2]],
+      ],
+      e: [half[0] * l[0], half[1] * l[1], half[2] * l[2]],
+    };
+  }
+  /** Do two such boxes meet? (The separating axis test: if no one of fifteen directions parts them, they meet.) */
+  _boxesMeet(A, B) {
+    const t0 = [B.c[0] - A.c[0], B.c[1] - A.c[1], B.c[2] - A.c[2]],
+      dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2],
+      R = [],
+      Q = [],
+      t = [dot(t0, A.u[0]), dot(t0, A.u[1]), dot(t0, A.u[2])];
+    for (let a = 0; a < 3; a++) {
+      R.push([dot(A.u[a], B.u[0]), dot(A.u[a], B.u[1]), dot(A.u[a], B.u[2])]);
+      Q.push(R[a].map((v) => Math.abs(v) + 1e-6));
+    }
+    for (let a = 0; a < 3; a++) if (Math.abs(t[a]) > A.e[a] + B.e[0] * Q[a][0] + B.e[1] * Q[a][1] + B.e[2] * Q[a][2]) return false;
+    for (let b = 0; b < 3; b++)
+      if (Math.abs(t[0] * R[0][b] + t[1] * R[1][b] + t[2] * R[2][b]) > B.e[b] + A.e[0] * Q[0][b] + A.e[1] * Q[1][b] + A.e[2] * Q[2][b]) return false;
+    for (let a = 0; a < 3; a++)
+      for (let b = 0; b < 3; b++) {
+        const a1 = (a + 1) % 3,
+          a2 = (a + 2) % 3,
+          b1 = (b + 1) % 3,
+          b2 = (b + 2) % 3;
+        if (Math.abs(t[a2] * R[a1][b] - t[a1] * R[a2][b]) > A.e[a1] * Q[a2][b] + A.e[a2] * Q[a1][b] + B.e[b1] * Q[a][b2] + B.e[b2] * Q[a][b1]) return false;
+      }
+    return true;
+  }
+
+  // ── nothing stands in a road ─────────────────────────────────────────────
+  /**
+   * IS THIS SPOT ON A ROAD? A foot `r` across at (x, y, z): true if any of it is on the surface of the circuit or of one of its
+   * routes (kerb to kerb, the foot within a metre and a half of the surface: a lamp on a ledge five metres over a road is not on
+   * it), unless it is inside a wall the layout stands in that road (the market's terraces, the lorry parks: `track.obstacles`,
+   * the same numbers a car is stopped by) or on the shelf in front of one (`SHELF`). The roofs that are driven on are a route,
+   * so they are road; the market's whole floor is the circuit, so it is road wherever there is no building.
+   * (The owner: "just random poles in the middle of the road here wtf". Nothing asked this before: a thing was put "at the
+   * street's edge" or "off the kerb" by its own arithmetic. tools/pole-audit.mjs asks the same question of the built world.)
+   */
+  _onRoad(x, y, z, r = 0) {
+    const C = 32;
+    let G = this._roadGrid;
+    if (!G) {
+      G = this._roadGrid = { roads: [this.track, ...(this.track.routes || [])], map: new Map(), hw: 0 };
+      G.roads.forEach((t, ti) => {
+        for (let k = 0; k < t.count; k++) {
+          if (!(t.flags[k] & 1) && !(t.flags[k] & 16)) continue; // (no road here: the air over a jump)
+          if (t.halfWidth[k] > G.hw) G.hw = t.halfWidth[k];
+          const key = (Math.floor(t.pos[k * 3] / C) + 32768) * 65536 + Math.floor(t.pos[k * 3 + 2] / C) + 32768;
+          let L = G.map.get(key);
+          if (!L) G.map.set(key, (L = []));
+          L.push(ti, k);
+        }
+      });
+    }
+    const R = G.hw + r + 2;
+    for (let cz = Math.floor((z - R) / C); cz <= Math.floor((z + R) / C); cz++)
+      for (let cx = Math.floor((x - R) / C); cx <= Math.floor((x + R) / C); cx++) {
+        const L = G.map.get((cx + 32768) * 65536 + cz + 32768);
+        if (!L) continue;
+        for (let e = 0; e < L.length; e += 2) {
+          const t = G.roads[L[e]],
+            k = L[e + 1],
+            i = k * 3,
+            dx = x - t.pos[i],
+            dy = y - t.pos[i + 1],
+            dz = z - t.pos[i + 2];
+          if (Math.abs(dx * t.tan[i] + dy * t.tan[i + 1] + dz * t.tan[i + 2]) > 0.6 * t.ds) continue;
+          const d = dx * t.rgt[i] + dy * t.rgt[i + 1] + dz * t.rgt[i + 2];
+          if (Math.abs(d) > t.halfWidth[k] + r || Math.abs(dx * t.nrm[i] + dy * t.nrm[i + 1] + dz * t.nrm[i + 2]) > 1.5) continue;
+          // on this road's surface. Inside one of its walls, or on the shelf in front of it?
+          let walled = false;
+          for (const o of t.obstacles || []) {
+            if (o.wall !== true) continue;
+            let du = k - o.u;
+            if (!t.open) {
+              du = ((du % t.count) + t.count) % t.count;
+              if (du > t.count / 2) du -= t.count;
+            }
+            const along = du * t.ds,
+              len = (o.u1 - o.u) * t.ds;
+            if (along > len + o.rm + 3 || along < -o.rm - 3) continue;
+            let wa = o.a,
+              wr = o.r;
+            if (o.sa) {
+              const f = Math.max(0, Math.min(1, along / len)) * (o.sa.length - 1),
+                j = Math.min(o.sa.length - 2, Math.floor(f));
+              wa = o.sa[j] + (o.sa[j + 1] - o.sa[j]) * (f - j);
+              wr = o.sr[j] + (o.sr[j + 1] - o.sr[j]) * (f - j);
+            }
+            // (past either end a wall is the round thing its end is)
+            if (Math.hypot(d - wa, along < 0 ? -along : along > len ? along - len : 0) + r < wr + SHELF) {
+              walled = true;
+              break;
+            }
+          }
+          if (!walled) return true;
+        }
+      }
+    return false;
+  }
+
   // ── what was put inside the rock is taken out ────────────────────────────
   // (The owner: "audit for poorly placed props like buildings almost entirely inside rock and barely visible". The houses on the
   // walls are set where they show: `_seatHouse`. This is for what is scattered on the flat: a house, a stall, a lamp, that has
@@ -10946,6 +11943,130 @@ export class DeepsScenery extends NarrowsScenery {
       }
     }
     if (spent()) yield;
+    // AN AWNING ONLY WHERE ITS WHOLE SWEEP IS CLEAR (the owner: "placed like shit, clipped into columns here and curtains here").
+    // An awning is put on its house where the house says one belongs (Narrows.js `AWNING_BAYS`), and that place is clear of the
+    // house itself by its design. What it cannot know when it is hung is what gets built round the house AFTER it: the geode
+    // set in the wall, the crystal on the roof, a neighbour, a hoist, a line of flags, a pipe, a lamp, an outcrop of the
+    // wall. So when everything stands, each awning is asked: the box its pole and its cloth sweep, from the wall face out
+    // to the cloth's hem at full blow (`LIFE.awn`: 0.13 m out for every metre of the model's drop), against the box of every
+    // other thing placed near it but the house it hangs on, and against the rock. One that is not clear is taken down; so
+    // is one whose house has gone (a house built in a chute of lava is taken out above: its awning went with it only if it
+    // too was in the chute). Boxes, not triangles: it errs toward taking one down. tools/awning-audit.mjs measures the
+    // result triangle by triangle.
+    {
+      const HOUSE = /^cliff(house|hall|tower)(_b)?$/, // (a `_b` is its kind built the other way round: its own bays)
+        CB = 24,
+        grid2 = new Map(),
+        awn = [],
+        boxOf = (b, i) => {
+          const g = P[b.prop] && (P[b.prop].solid || P[b.prop].glow);
+          if (!g) return null;
+          if (!g.boundingBox) g.computeBoundingBox();
+          const bb = g.boundingBox,
+            m = b.mats,
+            l = [Math.hypot(m[i], m[i + 1], m[i + 2]), Math.hypot(m[i + 4], m[i + 5], m[i + 6]), Math.hypot(m[i + 8], m[i + 9], m[i + 10])];
+          if (l[0] < 1e-6 || l[1] < 1e-6 || l[2] < 1e-6) return null;
+          return this._box(
+            m,
+            i,
+            l,
+            [(bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2],
+            [(bb.max.x - bb.min.x) / 2, (bb.max.y - bb.min.y) / 2, (bb.max.z - bb.min.z) / 2],
+          );
+        };
+      // (the steam mains are baked into one shape a stretch of run, `_bakeMains`: they are asked about part by part, as they were laid)
+      const mainsBy = new Map();
+      for (const r of this._mainsParts || []) {
+        if (!mainsBy.has(r.prop)) mainsBy.set(r.prop, { prop: r.prop, mats: [] });
+        mainsBy.get(r.prop).mats.push(...r.e);
+      }
+      for (const b of [...[...this.sc.batches.values()].filter((b) => !/^mainsline_/.test(b.prop)), ...mainsBy.values()]) {
+        if (spent()) yield;
+        for (let i = 0; i < b.mats.length; i += 16) {
+          if (b.prop === 'awning') {
+            awn.push({ b, i });
+            continue;
+          }
+          const q = boxOf(b, i);
+          if (!q) continue;
+          q.b = b;
+          q.i = i;
+          const R = Math.hypot(q.e[0], q.e[1], q.e[2]);
+          for (let gx = Math.floor((q.c[0] - R) / CB); gx <= Math.floor((q.c[0] + R) / CB); gx++)
+            for (let gz = Math.floor((q.c[2] - R) / CB); gz <= Math.floor((q.c[2] + R) / CB); gz++) {
+              const k = gx + ',' + gz;
+              (grid2.get(k) || grid2.set(k, []).get(k)).push(q);
+            }
+        }
+      }
+      const [[SX0, SY0, SZ0], [SX1, SY1, SZ1]] = AWNING_SWEEP, // (all of it, from the wall's face out, its valance blown full out)
+        why = {},
+        down = [];
+      for (const a of awn) {
+        if (spent()) yield;
+        const m = a.b.mats,
+          i = a.i,
+          l = [Math.hypot(m[i], m[i + 1], m[i + 2]), Math.hypot(m[i + 4], m[i + 5], m[i + 6]), Math.hypot(m[i + 8], m[i + 9], m[i + 10])],
+          sweep = this._box(m, i, l, [(SX0 + SX1) / 2, (SY0 + SY1) / 2, (SZ0 + SZ1) / 2], [(SX1 - SX0) / 2, (SY1 - SY0) / 2, (SZ1 - SZ0) / 2]),
+          near = grid2.get(Math.floor(m[i + 12] / CB) + ',' + Math.floor(m[i + 14] / CB)) || [];
+        // the house it hangs on: the one that has a bay where this awning is
+        let host = null;
+        for (const q of near) {
+          if (!HOUSE.test(q.b.prop)) continue;
+          const h = q.b.mats,
+            j = q.i,
+            dx = m[i + 12] - h[j + 12],
+            dy = m[i + 13] - h[j + 13],
+            dz = m[i + 14] - h[j + 14],
+            s2 = h[j] * h[j] + h[j + 1] * h[j + 1] + h[j + 2] * h[j + 2],
+            lx = (dx * h[j] + dy * h[j + 1] + dz * h[j + 2]) / s2,
+            ly = (dx * h[j + 4] + dy * h[j + 5] + dz * h[j + 6]) / s2,
+            lz = (dx * h[j + 8] + dy * h[j + 9] + dz * h[j + 10]) / s2;
+          if (AWNING_BAYS[q.b.prop].some(([bx, by, bz]) => Math.abs(lx - bx) < 0.06 && Math.abs(ly - by) < 0.06 && Math.abs(lz - bz) < 0.06)) host = q;
+        }
+        let bad = host ? null : 'no house';
+        if (!bad)
+          for (const q of near)
+            if (q !== host && this._boxesMeet(sweep, q)) {
+              bad = q.b.prop;
+              break;
+            }
+        if (!bad)
+          // (the rock: along the canvas from the rail to the valance's hem, at its ends and its middle)
+          for (const lx of [SX0, 0, SX1])
+            for (const [ly, lz] of [
+              [0, 0.05],
+              [SY0 / 2, SZ1 / 2],
+              [SY0, SZ1],
+            ]) {
+              const x = m[i + 12] + m[i] * lx + m[i + 4] * ly + m[i + 8] * lz,
+                y = m[i + 13] + m[i + 1] * lx + m[i + 5] * ly + m[i + 9] * lz,
+                z = m[i + 14] + m[i + 2] * lx + m[i + 6] * ly + m[i + 10] * lz;
+              if (this._hAt(x, z) > y + 0.05) bad = 'the rock';
+            }
+        if (bad) {
+          why[bad] = (why[bad] || 0) + 1;
+          down.push(a);
+        }
+      }
+      // (taken out from the last to the first of each batch, so that the places of the ones before them hold)
+      down.sort((p, q) => q.i - p.i);
+      for (const a of down) {
+        a.b.mats.splice(a.i, 16);
+        a.b.cols.splice((a.i / 16) * 3, 3);
+        this.sc.count--;
+      }
+      this.stats.awnings =
+        `${awn.length - down.length} hung, ${down.length} taken down` +
+        (down.length
+          ? ' (' +
+            Object.entries(why)
+              .map(([k, n]) => `${k} ${n}`)
+              .join(', ') +
+            ')'
+          : '');
+    }
+    if (spent()) yield;
     for (const b of this.sc.batches.values()) {
       if (spent(SL[119])) yield;
       if (!OUT.test(b.prop) || !P[b.prop] || !P[b.prop].solid) continue;
@@ -11007,6 +12128,35 @@ export class DeepsScenery extends NarrowsScenery {
       }
     }
     this.stats.unburied = gone;
+    // NO POST STANDS IN A ROAD (`_onRoad`). The things of this circuit that stand on a foot of their own beside a road or a street,
+    // by name because it is this circuit's list: a lamp standard, a banner's pole, a windsock with its three guys, a whirligig, a
+    // post with a crystal or a cinder on it. Each is asked where its foot is (the lowest 0.4 m of its own shape, measured), and
+    // one whose foot is on a drivable surface is taken out. None is today (tools/pole-audit.mjs deeps): this is so that a change
+    // to the layout, or a new place one of them is put, cannot stand one in a street again unseen.
+    {
+      const POST = /^(lampmast|lampstick|banner|windsock|whirligig|crystalpost|cinderpost)$/;
+      let off = 0;
+      for (const b of this.sc.batches.values()) {
+        if (spent()) yield;
+        if (!POST.test(b.prop) || !P[b.prop] || !P[b.prop].solid) continue;
+        const A = P[b.prop].solid.attributes.position;
+        let y0 = 1e9,
+          rf = 0;
+        for (let v = 0; v < A.count; v++) if (A.getY(v) < y0) y0 = A.getY(v);
+        for (let v = 0; v < A.count; v++) if (A.getY(v) < y0 + 0.4) rf = Math.max(rf, Math.hypot(A.getX(v), A.getZ(v)));
+        const m = b.mats;
+        for (let i = m.length - 16; i >= 0; i -= 16) {
+          const sx = Math.hypot(m[i], m[i + 1], m[i + 2]),
+            sy = Math.hypot(m[i + 4], m[i + 5], m[i + 6]);
+          if (!this._onRoad(m[i + 12], m[i + 13] + y0 * sy, m[i + 14], rf * sx)) continue;
+          m.splice(i, 16);
+          b.cols.splice((i / 16) * 3, 3);
+          this.sc.count--;
+          off++;
+        }
+      }
+      this.stats.offRoad = off;
+    }
   }
 
   // ── every crystal on a roof is a lamp ─────────────────────────────────────

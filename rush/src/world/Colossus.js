@@ -9,7 +9,7 @@
 //
 // Everything is placed from the road as built (S.frame), and nothing here is inside out: the hide is drawn from both sides.
 import { spent, slots } from '../core/Slice.js';
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3 } from 'three';
 import { wing, vnoise } from './Beasts.js';
 
 const SL = slots(17); // (one count for each loop below that asks whether its time is up: core/Slice.js)
@@ -44,17 +44,20 @@ const table = (xs, ys) => (x) => {
 
 /** Loose triangles, flat shaded: spikes (teeth, spines, horns), gems (lights), and plain quads (membrane). */
 class Tris {
-  constructor() {
+  constructor(tagged = false) {
     this.p = [];
     this.c = [];
+    this.t = tagged ? [] : null;
+    this.tag = [0, 0, 0, 0]; // (the body's sway: where along it a vertex is, how much it moves, and its side; see `sway`)
   }
-  tri(a, b, c, col, col2 = col, col3 = col2) {
+  tri(a, b, c, col, col2 = col, col3 = col2, tags = null) {
     this.p.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     this.c.push(...col, ...col2, ...col3);
+    if (this.t) for (let k = 0; k < 3; k++) this.t.push(...(tags ? tags[k] : this.tag));
   }
-  quad(a, b, c, d, col, col2 = col) {
-    this.tri(a, b, c, col, col, col2);
-    this.tri(a, c, d, col, col2, col2);
+  quad(a, b, c, d, col, col2 = col, ta = null, tb = null) {
+    this.tri(a, b, c, col, col, col2, ta && [ta, tb, tb]);
+    this.tri(a, c, d, col, col2, col2, ta && [ta, tb, ta]);
   }
   /** A spike from `base` along `dir`, `h` long and `w` across at the foot, four-sided. */
   spike(base, dir, h, w, col, tip = col) {
@@ -100,6 +103,7 @@ class Tris {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.c), 3));
+    if (this.t) g.setAttribute('aBody', new BufferAttribute(new Float32Array(this.t), 4));
     g.computeVertexNormals();
     g.computeBoundingSphere();
     g.computeBoundingBox();
@@ -120,6 +124,44 @@ export function* buildColossus(S, sp, tk) {
   if (spent()) yield;
   glowMat.side = DoubleSide;
   S.gfx.register(glowMat);
+  // THE BODY BREATHES: a slow wave goes along it from the tail to the head, each coil lifting two metres and swinging more than one as it
+  // passes and settling again (`sway`, the same sum here and in the vertex shader). Where it goes through the ice it does not
+  // move (the weight in `aBody.y` is nothing at the ice), and the head goes with the end of the neck. Every vertex of the body,
+  // its spines, sail and lights carries `aBody` = (metres along the body, weight, side x, side z).
+  if (spent()) yield;
+  const uBodyT = { value: 0 },
+    SWAY = `
+      float bPh = uBodyT * 0.62 - aBody.x * 0.04;
+      transformed += aBody.y * (vec3(0.0, 2.0 * sin(bPh), 0.0) + vec3(aBody.z, 0.0, aBody.w) * (1.3 * sin(bPh - 1.4)));`,
+    swayHook = (key) => ({
+      hook(sh) {
+        sh.uniforms.uBodyT = uBodyT;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec4 aBody;\nuniform float uBodyT;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>' + SWAY);
+      },
+      key: () => key,
+    }),
+    sway = (out, t, s, w, ax, az) => {
+      const ph = t * 0.62 - s * 0.04,
+        k = w * 1.3 * Math.sin(ph - 1.4);
+      return out.set(ax * k, w * 2 * Math.sin(ph), az * k);
+    };
+  const bodyMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.04, side: DoubleSide, envMapIntensity: 1.15 }),
+    bodyGlow = S.glowMat.clone(),
+    bodyDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  for (const [m, k] of [
+    [bodyMat, 'colbody'],
+    [bodyGlow, 'colbodyglow'],
+    [bodyDepth, 'colbodydepth'],
+  ]) {
+    const h = swayHook(k);
+    m.onBeforeCompile = h.hook;
+    m.customProgramCacheKey = h.key;
+  }
+  bodyGlow.side = DoubleSide;
+  S.gfx.register(bodyMat);
+  S.gfx.register(bodyGlow);
   /** A point `lat` metres right of the road at `m` metres along from the middle of the Colossus, at height y. */
   if (spent()) yield;
   const at = (m, lat, y = 0) => {
@@ -145,16 +187,19 @@ export function* buildColossus(S, sp, tk) {
     return y / n;
   })();
   if (spent()) yield;
-  const solids = new Tris(),
-    lights = new Tris(),
+  const solids = new Tris(true),
+    lights = new Tris(true),
+    ice = new Tris(),
     root = new Group();
   if (spent()) yield;
   S.group.add(root);
   if (spent()) yield;
   const add = (geo, mat = hide, parent = root, cast = true) => {
-    const m = new Mesh(geo, mat);
-    m.castShadow = cast && mat === hide;
-    m.receiveShadow = mat === hide;
+    const m = new Mesh(geo, mat),
+      lit = mat === hide || mat === bodyMat;
+    m.castShadow = cast && lit;
+    m.receiveShadow = lit;
+    if (mat === bodyMat) m.customDepthMaterial = bodyDepth;
     parent.add(m);
     return m;
   };
@@ -174,7 +219,7 @@ export function* buildColossus(S, sp, tk) {
 
   /** A length of body along a centre line: scaled plates down the back, pale underneath, lights down both flanks. `loc`: stations are in a group's own space. */
   if (spent()) yield;
-  const tube = (pts, rad, { spots = true, tris = lights, loc = false, K = 20, phase = 0 } = {}) => {
+  const tube = (pts, rad, { spots = true, tris = lights, loc = false, K = 20, phase = 0, tag = null } = {}) => {
     const n = pts.length - 1,
       st = pts.map((p, i) => {
         const tg = new Vector3().subVectors(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)]).normalize();
@@ -203,7 +248,8 @@ export function* buildColossus(S, sp, tk) {
     );
     if (spots)
       st.forEach((s, i) => {
-        if (i % 2 || i < 1 || i > n - 1) return;
+        if (spots === true ? i % 2 || i < 1 || i > n - 1 : !spots(i)) return;
+        if (tag) tris.tag = tag(i);
         for (const k of [-1, 1]) {
           const c = s.p
             .clone()
@@ -224,96 +270,6 @@ export function* buildColossus(S, sp, tk) {
       });
     return { geo, st };
   };
-  /** A coil of it standing out of the ice between two points: `peak` is how high its middle (the centre line) stands. */
-  if (spent()) yield;
-  const arch = (P0, P1, peak, r, { sail = 0, skip = null, phase = 0 } = {}) => {
-    const N = 26,
-      pts = [];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N,
-        p = P0.clone().lerp(P1, t);
-      p.y = Y0 - r * 0.9 + (peak - (Y0 - r * 0.9)) * Math.pow(Math.sin(Math.PI * t), 0.8);
-      pts.push(p);
-    }
-    const { geo, st } = tube(pts, (q) => r * (0.72 + 0.28 * Math.sin(Math.PI * q)), { phase });
-    add(geo);
-    // spines down the back of it (none where the road is close over it), and where it carries a sail, the sail: long spines with skin between
-    let prev = null;
-    st.forEach((s, i) => {
-      if (i < 2 || i > N - 2 || (skip && skip(s.p))) {
-        prev = null;
-        return;
-      }
-      const top = s.p.clone().addScaledVector(s.b, s.r * 0.95),
-        up = s.b.clone().addScaledVector(s.tg, -0.35).normalize();
-      if (sail) {
-        const h = 5 + sail * Math.pow(Math.sin(Math.PI * s.q), 0.7) * (0.82 + 0.18 * Math.sin(i * 2.3)),
-          tip = top.clone().addScaledVector(up, h);
-        solids.spike(top, up, h, 0.55, HORN, mix(HORN, [0.5, 0.9, 1.0], 0.5));
-        lights.gem(tip, 0.5, i % 2 ? GLOW : GLOW2);
-        if (prev) {
-          const m0 = prev.top.clone().lerp(prev.tip, 0.86),
-            m1 = top.clone().lerp(tip, 0.86);
-          solids.quad(prev.top, top, m1, m0, SAIL, SAIL2);
-          const e0 = prev.top.clone().lerp(prev.tip, 0.5),
-            e1 = top.clone().lerp(tip, 0.5),
-            w = up.clone().multiplyScalar(0.16);
-          lights.quad(e0, e1, e1.clone().add(w), e0.clone().add(w), mix(GLOW, [0, 0, 0], 0.6));
-        }
-        prev = { top, tip };
-      } else if (i % 2 === 0) solids.spike(top, up, 2.6 + s.r * 0.3, 0.9, HORN, BACK);
-    });
-    for (const p of pts) mark(p, r);
-    return pts;
-  };
-  /** Where it goes through the ice: black water, and the floe broken and stood on end all round. */
-  if (spent()) yield;
-  const hole = (p, r) => {
-    const c = new Vector3(p.x, Y0 + 0.12, p.z),
-      ring = [];
-    for (let k = 0; k < 14; k++) {
-      const a = k * 0.4488,
-        rr = (r + 3.2) * (0.9 + 0.2 * Math.sin(k * 2.7));
-      ring.push(new Vector3(c.x + Math.cos(a) * rr, c.y, c.z + Math.sin(a) * rr));
-    }
-    for (let k = 0; k < 14; k++) solids.tri(c, ring[k], ring[(k + 1) % 14], [0.01, 0.035, 0.06]);
-    for (let k = 0; k < 9; k++) {
-      const a = k * 0.698 + p.x * 0.01,
-        d = r + 5 + (k % 3) * 1.6;
-      S.sc.add('hummock', c.x + Math.cos(a) * d, Y0 - 0.2, c.z + Math.sin(a) * d, a * 3.1, 1.1 + (k % 3) * 0.35);
-    }
-  };
-
-  // ── the coils ──
-  if (spent()) yield;
-  const under = fm.p.y - 1.3,
-    pk1 = Math.min(Y0 + 13, under - 2.6 - 8 * 0.9);
-  if (spent()) yield;
-  const A0 = arch(at(-half + 6, -60), at(-34, -76), Y0 + 9, 7.4, { phase: 1 });
-  if (spent()) yield;
-  const A1 = arch(at(-22, -84), at(22, 82), pk1, 8, { phase: 2, skip: (p) => Math.abs((p.x - fm.p.x) * X.x + (p.z - fm.p.z) * X.z) < 26 });
-  if (spent()) yield;
-  const A2 = arch(at(34, 76), at(half + 4, 60), Y0 + 10, 8, { sail: 19, phase: 3 });
-  if (spent()) yield;
-  for (const a of [A0, A1, A2]) {
-    if (spent(SL[0])) yield;
-    hole(a[0], 7);
-    hole(a[a.length - 1], 7);
-  }
-  // the road does not rest on it: where the coil goes under, the pier that stood there is gone and there is one either side instead
-  if (spent()) yield;
-  {
-    const c = at(0, 0);
-    S.sc.removeNear(/^pier$/, c.x, c.z, 30);
-    for (const m of [-34, 34]) {
-      if (spent(SL[1])) yield;
-      const f = S.frame(uM + m / ds),
-        g = Math.max(0, S.groundAt(f.p.x, f.p.z)),
-        gap = f.p.y - 1.25 - g;
-      S.sc.add('pier', f.p.x, g, f.p.z, Math.atan2(f.t.x, f.t.z), 1, null, gap);
-    }
-  }
-
   // ── the head ──
   if (spent()) yield;
   const HL = 46,
@@ -328,35 +284,245 @@ export function* buildColossus(S, sp, tk) {
     P = new Vector3(B.x, fm.p.y + 7, B.z).addScaledVector(face, 15),
     yaw0 = Math.atan2(face.x, face.z); // (its head hangs seven metres over the level of the road, beside it)
   if (spent()) yield;
+
+  // ── the body ──
+  const under = fm.p.y - 1.3,
+    pk1 = Math.min(Y0 + 13, under - 2.6 - 8 * 0.9); // (the coil under the road: as high as it stood, well clear of the deck)
+  // ONE centre line, from the root of the tail to the back of the skull: built from the head backwards by bending a heading
+  // through a table of curvature (metres from the head, 1/radius), as a swimming snake's body is shaped, so every length of it
+  // that shows is an arc of the same curve and nothing meets at a corner. (Until 16 December it was four straight lengths laid
+  // at right angles, each lifted on its own, and a neck that went straight up and folded over: the owner's "his body turns to
+  // abrutpy here", "something is very wrong with his neck here".) From the head: the neck coils round on a radius of 20 m as
+  // it comes up out of the ice, a long bow carries the sail, the body crosses under the road at about 65 degrees between the
+  // piers, turns back along the left and bows out to the root of the tail (each coil that shows bent one way only).
+  if (spent()) yield;
+  const KN = [
+      [0, 0],
+      [6, 0],
+      [10, 0.05],
+      [60, 0.05],
+      [66, 0.012],
+      [166, 0.012],
+      [172, 0],
+      [232, 0],
+      [238, -0.024],
+      [272, -0.024],
+      [278, 0.012],
+      [366, 0.012],
+    ],
+    LB = 365,
+    kAt = (s) => {
+      for (let i = 1; i < KN.length; i++) if (s <= KN[i][0]) return KN[i - 1][1] + ((KN[i][1] - KN[i - 1][1]) * (s - KN[i - 1][0])) / (KN[i][0] - KN[i - 1][0]);
+      return KN[KN.length - 1][1];
+    },
+    Xp = X.clone().addScaledVector(T, -X.dot(T)).normalize(),
+    C0 = P.clone().addScaledVector(face, 1), // (the neck ends inside the skull)
+    plan = [];
   {
-    // the neck: up out of the ice and over to where the head hangs
-    const pts = [],
-      a = new Vector3(B.x, Y0 - 9, B.z),
-      b = new Vector3(B.x, P.y - 3, B.z).addScaledVector(face, -5),
-      c = P.clone().addScaledVector(face, 1);
-    for (let i = 0; i <= 14; i++) {
+    let th = Math.atan2(-face.dot(Xp), -face.dot(T)),
+      x = C0.x,
+      z = C0.z;
+    for (let i = 0; i <= LB; i++) {
       if (spent(SL[2])) yield;
-      const t = i / 14;
-      pts.push(
-        a
-          .clone()
-          .multiplyScalar((1 - t) * (1 - t))
-          .addScaledVector(b, 2 * t * (1 - t))
-          .addScaledVector(c, t * t),
-      );
+      plan.push([x, z]);
+      let k = 0;
+      for (let j = -4; j <= 4; j++) k += kAt(Math.max(0, i + j + 0.5)) / 9; // (the table's corners rounded over nine metres)
+      th += k;
+      x += T.x * Math.cos(th) + Xp.x * Math.sin(th);
+      z += T.z * Math.cos(th) + Xp.z * Math.sin(th);
     }
-    const { geo, st } = tube(pts, (q) => 9 - 2.2 * q, { phase: 4 });
-    add(geo);
-    hole(B, 9);
-    for (const p of pts) {
+    plan.reverse(); // (from here on, metres from the root of the tail)
+  }
+  // where it goes under the road: the height of every coil is laid from there, so the coil under the road peaks under it
+  if (spent()) yield;
+  let sc = 0;
+  for (let i = 1; i <= LB; i++) {
+    const l0 = (plan[i - 1][0] - fm.p.x) * Xp.x + (plan[i - 1][1] - fm.p.z) * Xp.z,
+      l1 = (plan[i][0] - fm.p.x) * Xp.x + (plan[i][1] - fm.p.z) * Xp.z;
+    if (l0 * l1 <= 0) sc = i - 1 + l0 / (l0 - l1 || 1);
+  }
+  // its height: one wave, three coils out of the ice and the back two metres under it between them, then the neck up to the head
+  const HW = 44,
+    YN = [
+      [0, -7.5],
+      [Math.max(4, sc - 3 * HW), -10.5],
+      [sc - 2 * HW, 9],
+      [sc - HW, -10.5],
+      [sc, pk1 - Y0],
+      [sc + HW, -10.5],
+      [sc + 2 * HW, 10],
+      [sc + 3 * HW, -10.5],
+      [LB, C0.y - Y0],
+    ],
+    yAt = (s) => {
+      for (let i = 1; i < YN.length; i++)
+        if (s <= YN[i][0])
+          return Y0 + YN[i - 1][1] + ((YN[i][1] - YN[i - 1][1]) * (1 - Math.cos((Math.PI * (s - YN[i - 1][0])) / (YN[i][0] - YN[i - 1][0])))) / 2;
+      return C0.y;
+    },
+    rAt = table([0, sc - 2 * HW, sc, sc + 3 * HW, LB - 30, LB], [7.6, 8.2, 8.5, 9, 7.4, 6.8]), // (one girth, kept through every bend)
+    sSail = [sc + HW, sc + 3 * HW];
+  // stations every 2.5 m along the body itself (not its plan)
+  if (spent()) yield;
+  const pts = [],
+    sOf = [];
+  {
+    let acc = 0,
+      next = 0,
+      prev = null;
+    for (let i = 0; i <= LB * 4; i++) {
       if (spent(SL[10])) yield;
-      mark(p, 9);
+      const s = i / 4,
+        j = Math.min(LB - 1, Math.floor(s)),
+        f = s - j,
+        p = new Vector3(plan[j][0] + (plan[j + 1][0] - plan[j][0]) * f, yAt(s), plan[j][1] + (plan[j + 1][1] - plan[j][1]) * f);
+      if (prev) acc += p.distanceTo(prev);
+      prev = p;
+      if (acc >= next || i === LB * 4) {
+        pts.push(p);
+        sOf.push(s);
+        next = acc + 2.5;
+      }
     }
+  }
+  if (spent()) yield;
+  const NS = pts.length - 1,
+    gr = pts.map((p) => S.groundAt(p.x, p.z)),
+    shows = (i) => pts[i].y + rAt(sOf[i]) > gr[i] - 0.4, // (any of it above the ice)
+    // (how much each station sways: nothing where its middle is at the ice or under it, all of it a body's depth above)
+    tags = pts.map((p, i) => {
+      const a = new Vector3().crossVectors(UP, new Vector3().subVectors(pts[Math.min(NS, i + 1)], pts[Math.max(0, i - 1)])).normalize();
+      return [sOf[i], sm((p.y - gr[i]) / (rAt(sOf[i]) * 0.9)), a.x, a.z];
+    }),
+    { geo: bodyGeo, st } = tube(pts, (q) => rAt(sOf[Math.round(q * NS)]), {
+      phase: 2,
+      spots: (i) => i % 2 === 0 && pts[i].y + rAt(sOf[i]) * 0.3 > gr[i] + 0.4,
+      tag: (i) => tags[i],
+    });
+  {
+    const K = bodyGeo.attributes.position.count / (NS + 1),
+      ab = new Float32Array(bodyGeo.attributes.position.count * 4);
+    for (let i = 0; i <= NS; i++) for (let j = 0; j < K; j++) ab.set(tags[i], (i * K + j) * 4);
+    bodyGeo.setAttribute('aBody', new BufferAttribute(ab, 4));
+  }
+  add(bodyGeo, bodyMat);
+  if (spent()) yield;
+  for (let i = 0; i <= NS; i += 2) {
+    if (spent(SL[0])) yield;
+    if (shows(i)) mark(pts[i], rAt(sOf[i]));
+  }
+  // is a point of the ice under the body (where nothing stands)?
+  const underBody = (x, z, pad) => {
+    for (let i = 0; i <= NS; i++) {
+      const r = rAt(sOf[i]);
+      if (pts[i].y - r * 0.9 < gr[i] + 4 && (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2 < (r * 1.06 + pad) ** 2) return true;
+    }
+    return false;
+  };
+  /** Where it goes through the ice: black water, the floe broken and stood on end round it; an oval, as long as the body cuts the ice. */
+  if (spent()) yield;
+  const hole = (c, dir, along, across) => {
+    const u = new Vector3(dir.x, 0, dir.z).normalize(),
+      v = new Vector3(-u.z, 0, u.x),
+      g = (x, z) => S.groundAt(x, z) + 0.14,
+      cc = new Vector3(c.x, g(c.x, c.z), c.z),
+      ring = [];
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * 6.2832,
+        w = 0.9 + 0.2 * Math.sin(k * 2.7 + c.x),
+        x = cc.x + (u.x * Math.cos(a) * along + v.x * Math.sin(a) * across) * w,
+        z = cc.z + (u.z * Math.cos(a) * along + v.z * Math.sin(a) * across) * w;
+      ring.push(new Vector3(x, g(x, z), z));
+    }
+    for (let k = 0; k < 18; k++) ice.tri(cc, ring[k], ring[(k + 1) % 18], [0.01, 0.035, 0.06]);
+    for (let k = 0; k < 12; k++) {
+      const a = k * 0.5236 + c.x * 0.01,
+        d = 4.5 + (k % 3) * 1.6,
+        x = cc.x + u.x * Math.cos(a) * (along + d) + v.x * Math.sin(a) * (across + d),
+        z = cc.z + u.z * Math.cos(a) * (along + d) + v.z * Math.sin(a) * (across + d);
+      if (!underBody(x, z, 2.5)) S.sc.add('hummock', x, S.groundAt(x, z) - 0.2, z, a * 3.1, 1.1 + (k % 3) * 0.35);
+    }
+  };
+  for (let i = 1; i <= NS; i++) {
+    if (spent(SL[1])) yield;
+    const d0 = pts[i - 1].y - gr[i - 1],
+      d1 = pts[i].y - gr[i];
+    if (d0 * d1 > 0) continue;
+    const f = d0 / (d0 - d1),
+      c = pts[i - 1].clone().lerp(pts[i], f),
+      tg = new Vector3().subVectors(pts[i], pts[i - 1]).normalize(),
+      r = rAt(sOf[i]),
+      sin = Math.max(0.3, Math.abs(tg.y));
+    hole(c, tg, (r * 0.95) / sin + 2.6, r * 1.06 + 3);
+  }
+  // spines down its back (none where the road is close over it); on the coil past the road, the sail: long spines with skin between
+  if (spent()) yield;
+  {
+    let prev = null,
+      last = -9;
     st.forEach((s, i) => {
-      if (i > 2 && i < 13)
-        solids.spike(s.p.clone().addScaledVector(s.b, s.r * 0.95), s.b.clone().addScaledVector(s.tg, -0.5).normalize(), 5 + (i % 3) * 1.5, 0.9, HORN, BACK);
+      const sb = sOf[i],
+        top = s.p.clone().addScaledVector(s.b, s.r * 0.95),
+        up = s.b.clone().addScaledVector(s.tg, -0.35).normalize(),
+        sail = sb > sSail[0] && sb < sSail[1],
+        out = top.y > S.groundAt(top.x, top.z) + 0.6 && Math.abs((s.p.x - fm.p.x) * X.x + (s.p.z - fm.p.z) * X.z) >= 26 && sb > 3 && sb < LB - 12;
+      if (!out) {
+        prev = null;
+        return;
+      }
+      solids.tag = lights.tag = tags[i];
+      if (sail) {
+        const q = (sb - sSail[0]) / (sSail[1] - sSail[0]),
+          h = 5 + 19 * Math.pow(Math.sin(Math.PI * q), 0.7) * (0.82 + 0.18 * Math.sin(i * 2.3)),
+          tip = top.clone().addScaledVector(up, h);
+        solids.spike(top, up, h, 0.55, HORN, mix(HORN, [0.5, 0.9, 1.0], 0.5));
+        lights.gem(tip, 0.5, i % 2 ? GLOW : GLOW2);
+        if (prev) {
+          const m0 = prev.top.clone().lerp(prev.tip, 0.86),
+            m1 = top.clone().lerp(tip, 0.86);
+          solids.quad(prev.top, top, m1, m0, SAIL, SAIL2, prev.tag, tags[i]); // (the skin's two edges each go with their own spine)
+          const e0 = prev.top.clone().lerp(prev.tip, 0.5),
+            e1 = top.clone().lerp(tip, 0.5),
+            w = up.clone().multiplyScalar(0.16);
+          lights.tri(e0, e1, e1.clone().add(w), mix(GLOW, [0, 0, 0], 0.6), undefined, undefined, [prev.tag, tags[i], tags[i]]);
+          lights.tri(e0, e1.clone().add(w), e0.clone().add(w), mix(GLOW, [0, 0, 0], 0.6), undefined, undefined, [prev.tag, tags[i], prev.tag]);
+        }
+        prev = { top, tip, tag: tags[i] };
+        last = sb;
+      } else if (sb - last > 4.6) {
+        // (on the neck they stand longer and lean back further)
+        const neck = sm((sb - sSail[1]) / 30);
+        solids.spike(
+          top,
+          s.b
+            .clone()
+            .addScaledVector(s.tg, -0.35 - 0.15 * neck)
+            .normalize(),
+          2.6 + s.r * 0.3 + neck * (1.6 + (i % 3) * 1.5),
+          0.9,
+          HORN,
+          BACK,
+        );
+        last = sb;
+        prev = null;
+      }
     });
   }
+  if (spent()) yield;
+  // the road does not rest on it: where the coil goes under, the pier that stood there is gone and there is one either side instead
+  if (spent()) yield;
+  {
+    const c = at(0, 0);
+    S.sc.removeNear(/^pier$/, c.x, c.z, 30);
+    for (const m of [-34, 34]) {
+      if (spent(SL[1])) yield;
+      const f = S.frame(uM + m / ds),
+        g = Math.max(0, S.groundAt(f.p.x, f.p.z)),
+        gap = f.p.y - 1.25 - g;
+      S.sc.add('pier', f.p.x, g, f.p.z, Math.atan2(f.t.x, f.t.z), 1, null, gap);
+    }
+  }
+
   if (spent()) yield;
   const head = new Group(),
     jaw = new Group();
@@ -525,8 +691,9 @@ export function* buildColossus(S, sp, tk) {
 
   // ── the tail ──
   if (spent()) yield;
-  const TB = at(-half - 22, -66, Y0 - 5),
-    tdir = T.clone().multiplyScalar(-0.45).addScaledVector(X, -0.9).normalize(),
+  // (its root is where the body's centre line begins, under the ice, and it goes on the way the body was going)
+  const TB = pts[0].clone(),
+    tdir = new Vector3(pts[0].x - pts[1].x, 0, pts[0].z - pts[1].z).normalize(),
     tail = new Group();
   if (spent()) yield;
   tail.position.copy(TB);
@@ -593,14 +760,17 @@ export function* buildColossus(S, sp, tk) {
     add(tl.build(), glowMat, tail, false);
   }
   if (spent()) yield;
-  hole(TB, 8);
+  hole(TB.clone().addScaledVector(tdir, 12), tdir, 24, 11); // (the lead it lies in: as it lifts it shows the black water it broke)
   if (spent()) yield;
   mark(TB, 12);
+  mark(TB.clone().addScaledVector(tdir, 40), 14);
 
   if (spent()) yield;
-  add(solids.build());
+  add(solids.build(), bodyMat);
   if (spent()) yield;
-  add(lights.build(), glowMat, root, false);
+  add(ice.build());
+  if (spent()) yield;
+  add(lights.build(), bodyGlow, root, false);
 
   // ── alive ──
   if (spent()) yield;
@@ -608,7 +778,8 @@ export function* buildColossus(S, sp, tk) {
     pitch = 0,
     gape = 0.08,
     near = 0;
-  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
+    hv = new Vector3();
   if (spent()) yield;
   return {
     head: P,
@@ -642,6 +813,10 @@ export function* buildColossus(S, sp, tk) {
       tail.rotation.z = 0.12 * Math.sin(time * 0.23);
       // its lights breathe, the whole length of it together
       glowMat.color.setScalar(0.62 + 0.38 * Math.sin(time * 0.8));
+      bodyGlow.color.copy(glowMat.color);
+      // the slow wave along the body, and the head carried on the end of the neck
+      uBodyT.value = time;
+      head.position.copy(P).add(sway(hv, time, ...tags[NS]));
     },
   };
 }

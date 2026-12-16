@@ -395,3 +395,9 @@ PER-CIRCUIT LEVERS (the place they are used belongs in the circuit's file; named
   resolution is switched off; and super sampling needs under 6.5 ms, which a 144 Hz screen never shows.
 - `Settings.js`: remove the dead `scale` and `maxPixels`. `CarModel.js`: correct the `dashSoft()` comment.
 - The garbage collector is the long pause left in a build that slicing cannot cure; `AUDIT.md`'s figures predate the workers.
+
+- THE SKATERS (Frostbite) are one InstancedMesh holding all nine kinds' figures, each copy folding the other eight to a point
+  (`SceneryBase._gliders`): 1 draw, 21 k triangles drawn of 185 k submitted; +0.00-0.07 ms picture card time over the lake.
+  A BatchedMesh was not used: no multi-draw on ANGLE D3D11.
+- THE DEEPS' MAINS: one prop per run (`_bakeMains`), compact vertex types, CPU copies freed after upload (`#keepgeo` keeps
+  them for the audits): 1-6 draws at the seats where separate parts drew 16-35; heap unchanged.

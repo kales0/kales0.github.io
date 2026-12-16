@@ -19,7 +19,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const logs = [];
 page.on('pageerror', (e) => logs.push(e.message));
-await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=high&sky=128x16&nodr`);
+await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=high&sky=128x16&nodr&keepgeo`);
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
 await page.waitForTimeout(1500);
 const out = await page.evaluate(([BI, BN]) => {

@@ -1,7 +1,7 @@
 // What lies beneath the circuit on worlds that are not ocean moons: a frozen sea for
 // Boreas, a sea of fire for Kessra. Same idea as Ocean.js — one huge disc that follows the
 // camera and dissolves into the baked sky at the horizon — different surface physics.
-import { AdditiveBlending, CircleGeometry, Mesh, NormalBlending, ShaderMaterial, Vector3 } from 'three';
+import { AdditiveBlending, CircleGeometry, DataTexture, Mesh, NormalBlending, ShaderMaterial, Vector3, Vector4 } from 'three';
 import { AURORA_GLSL, auroraUniforms } from './Sky.js';
 
 const VERT = /* glsl */ `
@@ -51,7 +51,15 @@ const ICE_FRAG =
   AURORA_GLSL +
   /* glsl */ `
 uniform float uAurora;
+uniform sampler2D uCut;
+uniform vec4 uCutBox; // (x0, z0, x1, z1) of the cut's mask; x1 <= x0: there is none
 void main() {
+  // A HOLE IN THE FROZEN SEA where a world has dug below it (Frostbite's ice cave under Mirror Lake: world/scenery/IceCave.js):
+  // where the mask says so the sheet is not there, and what is under it shows. Set by \`Ground.cut\` only while it is near.
+  if (uCutBox.z > uCutBox.x) {
+    vec2 cq = (vWorld.xz - uCutBox.xy) / (uCutBox.zw - uCutBox.xy);
+    if (cq.x > 0.0 && cq.y > 0.0 && cq.x < 1.0 && cq.y < 1.0 && texture2D(uCut, cq).r > 0.5) discard;
+  }
   vec3 toCam = cameraPosition - vWorld;
   float dist = length(toCam);
   vec3 V = toCam / dist;
@@ -239,6 +247,8 @@ export function lavaShoreMaterial(part, skyCube, uTime) {
 }
 
 const FRAGS = { ice: ICE_FRAG, lava: LAVA_FRAG };
+const NO_CUT = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+NO_CUT.needsUpdate = true;
 
 /** Material alone, for lava lakes and frozen tarns placed in the scenery. */
 export function makeGroundMaterial(kind, skyCube, sunDir, preset) {
@@ -252,7 +262,7 @@ export function makeGroundMaterial(kind, skyCube, sunDir, preset) {
       uSunCol: { value: sunCol },
       uTime: { value: 0 },
       uAurora: { value: preset.aurora || 0 },
-      ...(kind === 'ice' ? auroraUniforms() : {}),
+      ...(kind === 'ice' ? { ...auroraUniforms(), uCut: { value: NO_CUT }, uCutBox: { value: new Vector4(0, 0, 0, 0) } } : {}),
     },
   });
 }
@@ -272,6 +282,16 @@ export class Ground {
     // it is shaded. Nothing opaque is drawn without writing depth on these worlds, so the picture is the same.
     // `__perf.noGroundLate`: first again.
     this.mesh.renderOrder = 900;
+  }
+  /**
+   * Cut a hole in the frozen sea (kind 'ice' only): `tex`'s red channel over the world rectangle x0..x1, z0..z1, more than a half
+   * is cut. `cut(null)` closes it. A world that digs below the sheet (an ice cave) opens it while the camera is near.
+   */
+  cut(tex, x0 = 0, z0 = 0, x1 = 0, z1 = 0) {
+    const u = this.material.uniforms;
+    if (!u.uCutBox) return;
+    u.uCut.value = tex || NO_CUT;
+    u.uCutBox.value.set(x0, z0, tex ? x1 : x0, z1);
   }
   update(camera, time) {
     this.mesh.renderOrder = globalThis.__perf?.noGroundLate ? -900 : 900;

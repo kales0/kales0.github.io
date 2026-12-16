@@ -2814,7 +2814,18 @@ export class BroadsideScenery extends SceneryBase {
 
   *skyLife() {
     if (spent()) yield;
-    this._weather({ count: 900, box: 520, color: [2.6, 2.2, 1.6], size: 0.5, vel: [3, 0.4, -9], sway: 2, additive: true, twinkle: 0.85, seed: 5 });
+    this._weather({
+      count: 900,
+      box: 520,
+      color: [2.6, 2.2, 1.6],
+      size: 0.5,
+      vel: [3, 0.4, -9],
+      sway: 2,
+      additive: true,
+      twinkle: 0.85,
+      seed: 5,
+      skyMask: true,
+    }); // (skyMask: none over the planet: Sky.js)
     if (spent()) yield;
     if (this.deckLights) this._chasers(this.deckLights, [0xffffff, 0xffb347], { size: 2.2, speed: 9, gap: 0.55 });
     // the combat air patrol: five fighters round and round the anchorage, each on her own oval and at her own height

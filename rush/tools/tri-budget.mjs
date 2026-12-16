@@ -7,7 +7,7 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'],
 });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-await page.goto('file://' + resolve('dist/index.html') + '#q=' + (process.argv[2] || 'low') + '&sky=256x20&nodr');
+await page.goto('file://' + resolve('dist/index.html') + '#q=' + (process.argv[2] || 'low') + '&sky=256x20&nodr&keepgeo');
 await page.waitForFunction('window.__ready===true', null, { timeout: 180000 });
 await page.waitForTimeout(2500);
 const r = await page.evaluate(() => {

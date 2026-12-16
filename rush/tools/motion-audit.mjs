@@ -16,7 +16,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: process.env.SHOT ? { width: 960, height: 540 } : { width: 320, height: 180 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push((e.stack || e.message).slice(0, 300)));
-await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=high&autostart=race&auto=1&sky=64x8&nodr`, { timeout: 0 });
+await page.goto('file://' + resolve('dist/index.html') + `#track=${id}&q=high&autostart=race&auto=1&sky=64x8&nodr&keepgeo`, { timeout: 0 });
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
 await page.keyboard.press('Enter');
 await page.waitForTimeout(1500);
