@@ -320,3 +320,19 @@ Added in the Crossroads play-test rounds (all from the owner, in their words whe
   permission to do NOTHING you are way off, you must test the actual thing, just stop being quick be correct, be better then
   correct, be perfect, better then perfect, I expect to get excellence the like of which people have never seen, you must do
   good work". His card (RTX 3080 Ti) is the place to look; several tabs at once are fine ("or 8 tabs, just get it done").
+
+### Fix the system, never add a special case (17 December)
+"I hate when you don't implement the code properly"; "why do we even HAVE a always on flag, the code should just see it is dark
+cause night and go on". When shared behaviour is wrong in one place, the shared code is fixed so it is right everywhere. A
+flag, override or per-circuit exception that papers over it is not a fix, not even for now.
+
+### Professional solutions, no corners cut (17 December)
+"don't assume I need some shit solution my goals for this game are boundless, we will be pushing graphics far beyond what we
+have now using every trick ever done for a multi million $ game ... need code to support it, but we also expect excellent
+performance". "stop cutting corners". Design for the standard a large studio would ship, and for what will be built on top of it.
+"you cannot go against my stated goal cause it is 'faster' to implement, I don't care if it takes you 6 months working non stop"
+(17 December). Time and effort are never a reason to ship less than the proper solution.
+
+### Think in modern technology (17 December)
+"always be thinking of modern technologies and how they could add to our game". His list and the platform's limits are in
+`shared/technology.md`; any system designed, rebuilt or fixed is checked against it.

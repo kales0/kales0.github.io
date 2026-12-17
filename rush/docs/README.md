@@ -21,6 +21,8 @@ own memory has been summarised. If it is not in these files, assume it has been 
      - `ui-hud-audio.md`: menus, options, HUD, loading, sound.
      - `tools-and-testing.md`: every script in `tools/`; `review-on-his-card.md`: looking and timing on his graphics card.
      - `general.md`: what holds for every circuit and has no other home (crowd, the prop kit's traps, the interceptor).
+     - `technology.md`: modern engine technology the game could use (his list, the platform's limits, what is decided).
+      Check it whenever a system is designed, rebuilt or fixed.
    - ANY fault he reports that the cloud cannot show: `shared/firefox.md` FIRST.
    - ANY animal: `shared/animals.md` (his rule, the method, and the inventory of every creature in the game).
 5. When needed: `01-goals.md` (what the game is), `03-circuits-and-cups.md` (adding and changing circuits and cups),

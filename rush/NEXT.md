@@ -52,6 +52,48 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 (`docs/05-working-method.md`, "Helpers").
 
 ## 3. Open work, his asks, in his order (nothing here is started without him unless he said to)
+0000. MODERN TECHNOLOGY EVALUATION (his ask, 17 December: "always be thinking of modern technologies and how they could add
+   to our game, that we are considering if any of the following should be utilized", with a list of about 110: ray and path
+   tracing, GI, Lumen, Nanite, virtual shadow maps, upscalers, ECS, job systems, streaming, culling, physics, AI, audio,
+   APIs and tooling; kept whole in `docs/shared/technology.md`). Each item: does it fit this game in a browser, what it
+   would add, what it costs, ranked; WebGPU first, since it is the door to most of the list. Goes to him before anything is
+   adopted. Standing from now: every design or rebuild checks that list.
+000. CODEBASE AUDIT FOR SHORTCUTS (his ask, 17 December: "yes a fucking audit will be needed if this is the slop situation";
+   "from day 1 I said proper game engine like a professional company would do"). Go through all of `src/` and `tools/` and
+   list every place that falls short of what a professional engine would do, with what the proper version is, its cost, and
+   which circuits it touches. At least: flags, overrides and per-circuit or per-section exceptions covering for shared code
+   (the `lamps` flag, `night` as a lamp switch, anything keyed to a circuit or section name in shared code); geometry built
+   in world space (item 0); values hand-tuned per place where they should be computed (light, exposure, fills); things that
+   look like light and cast none; dead or commented-out code and tried-and-reverted paths left in; rule files that move or
+   delete scenery at load instead of maps as data; duplicated builders; missing guards in `tools/`. The list goes to him,
+   ranked, before fixing; then each is fixed properly and every circuit compared on his card. Items 0 and 00 are the first
+   two cases found.
+00. HEADLAMPS BY LIGHT ALONE, EVERY CIRCUIT (his ask, 17 December): "why do we even HAVE a always on flag, the code should
+   just see it is dark cause night and go on, if I drive into a bright mall on a night map THEY GO OFF". The assistant's
+   mistake, owned: on 17 December it added `lamps: true` to sky `armada` (Dreadnought) because the light meter misread
+   space, instead of fixing the meter. To do: (a) take out every rule that forces lamps on: `lamps` (Sky.js `armada`,
+   `World.night`), and `night` as a lamp switch (Game.js: `on = night || dark`, rivals' beams, `meterOn` off at night, the
+   car models' `setNight`); (b) make the meter judge darkness where the lamp shines (the road and what is just ahead of the
+   car, not bands across the whole picture, which catch stars, lit stands and sunlit hulls), so it is right in space, at
+   night, in tunnels and in a bright place on a night map; (c) keep the hold times so lamps do not flicker at edges of shade;
+   (c2) LIGHT THAT CHANGES MID RACE: "it needs to work with lighting changing mid race, what if I blow up a mountain and
+   bright lava flows and suddenly a spot is well lit". The reading is of the light as it is now, every few frames, from what
+   is actually drawn (lava, fire, explosions, lamps: anything that glows counts as light), never a value fixed per circuit,
+   section or time of day; tested with a light that appears mid race (an eruption or blast on a circuit that has one);
+   (d) every circuit driven on his card, lamps watched in sun, shade, tunnels, at night and in lit places at night.
+   THE METHOD (his direction, 17 December: "do one of those professional soltuions and don't assume I need some shit solution
+   my goals for this game are boundless, we will be pushing graphics far beyond what we have now using every trick ever done
+   for a multi million $ game ... need code to support it, but we also expect excellent performance"; "we will do it next
+   time"). Measure the LIGHT ARRIVING, not how bright the picture looks (picture brightness mixes light with colour: black
+   asphalt in sun reads dark, a glowing sign reads bright and lights nothing). One small shader pass evaluates the same
+   lighting the materials use at about a dozen points on the road ahead of the car: the sun with its real cascaded-shadow
+   test, every light source in the scene with its falloff, and the sky's light; read back a frame or two later with no stall
+   (the pixel-pack buffer and fence the meter already uses); hysteresis and hold times on the result. About one draw. No flags,
+   the same code on every circuit, and it answers within frames to light that appears mid race. Its requirement, LIGHT IS
+   LIGHT ("anything casting light is light"): whatever glows (lava, fire, explosions, signs, lamps) is a real light source in
+   the engine, not only painted bright; the task includes finding what glows without casting light and making it cast it,
+   which also lights the world round it. Build it as the foundation the later graphics work stands on (live probes, more
+   lights), not as a one-off for the lamps.
 0. GEOMETRY BUILT IN WORLD COORDINATES: AUDIT AND FIX (his ask, 17 December): "put it in our work list to sort out this
    mess and audit for other cases, and improve that code.. this is supposed to be a professional game this sounds shotty".
    Found on Dreadnought: the Borehole's outer loft was built at world positions 2.5 km out, and its rock grain broke into
