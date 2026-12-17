@@ -31,10 +31,14 @@ taste for cars and cameras is in `../02-owner-rules.md` ("Cars", "Cameras").
 - `CarModel.front` is how far the bodywork reaches ahead of the car's middle, measured when the car is built.
 
 ### Cameras (`render/CameraRig.js`)
-- Three views: chase (the default since 17 December), cockpit, hood. The camera key (C) cycles them; look-behind (V) works in the chase view too
+- Two views: chase (the default since 17 December) and cockpit; the camera key (C) changes between them. The hood view was taken
+  out on 17 December: "can we remove nose camera, third person or cockpit is cycled with c, no third option" (a saved
+  'hood' becomes chase); look-behind (V) works in the chase view too
   (the arm cuts to the front of the car, it does not sweep through it). The choice is saved, and the main menu has a toggle.
 - CHASE DEFAULT: "can you make third person camera on by default instead of cockpit" (17 December). An install saved before
   then is moved to chase once (`chaseDefault` in Settings); a choice made after stands.
+- OPTIONS SLIDERS SHOW THEIR VALUE (17 December, "sliders need a value shown in options"): field of view in degrees, the
+  volumes in per cent. A new player's field of view is 74; the chase view uses 27 less (47).
 - THE CHASE CAMERA (17 December), after Mario Kart: "games like mariokart where the camera is closer, car a bit lower on
   screen .. it does make sense for boosts to make us move a bit further away so you feel it .. or somewhere between the 2";
   "I can see and appreciate the courses a but better in mariokart ... something about camera angle, height, and fov maybe".
@@ -61,6 +65,11 @@ taste for cars and cameras is in `../02-owner-rules.md` ("Cars", "Cameras").
   ask which. (In Firefox a shader first needed mid-race stalls the frame: `firefox.md`.)
 - Shake, the breathing field of view, the lean into corners and the landing spring are the driver's (`CameraRig.update`);
   the Camera shake option scales the shake. The film camera after the flag (`rig.cine`) and the menu's cameras do not shake.
+- THE FOLLOWED CAR IS KEPT OUT OF THE SPEED BLUR (17 December): "when I am in first person my cockpit looks pretty crisp, so
+  why is it in third person my car is blurry all the time?" The blur reprojects depth taking the world as standing still; the
+  car moves with the camera, so it streaked like the road. `PostFX.carMask` (set in `Game.js` with the blur: the car's centre
+  and 3 m, only when the camera is outside it) keeps those pixels sharp and keeps them out of the road's streaks. Looked at on his
+  card at 380 and 464 km/h: the car sharp, no edge in the road (the sharp zone fades out 1.5 m beyond it).
 - THE DRIVER'S-SEAT EFFECTS ARE FOR THE SEAT (`seat` in `Game.js`): speed blur, the boost's colour split and pinch, and the
   streaks are off whenever the film camera or the free camera has the picture. The pad or launch flash and the fade on a fall
   are off in the free camera too.

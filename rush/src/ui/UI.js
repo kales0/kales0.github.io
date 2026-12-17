@@ -27,7 +27,7 @@ export const fmtTime = (t) => {
 const ord = (n) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 
 const CUP_NAMES = ['', 'Gold', 'Silver', 'Bronze'];
-const CAMERAS = { cockpit: 'Cockpit', chase: 'Chase', hood: 'Hood' };
+const CAMERAS = { chase: 'Chase', cockpit: 'Cockpit' };
 /**
  * Trophy artwork. tier 1 gold (winged, crowned, jewelled), 2 silver, 3 bronze, 0 an empty outline.
  * Plain inline SVG so it scales from a grid-corner badge to the podium.
@@ -237,7 +237,9 @@ export class UI {
         row.classList.toggle('listening', !!listening);
       } else if (it.type === 'slider') {
         const v = it.get();
-        val.innerHTML = `<span class="bar"><b style="width:${((v - it.min) / (it.max - it.min)) * 100}%"></b></span>`;
+        // (with its number beside it: the owner, 17 December, "sliders need a value shown in options")
+        const num = it.fmt ? it.fmt(v) : Math.round(v * 100) + '%';
+        val.innerHTML = `<span class="bar"><b style="width:${((v - it.min) / (it.max - it.min)) * 100}%"></b></span><small class="num">${num}</small>`;
       }
     };
     item.adjust = (dir) => {
@@ -785,7 +787,7 @@ export class UI {
           set: set('bloom'),
         },
         { type: 'choice', small: true, label: 'Camera shake', options: ONOFF, get: () => (this.settings.get('shake') > 0 ? 1 : 0), set: set('shake') },
-        { type: 'slider', small: true, label: 'Field of view', min: 60, max: 95, step: 5, get: get('fov'), set: set('fov') },
+        { type: 'slider', small: true, label: 'Field of view', min: 60, max: 95, step: 5, get: get('fov'), set: set('fov'), fmt: (v) => Math.round(v) + '°' },
         { type: 'slider', small: true, label: 'Master volume', min: 0, max: 1, step: 0.1, get: get('master'), set: set('master') },
         { type: 'slider', small: true, label: 'Music', min: 0, max: 1, step: 0.1, get: get('music'), set: set('music') },
         { type: 'slider', small: true, label: 'Effects', min: 0, max: 1, step: 0.1, get: get('sfx'), set: set('sfx') },
@@ -1484,7 +1486,7 @@ export class UI {
 
   /** Under the main menu's buttons: the camera toggle and nothing else (best laps and scores belong with the circuits and the cups). */
   _refreshRecords() {
-    this.recEl.innerHTML = `<div class="camtoggle" role="button" title="Change driving camera (C)">Camera<b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0120 19H4a1.5 1.5 0 01-1.5-1.5v-9A1.5 1.5 0 014 7zm8 2.2a3.8 3.8 0 100 7.6 3.8 3.8 0 000-7.6z" fill="currentColor" fill-rule="evenodd"/></svg>${CAMERAS[this.settings.get('camera')] || 'Cockpit'}</b></div><canvas class="menucar" role="button" title="Garage"></canvas>`;
+    this.recEl.innerHTML = `<div class="camtoggle" role="button" title="Change driving camera (C)">Camera<b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0120 19H4a1.5 1.5 0 01-1.5-1.5v-9A1.5 1.5 0 014 7zm8 2.2a3.8 3.8 0 100 7.6 3.8 3.8 0 000-7.6z" fill="currentColor" fill-rule="evenodd"/></svg>${CAMERAS[this.settings.get('camera')] || 'Chase'}</b></div><canvas class="menucar" role="button" title="Garage"></canvas>`;
     // your car as it stands in the garage, burners lit, turning. One model shared with the podium, repainted as it is drawn
     const mc = this.recEl.querySelector('canvas.menucar'),
       model = mc && this._car();

@@ -59,6 +59,10 @@ export const INTERCEPTOR = {
     idle: [0.5, 0.1, 0.42],
     plume: [1.0, 0.3, 0.86],
     form: [1.9, 0.6, 1.7],
+    // (her skin is painted, not bare plate: bare plate shows mostly the sky it reflects, and the anchorage's sky light was cut
+    //  2.3 to 0.8 on 16 December by the night rule, so the fighters went dark; paint takes the sun. The owner, 17 December: "I
+    //  have trouble seeing the fighters in dreadnaught .. a old screenshot I had shows they used to pick up light from the sun")
+    skin: 'paint',
   },
 };
 const W = 6.4, // (half her span)
@@ -210,7 +214,8 @@ export function interceptor(s, g, o = {}) {
       : [-1, -0.8, -0.58, -0.5, -0.38, -0.3, -0.2, -0.1, -0.03, 0, 0.03, 0.1, 0.2, 0.3, 0.38, 0.5, 0.58, 0.8, 1];
     return all.filter((u) => u >= u0 - 1e-6 && u <= u1 + 1e-6);
   };
-  s.surf('metal');
+  const SKIN = C.skin || 'metal';
+  s.surf(SKIN);
   for (const [u0, u1, col] of [
     [-1, -0.8, C.hull2],
     [-0.8, -0.58, C.hull],
@@ -230,7 +235,7 @@ export function interceptor(s, g, o = {}) {
       ),
       col,
     );
-    if (col === C.belt) s.surf('metal');
+    if (col === C.belt) s.surf(SKIN);
   }
   s.surf('iron');
   S(

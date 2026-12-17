@@ -131,6 +131,7 @@ export class Settings {
         // an install from before auto-detection keeps whatever tier it was already running
         if (saved.benchmarked === undefined) this.values.benchmarked = true;
         // (third person became the default on 17 December: an install from before is moved to it once; its choice stands after)
+        if (this.values.camera !== 'chase' && this.values.camera !== 'cockpit') this.values.camera = 'chase'; // (the hood view is gone, 17 December)
         if (saved.chaseDefault === undefined) {
           this.values.camera = 'chase';
           this.values.chaseDefault = true;

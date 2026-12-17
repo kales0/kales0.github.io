@@ -66,6 +66,28 @@ Ranging rings hang in the three jump gaps. Jump gaps, for any tool that places a
   like the fighter jets could be spacey". The fleet's `fighter` is the game's own interceptor design (`world/Interceptor.js`,
   the same builder as Solstice's jet); his direction for that design is kept once, in `../shared/general.md`, the section
   on the interceptor.
+- THE FIGHTERS WENT DARK (17 December): "I have trouble seeing the fighters in dreadnaught .. a old screenshot I had shows they
+  used to pick up light from the sun". Cause: their skin was bare plate (`surf('metal')`, about 0.75 metal with the fleet's
+  props at 0.35), which shows mostly the sky it reflects, and the anchorage's sky light was cut 2.3 to 0.8 on 16 December by
+  the night rule. The fleet palette now has `skin: 'paint'` (`world/Interceptor.js`), so the sun lights them; Solstice's jets
+  are unchanged. Compared on his card, free camera with the sun behind it: the old fighter nearly black, the new one grey with
+  its markings readable.
+- OLD POCKMARK'S BORE, FROM OUTSIDE (17 December): "this rock in your screenshot looks like ass, weird lines, triangles all
+  over"; "is that rock missing a texture?" Three causes, each shown on his card: (1) its loft faced inwards, so the shadow's
+  offset went into the rock and the sunlit outside shadowed itself (shadows off: the triangles and stripes went; a larger
+  offset made it worse); turned to face out. (2) It had no grain: `rockMat` is a clone of the land's material, and a clone
+  keeps none of its hooks; it is now marked rock (`aSurf`) and given the props' grain. (3) Built in world coordinates 2.5 km
+  out, the grain broke into blotchy rectangles; the geometry is now round its own middle. Plus the shared shadow offset
+  (render/Graphics.js, below `csm.update`).
+- NOT A NIGHT MAP (17 December): "I never said turn off the sun, deadnaught map is not even a night map the sun is right there
+  shining on it, it is just in space"; his night rule was against a general glow ("we forced a ambient lighting on everything
+  so even the shadows were glowing"), never against the sun. The sun was never changed (3.8). Now: sky `armada` has
+  `night: false` and `lamps: true` (headlamps always on: shade in space is black and the start grid is in the stands' shadow;
+  `World.night` reads either). The fleet's props are painted (`propLook` metalness 0.35 to 0.05) and the track's shell
+  (`shellMetal` 0.6 to 0.12): measured on his card with the sun behind the camera, they were dark grey and take the sun now.
+  The battleship's own hull (`hullMat`, 0.55) was painted too and put back: "the deadnaught itself can stay a bit darker, it
+  looked cool like that". The flight deck between the stands is in their real shadow at the start (shown by turning shadows
+  off live); that is right and was left.
 - WHAT HE SAID OF STARFALL'S FREIGHTER IS ABOUT THAT SHIP ONLY (`starfall.md`). This fleet was not reworked to it, and is not
   to be on the strength of those notes.
 - SAID OF ALL MAPS (`../02-owner-rules.md`, Part A): boost pads and launch runways are light on the road with nothing built on

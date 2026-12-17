@@ -18,7 +18,7 @@ This file says HOW each thing works. WHERE it is used and what the owner decided
 - WHICH SKY: `World.skyName()` = the world's signature sky (`WORLD.sky`), else its `skyDefault` unless a time of day is pinned
   (`#tod=`), else the time of day rolled at start (`Game._rollSky`, never the same twice running). Signature skies: `aurora`
   (Frostbite), `ashfall` (Cinder), `orbit` (Starfall), `monsoon` (Rapids), `midnightsun` (Wake), `emberdusk` (Narrows and
-  Deeps), `armada` (Dreadnought). Solstice has `skyDefault: 'dusk'`. Presets flagged `night`: `dusk`, `orbit`, `armada`.
+  Deeps), `armada` (Dreadnought). Solstice has `skyDefault: 'dusk'`. Presets flagged `night`: `dusk`, `orbit`. `armada` is not a night sky (17 December); it has `lamps: true` (lamps always on, nothing dimmed).
 - A preset is a full set: sky palette, cloud light, sun colour and strength, fog, environment strength, exposure
   (`Graphics.applyPreset`). A second sky can be prepared out of sight in a spare cube (`prepare`, `commit`).
 - THE CLOUDS MOVE (`Clouds.js`; its header says how it works and what was tried and thrown out, so nobody tries those again).
@@ -213,3 +213,9 @@ This file says HOW each thing works. WHERE it is used and what the owner decided
 - THE RINGED PLANET IS 60 % AS BIG (17 December): `DEFAULT_PLANET.r` 0.155 to 0.093 (Solstice and Rapids, and the golden,
   dawn and noon skies). His: "this ringed planet is far too big in the sky, maybe 60% as big, and we can see how that feels".
   The clouds' thinning round it shrinks with it (its reach is 3 radii + 0.2 rad).
+
+### Shadow offset per cascade (17 December)
+Each sun cascade's `normalBias` is 0.8 of one of its texels, at least 0.06 m (render/Graphics.js, after `csm.update`): 0.14,
+0.3 and 0.8 m for cascades 350, 780 and 2070 m wide at 2048. It was a flat 0.06, a fraction of a texel in the wider cascades,
+and smooth-shaded rock seen from 60 m on shadowed itself in triangles and stripes. Looked at on his card: Dreadnought's
+bore, Solstice and Frostbite start grids (unchanged); headless check clean on all eight.

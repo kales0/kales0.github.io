@@ -278,8 +278,10 @@ export class World {
     if (this.ground && this.ground.material.uniforms.uDay) this.ground.material.uniforms.uDay.value = p.seaLight === undefined ? 1 : p.seaLight;
     if (this.scenery) this.scenery.onPreset(p);
   }
+  /** Lamps on all the time: after dark, or under a sky that says so (`lamps: true`: space, where shade is black though the
+   *  sun shines). Only the lamps go by this; what a night sky dims (`preset.night`) is not touched by it. */
   get night() {
-    return !!this.sky.preset.night;
+    return !!(this.sky.preset.night || this.sky.preset.lamps);
   }
   rebakeStep() {
     if (!this.sky.bakeStep()) return false;

@@ -3,7 +3,7 @@
 // her hull), and Old Pockmark, an asteroid the miners have been through twice. Gunmetal, cream and signal red; amber light.
 import { interceptor, interceptorPlumes } from '../Interceptor.js';
 import { plumes } from '../../render/Plume.js';
-import { registerPalette } from '../Surface.js';
+import { registerPalette, SURF } from '../Surface.js';
 import { spent, slots } from '../../core/Slice.js';
 import {
   BoxGeometry,
@@ -1599,7 +1599,11 @@ export class BroadsideScenery extends SceneryBase {
     this.hoverProp = 'launch';
     this.crowdColors = [0xf2f2ee, 0xb8322a, 0x24344e, 0xc9a040, 0xe6e0d2, 0xff5a4a, 0x7c858f];
     this.crowdGain = 1.0;
-    this.propLook = { roughness: 0.55, metalness: 0.35 };
+    // (painted hulls, not bare metal: bare metal shows mostly the sky it reflects and only a glint of the sun, and with the sky's
+    //  glow cut (16 December) the fleet went dark in full sun. The owner, 17 December: "deadnaught map is not even a night map
+    //  the sun is right there shining on it". Measured on his card: 0.35 here and 0.6 on the shell, the battleship's side dark
+    //  grey with the sun behind the camera; lowered, it takes the sun. Shade stays black: no light is added.)
+    this.propLook = { roughness: 0.55, metalness: 0.05 };
   }
   makeProps() {
     return broadsideProps();
@@ -1703,6 +1707,8 @@ export class BroadsideScenery extends SceneryBase {
     if (spent()) yield;
     const S = (this.ship = { O, T, X, R, along, sStern, sLip, sGun, sKeel1 });
     if (spent()) yield;
+    // (the battleship's hull stays dark metal, 0.55: the owner, 17 December, "the deadnaught itself can stay a bit darker, it looked
+    //  cool like that". The fleet's props, the fighters and the track's shell are painted: `propLook`)
     this.hullMat = this.gfx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.55, flatShading: true }));
     if (spent()) yield;
     yield;
@@ -2508,14 +2514,53 @@ export class BroadsideScenery extends SceneryBase {
     this.rockMat = this.gfx.register(this.terrainMat.clone());
     if (spent()) yield;
     this.rockMat.side = DoubleSide; // a loft along the road's own right and normal faces inwards
-    const outer = new Mesh(
-      this._loft(
-        st,
-        ring((n) => [0.2 + n * 0.16, 0.17 + n * 0.14, 0.14 + n * 0.12]),
-        { closed: true },
-      ),
-      this.rockMat,
+    // (THE GRAIN OF ROCK. A clone keeps neither the land's define nor its hooks: the bore's outside was drawn plain, one smooth
+    //  tone with no grain at all. The owner, 17 December, of it from outside: "is that rock missing a texture?" It is marked
+    //  rock vertex by vertex, as a prop is, and given the props' grain: the land's own grain reads what only the land has.)
+    const boreGeo = this._loft(
+      st,
+      ring((n) => [0.2 + n * 0.16, 0.17 + n * 0.14, 0.14 + n * 0.12]),
+      { closed: true },
     );
+    boreGeo.setAttribute('aSurf', new Float32BufferAttribute(new Float32Array(boreGeo.attributes.position.count).fill(SURF.rock), 1));
+    // (TURNED TO FACE OUT. The loft faces inwards, and this is the bore's OUTSIDE (the inside is its own finer loft, below):
+    //  the shadow's offset goes along the normal, so with the normals pointing in it was pushed into the rock, and the sunlit
+    //  outside shadowed itself in triangles and fine stripes. The owner, 17 December: "this rock ... looks like ass, weird
+    //  lines, triangles all over". Shown on his card: with the sun's shadows off both went; a larger offset made it worse.)
+    {
+      const nr = boreGeo.attributes.normal;
+      if (nr) for (let i = 0; i < nr.array.length; i++) nr.array[i] = -nr.array[i];
+      const ix = boreGeo.index;
+      if (ix)
+        for (let i = 0; i < ix.count; i += 3) {
+          const a = ix.getX(i + 1);
+          ix.setX(i + 1, ix.getX(i + 2));
+          ix.setX(i + 2, a);
+        }
+      else {
+        for (const key of Object.keys(boreGeo.attributes)) {
+          const at = boreGeo.attributes[key],
+            k = at.itemSize,
+            A = at.array;
+          for (let t = 0; t < at.count; t += 3)
+            for (let j = 0; j < k; j++) {
+              const q = A[(t + 1) * k + j];
+              A[(t + 1) * k + j] = A[(t + 2) * k + j];
+              A[(t + 2) * k + j] = q;
+            }
+        }
+      }
+    }
+    if (this._grain) this._grain(this.rockMat, null);
+    // (built round its own middle, not the world's: the grain is looked up from the position, and at 2.5 km from the origin a
+    //  float has too few places for it, so it broke into blotchy rectangles)
+    boreGeo.computeBoundingBox();
+    const boreO = boreGeo.boundingBox.getCenter(new Vector3());
+    boreGeo.translate(-boreO.x, -boreO.y, -boreO.z);
+    boreGeo.computeBoundingSphere();
+    const outer = new Mesh(boreGeo, this.rockMat);
+    outer.position.copy(boreO);
+    outer.updateMatrix();
     if (spent()) yield;
     outer.castShadow = true;
     outer.receiveShadow = true;
@@ -2917,7 +2962,7 @@ export const BROADSIDE = {
     centre: '#ff5a4a',
     shell: 0x767e88,
     shellRough: 0.4,
-    shellMetal: 0.6,
+    shellMetal: 0.12,
     cream: [0.84, 0.82, 0.76],
     dark: [0.08, 0.09, 0.11],
     accent: [0.72, 0.18, 0.14],

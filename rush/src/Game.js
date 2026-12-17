@@ -980,6 +980,16 @@ export class Game {
     // the driver's seat, but a menu camera panning with a car would smear the very car it is tracking,
     // so the cinematic shots run without it.
     fx.blur = seat ? saturate((sp - 10) / 55) * (this.paused ? 0 : 1) : 0;
+    // (the car followed from outside is kept out of the speed blur, as the cockpit is: it moves with the camera, so the blur, which
+    //  takes everything as standing still, streaked it. The owner, 17 December: "when I am in first person my cockpit looks pretty
+    //  crisp, so why is it in third person my car is blurry all the time?")
+    const cm = this.gfx.post && this.gfx.post.carMask;
+    if (cm) {
+      if (seat && !this.rig.firstPerson) {
+        const q = this.pose;
+        cm.set(q.p.x + q.u.x * 0.6, q.p.y + q.u.y * 0.6, q.p.z + q.u.z * 0.6, 3.0);
+      } else cm.w = 0;
+    }
     if (seat) this.streaks.update(simDt, this.pose, sp, this.boostFx);
     else this.streaks.mesh.visible = false;
     // headlamp: rides on the nose, aimed down the road

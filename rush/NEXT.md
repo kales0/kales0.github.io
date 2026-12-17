@@ -4,7 +4,7 @@ The entry point for a new chat. Then `docs/README.md` (what to read for which jo
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797489112-c8d6` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797491547-ce1d` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.
@@ -52,6 +52,16 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 (`docs/05-working-method.md`, "Helpers").
 
 ## 3. Open work, his asks, in his order (nothing here is started without him unless he said to)
+0. GEOMETRY BUILT IN WORLD COORDINATES: AUDIT AND FIX (his ask, 17 December): "put it in our work list to sort out this
+   mess and audit for other cases, and improve that code.. this is supposed to be a professional game this sounds shotty".
+   Found on Dreadnought: the Borehole's outer loft was built at world positions 2.5 km out, and its rock grain broke into
+   blotches (fixed there: built round its own middle). To do: (a) list every mesh, on every circuit, whose vertices sit far
+   from its own origin (a probe on his card: geometry bounding-box centre against the origin, and its distance from the world
+   centre), (b) fix each so the geometry is local and the mesh's transform places it, (c) fix it at the source: `_loft` and
+   the other builders in `world/SceneryBase.js` (and the track's own builders) to return geometry round its own middle with the
+   offset as the mesh's position, so no caller can make the mistake again, (d) a check in `tools/` that fails on a mesh built
+   far from its origin. Every circuit compared before and after on his card (no regressions). Notes:
+   `docs/circuits/dreadnought.md` (Old Pockmark's bore).
 1. DEEPS LEFTOVERS: all BUILT (section 4).
 2. SOLSTICE NIGHT RE-REVIEW, district by district, old and new stills, he picks the level: "a general ambient brightness is
    lazy and terrible game design". With it: "could that tunnel just feel darker" (the Barrel); "why does the road here have

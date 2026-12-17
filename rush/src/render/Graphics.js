@@ -625,8 +625,16 @@ export class Graphics {
     this.cockpitCamera.quaternion.copy(cam.quaternion);
     this.cockpitCamera.updateMatrixWorld();
 
-    if (this.csm) this.csm.update();
-    else if (this.sun) {
+    if (this.csm) {
+      this.csm.update();
+      // (each cascade's shadow offset is most of one of its texels: a flat 0.06 m was a fraction of a texel in the wider ones,
+      //  and smooth-shaded rock seen from 60 m and more shadowed itself in triangles and fine stripes (Dreadnought, the
+      //  owner, 17 December: "weird lines, triangles all over"). 0.14, 0.3 and 0.8 m with cascades of 350, 780, 2070 m.)
+      for (const l of this.csm.lights) {
+        const c = l.shadow.camera;
+        l.shadow.normalBias = Math.max(0.06, ((c.right - c.left) / l.shadow.mapSize.x) * 0.8);
+      }
+    } else if (this.sun) {
       // keep the single shadow frustum centred ahead of the camera, snapped to texels
       cam.getWorldDirection(this._fwd);
       const cx = cam.position.x + this._fwd.x * 70,

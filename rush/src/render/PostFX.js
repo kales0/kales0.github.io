@@ -91,6 +91,7 @@ uniform float uSamples;
 uniform float uHist;         // 0: no far resolve; else the weight of last frame far off (0.8)
 uniform vec2 uHistD;         // the far resolve fades in from x metres, whole from y
 uniform float uHistK;        // how far outside this pixel's neighbourhood last frame may lie, a part of its range
+uniform vec4 uCar;           // the player's car seen from outside: its centre in view space and a radius (0: none)
 float std(float d) { return uRev > 0.5 ? 1.0 - d : d; }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
@@ -122,6 +123,11 @@ void main() {
   }
   float d = std(raw);
   if (d < uCockpit || uStrength <= 0.0) { outColor = vec4(col, z); return; }
+  // (the car the camera follows moves with the camera: taken as the world standing still, it streaked as if it were the road)
+  // (feathered: sharp on the car, the blur back in full a metre and a half beyond it, so no edge shows in the road)
+  vec2 n0 = vUv * 2.0 - 1.0;
+  float keep = uCar.w > 0.0 ? 1.0 - smoothstep(uCar.w * 0.8, uCar.w + 1.5, length(vec3(n0.x * z / uProjXY.x, n0.y * z / uProjXY.y, -z) - uCar.xyz)) : 0.0;
+  if (keep > 0.999) { outColor = vec4(col, z); return; }
   float dw = (d - uCockpit) / (1.0 - uCockpit);
   vec4 ndc4 = vec4(vUv * 2.0 - 1.0, dw * 2.0 - 1.0, 1.0);
   vec4 prev = uReproject * ndc4;
@@ -135,11 +141,12 @@ void main() {
     if (i >= uSamples) break;
     float t = (i + 0.5 + j) / uSamples - 0.5;
     vec2 uv = vUv + vel * t;
-    float sd = std(texture(tDepth, uv).x);
+    float sr = texture(tDepth, uv).x, sd = std(sr);
     float k = step(uCockpit, sd) * step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    if (uCar.w > 0.0) { vec2 n1 = uv * 2.0 - 1.0; float sz = linD(sr); k *= step(uCar.w, length(vec3(n1.x * sz / uProjXY.x, n1.y * sz / uProjXY.y, -sz) - uCar.xyz)); }
     acc += texture(tColor, uv).rgb * k; w += k;
   }
-  outColor = vec4(acc / w, z);
+  outColor = vec4(mix(acc / w, col, keep), z);
 }
 `;
 
@@ -512,7 +519,11 @@ export class PostFX {
       uHist: { value: 0 },
       uHistK: { value: 0.5 },
       uHistD: { value: new Vector2(150, 300) },
+      uCar: { value: new Vector4() },
     });
+    // (the player's car when the camera is outside it, in world space with a radius; w = 0: none. Kept sharp, as the cockpit is)
+    this.carMask = new Vector4();
+    this._carV = new Vector3();
     // the far resolve (BLUR_FRAG): on, the weight of last frame far off, how far outside the neighbourhood it may lie
     this.farAA = { on: true, w: 0.8, k: 0.5, d0: 150, d1: 300 };
     this._histRT = [null, null];
@@ -660,6 +671,12 @@ export class PostFX {
       u.tColor.value = color;
       u.tDepth.value = this.sceneRT.depthTexture;
       u.uCam.value.copy(this.compositeMat.uniforms.uCam.value);
+      const pe0 = camera.projectionMatrix.elements;
+      u.uProjXY.value.set(pe0[0], pe0[5]);
+      if (this.carMask.w > 0) {
+        this._carV.set(this.carMask.x, this.carMask.y, this.carMask.z).applyMatrix4(camera.matrixWorldInverse);
+        u.uCar.value.set(this._carV.x, this._carV.y, this._carV.z, this.carMask.w);
+      } else u.uCar.value.w = 0;
       // constant shutter time regardless of frame rate
       u.uStrength.value = blurOn ? Math.min(2.5, 1 / 75 / Math.max(dt, 1 / 400)) * blurAmount : 0;
       let target;

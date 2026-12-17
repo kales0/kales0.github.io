@@ -951,7 +951,10 @@ Object.assign(SKY_PRESETS, {
     themed: true,
     space: 1,
     clouds: 0,
-    night: true,
+    // (not a night map: the owner, 17 December, "deadnaught map is not even a night map the sun is right there shining on it,
+    //  it is just in space". The lamps stay on all the time, as before: shade in space is black, and the start grid is in it)
+    night: false,
+    lamps: true,
     zenith: C(0, 0, 0),
     upper: C(0, 0, 0),
     mid: C(0, 0, 0),

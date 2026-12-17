@@ -1,4 +1,4 @@
-// Driver's-eye camera (plus hood and chase views). All the "feel" lives here: FOV that
+// Driver's-eye camera (and the chase view). All the "feel" lives here: FOV that
 // breathes with speed, a head that leans into g-forces and glances into corners, layered
 // shake, landing compression, boost kick.
 import { Matrix4, Quaternion, Vector3 } from 'three';
@@ -11,7 +11,6 @@ const CHASE_CLEAR = 2.2; // (the least the chase camera may sit above the road b
 
 const VIEWS = {
   cockpit: { pos: [0, 1.06, 0.3], first: true },
-  hood: { pos: [0, 0.92, -0.95], first: false, hideCar: true },
   // (Mario Kart 8's camera, measured from the owner's reference still (the start line's squares fitted to 1.6 px): 48.7 degrees
   //  tall, tipped down 7.8 degrees, the camera 1.8 kart-widths above the road and the kart's rear wheels 2.06 camera-heights
   //  ahead of it. Scaled to our car (2.3 m across the rear wheels): 4.2 m up, 10.1 m behind the car's centre. The owner,
@@ -19,7 +18,9 @@ const VIEWS = {
   //  courses a but better in mariokart ... something about camera angle, height, and fov maybe")
   chase: { pos: [0, 4.45, 10.6], first: false, pitch: 7.8 }, // (a little further than the kart-width match: our car is long, and reads bigger)
 };
-export const VIEW_ORDER = ['cockpit', 'chase', 'hood'];
+// (two views only, C changes between them: the owner, 17 December, "can we remove nose camera, third person or cockpit is cycled
+//  with c, no third option")
+export const VIEW_ORDER = ['chase', 'cockpit'];
 
 // cheap smooth noise for shake
 function n1(t) {
@@ -31,7 +32,7 @@ export class CameraRig {
     this.gfx = gfx;
     this.settings = settings;
     this.view = settings.get('camera');
-    if (!VIEWS[this.view]) this.view = 'cockpit';
+    if (!VIEWS[this.view]) this.view = 'chase';
     this.f = new Vector3(0, 0, -1);
     this.u = new Vector3(0, 1, 0);
     this.r = new Vector3(1, 0, 0);
