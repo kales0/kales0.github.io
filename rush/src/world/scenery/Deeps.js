@@ -97,6 +97,16 @@ const frontArch = unseen(frontArch0),
 //  distance (world/Scatter.js), and a square is drawn while its nearest edge is within the kind's `reach`, so a bigger square
 //  leaves nothing out; it only draws a few more copies past their reach, in their far shape.)
 const TOWN_CELL = 300;
+// THE DEEPS' LIGHT, its own numbers in one place (16 December; the owner: "a general ambient brightness is lazy and terrible game
+// design", "lighting should feel like it has sources", "shadows are fun, exciting", "work to bold colors"). What was a lift is
+// down; what gives light is up. Each value's old one is beside it, so any one can be put back.
+const LIGHT = {
+  lakeFar: 180, // metres over the lake the lake's red light reaches on the rock. KEPT AT FULL: the owner, 16 December, when n2 had
+  lakeGain: 0.6, // cut it to 110 m and 0.36: "wait you should not be reducing lava glow, that is kinda the whole point"
+  crystal: 1.0, // (was 0.55) the light of a geode crown on its roof, its wall and the street under it
+  lampGlow: [0.44, 0.38, 0.32], // (was [0.34, 0.3, 0.26] times the colour squared; now times its cube): `lamplit`, see begin()
+  roadSpill: [0.07, 0.006], // (was the default [0.06, 0.028]) the road's own light: at the kerbs by their lights, hardly any across
+};
 // THE SHELF IN FRONT OF A WALL THAT STANDS IN A ROAD (the market's terraces): the wall that is drawn stands this far inside where a
 // car is stopped, and what is fixed to it below the height of a car stands out no further: room for a step, a jar, a drainpipe.
 const SHELF = 0.45;
@@ -3629,18 +3639,24 @@ function deepsProps() {
       // proportions"): seventeen metres from sole to hip and as much through. A foot with five toes and a claw on each; a shin
       // and a thigh of hide with the fire showing in the fold of the knee between them; rings of scales, the biggest on its
       // front; spikes on the knee and a spur behind.
+      //
+      // (16 December: the leg is three parts now, so that it can bend where a tortoise's does: the UPPER ARM (or thigh), a joint
+      //  of `tortneck` going from the shoulder inside its body out to the elbow; this, the FOREARM (or shin), the great scaled
+      //  column, from the wrist to the elbow; and the FOOT (`tortfoot`), which flexes at the wrist. Drawn from the sole as the
+      //  whole leg was, so that `ember` is as hot in the same places: the wrist is TL_WRIST over the origin and the elbow
+      //  TL_ELBOW. The show (shows/deeps.js, THE CINDERBACK) puts the wrist and the elbow where its legs' joints are.)
       const put = (geo, nx, ny, nz, col, x, y, z) => s.add(aim(geo, nx, ny, nz), col, x, y, z);
-      s.cyl(9.6, 11.6, 3.2, 0, 0, 0, OBS2, 10);
-      s.cyl(7.7, 9.3, 6.2, 0, 2.8, 0, SKIN, 10);
-      g.cyl(7.1, 7.1, 2, 0, 8.6, 0, LAVA.glow, 10);
-      s.cyl(9.4, 7.9, 7.2, 0, 10.2, 0, SKIN, 10);
-      s.torus(7.9, 0.85, 0, 8.5, 0, OBS, Math.PI / 2, 0, Math.PI * 2, 12);
-      s.torus(8.1, 0.85, 0, 10.9, 0, OBS, Math.PI / 2, 0, Math.PI * 2, 12);
+      s.cyl(8.4, 9.3, 2.4, 0, 2.2, 0, SKIN, 10); // (the wrist, where the foot turns under it)
+      s.cyl(8.3, 9.1, 11.2, 0, 4.2, 0, SKIN, 10);
+      g.cyl(7.6, 7.6, 1.6, 0, 14.4, 0, LAVA.glow, 10); // (the fire in the fold of the elbow)
+      s.add(new SphereGeometry(1, 12, 8), SKIN, 0, 15.6, 0, 0, 0, 0, 8.7, 5.2, 8.7); // (the elbow's round)
+      s.torus(8.7, 0.85, 0, 4.4, 0, OBS, Math.PI / 2, 0, Math.PI * 2, 12);
+      s.torus(8.5, 0.85, 0, 13.6, 0, OBS, Math.PI / 2, 0, Math.PI * 2, 12);
       [
-        [4.6, 9.0, 2.5, 0],
-        [7.0, 8.2, 2.3, 0.5],
-        [13.0, 8.5, 2.6, 0],
-        [15.6, 9.1, 2.8, 0.5],
+        [5.4, 9.1, 2.5, 0],
+        [8.0, 8.9, 2.6, 0.5],
+        [10.6, 8.7, 2.6, 0],
+        [13.0, 8.6, 2.4, 0.5],
       ].forEach(([y, r, sz, off]) => {
         for (let i = 0; i < 9; i++) {
           const a = ((i + off) / 9) * 6.2832,
@@ -3648,14 +3664,28 @@ function deepsProps() {
           put(spike(sz * front, 1.5 * front, 4), Math.sin(a), -0.25, Math.cos(a), i % 2 ? OBS : OBS2, Math.sin(a) * (r - 0.4), y, Math.cos(a) * (r - 0.4));
         }
       });
+      // spikes on the point of the elbow, and a spur behind it
+      for (let i = -1; i <= 1; i++)
+        put(spike(1.5, 6 - Math.abs(i), 6), Math.sin(i * 0.5), 0.55, Math.cos(i * 0.5), OBS, Math.sin(i * 0.5) * 7.6, 15.4, Math.cos(i * 0.5) * 7.6);
+      put(spike(2, 8, 6), 0, 0.6, -0.8, OBS2, 0, 15, -7.4);
+    },
+    { reach: 5000 },
+  );
+  def(
+    'tortfoot',
+    (s, g) => {
+      // ITS FOOT, the sole on the origin, its toes to +Z: a great round pad of glass with five toes and a claw of bone on each, as
+      // the foot of the whole leg was. It turns at the wrist (TL_WRIST over the sole): as a giant tortoise lifts a forefoot the
+      // wrist bends and the foot hangs, its sole turned back, and it is put down flat again (Commons, "Monster tortoise of
+      // galapagos video.webm", 4.5 to 5.4 s). The ball of hide over the wrist keeps the joint closed when it bends.
+      const put = (geo, nx, ny, nz, col, x, y, z) => s.add(aim(geo, nx, ny, nz), col, x, y, z);
+      s.cyl(9.6, 11.6, 3.2, 0, 0, 0, OBS2, 10);
+      s.add(new SphereGeometry(1, 12, 7), SKIN, 0, 3.0, 0, 0, 0, 0, 8.8, 3.4, 8.8);
       for (let i = -2; i <= 2; i++) {
         const a = i * 0.5;
         s.rock(3.1, Math.sin(a) * 10.6, 1.7, Math.cos(a) * 10.6, OBS2, 1, 0.75, 1, 60 + i, 1, 0.25);
         put(spike(1.7, 7.5, 6), Math.sin(a), -0.38, Math.cos(a), BONE, Math.sin(a) * 12.2, 2.4, Math.cos(a) * 12.2);
       }
-      for (let i = -1; i <= 1; i++)
-        put(spike(1.5, 6 - Math.abs(i), 6), Math.sin(i * 0.5), 0.55, Math.cos(i * 0.5), OBS, Math.sin(i * 0.5) * 8, 10.4, Math.cos(i * 0.5) * 8);
-      put(spike(2, 8, 6), 0, 0.6, -0.8, OBS2, 0, 13, -8);
     },
     { reach: 5000 },
   );
@@ -5738,6 +5768,7 @@ export class DeepsScenery extends NarrowsScenery {
     this.canyonHalf = 31;
     this.bridgeCrowd = 0.3;
     this.landSurf = null; // (the land here has its own shader, heat and grain: render/Lava.js)
+    this.landRefine = false; // (the canyon's walls keep their grid: cut finer they cost 280 thousand triangles more and looked the same: Terrain.js `refine`)
     this.hoverProp = 'towerstand';
     // (the market's signs hang in the air over the shops they are for, each on the lifter ring under it, and ride up and down)
     this.airWhy = Object.fromEntries(Array.from({ length: 24 }, (_, i) => ['shopsign' + i, 'a lifter ring under it']));
@@ -5791,6 +5822,8 @@ export class DeepsScenery extends NarrowsScenery {
     // the colour is (its square). A house's own lamps are baked into its colours as pools of warm, pale plaster (Narrows.js
     // `bakeLamps`), its bands of lime wash and courses of pale stone are paler than its walls, and so, at dusk, from across the
     // canyon, those are what glow: the walls read by their own lamplight, and the dark rock round them stays dark.
+    // (16 December: by the colour's CUBE, not its square, and a little more of it (`LIGHT.lampGlow`): the pale pools under the lamps
+    //  give back what they did, the mid paint of the market's fronts much less, so a front reads by its lamps, not as an even pastel.)
     {
       const mat = this.gfx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.02 }));
       // (the shadow system puts its own hook on lit materials and takes it off again at every change of quality: ours runs theirs
@@ -5807,7 +5840,7 @@ export class DeepsScenery extends NarrowsScenery {
             sh.fragmentShader = sh.fragmentShader.replace(
               '#include <emissivemap_fragment>',
               `#include <emissivemap_fragment>
-              totalEmissiveRadiance += diffuseColor.rgb * diffuseColor.rgb * vec3(0.34, 0.3, 0.26);`,
+              totalEmissiveRadiance += diffuseColor.rgb * diffuseColor.rgb * diffuseColor.rgb * vec3(${LIGHT.lampGlow.join(', ')});`,
             );
           },
           set: (f) => {
@@ -5849,9 +5882,9 @@ export class DeepsScenery extends NarrowsScenery {
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLakeY;').replace(
               '#include <emissivemap_fragment>',
               `#include <emissivemap_fragment>
-              { float hf = 1.0 - smoothstep(0.0, 180.0, vLakeY - 0.3);
+              { float hf = 1.0 - smoothstep(0.0, ${LIGHT.lakeFar.toFixed(1)}, vLakeY - 0.3);
                 vec3 fn = inverseTransformDirection(normal, viewMatrix);
-                totalEmissiveRadiance += diffuseColor.rgb * vec3(5.5, 0.55, 0.07) * hf * sqrt(hf) * clamp(0.72 - 0.62 * fn.y, 0.12, 1.0) * 0.6; }`,
+                totalEmissiveRadiance += diffuseColor.rgb * vec3(5.5, 0.55, 0.07) * hf * sqrt(hf) * clamp(0.72 - 0.62 * fn.y, 0.12, 1.0) * ${LIGHT.lakeGain.toFixed(3)}; }`,
             );
           },
           set: (f) => {
@@ -11366,7 +11399,7 @@ export class DeepsScenery extends NarrowsScenery {
     const rockMat = (this.rockMat = this.gfx.register(this.terrainMat.clone())),
       FL = { pos: [], uv: [], fq: [], idx: [] }, // (every rivulet on every rock: one mesh)
       CK = { pos: [], col: [], idx: [] }; // (and every crack)
-    this._lifeInstalls.push(heatGlow(rockMat, { reach: 4.2, far: 180, farGain: 0.6, attr: true, grain: true }));
+    this._lifeInstalls.push(heatGlow(rockMat, { reach: 4.2, far: LIGHT.lakeFar, farGain: LIGHT.lakeGain, attr: true, grain: true }));
     const mound = (cx, cz, rx, rz, top, name, nflow, seed) => {
       const NA = 72,
         RR = [0, 0.25, 0.48, 0.66, 0.78, 0.86, 0.93, 1, 1.07, 1.15, 1.24, 1.34, 1.46, 1.6, 1.75],
@@ -12178,9 +12211,9 @@ export class DeepsScenery extends NarrowsScenery {
           py: m[i + 13] + 3.5 * sc,
           pz: m[i + 14],
           range: 26 + 12 * sc,
-          r: (c[0] / mx) * 0.55,
-          g: (c[1] / mx) * 0.55,
-          b: (c[2] / mx) * 0.55,
+          r: (c[0] / mx) * LIGHT.crystal,
+          g: (c[1] / mx) * LIGHT.crystal,
+          b: (c[2] / mx) * LIGHT.crystal,
           d2: 0,
         });
       }
@@ -12527,7 +12560,7 @@ export class DeepsScenery extends NarrowsScenery {
       uSpotN: { value: 0 },
     };
     this._lifeInstalls.push(
-      heatGlow(this.terrainMat, { reach: 4.2, far: 180, farGain: 0.6, spots: this.spotU, grain: true }),
+      heatGlow(this.terrainMat, { reach: 4.2, far: LIGHT.lakeFar, farGain: LIGHT.lakeGain, spots: this.spotU, grain: true }),
       heatGlow(this.propMat, { reach: 3.2, gain: 0.85, spots: this.spotU }),
     );
     // (nothing flies by hot air on a world where the air is already hot: what the Narrows floated over its mesa is left out)
@@ -12638,6 +12671,7 @@ export class DeepsScenery extends NarrowsScenery {
 /** This world, as the game knows it: what it starts from, and what it changes. (A file in this folder that exports WORLD is a world.) */
 export const WORLD = {
   ...NARROWS,
+  look: { ...NARROWS.look, roadSpill: LIGHT.roadSpill, fill: 0.08 }, // (fill: the scene's general fill, 0.25 by default: Graphics) // (the road's own light, this world's: see LIGHT at the top)
   Scenery: DeepsScenery,
   districts: [
     { id: 'rimrock', name: 'Rimrock', blurb: 'The last of the daylight. Everything from here is down.', anchor: null, lead: 0 },

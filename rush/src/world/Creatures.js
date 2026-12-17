@@ -18,6 +18,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DynamicDrawUsage,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -27,6 +28,7 @@ import {
   Color,
 } from 'three';
 import { Geo } from './Geo.js';
+import { addHook } from '../render/Graphics.js';
 import { loft, wing, horn, vnoise, curve, smoothstep3, hexRGB, mix3 } from './Beasts.js';
 
 const SL = slots(1); // (one count for each loop below that asks whether its time is up: core/Slice.js)
@@ -370,6 +372,50 @@ const TU = {
   CORAL: 0xff7f6a,
   JADE: 0x3fbf9a,
 };
+// (A3, 16 December: the owner's rule, animals move as animals. The flippers were one rigid paddle each, swung on sines by how
+// far it had gone. Now the stroke is a green turtle's, stepped frame by frame from Wikimedia Commons "Grüne Schildkröte.
+// Chelónia mýdas. Зелёная черепаха. DSCF1118.webm" 0-12 s (issues/reports/a3-rapids.md): the fore flippers beat TOGETHER, a
+// stroke of about three seconds for a turtle a metre long: from raised over the shell line, DOWN to pointing straight down,
+// flat to the water (0.9 s); then swept BACK along the body (1.0 s), the blade curling behind; then lifted UP and FORWARD with
+// the blade turned edge-on (1.0 s), the wrist bent. Each fore flipper is an arm and a blade now, the blade's face set by the
+// way it is moving (flat to the stroke on the power stroke, edge-on on the way back), bending at the wrist behind the motion.
+// The hind flippers trail and steer. The shell surges, lifts and dips with the stroke. And it BREATHES: every quarter minute
+// or so the front of the shell lifts, the neck reaches up and forward out of the water, the head tips up, it blows, and
+// goes back down; between breaths the head is carried low, at the water. A turtle this size (eight and a half metres of
+// shell) strokes as the root of its size slower: about seven and a half seconds a stroke swimming.)
+const TK = curve(
+  [
+    [-0.19, 0.35, 0.55],
+    [0.0, 0.75, -0.15],
+    [0.15, 0.05, 0.0],
+    [0.3, -0.95, 0.15],
+    [0.46, -0.6, 0.75],
+    [0.62, -0.25, 1.15],
+    [0.81, 0.35, 0.55],
+    [1.0, 0.75, -0.15],
+    [1.15, 0.05, 0.0],
+  ].map(([t, e, s]) => [t, e, s]),
+); // (the fore flipper's elevation, up from level, and its sweep, back from straight out, through one stroke)
+const TD = new Vector3(),
+  TV = new Vector3(),
+  TN = new Vector3(),
+  TL = new Vector3(),
+  TB = new Vector3(),
+  TW = new Vector3();
+/** The fore flipper's direction at stroke phase u, side k: from the shoulder out along the arm. */
+function strokeDir(out, u, k) {
+  const [e, s] = TK(u - Math.floor(u));
+  return out
+    .copy(BS)
+    .multiplyScalar(k * Math.cos(e) * Math.cos(s))
+    .addScaledVector(BN, Math.sin(e))
+    .addScaledVector(BF, -Math.cos(e) * Math.sin(s));
+}
+/** A part with its own +X along `x`, +Y along `y` (scaled by len), +Z along `z`, at p: an orthonormal frame (right-handed). */
+function frameM(mesh, i, p, x, y, z, len, wide) {
+  M.makeBasis(X.copy(x).multiplyScalar(wide), Y.copy(y).multiplyScalar(len), Z.copy(z).multiplyScalar(wide)).setPosition(p);
+  mesh.setMatrixAt(i, M);
+}
 function turtleParts() {
   const { SHELL, DSHELL, MOSS, SKIN, DSKIN, PLATE, HORN, DTEAK, CORAL, JADE } = TU;
   const s = new Geo(); // the shell and what is built on it: nose to +Z, the waterline a little above y = 0
@@ -413,17 +459,73 @@ function turtleParts() {
     h.add(new BoxGeometry(0.03, 0.08, 0.12), PLATE, k * 0.13, 0.02, 0.06, 0, k * 0.3, 0);
   }
   const sg = bone(1, 0.86, 1.02, SKIN, DSKIN, 8);
-  const fl = new Geo();
-  fl.ball(1, 0, 0.56, 0, PLATE, 0.5, 0.56, 0.11, 8, DSKIN);
-  fl.ball(1, 0, 0.1, 0, SKIN, 0.3, 0.2, 0.2, 6, DSKIN);
-  for (let i = 0; i < 3; i++) fl.add(new BoxGeometry(0.2, 0.16, 0.24), DSKIN, -0.2 + i * 0.2, 0.5 + i * 0.16, 0.02);
+  // A FORE FLIPPER'S BLADE: span along +Y (length 1), the leading edge to +X, its upper face to +Z. A sea turtle's: broad at
+  // the wrist, long and tapering, the leading edge thick and curved, the trailing edge thin; scaled plates above, pale below.
+  const plate = hexRGB(PLATE).map((v) => v ** 2.2),
+    dplate = hexRGB(DSKIN).map((v) => v ** 2.2),
+    pale = hexRGB(HORN).map((v) => v ** 2.2);
+  const scales = (q, up, x) => {
+    if (up < 0) return mix3(pale, plate, 0.35 + 0.3 * q);
+    const n = vnoise(q * 9, x * 4, 1.7);
+    return mix3(plate, dplate, (n > 0.55 ? 0.7 : 0.15) + 0.2 * smoothstep3(0.2, -0.9, x));
+  };
+  const blade = (mirror) => {
+    const b = new Geo();
+    b.surf('paint');
+    b.add(
+      wing(
+        [0, 0, 0],
+        [0, 1, 0],
+        [1, 0, 0],
+        1,
+        (q) => 0.34 * (1 - q ** 1.6) + 0.05,
+        (q) => 0.075 * (1 - q) + 0.018,
+        (q) => 0.05 * Math.sin(q * 3.1416) - 0.1 * q * q,
+        scales,
+        12,
+        10,
+      ),
+      0xffffff,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      mirror ? -1 : 1,
+      1,
+      1,
+    );
+    // the claw on the leading edge
+    b.add(new ConeGeometry(0.025, 0.08, 5), HORN, (mirror ? -1 : 1) * 0.07, 0.3, 0, 0, 0, (mirror ? 1 : -1) * 1.2);
+    return b.build();
+  };
+  const hind = new Geo();
+  hind.surf('paint');
+  hind.add(
+    wing(
+      [0, 0, 0],
+      [0, 1, 0],
+      [1, 0, 0],
+      1,
+      (q) => 0.5 * (1 - q ** 2.2) + 0.08,
+      (q) => 0.09 * (1 - q) + 0.02,
+      () => 0.0,
+      scales,
+      8,
+      10,
+    ),
+    0xffffff,
+  );
   const gl = new Geo();
   gl.ball(1, 0, 0, 0, [1, 1, 1], 1, 1, 1, 7);
   return [
     ['shell', s.build(), 1],
     ['head', h.build(), 1],
-    ['seg', sg.build(), 3],
-    ['flip', fl.build(), 4],
+    ['seg', sg.build(), 5],
+    ['bladeR', blade(false), 1],
+    ['bladeL', blade(true), 1],
+    ['hflip', hind.build(), 2],
     ['glow', gl.build(), 3, true],
   ];
 }
@@ -443,58 +545,103 @@ function turtleTick(S, rig, dt, time, cam) {
     rig.dirty = true;
     const N = c.f.n,
       r = c.r,
-      L = 1.5 * r,
       mv = c.moving,
-      al = c.alert,
-      th = (c.w / L) * 6.2832,
-      amp = 0.22 + 0.7 * mv,
-      idle = time * 1.1 * (1 - mv);
-    // the shell rides the water: it lifts on each stroke, settles between, and rolls a little with whatever is passing
-    PC.copy(P0).addScaledVector(N, r * (0.03 * Math.sin(time * 1.1 + c.seed) + 0.03 * Math.max(0, Math.sin(th)) * mv - 0.03));
+      al = c.alert;
+    // BREATHING: every 15-22 s, for 3.4 s: up (0.8 s), held with the head out (1.8 s), down (0.8 s)
+    const Bp = 15 + 7 * frac(c.seed * 0.37),
+      bt = (time + c.seed * 5.3) % Bp,
+      br = sstep(bt / 0.8) * (1 - sstep((bt - 2.6) / 0.8));
+    // THE STROKE: time-based, quicker when it is going somewhere, slower while it breathes
+    const rate = (1 / 7.5) * (0.55 + 0.45 * mv) * (1 - 0.45 * br);
+    c.sp = (c.sp === undefined ? frac(c.seed) : c.sp) + dt * rate;
+    const u = frac(c.sp),
+      pw = Math.sin(Math.PI * Math.min(1, u / 0.62)) * (u < 0.62 ? 1 : 0); // (how hard it is pulling: the power stroke)
+    // the shell rides the water: surging and lifting on the pull, settling between; nose up as it breathes; leaning into a turn
+    PC.copy(P0)
+      .addScaledVector(N, r * (0.025 * Math.sin(time * 1.1 + c.seed) + 0.035 * pw - 0.035 + 0.05 * br))
+      .addScaledVector(F, r * 0.035 * (pw - 0.4));
     QB.setFromRotationMatrix(M.makeBasis(SD, N, F));
+    c.bank =
+      (c.bank || 0) +
+      (clamp(-(c.psiWas === undefined ? 0 : (c.psi - c.psiWas) / Math.max(dt, 1e-3)) * 0.25, -0.12, 0.12) - (c.bank || 0)) * Math.min(1, dt * 2);
+    c.psiWas = c.psi;
     Q.copy(QB)
-      .multiply(Q2.setFromAxisAngle(AX, -0.045 * Math.cos(th) * mv + 0.02 * Math.sin(time * 0.7 + c.seed)))
-      .multiply(Q2.setFromAxisAngle(AZ, 0.035 * Math.sin(time * 0.9 + c.seed * 3)));
+      .multiply(Q2.setFromAxisAngle(AX, -0.03 * pw - 0.08 * br + 0.015 * Math.sin(time * 0.7 + c.seed)))
+      .multiply(Q2.setFromAxisAngle(AZ, c.bank + 0.02 * Math.sin(time * 0.9 + c.seed * 3)));
     M.compose(PC, Q, W.setScalar(r));
     m.shell.setMatrixAt(ci, M);
     BF.copy(AZ).applyQuaternion(Q);
     BS.copy(AX).applyQuaternion(Q);
     BN.copy(AY).applyQuaternion(Q);
-    // flippers: the fore pair pull together, deep on the way back and feathered on the way forward; the hind pair steer and scull
-    for (let s = 0; s < 2; s++)
-      for (let j = 0; j < 2; j++) {
-        const k = s ? 1 : -1,
-          a = th + idle + (j ? Math.PI * (s ? 1 : 0.4) : 0),
-          yaw = (j ? 0.95 : -0.25) + amp * (j ? 0.35 : 0.8) * Math.sin(a),
-          dip = -0.16 - 0.24 * amp * Math.cos(a) * (j ? 0.5 : 1),
-          len = (j ? 0.5 : 0.8) * r;
-        H.set(k * (j ? 0.5 : 0.6), 0.1, j ? -0.6 : 0.48)
-          .multiplyScalar(r)
-          .applyQuaternion(Q)
-          .add(PC);
-        D.copy(BS)
-          .multiplyScalar(k * Math.cos(yaw) * Math.cos(dip))
-          .addScaledVector(BN, Math.sin(dip))
-          .addScaledVector(BF, -Math.sin(yaw) * Math.cos(dip));
-        FT.copy(H).addScaledVector(D, len);
-        PL.copy(BN).addScaledVector(BF, -0.55 * Math.sin(a) * amp);
-        boneM(m.flip, ci * 4 + s * 2 + j, H, FT, (j ? 0.34 : 0.46) * r, PL);
-      }
-    // neck and head: out and forward when it is swimming, up and round to a car, in when the car is on top of it
+    // THE FORE FLIPPERS, together: arm from the shoulder, blade from the wrist
+    for (const k of [1, -1]) {
+      H.set(k * 0.63, 0.06, 0.46)
+        .multiplyScalar(r)
+        .applyQuaternion(Q)
+        .add(PC);
+      strokeDir(TD, u, k);
+      strokeDir(TV, u + 0.012, k).sub(strokeDir(TW, u - 0.012, k)); // (which way the flipper is moving)
+      TV.addScaledVector(TD, -TV.dot(TD));
+      const sp = TV.length();
+      if (sp > 1e-5) TV.multiplyScalar(1 / sp);
+      else TV.copy(BF).multiplyScalar(-1);
+      // the blade bends at the wrist, behind the motion; more on the pull
+      const bend = 0.32 * (0.5 + 0.5 * pw);
+      TB.copy(TD).addScaledVector(TV, -bend).normalize();
+      K.copy(H).addScaledVector(TD, 0.3 * r); // (the wrist)
+      boneM(m.seg, ci * 5 + 3 + (k > 0 ? 0 : 1), H, K, 0.12 * r, BN);
+      // its face: flat to the stroke while it pulls (the underside pushing the water), edge-on, leading edge first, on the
+      // way back (the reference: feathered as it lifts and comes forward)
+      const rec = sstep((u - 0.58) / 0.1) * (1 - sstep((u - 0.94) / 0.06));
+      TN.copy(TV).multiplyScalar(-1); // (the upper face away from the motion)
+      TL.crossVectors(TB, TV).multiplyScalar(k); // (edge-on: the upper face square to the motion's side)
+      if (TL.dot(BN) < 0) TL.multiplyScalar(-1);
+      TN.multiplyScalar(1 - rec).addScaledVector(TL, rec);
+      TN.addScaledVector(TB, -TN.dot(TB));
+      if (TN.lengthSq() < 1e-6) TN.copy(BN);
+      TN.normalize();
+      TL.crossVectors(TB, TN); // (x = y × z: the leading edge; forward on the right, backward on the mirrored left)
+      frameM(k > 0 ? m.bladeR : m.bladeL, ci, K, TL, TB, TN, 0.8 * r, 0.8 * r);
+    }
+    // THE HIND FLIPPERS trail, sculling a little out of step with the fore, and steer into a turn
+    for (const k of [1, -1]) {
+      H.set(k * 0.42, 0.04, -0.62)
+        .multiplyScalar(r)
+        .applyQuaternion(Q)
+        .add(PC);
+      const e = -0.18 + 0.1 * Math.sin((u + 0.5) * 6.2832),
+        sw = 0.95 + 0.18 * Math.sin(u * 6.2832) + k * c.bank * 2.5;
+      TD.copy(BS)
+        .multiplyScalar(k * Math.cos(e) * Math.cos(sw))
+        .addScaledVector(BN, Math.sin(e))
+        .addScaledVector(BF, -Math.cos(e) * Math.sin(sw));
+      TN.copy(BN).addScaledVector(TD, -BN.dot(TD)).normalize();
+      TL.crossVectors(TD, TN);
+      frameM(m.hflip, ci * 2 + (k > 0 ? 0 : 1), H, TL, TD, TN, 0.46 * r, 0.46 * r);
+    }
+    // NECK AND HEAD: carried forward and low, at the water, while it swims; up and round to a car; and up out of the water,
+    // tipped back, to breathe
     const close = sstep((60 - c.dist) / 30),
-      ext = (0.3 + 0.16 * mv + 0.1 * al) * (1 - 0.7 * close);
-    gaze(c, N, dt, time, 1.3, 0.12 + 0.3 * al + 0.07 * Math.sin(time * 0.8 + c.seed));
-    NB.set(0, 0.2, 0.76).multiplyScalar(r).applyQuaternion(Q).add(PC);
+      ext = (0.28 + 0.1 * mv + 0.08 * al + 0.22 * br) * (1 - 0.6 * close * (1 - br));
+    gaze(c, N, dt, time, 1.3, -0.12 + 0.2 * al * (1 - br) + 0.55 * br + 0.04 * Math.sin(time * 0.8 + c.seed));
+    NB.set(0, 0.16, 0.76).multiplyScalar(r).applyQuaternion(Q).add(PC);
     HP.copy(NB)
-      .addScaledVector(BF, ext * 0.5 * r)
-      .addScaledVector(HD, ext * 0.6 * r)
-      .addScaledVector(N, (0.04 + 0.12 * al) * (1 - close) * r);
+      .addScaledVector(BF, ext * 0.55 * r)
+      .addScaledVector(HD, ext * 0.45 * r)
+      .addScaledVector(N, (-0.07 + 0.08 * al * (1 - br) + 0.26 * br) * (1 - close * (1 - br)) * r);
     NM.copy(NB)
       .lerp(HP, 0.5)
-      .addScaledVector(N, -0.03 * r);
-    boneM(m.seg, ci * 3, NB, NM, 0.13 * r, BN);
-    boneM(m.seg, ci * 3 + 1, NM, HP, 0.11 * r, BN);
+      .addScaledVector(N, (-0.03 + 0.05 * br) * r);
+    boneM(m.seg, ci * 5, NB, NM, 0.13 * r, BN);
+    boneM(m.seg, ci * 5 + 1, NM, HP, 0.11 * r, BN);
     faceM(m.head, ci, HP, HD, N, r);
+    // the breath: blown out as the nostrils clear the water
+    if (br > 0.8 && !c.blew && S.spray && c.dist < 300) {
+      c.blew = true;
+      A.copy(HP).addScaledVector(HD, 0.38 * r);
+      S.spray.burst(16, A.x, A.y + 0.1 * r, A.z, HD.x * 1.5, 3.2, HD.z * 1.5, 1.6, 1.1, 1.25, 1.25, 1.1, 0.25 * r * 0.2, 4, 1.2);
+    }
+    if (br < 0.05) c.blew = false;
     const blink = frac(time * 0.17 + c.seed) < 0.04 ? 0.15 : 1;
     for (const k of [-1, 1]) {
       A.copy(HP)
@@ -506,17 +653,20 @@ function turtleTick(S, rig, dt, time, cam) {
     A.set(0, 0.8, 0).multiplyScalar(r).applyQuaternion(Q).add(PC);
     const fk = 0.8 + 0.2 * Math.sin(time * 8 + c.seed) * Math.sin(time * 5.1);
     ballM(m.glow, ci * 3 + 2, A, 0.075 * r, 3.4 * fk, 1.9 * fk, 0.6 * fk);
+    // the tail, swinging a little with the stroke
     A.set(0, 0.12, -0.82).multiplyScalar(r).applyQuaternion(Q).add(PC);
     B.copy(A)
       .addScaledVector(BF, -0.24 * r)
-      .addScaledVector(BS, 0.1 * r * Math.sin(time * 2.2 + c.seed + th))
+      .addScaledVector(BS, 0.08 * r * Math.sin(u * 6.2832 + c.seed) - c.bank * r)
       .addScaledVector(N, -0.04 * r);
-    boneM(m.seg, ci * 3 + 2, A, B, 0.055 * r, BN);
-    // what it leaves in the river: pressed into the same foam map the cars write their wakes in
+    boneM(m.seg, ci * 5 + 2, A, B, 0.055 * r, BN);
+    // what it leaves in the river: pressed into the same foam map the cars write their wakes in; a swirl off each flipper as it pulls
     if (c.dist < 260) {
       const st = S.waterStamps || (S.waterStamps = []);
       st.push(P0.x - F.x * r * 0.5, P0.z - F.z * r * 0.5, r * 0.9, 0.12 + 0.5 * mv);
       if (mv > 0.2) st.push(P0.x + F.x * r * 0.9, P0.z + F.z * r * 0.9, r * 0.5, 0.35 * mv);
+      if (pw > 0.5) for (const k of [1, -1]) st.push(P0.x + SD.x * k * r * 1.1 - F.x * r * 0.1, P0.z + SD.z * k * r * 1.1 - F.z * r * 0.1, r * 0.4, 0.3 * pw);
+      if (br > 0.3) st.push(HP.x, HP.z, r * 0.35, 0.5 * br);
     }
   });
 }
@@ -527,6 +677,18 @@ function turtleTick(S, rig, dt, time, cam) {
 // calf is made as its mother is, world/Beasts.js: a lofted back with its head, eye and blowhole, dark above and pale below,
 // mottled; a real dorsal fin, an airfoil swept back and hooked (falcate), thick at its root and set into the back, nicked on
 // its trailing edge, its lights on its faces; flukes made as wings on a tail stock. Skin is wet: its own smooth material.)
+// (Rebuilt again, 17 December, a9: the owner's rule that animals move as animals. It was three rigid pieces: a back that
+//  seesawed up and down as it slid, lying out on the ice past its hole, a fin on it, and flukes that stood up on the ice off to
+//  one side. Now it is ONE body from the nose to the flukes (back, stock, fin and flukes in one mesh) BENT IN THE VERTEX SHADER
+//  along the line it swims, and it ROLLS UP TO BREATHE as a killer whale does in a lead, from reference stepped frame by frame:
+//  "Killer Whales (orcas) on the Ice Edge of McMurdo Sound, Antarctica" (YouTube, WhaleOfATime) 134.8-137.8 s at 0.2 s. The head
+//  breaks out climbing at near thirty degrees and the blow goes up as it clears; the body follows its own path up through the
+//  surface, so what shows runs back along it: the head levels and goes back under while the back and the fin come up, and the
+//  back rolls down and away behind the fin; the flukes stay under. About two seconds for that orca, 2.8 s for the calf (the
+//  root of its size). Between breaths it is under. As it slows at the end of its run it SOUNDS (the whale's sounding, e2): the
+//  back arches higher, it runs on forward, the stock comes up and the flukes stand up out of the water and slide straight down;
+//  it turns round under the ice. The hole it keeps open is now the length of what you hit (the obstacle's two circles), so
+//  nothing of it comes up through the ice.)
 const FN = { ICE: 0xd8f0f6, DICE: 0x8fd0e4, HIDE: 0x33435f, DARK: 0x1f2940, PALE: 0xc9d6e2, WATER: 0x0b2233 };
 // the dorsal fin, in the back's units: root on the back, span up and swept aft, chord fore and aft
 const FIN = {
@@ -536,6 +698,59 @@ const FIN = {
   c: (q) => 1.05 * (1 - q) ** 0.8 + 0.12,
   t: (q) => 0.2 * (1 - q) + 0.035,
   le: (q) => -0.3 * q ** 1.6,
+};
+// THE CALF'S MOTION, in its own units (the obstacle's radius), nose to +Z, the middle of its hole at the origin, the water at y = 0.
+// ZE: the end of the stock, where the flukes are hinged. HL, HW: the hole's half length (along the line the calf swims, which is
+// the line of the obstacle's two circles: 0.9 either side of the middle, each of radius 1) and half width. W: half the length of
+// the hump the spine is laid over as it rolls. D: how deep the spine runs between breaths. TR: a roll, out to under (s); CY: a
+// breath's round (s); TS: a sounding (s).
+const FIN_Z = -0.1; // (where the fin is rooted along the back, in the calf's units: it is set on the back at z 0.2 - 0.15 and sweeps aft)
+const CF = { ZE: -2.9, HL: 1.95, HW: 0.97, W: 1.6, D: 0.6, A: 0.62, TR: 2.8, CY: 6.4, TS: 3.6 };
+/** The height of the spine at z (the calf's own z), and the hinge of the flukes: [crest z, hump height, depth, slide, stock lift]. */
+function calfY(z, k) {
+  const Z = Math.max(z, CF.ZE) + k[3],
+    q = (Z - k[0]) / CF.W,
+    g = Math.abs(q) < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * q) : 0,
+    rr = sstep((-1 - Math.max(z, CF.ZE)) / 1.9);
+  return -k[2] + k[1] * g + k[4] * rr * rr;
+}
+// The same in GLSL (`aCalf`: crest z, hump height, depth, slide; `aCalf2`: stock lift, flukes raised, roll about its length).
+const CALF_GLSL = `
+  attribute vec4 aCalf; attribute vec4 aCalf2;
+  float cfY(float z) {
+    float zl = max(z, ${CF.ZE.toFixed(2)}), Z = zl + aCalf.w, q = (Z - aCalf.x) / ${CF.W.toFixed(2)};
+    float g = abs(q) < 1.0 ? 0.5 + 0.5 * cos(3.14159 * q) : 0.0;
+    float rr = clamp((-1.0 - zl) / 1.9, 0.0, 1.0); rr = rr * rr * (3.0 - 2.0 * rr);
+    return -aCalf.z + aCalf.y * g + aCalf2.x * rr * rr;
+  }
+  vec3 cfPose(vec3 p, inout vec3 nn) {
+    // a little roll about its length
+    float cr = cos(aCalf2.z), sr = sin(aCalf2.z);
+    p.xy = vec2(p.x * cr - p.y * sr, p.x * sr + p.y * cr);
+    nn.xy = vec2(nn.x * cr - nn.y * sr, nn.x * sr + nn.y * cr);
+    float zl = max(p.z, ${CF.ZE.toFixed(2)}), y = cfY(zl);
+    float a = atan((cfY(zl + 0.04) - cfY(zl - 0.04)) / 0.08);
+    vec2 q = vec2(zl + aCalf.w, y) + vec2(-sin(a), cos(a)) * p.y;
+    // the fin stands on the back as one stiff blade: what is above the back is laid out from the spine where the fin is rooted
+    float fw = smoothstep(0.4, 0.56, p.y) * step(-1.6, p.z) * step(p.z, 0.7);
+    if (fw > 0.0) {
+      float yr = cfY(${FIN_Z.toFixed(2)}), ar = atan((cfY(${FIN_Z.toFixed(2)} + 0.04) - cfY(${FIN_Z.toFixed(2)} - 0.04)) / 0.08);
+      vec2 qf = vec2(${FIN_Z.toFixed(2)} + aCalf.w, yr) + vec2(cos(ar), sin(ar)) * (p.z - ${FIN_Z.toFixed(2)}) + vec2(-sin(ar), cos(ar)) * p.y;
+      q = mix(q, qf, fw);
+      a = mix(a, ar, fw);
+    }
+    // the flukes turn at their hinge on the end of the stock (+: raised)
+    float d = p.z - zl;
+    if (d < 0.0) { a -= aCalf2.y; q = vec2(zl + aCalf.w, y) + vec2(cos(a), sin(a)) * d + vec2(-sin(a), cos(a)) * p.y; }
+    float ca = cos(a), sa = sin(a);
+    nn = vec3(nn.x, nn.z * sa + nn.y * ca, nn.z * ca - nn.y * sa);
+    return vec3(p.x, q.y, q.x);
+  }`;
+const calfHook = (sh) => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\n' + CALF_GLSL)
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ vec3 cn = objectNormal; cfPose(position, cn); objectNormal = cn; }')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 cn = vec3(0.0, 1.0, 0.0); transformed = cfPose(position, cn); }');
 };
 function finParts() {
   const { ICE, DICE, HIDE, DARK, PALE, WATER } = FN,
@@ -553,10 +768,13 @@ function finParts() {
       up,
     ).map((v) => v * k * (0.8 + 0.32 * n + 0.12 * (n2 - 0.5)));
   };
-  // THE BACK, head to +Z (its tail end is under the water and the ice)
+  // THE BODY, head to +Z, the whole of it now: the back, the stock narrowing and deepening into its keel, to the flukes' hinge
   const BK = curve([
-    [-1.7, 0.2, 0.18, 0.18],
-    [-1.2, 0.4, 0.36, 0.34],
+    [CF.ZE - 0.05, 0.05, 0.1, 0.08],
+    [-2.6, 0.09, 0.2, 0.17],
+    [-2.1, 0.16, 0.27, 0.24],
+    [-1.6, 0.26, 0.32, 0.3],
+    [-1.0, 0.4, 0.38, 0.36],
     [-0.3, 0.52, 0.44, 0.42],
     [0.6, 0.5, 0.42, 0.42],
     [1.25, 0.4, 0.33, 0.34],
@@ -564,9 +782,11 @@ function finParts() {
     [1.78, 0.04, 0.04, 0.05],
   ]);
   const rings = [],
-    cols = [];
-  for (let j = 0; j <= 18; j++) {
-    const z = -1.7 + (3.48 * j) / 18,
+    cols = [],
+    z0 = CF.ZE - 0.05,
+    NR = 30;
+  for (let j = 0; j <= NR; j++) {
+    const z = z0 + ((1.78 - z0) * j) / NR,
       [W, T, B] = BK(z),
       ring = [],
       rc = [];
@@ -586,14 +806,13 @@ function finParts() {
     rings.push(ring);
     cols.push(rc);
   }
-  const b = new Geo();
+  const b = new Geo(),
+    g = new Geo();
   b.surf('paint');
   b.add(loft(rings, cols), WHITE);
-  // THE FIN, and its lights on both faces
-  const f = new Geo(),
-    g = new Geo();
-  f.surf('paint');
-  f.add(
+  // THE FIN, set into the back, and its lights on both faces
+  const FO = [0, 0.38, -0.15];
+  b.add(
     wing(
       FIN.root,
       FIN.span,
@@ -607,6 +826,7 @@ function finParts() {
       12,
     ),
     WHITE,
+    ...FO,
   );
   const sp = (() => {
     const l = Math.hypot(...FIN.span);
@@ -616,32 +836,11 @@ function finParts() {
     const q = 0.16 + i * 0.15,
       ctr = [FIN.root[0] + sp[0] * q * FIN.len, FIN.root[1] + sp[1] * q * FIN.len, FIN.root[2] + sp[2] * q * FIN.len + FIN.le(q) + FIN.c(q) * 0.18],
       tq = FIN.t(q) * 0.5;
-    for (const k of [-1, 1]) g.ball(0.034, k * (tq - 0.008), ctr[1], ctr[2], [1, 1, 1], 0.35, 1, 1.5, 5);
+    for (const k of [-1, 1]) g.ball(0.034, k * (tq - 0.008) + FO[0], ctr[1] + FO[1], ctr[2] + FO[2], [1, 1, 1], 0.35, 1, 1.5, 5);
   }
-  // THE FLUKES on their tail stock (pivot at the origin; the stock runs forward to the body)
-  const fl = new Geo();
-  fl.surf('paint');
-  fl.add(
-    horn(
-      [0, 0, 0.85],
-      [0, 0, -1],
-      0.92,
-      (t) => 0.24 - 0.15 * t,
-      (t) => skinCol(0, 0.1, -t, 0.9),
-    ),
-    WHITE,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0.75,
-    1.25,
-    1,
-  );
+  // THE FLUKES, hinged at the end of the stock (the shader turns what lies behind ZE about it)
   for (const k of [-1, 1])
-    fl.add(
+    b.add(
       wing(
         [k * 0.02, 0, -0.02],
         [k, 0.02, -0.28],
@@ -656,22 +855,33 @@ function finParts() {
         10,
       ),
       WHITE,
+      0,
+      0,
+      CF.ZE - 0.06,
+      0,
+      0,
+      0,
+      0.9,
+      0.9,
+      0.9,
     );
   const ch = new Geo();
   ch.add(new BoxGeometry(1, 0.2, 0.8), ICE, 0, 0, 0);
   ch.add(new BoxGeometry(0.9, 0.12, 0.7), DICE, 0.02, -0.14, 0.02);
   ch.add(new BoxGeometry(0.4, 0.14, 0.3), ICE, -0.2, 0.15, 0.1, 0.1, 0.4, 0.1);
+  // THE HOLE: the open water, as long as what you hit (its long axis is +Z here, laid along the line of the obstacle's circles),
+  // the broken rim of plates round it
   const ho = new Geo();
-  ho.cyl(0.95, 0.98, 0.04, 0, 0, 0, WATER, 14);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * 6.2832;
-    ho.add(new BoxGeometry(0.3, 0.07, 0.2), i % 2 ? ICE : DICE, Math.cos(a) * 0.98, 0.04, Math.sin(a) * 0.98, 0, -a, 0);
+  ho.add(new CylinderGeometry(CF.HW - 0.03, CF.HW, 0.04, 28), WATER, 0, 0, 0, 0, 0, 0, 1, 1, CF.HL / CF.HW);
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * 6.2832,
+      x = Math.cos(a) * CF.HW,
+      z = Math.sin(a) * CF.HL;
+    ho.add(new BoxGeometry(0.3, 0.07, 0.2 + 0.08 * (i % 3)), i % 2 ? ICE : DICE, x, 0.04, z, 0, -Math.atan2(Math.sin(a) * CF.HW, Math.cos(a) * CF.HL), 0);
   }
   return [
-    ['back', b.build(), 1, false, true],
-    ['fin', f.build(), 1, false, true],
+    ['body', b.build(), 1, false, true],
     ['spots', g.build(), 1, true],
-    ['fluke', fl.build(), 1, false, true],
     ['chunk', ch.build(), 8],
     ['hole', ho.build(), 1],
   ];
@@ -679,7 +889,31 @@ function finParts() {
 function finTick(S, rig, dt, time, cam) {
   const t = S.track,
     m = rig.mesh;
+  // (once: the pose of each calf goes to the card as two numbers a copy, and the body and its lights are bent by them)
+  if (!rig.cf) {
+    const n = rig.all.length,
+      a1 = new InstancedBufferAttribute(new Float32Array(n * 4), 4),
+      a2 = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
+    a1.setUsage(DynamicDrawUsage);
+    a2.setUsage(DynamicDrawUsage);
+    for (const k of ['body', 'spots']) {
+      const me = m[k];
+      me.geometry.setAttribute('aCalf', a1);
+      me.geometry.setAttribute('aCalf2', a2);
+      const key = me.material.customProgramCacheKey.bind(me.material);
+      me.material.customProgramCacheKey = () => key() + ':calf';
+      addHook(me.material, calfHook);
+    }
+    rig.cf = [a1, a2];
+  }
+  const [a1, a2] = rig.cf;
   rig.all.forEach((c, ci) => {
+    if (c.rt === undefined) {
+      c.rt = frac(c.seed * 0.71) * CF.CY;
+      c.snd = -1;
+      c.cy = CF.CY * (0.9 + 0.3 * frac(c.seed * 0.37));
+      c.k = [0, 0, CF.D, 0, 0, 0, 0];
+    }
     if (!drive(c, t, dt, cam)) {
       if (c.shown) {
         c.shown = false;
@@ -691,60 +925,123 @@ function finTick(S, rig, dt, time, cam) {
     c.shown = true;
     rig.dirty = true;
     const N = c.f.n,
+      Rr = c.f.r,
       r = c.r,
-      Lp = 3.4 * r,
-      mv = c.moving,
-      th = (c.w / Lp) * 6.2832,
-      up = 0.5 + 0.5 * Math.sin(th),
-      sub = 1 - sstep((mv - 0.12) / 0.4);
-    QB.setFromRotationMatrix(M.makeBasis(SD, N, F));
-    M.compose(PC.copy(P0).addScaledVector(N, 0.02), QB, W.setScalar(r));
-    m.hole.setMatrixAt(ci, M);
-    // the back comes up through the hole and goes down again as it swims, nose first; standing still it has sounded
-    PC.copy(P0)
-      .addScaledVector(N, r * (-0.52 + 0.36 * up * (1 - sub) - 0.55 * sub))
-      .addScaledVector(F, 0.1 * r * Math.cos(th));
-    Q.copy(QB)
-      .multiply(Q2.setFromAxisAngle(AX, -0.3 * Math.cos(th) * (1 - sub)))
-      .multiply(Q2.setFromAxisAngle(AZ, 0.07 * Math.sin(time * 1.3 + c.seed)));
-    M.compose(PC, Q, W.setScalar(r));
-    m.back.setMatrixAt(ci, M);
-    A.set(0, 0.38, -0.15).multiplyScalar(r).applyQuaternion(Q).add(PC);
-    Q.multiply(Q2.setFromAxisAngle(AZ, 0.12 * Math.sin(time * 2.1 + c.seed) + 0.1 * Math.sin(th * 2)));
-    M.compose(A, Q, W.setScalar(r));
-    m.fin.setMatrixAt(ci, M);
+      v = t.obstacleV(c.o),
+      k = c.k;
+    // the middle of what you hit: the rig's obstacle is the first of two circles 0.9 apart, the second 0.9 on along the road's right
+    H.copy(P0).addScaledVector(Rr, 0.9 * r);
+    // ITS ROUND. Breathing as it goes: a roll every 6-8 s. As it slows toward the end of its run (and is not half way through a
+    // breath) it sounds, and stays down while it turns round under the ice; going again, it breathes again soon.
+    if (c.snd < 0) {
+      c.rt += dt;
+      if (c.rt >= c.cy) c.rt -= c.cy;
+      if (Math.abs(v) < 0.45 && Math.abs(v) < Math.abs(c.vWas ?? 1) && c.rt > CF.TR) {
+        c.snd = 0;
+        c.Fs = (c.Fs || new Vector3()).copy(F);
+      }
+    } else {
+      c.snd += dt / CF.TS;
+      if (c.snd >= 1 && Math.abs(v) > 0.5) {
+        c.snd = -1;
+        c.rt = c.cy - 0.6;
+      }
+    }
+    c.vWas = v;
+    let blowAt = -1;
+    if (c.snd >= 0) {
+      // THE SOUNDING: up as for a breath, the crest of the hump runs on back along it while it runs forward under the ice, the stock
+      // comes up and the flukes stand, and it all slides straight down
+      const s = Math.min(c.snd, 1),
+        out = sstep(s / 0.15),
+        down = sstep((s - 0.72) / 0.28);
+      k[0] = 2.9 - 4.6 * sstep(s / 0.8);
+      k[1] = (CF.A + 0.12 * sstep((s - 0.2) / 0.3)) * out * (1 - down);
+      k[2] = CF.D + 1.6 * down;
+      k[3] = 1.35 * sstep((s - 0.3) / 0.4);
+      k[4] = 0.55 * sstep((s - 0.42) / 0.25) * (1 - down * 0.5);
+      k[5] = 1.5 * sstep((s - 0.5) / 0.22);
+      blowAt = s;
+    } else if (c.rt < CF.TR) {
+      // A BREATH (the orca's roll): the crest runs back from ahead of the nose to behind the fin; the hump is up while it does
+      const u = c.rt / CF.TR;
+      k[0] = 2.9 - 3.9 * u;
+      k[1] = CF.A * sstep(u / 0.15) * (1 - sstep((u - 0.7) / 0.3));
+      k[2] = CF.D;
+      k[3] = 0;
+      k[4] = 0;
+      k[5] = 0.1 * Math.sin(u * 6.2832);
+      blowAt = u;
+    } else {
+      k[1] = 0;
+      k[2] = CF.D;
+      k[3] = 0;
+      k[4] = 0;
+      k[5] = 0.2 * Math.sin(time * 1.6 + c.seed);
+    }
+    // the body: on its own line (held while it sounds, so it does not turn on the spot)
+    const Fb = c.snd >= 0 ? c.Fs : F;
+    SD.crossVectors(N, Fb).normalize();
+    QB.setFromRotationMatrix(M.makeBasis(SD, N, Fb));
+    // the blow, as the blowhole clears the water
+    if (blowAt >= 0) {
+      const by = calfY(0.95, k) + 0.3,
+        up = by > 0.02;
+      if (up && !c.blew && S._calfBlow)
+        S._calfBlow(
+          A.set(0, by, 0.95 + k[3])
+            .multiplyScalar(r)
+            .applyQuaternion(QB)
+            .add(H),
+          r,
+        );
+      c.blew = up || (c.blew && blowAt < 0.9);
+    } else c.blew = false;
+    M.compose(H, QB, W.setScalar(r));
+    m.body.setMatrixAt(ci, M);
     m.spots.setMatrixAt(ci, M);
+    a1.setXYZW(ci, k[0], k[1], k[2], k[3]);
+    a2.setXYZW(ci, k[4], k[5], 0.05 * Math.sin(time * 0.9 + c.seed), 0);
     const pulse = 0.55 + 0.45 * Math.sin(time * 2.6 + c.seed),
       odd = ci % 2;
     m.spots.setColorAt(ci, C.setRGB((odd ? 1.3 : 0.2) * pulse, (odd ? 0.45 : 1.0) * pulse, (odd ? 0.8 : 1.2) * pulse));
-    // the flukes: up and over as the back goes down, flat on the water for a moment, then under
-    const fk = Math.max(0, Math.sin(th - 2.3)) * (1 - sub);
-    A.copy(P0)
-      .addScaledVector(F, -2.0 * r)
-      .addScaledVector(N, r * (-0.6 + 0.85 * fk));
-    Q.copy(QB).multiply(Q2.setFromAxisAngle(AX, 1.1 * Math.cos(th - 2.3) * (1 - sub)));
-    M.compose(A, Q, W.setScalar(r * 0.9));
-    m.fluke.setMatrixAt(ci, M);
-    // the plates round the hole: the ones ahead are shoved up and out by the bow, the ones behind are let down again
+    // the hole, laid along the line of what you hit
+    X.crossVectors(N, Rr).normalize();
+    M.makeBasis(X.multiplyScalar(r), Y.copy(N).multiplyScalar(r), Z.copy(Rr).multiplyScalar(r)).setPosition(
+      H.x + N.x * 0.02,
+      H.y + N.y * 0.02,
+      H.z + N.z * 0.02,
+    );
+    m.hole.setMatrixAt(ci, M);
+    // the plates round the hole: those over the hump as it comes up are shoved up and out, and settle again behind it
+    const lift = k[1] / CF.A;
     for (let i = 0; i < 8; i++) {
       const al = (i / 8) * 6.2832 + c.seed,
         ca = Math.cos(al),
         sa = Math.sin(al),
-        bow = Math.max(0, sa) * mv * (0.4 + 0.6 * up) + 0.5 * fk * Math.max(0, -sa),
+        zl = sa * CF.HL, // (along the calf's own line)
+        near = Math.max(0, 1 - Math.abs(zl * Math.sign(Fb.dot(Rr) || 1) - k[0]) / 1.4),
+        bow = near * lift,
         jog = Math.sin(time * 1.7 + i * 1.9 + c.seed),
         size = 0.42 + 0.2 * frac(i * 0.618 + c.seed);
-      X.copy(SD).multiplyScalar(ca).addScaledVector(F, sa);
-      Z.crossVectors(X, N).normalize();
-      A.copy(P0)
-        .addScaledVector(X, r * (1.02 + 0.1 * bow + 0.05 * frac(i * 0.37)))
+      D.copy(X)
+        .normalize()
+        .multiplyScalar(ca * (CF.HW + 0.08 + 0.1 * bow))
+        .addScaledVector(Rr, sa * (CF.HL + 0.08 + 0.1 * bow));
+      K.copy(D).normalize();
+      Z.crossVectors(K, N).normalize();
+      A.copy(H)
+        .addScaledVector(D, r)
         .addScaledVector(N, r * (0.05 + 0.03 * jog + 0.2 * bow));
-      Q.setFromRotationMatrix(M.makeBasis(X, N, Z))
+      Q.setFromRotationMatrix(M.makeBasis(K, N, Z))
         .multiply(Q2.setFromAxisAngle(AZ, -(0.2 + 0.75 * bow + 0.07 * jog)))
         .multiply(Q2.setFromAxisAngle(AY, i * 1.3 + 0.1 * jog));
       M.compose(A, Q, W.set(size * r, size * r * 0.8, size * r));
       m.chunk.setMatrixAt(ci * 8 + i, M);
     }
   });
+  a1.needsUpdate = true;
+  a2.needsUpdate = true;
 }
 
 const KINDS = { drake: [drakeParts, drakeTick], turtle: [turtleParts, turtleTick], fin: [finParts, finTick] };

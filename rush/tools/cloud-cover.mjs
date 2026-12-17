@@ -120,6 +120,16 @@ const measure = (preset, t, cov) =>
           c = 0,
           bands = [0, 0, 0, 0, 0, 0],
           bn = [0, 0, 0, 0, 0, 0];
+        // (round the planet: cover within 25 degrees of it and 25-60 degrees off, against the rest, to see whether the sky
+        //  round a moon is a hole in a cloudy sky; the owner, 17 December: "this won't be a giant weirdly specific hole")
+        const P = U.uPlanet.value,
+          hasP = U.uPlanetR.value > 0.0001;
+        let nN = 0,
+          cN = 0,
+          nM = 0,
+          cM = 0,
+          nF = 0,
+          cF = 0;
         for (let j = 0; j < 512; j++)
           for (let i = 0; i < 512; i++) {
             const k = (j * 512 + i) * 4;
@@ -131,8 +141,20 @@ const measure = (preset, t, cov) =>
               b = Math.min(5, Math.floor(el / 15));
             bn[b]++;
             if (px[k] > 127) (c++, bands[b]++);
+            if (hasP) {
+              const rr = Math.hypot(x, y),
+                th = 2 * Math.asin(Math.min(1, rr * Math.SQRT1_2)),
+                dx = rr > 1e-6 ? x / rr : 0,
+                dy = rr > 1e-6 ? y / rr : 0;
+              const ang = (Math.acos(Math.max(-1, Math.min(1, Math.sin(th) * dx * P.x + Math.cos(th) * P.y + Math.sin(th) * dy * P.z))) * 180) / Math.PI;
+              const hit = px[k] > 127 ? 1 : 0;
+              if (ang < 25) (nN++, (cN += hit));
+              else if (ang < 60) (nM++, (cM += hit));
+              else (nF++, (cF += hit));
+            }
           }
         out.cover = c / n;
+        if (hasP) out.round = { near: +(cN / Math.max(1, nN)).toFixed(3), mid: +(cM / Math.max(1, nM)).toFixed(3), rest: +(cF / Math.max(1, nF)).toFixed(3) };
         out.bands = bands.map((v, i) => +(v / Math.max(1, bn[i])).toFixed(2));
       }
       // the planet
@@ -176,28 +198,35 @@ const measure = (preset, t, cov) =>
 const f = (v) => (v == null ? '  -  ' : (v * 100).toFixed(0).padStart(4) + '%');
 console.log(`quality ${q}; times ${TIMES.join(',')} s`);
 const COVS = process.env.COVS ? process.env.COVS.split(',').map(Number) : [null];
-for (const p0 of presets) for (const cv of COVS) {
-  const p = p0;
-  const rows = [];
-  for (const t of TIMES) rows.push(await measure(p, t, cv));
-  if (cv != null) process.stdout.write(`cover=${cv} `);
-  if (!rows[0].on) {
-    console.log(`${p.padEnd(12)} no clouds`);
-    continue;
+for (const p0 of presets)
+  for (const cv of COVS) {
+    const p = p0;
+    const rows = [];
+    for (const t of TIMES) rows.push(await measure(p, t, cv));
+    if (cv != null) process.stdout.write(`cover=${cv} `);
+    if (!rows[0].on) {
+      console.log(`${p.padEnd(12)} no clouds`);
+      continue;
+    }
+    const cov = rows.map((r) => r.cover),
+      disc = rows.map((r) => r.disc),
+      dT = rows.map((r) => r.discT),
+      ring = rows.map((r) => r.ring);
+    const mx = (a) => Math.max(...a),
+      mn = (a) => (a[0] == null ? null : Math.min(...a)),
+      av = (a) => (a[0] == null ? null : a.reduce((s, v) => s + v, 0) / a.length);
+    console.log(
+      `${p.padEnd(12)} sky covered: mean${f(av(cov))} max${f(mx(cov))} | planet disc clear: min${f(mn(disc))} mean${f(av(disc))} (clearness min${f(mn(dT))}) | rings clear min${f(mn(ring))}`,
+    );
+    if (rows[0].round) {
+      const avR = (k) => rows.reduce((s, r) => s + r.round[k], 0) / rows.length;
+      console.log(`${''.padEnd(12)} round the planet, mean cover: within 25°${f(avR('near'))}  25-60°${f(avR('mid'))}  rest of the sky${f(avR('rest'))}`);
+    }
+    if (process.env.V)
+      for (let i = 0; i < rows.length; i++)
+        console.log(
+          `   t=${String(TIMES[i]).padStart(5)} cover${f(rows[i].cover)} bands(0-15-30-45-60-75°) ${rows[i].bands.join(' ')} disc${f(rows[i].disc)} ring${f(rows[i].ring)}`,
+        );
   }
-  const cov = rows.map((r) => r.cover),
-    disc = rows.map((r) => r.disc),
-    dT = rows.map((r) => r.discT),
-    ring = rows.map((r) => r.ring);
-  const mx = (a) => Math.max(...a),
-    mn = (a) => (a[0] == null ? null : Math.min(...a)),
-    av = (a) => (a[0] == null ? null : a.reduce((s, v) => s + v, 0) / a.length);
-  console.log(
-    `${p.padEnd(12)} sky covered: mean${f(av(cov))} max${f(mx(cov))} | planet disc clear: min${f(mn(disc))} mean${f(av(disc))} (clearness min${f(mn(dT))}) | rings clear min${f(mn(ring))}`,
-  );
-  if (process.env.V)
-    for (let i = 0; i < rows.length; i++)
-      console.log(`   t=${String(TIMES[i]).padStart(5)} cover${f(rows[i].cover)} bands(0-15-30-45-60-75°) ${rows[i].bands.join(' ')} disc${f(rows[i].disc)} ring${f(rows[i].ring)}`);
-}
 console.log(logs.join('|') || 'no errors');
 await browser.close();

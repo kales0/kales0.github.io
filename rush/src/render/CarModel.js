@@ -763,6 +763,36 @@ function beamGeo() {
   return mergeGeometries(cones);
 }
 
+// THE CARS' OWN REFLECTIONS (17 December). three gives a lit material without an envMap of its own the SCENE's
+// `environmentIntensity` as its reflection strength (the material's `envMapIntensity` is then not read at all), so when the
+// lighting work of 16 December lowered the world's sky light on five circuits, every car's paint and glass went faint with it.
+// The owner: "nope same reflection setting for the car, we don't fuck with it just because lighting conditions are different".
+// The race's scene carries the cars' own strength as `userData.carEnv` (render/Graphics.js, from the sky preset's `carEnv` in
+// render/Sky.js); each lit car draw puts it in the scene's place for that one draw and puts the world's back after it. A scene
+// without it (the garage, the menus, the podium, lit by render/CarLight.js) is left exactly as it was. No draw is added.
+let _envWas = null;
+function carEnvBefore(r, scene) {
+  const v = scene.userData.carEnv;
+  if (v === undefined) return;
+  _envWas = scene.environmentIntensity;
+  scene.environmentIntensity = v;
+}
+function carEnvAfter(r, scene) {
+  if (_envWas === null) return;
+  scene.environmentIntensity = _envWas;
+  _envWas = null;
+}
+/** Every lit mesh under `o` draws with the cars' reflection strength (above). */
+function carSky(o) {
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    if (!mats.some((x) => x && x.isMeshStandardMaterial)) return;
+    m.onBeforeRender = carEnvBefore;
+    m.onAfterRender = carEnvAfter;
+  });
+}
+
 // materials every car can share
 let sharedMats = null;
 function sharedMaterials(ctx) {
@@ -908,6 +938,7 @@ class Fleet {
     this.ox = this.oy = this.oz = NaN;
     for (const m of this.all) {
       m.visible = false;
+      carSky(m);
       scene.add(m);
     }
     (globalThis.__fleet = globalThis.__fleet || []).push(...this.all);
@@ -1091,6 +1122,7 @@ export class CarModel {
 
     this.cockpit = null;
     if (isPlayer) this._buildCockpit(g, S, D);
+    carSky(this.group);
     // (put straight into a Scene: drawn in that scene's fleet, see Fleet)
     this.group.addEventListener('added', () => joinFleet(this, this.group.parent, ctx));
   }

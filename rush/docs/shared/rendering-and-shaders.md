@@ -159,6 +159,13 @@ functional", "subtle lighting integrated", "professional work".
   the same. Dreadnought (`Broadside.js`) and Wake (`Leviathan.js`) keep their own versions: they delete the define
   `LAND_FACET_MIX`. `#landfacets=1` is the old way. NOT SEEN from the seat on Solstice, Frostbite, Cinder or Starfall, and no
   timing was taken. His request and the steps left are in `../circuits/rapids.md`.
+- THE LAND IS DRAWN FINER WHERE IT BENDS (17 December, `world/Terrain.js` `makeIsland`): a cell whose true land is off its two
+  triangles by more than a threshold is cut into four, a neighbour of a cut cell becomes a fan through the shared mid-edge
+  points (no cracks); gentle land keeps two triangles. `isl.drawnAt` gives the land AS DRAWN; strewn props stand on the lower of
+  that and the land's own height (`SceneryBase._drawnNear`), while where they go is still decided on the land's own heights
+  (asking the drawn land there reshuffled Rapids' whole layout). Merged land meshes count grid triangles (`gridTris`), so no
+  draw is added. The grain and colour come from the world, not the face (`landGrain`, `aLandA`/`aLandB`). A world may opt out
+  with `this.landRefine = false` (the Deeps does).
 - SURFACE `hull` (index 14; `MAKE.hull` in `SurfaceTex.js`): a ship's plating (courses of plate cut into panels, some in
   diamonds and diagonals, dark seams with fasteners, small vents, worn figures). Any ship may use it (`s.surf('hull')`). ITS
   NUMBERS WERE SET BY HIM for Starfall's freighter (courses 2 m deep, panels 1 to 4 m): changing them changes her

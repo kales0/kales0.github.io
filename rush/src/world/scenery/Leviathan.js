@@ -563,8 +563,8 @@ function leviathanProps() {
   // and thin at its edge with the ridges of its digits; dark eyes, a dark nose with its nostrils.
   // (FAR, from 120 m: the same spine and the same sections at six corners and fewer rings, the same four flippers; the eyes
   //  and nostrils left out.)
-  // (It rocks on its belly, head and tail both rising and falling (`swing` turns the whole prop about its origin, a little
-  //  each way): the origin is the middle of the belly, where it touches the ice, and both ends are held up clear of it.)
+  // (It lies with its chin on the ice and lifts its head to look about, its own neck bending: `sealhaul`, scenery/WakeLife.js.
+  //  The origin is the middle of the belly, where it touches the ice.)
   const SEALD = rgb3(0x55565e),
     SEALM = rgb3(P.seal),
     SEALB = rgb3(P.belly),
@@ -694,7 +694,7 @@ function leviathanProps() {
     }
     s.surf(null);
   };
-  def('seal', (s) => seal(s, null, false), { anim: 'swing', far: (s) => seal(s, null, true) });
+  def('seal', (s) => seal(s, null, false), { anim: 'sealhaul', far: (s) => seal(s, null, true) }); // (the neck bends, the head lifts and looks about: `LIFE.sealhaul`, scenery/WakeLife.js)
   // A WHALE THAT SWIMS (the owner, 14 December, of the back that lay here and heaved: "thsi whale is not moving like.. at all..
   // just kinda bobbing, may as well be dead"). The whole animal, nose to +Z, its spine STRAIGHT along y = 0: the shader
   // (`LIFE.whale`, below the kit) lays that spine along the line the whale swims and bends the body to it, so the body is
@@ -1279,16 +1279,7 @@ function leviathanProps() {
   def('pierhead', (s) => pierHead(s), { cast: false, lod: false });
   def('piergirder', (s, g) => pierGirder(s, g), { cast: false, lod: false });
   // ── what flies ──
-  def('tern', (s) => {
-    s.ball(1, 0, 0, 0, P.white, 0.5, 0.5, 1.7, 6);
-    s.ball(0.5, 0, 0.2, 1.5, P.tar, 1, 0.8, 1, 5);
-    lean(new ConeGeometry(0.2, 1, 4), P.orange, 0, 0, 2.3, Math.PI / 2, 0)(s);
-    for (const k of [-1, 1]) s.add(new BoxGeometry(0.2, 0.08, 2.4), P.white, k * 0.4, 0, -2.4, 0, k * 0.2, 0);
-  });
-  def('ternwing', (s) => {
-    s.add(new BoxGeometry(3.4, 0.1, 1.2), P.white, 1.7, 0, 0);
-    s.add(new BoxGeometry(3, 0.08, 0.9), P.belly, 4.6, 0, -0.5, 0, 0.4, 0);
-  });
+  // (the terns are no longer props: one instanced flock with wings that bend, scenery/WakeTerns.js)
   return K;
 }
 

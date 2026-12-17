@@ -5,9 +5,14 @@ import { PX } from '../../core/Px.js';
 import { spent, slots } from '../../core/Slice.js';
 import {
   AdditiveBlending,
+  Object3D,
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  Sphere,
+  SphereGeometry,
   Color,
   DoubleSide,
   Group,
@@ -20,6 +25,7 @@ import {
   ShaderMaterial,
   TorusGeometry,
   Vector3,
+  Vector4,
   BoxGeometry,
   Quaternion,
   Euler,
@@ -29,6 +35,7 @@ import { Geo } from '../Geo.js';
 import { Scatter } from '../Scatter.js';
 import { SOLSTICE_DISTRICTS } from '../../game/districts.js';
 import { SceneryBase } from '../SceneryBase.js';
+import { skyBirds, birdRoute, BIRD_SPREAD } from './SolsticeLife.js'; // (and the sky whale's and the sky jelly's motions: LIFE.skywhale, LIFE.skyjelly)
 import { Maelstrom, WHIRL } from '../../render/Maelstrom.js';
 import { makeIsland, hillsHeight, flatHeight, shore } from '../Terrain.js';
 import { TrackFrame, FLAG, featureOf, isFeature } from '../../track/Track.js';
@@ -41,10 +48,16 @@ import { plumes } from '../../render/Plume.js';
 import { interceptorPlumes } from '../Interceptor.js';
 import { mesaEdge } from '../props/mesaedge.js';
 import { softFlames } from '../props/softflame.js';
+import { FIG_COLOUR } from '../Crowd.js';
 
 const SL = slots(57); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
 const UP = new Vector3(0, 1, 0);
+// THE START STANDS' LAMPS AFTER DARK (16 December): how strongly their light falls on the crowd under them (`_crowdLamps`) and, as light
+// added, on the concrete of their tiers (`_standLight`).
+const STAND_CROWD = 0.75,
+  STAND_TREAD = 0.12,
+  GRID_FLOOD = 0.04; // (and how strongly the start straight's floodlights light its road: `_gridLight`)
 // props that are pure dressing and can be thinned on lower tiers without leaving gaps in anything structural
 const FILLERS = new Set([
   'cypress',
@@ -96,6 +109,55 @@ export class SolsticeScenery extends SceneryBase {
     } // (the Maelstrom's tight coil runs on for 230 rows after the part that bears its name)
     this.crowdColors = [0xd8343a, 0xf2b632, 0x2aa6a0, 0xff5fa8, 0x7b4bd6, 0xfdf8ee, 0x39d3e6, 0xff8a3a, 0x4f8a3c];
   }
+  // the Lantern Parade's paper dragons are danced (LIFE.dragondance, SolsticeLife.js): their movers get that material, each its
+  // own tempo. (Everything else moved by `_mover` is as it was.)
+  // The parade's lantern carp swim (LIFE.koiswim) the same way, each its own tempo. The serpent rings over the jumps swim round
+  // themselves (LIFE.serpring); and a ring that the shared code turns tail first (every other one turns the other way) is turned
+  // over (half a turn about its own x, which keeps it where it is and in its plane), so every serpent goes round head first.
+  _mover(prop, fn, mat) {
+    if (prop === 'x_hoop' && fn) {
+      const o = new Object3D(),
+        x0 = new Vector3(),
+        x1 = new Vector3(),
+        ax = new Vector3();
+      fn(o, 0);
+      x0.set(1, 0, 0).applyQuaternion(o.quaternion);
+      ax.set(0, 0, 1).applyQuaternion(o.quaternion);
+      fn(o, 1);
+      x1.set(1, 0, 0).applyQuaternion(o.quaternion);
+      // (the body runs counter-clockwise from the head, so the head leads when the ring turns clockwise about its own z)
+      if (x0.cross(x1).dot(ax) > 0) {
+        const over = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI),
+          f0 = fn;
+        fn = (ob, time) => {
+          f0(ob, time);
+          ob.quaternion.multiply(over);
+        };
+      }
+    }
+    const grp = super._mover(prop, fn, mat);
+    const life = { x_dragon: 'dragondance', x_koi: 'koiswim', x_hoop: 'serpring' }[prop];
+    if (life && grp.children.length) {
+      const n = (this._lifeN = this._lifeN || {}),
+        k = (n[prop] = (n[prop] || 0) + 1) - 1,
+        kind = life === 'serpring' ? life : life + ':' + (k % 2);
+      grp.children[0].material = this._lifeMat(kind, false);
+      if (grp.children[1]) grp.children[1].material = this._lifeMat(kind, true);
+      // (the rings share one material, so they are drawn together as movers of one shape and material are; that is done only for
+      //  a material some instanced mesh already draws with: so a hidden, empty one is made with it, as for the sky whales)
+      if (life === 'serpring' && !this._ringInst) {
+        this._ringInst = true;
+        for (const m of grp.children) {
+          if (!m.isMesh) continue;
+          const im = new InstancedMesh(m.geometry, m.material, 1);
+          im.count = 0;
+          im.visible = false;
+          this.group.add(im);
+        }
+      }
+    }
+    return grp;
+  }
   makeProps() {
     this.cloth = { flag: [0.1, 4.5, 10, 12.6] };
     const K = buildProps();
@@ -103,7 +165,7 @@ export class SolsticeScenery extends SceneryBase {
     const tag = {
       sway: ['cypress', 'tree', 'palm', 'bush', 'tentacle', 'mushroom', 'balloonbunch', 'coral', 'pod'],
       flutter: ['flag'],
-      pulse: ['jelly'],
+      skyjelly: ['jelly'], // (a jellyfish's pulse: SolsticeLife.js)
       bob: ['boat', 'junk', 'skylantern', 'buoy'],
       'string:0.8': ['bunting'],
       turn: ['windmill'],
@@ -577,6 +639,9 @@ export class SolsticeScenery extends SceneryBase {
     this._buildTowers(reg);
     this._canyonLight(reg);
     this._faceLight(reg);
+    this._standLight(reg);
+    this._gridLight(reg);
+    this._bayLights();
   }
   /** The balloon's geometry with tint `k` baked into its unsaturated vertex colours (one copy a tint, shared). */
   _balloonGeo(k, geo) {
@@ -730,7 +795,10 @@ export class SolsticeScenery extends SceneryBase {
         if (side < 0 && u > 34 && u < 90) continue; // pit lane side
         const x = f.p.x + f.r.x * side * (f.hw + 9),
           z = f.p.z + f.r.z * side * (f.hw + 9);
-        this._stand('grandstand', x, mesa.heightAt(x, z), z, Math.atan2(-f.r.x * side, -f.r.z * side));
+        const y = mesa.heightAt(x, z),
+          ry = Math.atan2(-f.r.x * side, -f.r.z * side);
+        this._stand('grandstand', x, y, z, ry);
+        (this._startStands || (this._startStands = [])).push([x, y, z, ry]); // (for the light of their roof lamps on the crowd: `_crowdLamps`)
       }
     }
     if (spent()) yield;
@@ -970,6 +1038,365 @@ export class SolsticeScenery extends SceneryBase {
         dl = Math.hypot(...D);
       this._faceLamps.push({ H, D: D.map((v) => v / dl) });
     }
+  }
+  /**
+   * THE START STANDS' ROOF LAMPS ON THEIR TIERS, after dark (16 December, with `_crowdLamps`): the crowd under the lamps was lit and
+   * the concrete it stands on was black, figures like cut-outs on nothing. The same light, laid on the treads and the risers of
+   * every tier of the ten grandstands of the start straight as a skin added to what is under it (as `_canyonLight`): one draw,
+   * about 7000 triangles, nothing by day (`onPreset`). By the same law as the crowd's: brightest under each of the six lamps and
+   * on the front rows, two thirds of that at the back.
+   */
+  _standLight(reg) {
+    const S = this._startStands;
+    if (!S || !S.length) return;
+    const WARM = [1.0, 0.86, 0.68],
+      pos = [],
+      col = [],
+      I = (x, z) => (0.8 + 0.2 * Math.cos((Math.PI * (x - 4)) / 4)) * (1 - 0.38 * clamp(-z / 16, 0, 1));
+    for (const [px, py, pz, ry] of S) {
+      const c = Math.cos(ry),
+        sn = Math.sin(ry),
+        put = (x, y, z, k) => {
+          pos.push(px + x * c + z * sn, py + y, pz - x * sn + z * c);
+          const v = I(x, z) * k;
+          col.push(WARM[0] * v, WARM[1] * v, WARM[2] * v);
+        },
+        quad = (a, b, cc, d) => {
+          for (const V of [a, b, cc, a, cc, d]) put(...V);
+        };
+      for (let i = 0; i < 8; i++) {
+        const top = (i + 1) * 1.2 + 0.02,
+          z0 = -i * 2.2 - 1.1,
+          z1 = -i * 2.2 + 1.1;
+        for (let x = -22; x < 22; x += 2) {
+          // the tread, and (above the first, which the parapet hides) the riser facing the lamps
+          quad([x, top, z1, 1], [x + 2, top, z1, 1], [x + 2, top, z0, 1], [x, top, z0, 1]);
+          if (i) quad([x, i * 1.2, z1 + 0.02, 0.6], [x + 2, i * 1.2, z1 + 0.02, 0.6], [x + 2, top, z1 + 0.02, 0.6], [x, top, z1 + 0.02, 0.6]);
+        }
+      }
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    g.computeBoundingSphere();
+    const mat = reg(
+      new MeshBasicMaterial({
+        color: new Color().setScalar(STAND_TREAD),
+        vertexColors: true,
+        blending: AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        fog: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+        toneMapped: false,
+      }),
+    );
+    const m = new Mesh(g, mat);
+    m.matrixAutoUpdate = false;
+    m.renderOrder = 3;
+    m.visible = !!(this.ctx.preset || {}).night;
+    this.group.add(m);
+    this._standLit = m;
+  }
+  /**
+   * LANTERN BAY'S SMALL LIGHTS, SEEN FROM AFAR (16 December). The owner, coming down The Plunge: "the old build has lots of little
+   * lights in the water you could see on the way down making it look very interesting .. the current build it feels less lit in
+   * comparison.. more empty". The lights are there: the lamps on the piers, the lanterns at the huts' doors and their windows, the
+   * boats' wheelhouses, masthead and side lamps, the street lamps of the shores. But each is a box of glow a few tenths of a metre
+   * across, and from the top of The Plunge (300 m to 900 m off) that is under a pixel: it blinks or is not drawn. So every light
+   * of those props within 900 m of the bay's middle is also a point of light at least two pixels across, warm or in its own
+   * colour, and, over water, its reflection: a streak straight down from it in the water, as a lamp's is. Faded in from 110 m out
+   * (nearer, the lamp itself is seen) and out by 3 km. ONE draw for all of them; nothing by day (`onPreset`).
+   */
+  _bayLights() {
+    const c = this.bayCentre;
+    if (!c) return;
+    const KINDS = new Set(['pier', 'huts', 'boat', 'lamp', 'junk', 'lighthouse', 'buoy']),
+      R = 900,
+      // (each prop's lights, once: its glow boxes clustered into the lamps they make, the middle and the colour of each)
+      spots = {},
+      lightsOf = (k) => {
+        if (spots[k]) return spots[k];
+        const g = this.props[k] && this.props[k].glow,
+          out = (spots[k] = []);
+        if (!g) return out;
+        const P = g.attributes.position.array,
+          C = g.attributes.color && g.attributes.color.array,
+          cl = new Map();
+        // (by squares of 2 m: a lamp's glass, a window, a lantern are each one point; a long strip of light is a few)
+        for (let i = 0; i < P.length; i += 3) {
+          const key = Math.floor(P[i] / 2) + ',' + Math.floor(P[i + 1] / 2) + ',' + Math.floor(P[i + 2] / 2);
+          let q = cl.get(key);
+          if (!q) cl.set(key, (q = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, n: 0 }));
+          q.x += P[i];
+          q.y += P[i + 1];
+          q.z += P[i + 2];
+          if (C) {
+            q.r += Math.abs(C[i]);
+            q.g += Math.abs(C[i + 1]);
+            q.b += Math.abs(C[i + 2]);
+          }
+          q.n++;
+        }
+        for (const q of cl.values()) {
+          const r = C ? q.r / q.n : 2.4,
+            gg = C ? q.g / q.n : 1.5,
+            b = C ? q.b / q.n : 0.6,
+            m = Math.max(r, gg, b, 1e-3);
+          out.push([q.x / q.n, q.y / q.n, q.z / q.n, r / m, gg / m, b / m]);
+        }
+        return out;
+      },
+      pos = [],
+      col = [],
+      refl = [],
+      v = new Vector3(),
+      M = new Matrix4();
+    for (const b of this.sc.batches.values()) {
+      if (!KINDS.has(b.prop)) continue;
+      const L = lightsOf(b.prop);
+      if (!L.length) continue;
+      for (let i = 0; i < b.mats.length; i += 16) {
+        if (Math.hypot(b.mats[i + 12] - c.x, b.mats[i + 14] - c.z) > R) continue;
+        M.fromArray(b.mats, i);
+        for (const l of L) {
+          v.set(l[0], l[1], l[2]).applyMatrix4(M);
+          if (v.y < 0.3) continue;
+          const wet = this.groundAt(v.x, v.z, -1e9) < -0.8;
+          for (const k of wet ? [0, 1] : [0]) {
+            pos.push(v.x, v.y, v.z);
+            col.push(l[3], l[4], l[5]);
+            refl.push(k);
+          }
+        }
+      }
+    }
+    if (!pos.length) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    g.setAttribute('refl', new BufferAttribute(new Float32Array(refl), 1));
+    g.computeBoundingSphere();
+    const mat = new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uPxK: PX },
+      vertexShader: `attribute vec3 color; attribute float refl; uniform float uPxK; varying vec3 vC; varying float vA, vR;
+        void main() {
+          vec3 p = position;
+          // (a reflection: drawn where the lamp's mirror image is, below the water, at the depth of the water's surface under the
+          //  lamp, so the sea does not hide it and the land in front still does)
+          vec4 at = viewMatrix * vec4(p.x, refl > 0.5 ? 0.05 : p.y, p.z, 1.0);
+          vec4 mv = viewMatrix * vec4(p.x, refl > 0.5 ? -p.y : p.y, p.z, 1.0);
+          float d = -at.z;
+          vA = smoothstep(110.0, 220.0, d) * (1.0 - smoothstep(2200.0, 3000.0, d)) * (refl > 0.5 ? 0.42 : 1.0);
+          vC = color; vR = refl;
+          gl_PointSize = clamp(1500.0 / max(d, 1.0), 4.0, 12.0) * (refl > 0.5 ? 2.2 : 1.0) * uPxK;
+          vec4 cp = projectionMatrix * mv, ca = projectionMatrix * at;
+          gl_Position = vec4(cp.xy, ca.z / max(ca.w, 1e-4) * cp.w, cp.w);
+          if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        }`,
+      fragmentShader: `precision highp float; varying vec3 vC; varying float vA, vR;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          // (a lamp: a round point; its reflection: a streak, narrow and long, broken by the ripples)
+          float a = vR > 0.5 ? exp(-c.x * c.x * 90.0) * smoothstep(0.5, 0.1, abs(c.y)) * (0.75 + 0.25 * sin(c.y * 40.0)) : smoothstep(0.5, 0.0, length(c));
+          a *= vA;
+          if (a < 0.003) discard;
+          // (and a hard bright core in the middle of a lamp, so that even at four pixels it reads as a point of light)
+          float core = vR > 0.5 ? 0.0 : smoothstep(0.22, 0.0, length(c)) * vA;
+          gl_FragColor = vec4(vC * (2.4 * a * a + 3.0 * core), a);
+        }`,
+    });
+    const pts = new Points(g, mat);
+    pts.frustumCulled = false;
+    pts.matrixAutoUpdate = false;
+    pts.renderOrder = 5;
+    pts.visible = !!(this.ctx.preset || {}).night;
+    this.group.add(pts);
+    this._bayLit = pts;
+    this.stats.bayLights = pos.length;
+  }
+  /**
+   * AN AIRLINER, HIGH OVER THE CIRCUIT (16 December). The owner, from 1322 m up at Carnival Point: "the planes in the sky look awful
+   * and seem to haver a front cone just floating fully disconnected". The prop `liner` (world/Props.js) lays the kit's `cyl`, which
+   * stands on its foot, along the craft as if it were centred: its fuselage ran from 0 to 60 m and its nose cone hung 4.5 m clear
+   * of the far end. Not that prop's fault to mend from here (it is shared); this circuit's airliners are built here, joined: a
+   * fuselage centred on the craft with its nose and its tail cone on its ends, wings and engines a little ahead of the middle,
+   * the tailplane and the fin on the tail. And at nightfall an airliner is seen by ITS LIGHTS: red on the left wing tip, green on
+   * the right, white on the tail, a red beacon flashing above and below, white strobes on the tips, and the cabin windows, warm,
+   * in a row down each side; points that keep at least three pixels however high it flies. One draw for its body and one for
+   * its lights (`mover` still moves it). Its trails as they were.
+   */
+  _airliner(mover, fn) {
+    if (!this._linerGeo) {
+      const s = new Geo(),
+        BODY = [0.78, 0.8, 0.84],
+        WING = [0.62, 0.64, 0.68],
+        TAIL = [0.72, 0.2, 0.12];
+      s.add(new CylinderGeometry(3, 3, 60, 14, 1, true), BODY, 0, 0, 0, Math.PI / 2, 0, 0); // (z -30 to 30: +z is the tail)
+      s.add(new SphereGeometry(3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), BODY, 0, 0, -30, -Math.PI / 2, 0, 0, 1, 2.4, 1); // (the nose, rounded, -30 to -37)
+      s.add(new ConeGeometry(3, 12, 14, 1, true), BODY, 0, 0, 36, Math.PI / 2, 0, 0); // (the tail cone, 30 to 42)
+      // (the wings swept back from the root, each its own panel)
+      for (const k of [-1, 1]) s.add(new BoxGeometry(30, 0.7, 8), WING, k * 16, -1.6, 4, 0, -k * 0.42, 0);
+      for (const x of [-11, 11]) {
+        s.add(new CylinderGeometry(1.5, 1.3, 7, 10), WING, x, -3.6, -5, Math.PI / 2, 0, 0);
+        s.add(new BoxGeometry(0.5, 1.6, 4), WING, x, -2.4, -3.5);
+      }
+      s.add(new BoxGeometry(22, 0.6, 6), WING, 0, 1.2, 35);
+      s.add(new BoxGeometry(0.8, 10, 8), TAIL, 0, 6.5, 35, 0.3, 0, 0);
+      this._linerGeo = s.build();
+      // the lights: [x, y, z, r, g, b, kind] (kind 0 steady, 1 the beacon's slow flash, 2 the strobes' double flash, 3 a window)
+      const L = [
+        [-30, -1.6, 10.5, 1.0, 0.08, 0.05, 0],
+        [30, -1.6, 10.5, 0.1, 1.0, 0.35, 0],
+        [0, 1.5, 42.5, 1.0, 1.0, 0.95, 0],
+        [0, 3.2, -4, 1.0, 0.1, 0.05, 1],
+        [0, -3.2, -4, 1.0, 0.1, 0.05, 1],
+        [-30.2, -1.6, 11.5, 1.0, 1.0, 1.0, 2],
+        [30.2, -1.6, 11.5, 1.0, 1.0, 1.0, 2],
+      ];
+      for (let z = -24; z <= 24; z += 3) for (const x of [-3.05, 3.05]) L.push([x, 0.9, z, 1.0, 0.72, 0.4, 3]);
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(new Float32Array(L.flatMap((l) => l.slice(0, 3))), 3));
+      g.setAttribute('color', new BufferAttribute(new Float32Array(L.flatMap((l) => l.slice(3, 6))), 3));
+      g.setAttribute('kind', new BufferAttribute(new Float32Array(L.map((l) => l[6])), 1));
+      g.boundingSphere = new Sphere(new Vector3(0, 0, 0), 60);
+      const uTime = { value: 0 };
+      this.timeUniforms.push(uTime);
+      this._linerLights = new Points(
+        g,
+        new ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          uniforms: { uPxK: PX, uTime, uNight: { value: 1 } },
+          vertexShader: `attribute vec3 color; attribute float kind; uniform float uTime, uPxK, uNight; varying vec3 vC; varying float vA;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              float d = -mv.z, on = 1.0, t = uTime + position.x * 0.0;
+              if (kind > 0.5 && kind < 1.5) on = step(fract(t * 0.8), 0.12);
+              else if (kind > 1.5 && kind < 2.5) { float f = fract(t * 0.7); on = step(f, 0.04) + step(0.1, f) * step(f, 0.14); }
+              vC = color * (kind > 2.5 ? 0.55 : 1.0);
+              vA = on * mix(0.25, 1.0, uNight) * (kind > 2.5 ? smoothstep(9000.0, 2500.0, d) : 1.0);
+              gl_PointSize = clamp((kind > 2.5 ? 260.0 : 900.0) / max(d, 1.0) * 6.0, kind > 2.5 ? 1.5 : 3.0, 14.0) * uPxK;
+              gl_Position = projectionMatrix * mv;
+              if (vA < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            }`,
+          fragmentShader: `precision highp float; varying vec3 vC; varying float vA;
+            void main() { float r = length(gl_PointCoord - 0.5), a = smoothstep(0.5, 0.0, r) * vA; if (a < 0.003) discard;
+              gl_FragColor = vec4(vC * (2.2 * a * a + 2.4 * smoothstep(0.2, 0.0, r) * vA), a); }`,
+        }),
+      );
+      this._linerLights.frustumCulled = false;
+    }
+    const grp = new Group(),
+      m = new Mesh(this._linerGeo, this.propMat);
+    m.castShadow = false;
+    grp.add(m);
+    const lights = new Points(this._linerLights.geometry, this._linerLights.material);
+    lights.frustumCulled = false;
+    grp.add(lights);
+    this.group.add(grp);
+    this.movers.push({ grp, fn });
+    void mover;
+    return grp;
+  }
+  /**
+   * THE START STRAIGHT'S FLOODLIGHTS ON ITS ROAD, after dark (16 December). Sixteen lighting pylons stand along the grid, both sides
+   * every 40 m (`_mesa`), their heads tipped down at the road, and they lit nothing: with the road's own fill taken down at night
+   * (WORLD.look.roadSpill) the grid under them was dark. Their light, laid on the road as a skin added to it (as `_canyonLight`):
+   * each head 28 m up throws a cone at the middle of the road, cool white against the stands' warm lamps, brightest under the
+   * pylons and falling off between them. One draw, about 4000 triangles, nothing by day (`onPreset`).
+   */
+  _gridLight(reg) {
+    const t = this.track,
+      COOL = [0.82, 0.9, 1.0],
+      K = GRID_FLOOD,
+      L = [],
+      p = new Vector3(),
+      n = new Vector3();
+    for (let u = 0; u < 160; u += 20)
+      for (const side of [1, -1]) {
+        const f = this.frame(u),
+          bx = f.p.x + f.r.x * side * (f.hw + 4.5),
+          bz = f.p.z + f.r.z * side * (f.hw + 4.5),
+          H = [bx - f.r.x * side, 273.5 + 28, bz - f.r.z * side],
+          A = [f.p.x + f.r.x * side * f.hw * 0.15, f.p.y, f.p.z + f.r.z * side * f.hw * 0.15],
+          D = [A[0] - H[0], A[1] - H[1], A[2] - H[2]],
+          dl = Math.hypot(...D);
+        L.push({ H, D: D.map((v) => v / dl) });
+      }
+    const light = (x, y, z) => {
+        let I = 0;
+        for (const l of L) {
+          const lx = x - l.H[0],
+            ly = y - l.H[1],
+            lz = z - l.H[2],
+            d = Math.hypot(lx, ly, lz),
+            c = (lx * l.D[0] + ly * l.D[1] + lz * l.D[2]) / d,
+            beam = smoothstep((c - 0.93) / 0.045);
+          I += (beam * Math.max(0, -ly / d)) / (1 + (d / 30) ** 2);
+        }
+        return Math.min(1.4, I);
+      },
+      NA = 12,
+      rows = [],
+      pos = [],
+      col = [];
+    for (let u = -14; u <= 176; u += 1) {
+      const i = wrap(Math.round(u), t.count),
+        w = t.halfWidth[i],
+        row = [];
+      for (let k = 0; k <= NA; k++) {
+        sectionPoint(t, i, -w + (2 * w * k) / NA, 0.05, p, n);
+        const I = light(p.x, p.y, p.z) * K;
+        row.push([p.x, p.y, p.z, COOL[0] * I, COOL[1] * I, COOL[2] * I]);
+      }
+      rows.push(row);
+    }
+    for (let r = 0; r + 1 < rows.length; r++)
+      for (let k = 0; k < NA; k++) {
+        const a = rows[r][k],
+          b = rows[r][k + 1],
+          c = rows[r + 1][k + 1],
+          d = rows[r + 1][k];
+        if (a[3] + b[3] + c[3] + d[3] < 0.002) continue;
+        for (const V of [a, b, c, a, c, d]) {
+          pos.push(V[0], V[1], V[2]);
+          col.push(V[3], V[4], V[5]);
+        }
+      }
+    if (!pos.length) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    g.computeBoundingSphere();
+    const m = new Mesh(
+      g,
+      reg(
+        new MeshBasicMaterial({
+          vertexColors: true,
+          blending: AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -4,
+          toneMapped: false,
+        }),
+      ),
+    );
+    m.matrixAutoUpdate = false;
+    m.renderOrder = 3;
+    m.visible = !!(this.ctx.preset || {}).night;
+    this.group.add(m);
+    this._gridLit = m;
   }
   /** The north face's floodlights' light, after dark: an additive copy of the lit part of its skin (as `_canyonLight`). */
   _faceLight(reg) {
@@ -2529,9 +2956,11 @@ export class SolsticeScenery extends SceneryBase {
         row = [];
       for (let k = 0; k <= NA; k++) {
         sectionPoint(t, i, -span + (2 * span * k) / NA, 0.07, p, n);
-        // (the road down the middle of the run is left dark: only the walls, from a little under halfway up to the lips, take it)
-        const wf = smoothstep((Math.abs(-span + (2 * span * k) / NA) / span - 0.45) / 0.35),
-          I = light(p.x, p.y, p.z, n.x, n.y, n.z, 0.05, 4, 16) * 0.4 * wf;
+        // (the walls, from a little under halfway up to the lips, take it all; the road down the middle of the run a third of it:
+        //  16 December, the road's own fill taken down to almost nothing at night, the run's floor is lit by these lamps' pools
+        //  and the headlamps, dark between the masts, where it was one even grey)
+        const wf = 0.32 + 0.68 * smoothstep((Math.abs(-span + (2 * span * k) / NA) / span - 0.45) / 0.35),
+          I = light(p.x, p.y, p.z, n.x, n.y, n.z, 0.05, 4, 16) * 0.45 * wf;
         row.push([p.x, p.y, p.z, WARM[0] * I, WARM[1] * I, WARM[2] * I]);
       }
       rows.push(row);
@@ -2796,6 +3225,7 @@ export class SolsticeScenery extends SceneryBase {
         return null;
       },
       hamlets = [],
+      mouths = [], // (where each hamlet's lit channel ends, out in the bay)
       why = (this._harbourWhy = { sea: 0, near: 0, ragged: 0, jetty: 0 });
     const N = 30;
     for (let i = 0; i < N; i++) {
@@ -2849,6 +3279,7 @@ export class SolsticeScenery extends SceneryBase {
       }
       if (!len) continue;
       hamlets.push([S.x, S.z]);
+      mouths.push(at(len + 200, 0));
       // the boats alongside, both sides, bow out: not every berth taken
       for (const side of [-1, 1])
         for (let d = 9; d < len - 4; d += 12.5) {
@@ -2879,7 +3310,13 @@ export class SolsticeScenery extends SceneryBase {
           keep.push(x, z, 9 * sc1);
         }
       // the channel out: two pairs of lit piles beyond the jetty's head
-      for (const d of [len + 14, len + 40])
+      // (LIT FAIRWAYS, 16 December: the owner, of the way down The Plunge, "the old build has lots of little lights in the water you
+      //  could see on the way down ... the current build it feels less lit in comparison.. more empty". The lit piles strewn over
+      //  the whole bay were laid out as two pairs a hamlet in round 13, and open water was left dark and empty. Now each hamlet's
+      //  channel is marked out to sea, a pair of lit piles every 26 m for up to 180 m: lines of warm lights over dark water that
+      //  lead into each harbour, a fishing village's fairway, not confetti. Where the water ends or anything is in the way, the
+      //  pair is left out.)
+      for (let d = len + 14; d < len + 200; d += 26)
         for (const side of [-1, 1]) {
           const [x, z] = at(d, side * 13);
           if (!wet(x, z) || !clear(x, z, 2) || !this.occ.free(x, z, 3, 0, 10)) continue;
@@ -2896,6 +3333,26 @@ export class SolsticeScenery extends SceneryBase {
           sc.add('boat', x, 0, z, 2.2 + rng.range(-0.25, 0.25), sz, tint);
           keep.push(x, z, 6 * sz);
         }
+      }
+    }
+    // THE FAIRWAYS ACROSS THE BAY (16 December, with the lit channels above): from the end of each hamlet's lit channel, its
+    // fairway runs on to the middle of the bay marked by lit buoys, one every 40 m, sides in turn, their green lanterns riding the
+    // swell. From The Plunge they are lines of small lights over the dark water converging on the middle of the bay.
+    for (const [mx, mz] of mouths) {
+      const dx = c.x - mx,
+        dz = c.z - mz,
+        L = Math.hypot(dx, dz);
+      if (L < 120) continue;
+      const ux = dx / L,
+        uz = dz / L;
+      for (let d = 30, k = 0; d < L - 70; d += 40, k++) {
+        if (spent()) yield;
+        const o = k % 2 ? 11 : -11,
+          x = mx + ux * d - uz * o,
+          z = mz + uz * d + ux * o;
+        if (!wet(x, z) || !clear(x, z, 4) || !this.occ.free(x, z, 4, -2, 9)) continue;
+        sc.add('buoy', x, 0, z, 0, 1.2);
+        keep.push(x, z, 4);
       }
     }
   }
@@ -3347,11 +3804,28 @@ export class SolsticeScenery extends SceneryBase {
         if (!take(pts)) continue;
         done = true;
         this.stats.sky.whale++;
+        // (it swims: the body bends and the flukes stroke in its own material, LIFE.skywhale (SolsticeLife.js), which knows
+        //  which whale it is by its size; here only its line: round the circle, rising and sinking, the nose up as it climbs
+        //  and down as it sinks, banked into the turn, never turned on the spot)
+        const vh = sp * r;
         const g = mover('whale', null, (o, t) => {
           const a = t * sp + ph;
           o.position.set(cx + 200 + Math.cos(a) * r, y + Math.sin(t * 0.2 + ph) * 25, cz + Math.sin(a) * r);
-          o.rotation.set(Math.sin(t * 0.2 + ph) * 0.12, -a + Math.PI, Math.sin(t * 0.33) * 0.06);
+          o.rotation.set(Math.atan2(5 * Math.cos(t * 0.2 + ph), vh), -a + Math.PI, -0.16 - Math.sin(t * 0.05 + ph) * 0.05, 'YXZ');
         });
+        g.children[0].material = this._lifeMat('skywhale', false);
+        if (g.children[1]) g.children[1].material = this._lifeMat('skywhale', true);
+        // (so that the three are drawn together, as movers of one shape and material are (`_instanceMovers`): that is done only
+        //  for a material some instanced mesh already draws with, which this one is not; so a hidden, empty one is made with it)
+        if (!this._whaleInst) {
+          this._whaleInst = true;
+          for (const m of g.children) {
+            const im = new InstancedMesh(m.geometry, m.material, 1);
+            im.count = 0;
+            im.visible = false;
+            this.group.add(im);
+          }
+        }
         g.scale.setScalar(sz);
       }
     }
@@ -3398,7 +3872,7 @@ export class SolsticeScenery extends SceneryBase {
         sp = 150 + i * 30,
         span = 16000,
         ph = rng() * span;
-      const g = mover('liner', null, (o, t) => {
+      const g = this._airliner(mover, (o, t) => {
         const d = ((t * sp + ph) % span) - span / 2;
         o.position.set(cx + Math.cos(dir) * d - Math.sin(dir) * off, y, cz + Math.sin(dir) * d + Math.cos(dir) * off);
         o.rotation.y = Math.atan2(-Math.cos(dir), -Math.sin(dir));
@@ -3417,53 +3891,40 @@ export class SolsticeScenery extends SceneryBase {
         g.add(tm);
       }
     }
-    // birds: three flocks wheeling, all in the vertex shader
+    // birds: three flocks, each streaming round its own part of the island, every bird jointed and beating, gliding and
+    // banking as a bird does, all in the vertex shader (SolsticeLife.js `skyBirds`)
     if (spent()) yield;
-    const N = Math.round(360 * this.density),
-      bp = new Float32Array(N * 9),
-      bs = new Float32Array(N * 12);
-    if (spent()) yield;
-    for (let i = 0; i < N; i++) {
-      if (spent(SL[36])) yield;
-      const flock = i % 3,
-        seed = [rng(), rng(), rng(), flock];
-      for (let v = 0; v < 3; v++) {
-        if (spent(SL[37])) yield;
-        bp.set([v === 0 ? -1 : v === 1 ? 1 : 0, 0, v === 2 ? -0.5 : 0.4], i * 9 + v * 3);
-        bs.set(seed, i * 12 + v * 4);
+    {
+      // (each flock's line is walked first, as everything else that flies here: clear of the land and what stands on it by the
+      //  flock's spread, of towers, floating islands, airships, balloons and whales. Where its own place is not clear, it is
+      //  flown higher, then smaller.)
+      const anchors = [new Vector3(0, 300, -150), this.bayCentre.clone().setY(120), this.carnival.clone().setY(160)],
+        sz = [1, 1, 1];
+      for (let f = 0; f < 3; f++) {
+        let ok = false;
+        for (const s of [1, 0.75, 0.5])
+          for (let dy = 0; dy <= 300 && !ok; dy += 25) {
+            if (spent()) yield;
+            const c = anchors[f].clone();
+            c.y += dy;
+            const pts = [];
+            for (let j = 0; j < 160; j++) {
+              const q = birdRoute((j / 160) * 6.283 * 4, c, f, s);
+              pts.push([q[0], q[1], q[2], BIRD_SPREAD]);
+            }
+            if (take(pts)) {
+              ok = true;
+              anchors[f].y = c.y;
+              sz[f] = s;
+            }
+          }
+        if (!ok) anchors[f].y += 300; // (nowhere clear: well up out of the way)
       }
+      this.stats.sky.birds = anchors.map((c, f) => Math.round(c.y) + '@' + sz[f]).join(' ');
+      const B = skyBirds(rng, Math.round(360 * this.density), anchors[0], anchors[1], anchors[2], sz);
+      this.birdMat = B.mat;
+      this.group.add(B.mesh);
     }
-    if (spent()) yield;
-    const bg = new BufferGeometry();
-    if (spent()) yield;
-    bg.setAttribute('position', new BufferAttribute(bp, 3));
-    if (spent()) yield;
-    bg.setAttribute('seed', new BufferAttribute(bs, 4));
-    if (spent()) yield;
-    this.birdMat = new ShaderMaterial({
-      side: DoubleSide,
-      uniforms: {
-        uTime: { value: 0 },
-        uC0: { value: new Vector3(0, 300, -150) },
-        uC1: { value: this.bayCentre.clone().setY(120) },
-        uC2: { value: this.carnival.clone().setY(160) },
-      },
-      vertexShader: `attribute vec4 seed; uniform float uTime; uniform vec3 uC0, uC1, uC2;
-        void main(){ vec3 c = seed.w < 0.5 ? uC0 : seed.w < 1.5 ? uC1 : uC2;
-          float t = uTime * (0.16 + seed.x * 0.05) + seed.y * 6.283;
-          float R = 90.0 + seed.z * 190.0;
-          vec3 o = vec3(cos(t) * R, sin(t * 1.7 + seed.x * 9.0) * 28.0 + seed.y * 60.0, sin(t) * R * 0.8);
-          vec3 fwd = normalize(vec3(-sin(t), 0.0, cos(t) * 0.8)), side = vec3(fwd.z, 0.0, -fwd.x);
-          float flap = sin(uTime * (7.0 + seed.x * 4.0) + seed.z * 20.0);
-          vec3 p = side * position.x * 2.3 + fwd * position.z * 2.0 + vec3(0.0, abs(position.x) * flap * 1.3, 0.0);
-          gl_Position = projectionMatrix * viewMatrix * vec4(c + o + p, 1.0); }`,
-      fragmentShader: `precision highp float; void main(){ gl_FragColor = vec4(0.10, 0.07, 0.09, 1.0); }`,
-    });
-    if (spent()) yield;
-    const birds = new Mesh(bg, this.birdMat);
-    if (spent()) yield;
-    birds.frustumCulled = false;
-    this.group.add(birds);
     // paper lanterns rising over the bay
     if (spent()) yield;
     const LN = Math.round(1400 * this.density),
@@ -3635,11 +4096,65 @@ export class SolsticeScenery extends SceneryBase {
     this.group.add(pts);
   }
 
+  /**
+   * THE CROWD BY ITS OWN LAMPS AFTER DARK (16 December). The owner, of the start stands at nightfall: "I cannot even see the crowd in
+   * the stands .. even though there is lights in the ceilings above them". The crowd is drawn unlit, and the nightfall sky's
+   * `crowdDim` (0.16) darkened every figure on the circuit alike, the glow sticks and lamps they hold among them. Now, in the
+   * figures' own shader (no draw added): what they hold that glows (`lit = 0` in `FIG_COLOUR`) is at full strength everywhere,
+   * and their cloth and skin take the preset's dark, plus, in the grandstands of the start straight, the light of the six lamps
+   * under each stand's roof fascia (Props.js 'grandstand': x = -20 to 20 every 8 m, 14 m up, at the front edge): strongest on
+   * the front rows and under each lamp, warm white. Figures anywhere else stay as dark as the night they sit in.
+   */
+  _crowdLamps(p) {
+    const m = this.crowdMat;
+    if (!m) return;
+    const AT = 'vColor.rgb = mix(vColor.rgb, mix(vec3(fl), vec3(0.34, 0.33, 0.36), 0.45) * mix(0.75, 1.0, lit), fd * 0.6);';
+    if (!this._crowdLit) {
+      const S = (this._startStands || []).slice(0, 12);
+      if (!FIG_COLOUR.includes(AT) || !S.length) return; // (the figure's shader has changed: keep the old way, the dim on the material)
+      const U = (this._crowdLit = { uCrowdDim: { value: 1 }, uStands: { value: S.map((a) => new Vector4(a[0], a[1], a[2], a[3])) } }),
+        below = m.onBeforeCompile;
+      m.onBeforeCompile = (sh, r) => {
+        below.call(m, sh, r);
+        sh.uniforms.uCrowdDim = U.uCrowdDim;
+        sh.uniforms.uStands = U.uStands;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', `#include <common>\nuniform float uCrowdDim; uniform vec4 uStands[${S.length}];`)
+          .replace(
+            AT,
+            AT +
+              `
+            {
+              vec3 lamp = vec3(0.0);
+              for (int s = 0; s < ${S.length}; s++) {
+                vec3 d = fw - uStands[s].xyz;
+                float cy = cos(uStands[s].w), sy = sin(uStands[s].w);
+                float lx = d.x * cy - d.z * sy, lz = d.x * sy + d.z * cy;
+                float inside = step(abs(lx), 22.6) * step(-17.5, lz) * step(lz, 2.0) * step(-1.0, d.y) * step(d.y, 12.0);
+                float under = 0.8 + 0.2 * cos(3.14159 * (lx - 4.0) / 4.0);
+                lamp += inside * under * mix(1.0, 0.62, clamp(-lz / 16.0, 0.0, 1.0)) * vec3(1.0, 0.86, 0.68);
+              }
+              vColor.rgb *= mix(vec3(1.0), vec3(uCrowdDim) + lamp * ${STAND_CROWD.toFixed(3)}, lit);
+            }`,
+          );
+      };
+      const key = m.customProgramCacheKey;
+      m.customProgramCacheKey = () => key.call(m) + ':standlamps';
+      m.needsUpdate = true;
+    }
+    // (the dim is in the shader now, on cloth and skin only: the material itself is left at full)
+    this._crowdLit.uCrowdDim.value = p.crowdDim === undefined ? 1 : p.crowdDim;
+    m.color.setScalar(1);
+  }
   onPreset(p) {
     super.onPreset(p);
+    this._crowdLamps(p);
     if (this._flood) this._flood.value = p.night ? 1 : 0;
     if (this._runLight) this._runLight.visible = !!p.night;
     if (this._faceLit) this._faceLit.visible = !!p.night;
+    if (this._standLit) this._standLit.visible = !!p.night;
+    if (this._gridLit) this._gridLit.visible = !!p.night;
+    if (this._bayLit) this._bayLit.visible = !!p.night;
     if (this.whirlMat) this.whirlMat.uniforms.uDay.value = p.seaLight === undefined ? 1 : p.seaLight;
   }
   onSky(tex) {
@@ -3711,7 +4226,14 @@ export const WORLD = {
   ground: 'ocean',
   sea: { height: 1, white: 0.5 }, // (a fair evening with a breeze on it: render/Ocean.js)
   floor: 1.5,
-  look: { pipeFill: 0.03, pipeField: true }, // (TrackMesh defaults, but for the Barrel: its road dark and its wall a tinted field, as the owner asked on 14 December)
+  // (TrackMesh defaults, but: the Barrel's road dark and its wall a tinted field, as the owner asked on 14 December; and THE ROAD'S
+  //  OWN FILL AT NIGHT. `roadSpill` is [light thrown from the kerbs, fill across the whole road]; the default fill, 0.028, was
+  //  measured on his card, 16 December, to be nearly all the light any road or pipe here has after dark: with every scene light
+  //  off the road still read the same mid grey, and as a top-up to a level it hid every pool of lamplight under it. The owner,
+  //  16 December: "general ambient lighting was jacked up without be asking for it", "shadows are fun, exciting". So the fill
+  //  across is near nothing and the kerbs' light a little stronger: the road reads by its lit edges, its centre lights, the
+  //  headlamps and the lamps over it, and is dark between them.)
+  look: { pipeFill: 0.012, pipeField: true, roadSpill: [0.075, 0.005], fill: 0.08 }, // (fill: the scene's general fill, 0.25 by default: Graphics)
   Scenery: SolsticeScenery,
   districts: SOLSTICE_DISTRICTS,
   labels: [

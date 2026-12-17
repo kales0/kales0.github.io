@@ -210,3 +210,64 @@ are decisions about one thing, and which are feedback.
 - "and if some space is cut out near the moon, cut more beyond so it feel normal, moon only looks bizarre"
 - "work on some more things from our list when you finish those using subagents too, delegating"
 - "so the item was to REMOVE the stupid roofs over the avalanch tunnel and you just lowered them?  what was in the notes"
+- "ok do more work from our list"
+- "chrome is now open for you, delegate to opus subagents too"
+- (on the lost-light comparison being held back) "well you can make a baseline judgement, I want some decent contrast and visual interests, and lighting should feel like it has sources .. general ambient lighting was jacked up without be asking for it.. this is mostly a issue in night maps or dark tunnels, for some reason ai agents decided we needed clear visible things with no shadows which was dumb shadows are fun, exciting"
+- "this is a blend of high quality graphics with some strong bright bits, holograms, lights, lasers, it a careful balance but we want to work to bold colors and away from neutral greyed out bland lighting"
+- (on the general fill light and the other two shared settings) "you can keep the rest, make a subjective decision"
+- (on n2 lowering the lava's light on the Deeps' rock) "wait you should not be reducing lava glow, that is kinda the whole point"
+- "lava is a light source, we got into this situation cause you lowered all the light sources and raised ambient light, why would you reduce the lava brightness?"
+- "as a rule it is subjective we may need to adjust lights later, just for the task you were on dimming lights was the opposite of theinstructions"
+- "continue other  work from our todo list utilizing subagents as needed and chrome for testing"
+- "get back to work"
+- "I logged into youtube so you should be able to skip ads now"
+- (on the wyrms having no footage) "well do your best, wyrms don't exist so you may need to get creative for reference"
+- "are the subagents being informed to close tabs when done, just seeing a bunch open I suspect are not being used"
+- "parking tabs in blank is fine my point was I saw tabs seemingly left open on youtube, left open on the game, doing nothing"
+- (his still of the red fault box in a helper's tab) "one of the helper tabs has this up, are they smart enough to watch for these errors?  it kinda feels like it is continuying to test and ignoriung it"
+
+16 December (after the land merge):
+"'Your call: the bare soil patches look a little grey-green.'  they do, not reading as soil really to me right now .. I do like the grass part of the ground having more texture so gj on that
+
+any other questions you need answered from the massive last batch of work ?"
+
+16 December, his answers to the twelve questions:
+"1 and 2, these are alien versions of the animals so they can be a bit different
+
+3, same answer as 1 and 2
+
+4, it is on you to make these look believable, if you know it should not be so square then do better don't ask
+
+5, same answer as 4, if your goal was yawning then do it, if they have enough other animations it can be skipped, make a decision
+
+6, no big change needed to force us to see it, just let the world vibe and be real, keep in mind people may see these from angles other then driving including the cinematic chase cameras, so we just need it good from all angles
+
+7, what heads?
+
+8, why would you have gotten rid of my floodlights?  I love my floodlights, they are a major feature of the map, we should not just be removing things that are poorly placed, we should reposition them to not be poorly placed
+
+9, no idea what you are asking here
+10, maybe? if it looks good and is realistic
+11, nope same reflection setting for the car, we don't fuck with it just because lighting conditions are different
+12, isn't that cave full of crystals that should be glowing?  I also tend to think this means we should add some glowing parts to the crabs too"
+
+16 December, on Frostbite's chute floodlights (after being told they are not the canyon's): "ok, the point of the avalanche is it blocks our view for a  bit, but the tunnel still needed some set dressing even if we cannot see them during the avalanche"
+
+16 December, on the light under the avalanche: "as for 9, last time I play tested like 4 hours ago the lighting in the avalanche was perfect, so unless you changed it since it should be fine"
+
+16 December, on the heads beside the jumps: "huh so I've never seen the heads?  do you have sceenshots of them ?"; then "this sounds too cookiecutter anyways, I wanted exciting unique experiences at each jump, not 1 statue per map"; "anyways just do the current fixes or cleanup for what you did today, ensure notes are updated and our todos are current, then give me a build I can commit"; "why would I not be seeing these heads if they were in the map, is there code dynamically deleting things on every map load?  Why are the maps not just saved configured so nothing needs to be erased on load"; "seems like a lot of wasted effort"
+"wait so when we move a prop slightly, is it adding tons of conditions to existing rules?  that sounds insane"
+
+16 December: "ok I need this on our saved work list, maps must be actually stored as some sort of data structure, aspects of them could be dynamic like a example could be grass systems.. but we need to be able to track a lot more of this data in a way that allows finer adjustments, these massive dynamic rule files sound unmaintainable"
+"in the future I can imagine wanting map editor tools where I could adjust prop placements so we will need a real data structure"
+"don't need map editor in the work list right now, we got a lot of other things to do, just need a sensible data structure when we do that part"
+"'I've stopped the jump heads from being placed on any circuit.' so like, when you said this, do you mean any currently placed ones that WERE showing on maps are now gone?  I rather just review these case by case, but I do want to have a wider discussion on more exciting moments on maps later"
+"'on the Deeps only', just curious why?"; "just seems like if the rule is light from moons and things shine through it would be more universal"; "make the checks quick"
+"why'd this take so long did you even open chrome ?"; "just my card is faster then using sw rendering if I said be quick"
+"or 8 tabs, just get it done"
+"lol why didn't you just look at it once on each tab, absurd"; "nah fuck it you fucked uyp twice, moving on"; "look, if you took my 'be quick' as permission to do NOTHING you are way off, you must test the actual thing, just stop being quick be correct, be better then correct, be perfect, better then perfect, I expect to get excellence the like of which people have never seen, you must do good work"
+"yeah go figure, you need to LOOK at it, we even have a free roam cameras"; "why are the tabs racing and not using the free roaming camera?"; "\"Frostbite: no moon is drawn\" - but frostbite has a moon..  seen from the garage view.. is the sky missing it when racing?"
+"in bright full mid day daylight a far away planet or moon should be more faded / washed out by the sky color .. I think the super bright mid day sky images show them too visible  .. maybe tinted toward the sky color slightly"
+"the dark spots should kinda disappear into the sky .. not be darker then it"
+"was this irregular cut away a bug or from your testing?"; "..... look, the opening needs to look natual like part of the clouds, the clouds just need to generate less around the thing, that cut away is so dumb"; "it was just my fear someone could race and never see the planets or moons, and the clouds are so dense / solid"
+"ok as long as the distribution of clouds seems normal and this won't be a giant weirdly specific hole with the rest of the sky full of clouds"

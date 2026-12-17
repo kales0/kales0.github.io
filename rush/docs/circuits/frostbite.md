@@ -133,10 +133,15 @@ weather and snow in the air). What it does here:
    brief did not pick; it took the second and changed the avalanche to do it, which the note forbade ("The avalanche's own
    design is his: do not touch it"). shows/avalanche.js is back exactly as it was before 16 December. A note that offers
    choices for his ask must be settled to what he asked before a helper gets it.
-   The floodlight gantries (`chutemast`, 18), spectators' platforms (`chutedeck`, 3) and the lip snow fence stood
-   2-16 m up through the slide: they now stand only in the pipe's last 280 m where the roof has thinned (`SLIDE_CLEAR`,
-   Frostbite.js): 1 gantry, 1 platform and 16 fence pieces remain. HIS CALL: whether he wants them back along the chute
-   (they cannot reach over the pipe and stay under the roof). The seven ice arches' feet still stand through the roof's edges.
+   The floodlight gantries (`chutemast`, 18), spectators' platforms (`chutedeck`, 3, with their crowd) and the lip snow fence
+   (`lipfence`, 210 pieces) stand all the way down the chute again (b1, 16 December, `issues/reports/b1-floodlights.md`): a
+   helper had cut them out of the slide's path (`SLIDE_CLEAR`, now gone). His words: "why would you have gotten rid of my
+   floodlights?  I love my floodlights, they are a major feature of the map, we should not just be removing things that are
+   poorly placed, we should reposition them to not be poorly placed"; then "the point of the avalanche is it blocks our view
+   for a  bit, but the tunnel still needed some set dressing even if we cannot see them during the avalanche". The avalanche
+   goes over and through them and its whiteout hides them from the seat; from outside the slide the gantry tops and banners
+   stand 12 m clear of the snow and the top of the fence shows (his eyes not yet). Draws: about +11 where the chute is in view.
+   The seven ice arches' feet still stand through the roof's edges.
    THE SHED ROOFS OVER THE CHUTE are seen through the avalanche: "thesr roofs ruin the feeling of the avalanch cause you can see
    them through it". They are the avalanche galleries (`snowshed`, ten bents in every other 340 m stretch; `props/chute.js`,
    placed by `_chuteDress` in `scenery/Frostbite.js`). He said it while round 13's thin front was running. Not looked at
@@ -208,8 +213,6 @@ account does not say whether the three side routes were read.
 - `x_serac` (the ice blocks on the lake's shoulder) was rebuilt as broken glacier ice in round 15; not judged since.
 - Named weak or below the bar on 12 December and reworked that day or the next; nobody has judged them since: the penguin,
   the lift's cable and grip, the race banner (a feather flag now), the igloo, the ice piers.
-- The floodlight gantries over the chute (`chutemast`, round 13) are still placed, with lit floodlights and a banner
-  (lettering 0.8 m tall since round 17). Nobody has asked whether they sit right with a chute that is not to be lit.
 - Strings of lanterns on masts still cross the lake road every 44 m (`_lake` calls `_garland`). He has not spoken of them.
   Whether they count as marking a road across the lake is his to say: ask, do not remove.
 - Stale in the code, harmless: `scenery/Frostbite.js` still records `snowHoles` and its comments say the avalanche parts
@@ -242,8 +245,8 @@ account does not say whether the three side routes were read.
   blizzard is three layers of flakes in a box that wraps round the camera (22,000, 4,000 and 9,000 flakes, the last a dark
   layer). Fog, air, shade and the circuit's own falling snow are set by `whiteout()` in `world/ShowTools.js`.
 - THE CHUTE (`props/chute.js`, placed by `_chute` and `_chuteDress`): an arch of the lake's ice across the trough every
-  340 m; in each stretch between them three floodlight gantries (`chutemast`), then an avalanche gallery (`snowshed`) or a
-  spectators' deck (`chutedeck`) in turn; a snow fence along both lips (`lipfence`); slalom gates down both banks.
+  340 m; in each stretch between them three floodlight gantries (`chutemast`), then a spectators' deck (`chutedeck`) in every
+  other stretch (the galleries of the others were removed on his order); a snow fence along both lips (`lipfence`); slalom gates down both banks.
 - MIRROR LAKE: the road's rows over an `under` route with an `open` hole become one double-sided see-through sheet with no
   belly (`_isLake` in `render/TrackMesh.js`: shared code that tests the kind of stretch; see `../02-owner-rules.md` before
   adding to it). The hole is a smooth union of the physics circles, and the same function traces the bank of ice round its
@@ -280,3 +283,7 @@ account does not say whether the three side routes were read.
 ### Not verified on his card or in Firefox
 The avalanche in motion, with or without the new air; the three stretches' timing and feel; the flakes at 200 %; ice spikes
 along the whole lap; smooth hills from the seat here (`rapids.md`, the land); anything at all in Firefox.
+
+- THE LIGHT UNDER THE AVALANCHE IS SETTLED (16 December): "the lighting in the avalanche was perfect". Do not change it.
+- THE MOON (17 December): it stood 22 degrees from the sun and could not be seen in a race; moved across the sky from the sun
+  (Sky.js 'aurora'), seen on his card beside the aurora. His: "is the sky missing it when racing?".

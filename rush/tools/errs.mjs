@@ -10,7 +10,7 @@ page.on('pageerror', (e) => logs.push('ERR ' + e.message + ' ' + (e.stack || '')
 page.on('console', (m) => {
   if (m.type() === 'warning' || m.type() === 'error') logs.push(m.type() + ' ' + m.text().slice(0, 200));
 });
-await page.goto('file:///home/claude/solstice-rush/dist/index.html#q=low&sky=128x16&nodr' + (process.argv[2] ? '&track=' + process.argv[2] : ''));
+await page.goto('file://' + process.cwd() + '/dist/index.html#q=low&sky=128x16&nodr' + (process.argv[2] ? '&track=' + process.argv[2] : ''));
 await page.waitForTimeout(+(process.argv[3] || 25000));
 console.log(
   logs

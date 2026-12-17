@@ -158,3 +158,50 @@ This file says HOW each thing works. WHERE it is used and what the owner decided
   the disc ("if some space is cut out near the moon, cut more beyond so it feel normal"). Disc clear min/mean: dusk 93/99,
   emberdusk 31/86, midnightsun 86/99. The Deeps' moon now glows through thin cloud: his call if too strong.
 - The alpha mark now covers a moon in air too, as much as the cloud leaves it seen; Wake's twinkling glitter takes `skyMask`.
+
+- SKY LIGHT ON THE WORLD AND ON THE CARS (b4, `issues/reports/b4-car-reflections.md`): Each sky preset has two sky-light values. `envIntensity` is the sky's image-based light on the
+  world. `carEnv` is how strongly the cars reflect the sky; nothing else reads it. They were split on 17 December after the
+  16 December lighting cuts dimmed the cars with the world; the owner, 16 December: "nope same reflection setting for the car,
+  we don't fuck with it just because lighting conditions are different". `carEnv` holds each row's value from before those cuts
+  (golden 1.0, dawn 1.05, noon 0.9, dusk 0.55, aurora 1.45, ashfall 1.6, orbit 1.5, monsoon 1.0, midnightsun 1.3, emberdusk 1.5,
+  armada 2.3). Lower a world's sky light with `envIntensity`; never touch `carEnv` unless he asks about the car.
+
+- A MOON'S LIGHT IN THE CLOUD IN FRONT OF IT (17 December, b5; his answer to whether the Deeps' moon should glow through
+  cloud: "maybe? if it looks good and is realistic"). Display shader, after the deck: from the cloud a ray goes through (the
+  deck's clHide and the bake's cirrus, 1 - baked.a) a forward share of the moon's light is spread over its disc and past its
+  limb in a lobe 2 to 6 degrees wide (the aureole, browner at its rim, wider as the cloud thickens), the rest broad and
+  faint; thin cloud glows round the moon, thick cloud leaves a dull patch, clear sky nothing. EVERY WORLD since 17 December: World.js
+  `MOON_GLOW` 2 (1 is the light a drawn face can give, too faint beside sunlit dusk cloud), a world's `look.moonGlow`
+  overrides it (World.js `_fill` -> `Sky.setMoonGlow`, uniform `uMoonGlow`); space skies take none. His words: "just seems
+  like if the rule is light from moons and things shine through it would be more universal". Seen only on the Deeps. No draws.
+- 17 December, checked on his card circuit by circuit with the free camera on the moon, glow on and off: the Deeps (thin
+  cloud brightens at the limb), Solstice and Rapids (the ringed planet; by day nothing shows, rightly), Wake (crescent, a faint
+  glow on its lit side), Frostbite (high cirrus haloes the moon). Cinder has no moon; Starfall and Dreadnought are space skies
+  and take none. FIXED that day: over a crescent the glow had lit the cloud over the planet's NIGHT side as a grey haze
+  (Solstice); now it leans to the lit side inside the disc as well as outside it (`side` in Sky.js).
+- FROSTBITE'S MOON WAS NOT SEEN IN A RACE (17 December): the 'aurora' preset put it 22 degrees from the sun, a new moon lost
+  in the glare. His words: "but frostbite has a moon..  seen from the garage view.. is the sky missing it when racing?". Moved
+  across the sky, about 140 degrees from the sun ([-0.928, 0.36, -0.098]): most of its face lit, beside the aurora. The
+  garage's pointer to it (GarageStage.js, Boreas's moon `sky.dir`) moved with it; the garage looks as before.
+- TESTING A SKY ON HIS CARD: the game's own free camera (`__game.toggleFree()`; `__game.free.pos/yaw/pitch`) aimed along
+  `uPlanet`; clouds can be drifted across a moon by adding to `uCB.w` (the deck's start time). A tab that shows the title
+  screen has not started: `__game.requestStart('race', id)`.
+- A MOON BY DAY IS VEILED BY THE AIR (17 December): `dayVeil` in Sky.js: by day a moon and its rings only ADD their light
+  to the sky (dimmed to 0.38, a quarter of the sky's hue), so no part of them is darker than the sky round it (his: "the dark
+  spots should kinda disappear into the sky .. not be darker then it"), by `PL_DAY` (the sun's height: smoothstep 0.08 to 0.5; none in space).
+  Full on Rapids' 'monsoon' and the 'noon' sky; the Deeps 9 %, Frostbite 4 %, Wake, Solstice at dusk and space none. His
+  words: "in bright full mid day daylight a far away planet or moon should be more faded / washed out by the sky color ..
+  maybe tinted toward the sky color slightly". Seen on his card on Rapids (faint, bluish, night side gone into the sky) and
+  the Deeps (unchanged).
+- NO CUT ROUND A MOON (17 December, replaces e3's clear patch): the clouds' cover falls off round a planet or moon in a gentle
+  bell (`clouds()` in Clouds.js: cover x (1 - 0.45 e^(-r^2)), r in units of 3 radii + 0.2 rad), so they simply form less
+  there and every gap is the clouds' own edge. The patch it replaces had a steep edge that drew a clean hole in every bank
+  crossing a moon. His words: "the opening needs to look natual like part of the clouds, the clouds just need to generate
+  less around the thing, that cut away is so dumb"; why there is any thinning: "it was just my fear someone could race and
+  never see the planets or moons, and the clouds are so dense / solid"; and its limit: "as long as the distribution of
+  clouds seems normal and this won't be a giant weirdly specific hole with the rest of the sky full of clouds".
+  MEASURED (tools/cloud-cover.mjs, 12 times over 4 h of drift; it now reports cover within 25 degrees of the planet, 25-60
+  and the rest). Cover within 25 degrees, with no thinning / now / rest of the sky: the Deeps 27 / 21 / 20 %, Solstice
+  17 / 10 / 37 (its sky is clearer there of itself), Wake 25 / 14 / 26, Rapids 49 / 38 / 26. Planet disc clear, mean (least):
+  the Deeps 81 % (14), Solstice 98 (80), Wake 89 (30), Rapids 60 (4); with no thinning 71 (0), 88 (34), 70 (2), 49 (0). A
+  first try at 0.6 and twice as wide left Wake and Solstice at 8 % round the planet: a clear zone.

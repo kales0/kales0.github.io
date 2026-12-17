@@ -69,7 +69,8 @@ four landings; over a kilometre with nothing named after Stepping Stones and 930
   modeled the ground or how we are handling our shading, or other factors.. it could be ok if we were intentionally trying to
   make a sharp rock face but it is weird when it is a rolling hill, how can we improve that? this needs thought behind changes
   and intentionally upgrades". Asked which circuits, he answered "Every circuit". It was first seen and first fixed here. Step
-  one is done: gentle land is lit smoothly, cliffs stay faceted on purpose. The steps left are under Open.
+  one is done: gentle land is lit smoothly, cliffs stay faceted on purpose. Step two (outlines, colour, grain) is in since 17
+  December; what is left is under Open.
 - A CLIFF HAS TO BE THE LAND (recorded, early December): a lofted slab of rock standing in front of the cliff at Skyfall was
   thrown out by him as not believable. The land itself comes up under the climb now.
 - PALM FRONDS ARE CUT-OUTS, not built leaflets (leaflets were tried first and replaced), after his words of 13 December for
@@ -79,10 +80,13 @@ four landings; over a kilometre with nothing named after Stepping Stones and 930
 ### Open, asked for by the owner
 1. THE LAND, the rest of his words above (he wants it done with thought, a step at a time; these steps are the assistant's
    breakdown of his request, in the order proposed):
-   - outlines: a hill's edge against the sky is still straight 11 m to 13 m segments;
-   - colour: bands of height and slope still follow the grid;
-   - surface: one flat green here (one flat white on Frostbite): give it a grain of grass and soil near the road;
-   - the angle at which land turns from smooth to faceted is one guess for every circuit: a circuit may want its own.
+   - DONE 17 December (l1, `../../issues/reports/l1-land.md`, his eyes not yet): outlines (a cell whose true land is off the
+     two triangles is drawn as four, its neighbours as fans: crests are curves, not 11-13 m segments); colour (grain, soil and
+     rock blended per pixel from the world, not per face: `landGrain` in `render/SurfaceTex.js`); surface (a `grass` surface,
+     grain and patches near the road). No draw added; land triangles Rapids 178k -> 242k, Solstice 95k -> 154k. The Deeps
+     keeps the old land (`landRefine = false`). The bare patches read grey-olive; his words (16 December): "not reading as soil really to me right now .. I do like the
+     grass part of the ground having more texture". Made a warm brown earth, darker where damp (`dirt` in `landGrain`); his eyes not yet.
+   - left: the angle at which land turns from smooth to faceted is one guess for every circuit: a circuit may want its own.
    Step one has NOT been seen from the seat on Solstice, Frostbite, Cinder or Starfall. The mechanism (`landShade`) is in
    `../shared/rendering-and-shaders.md`.
 2. EVERY OPEN AREA, NO ROAD DOWN THE MIDDLE (his list for every circuit, `../02-owner-rules.md`). The Floating Market is this

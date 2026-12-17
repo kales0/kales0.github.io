@@ -4,6 +4,7 @@
 // Basalt, bone, iron and fire.
 import { registerPalette, SURF, surfOf } from '../Surface.js';
 import { featureOf } from '../../track/Track.js';
+import { sectionPoint } from '../../track/Section.js';
 import { spent, slots } from '../../core/Slice.js';
 import {
   AdditiveBlending,
@@ -83,6 +84,14 @@ const FOOT = { ruin: 11, columns: 9, obelisk: 3, geyser: 4.8, egg: 4.8, geode: 3
 //  amber and honey most of all, a pale rose, and here and there a cold pale blue or lilac for the eye to rest on; none of
 //  them at full saturation)
 const CRYSTAL = [0xffb070, 0xffc890, 0xff9a78, 0xf0b0d8, 0xa8d8ff, 0xffb070, 0xc8b0ff];
+// THE LIGHT OF GLOWSTONE DEEP'S CRYSTALS (b3, 17 December; the owner, 16 December: "isn't that cave full of crystals that
+// should be glowing?"). Every crystal placed in the cave is also a lamp (`glowLights`): its own colour, a strength from its
+// size and kind, `k` the metres at which its light is half, gone by `reach`. From them: the road's light (`_caveRoadLight`, one
+// additive skin, baked), the rock's (the inner skin's colours, baked) and the crabs' (world/Crabs.js lights each crab from the
+// lamps nearest it, every frame). No real-time light and no draw per crystal. `wall`, `side`, `roof`: strength of a crystal on
+// the walls, by the road, hanging from the roof; `road`: what the road gives back of it; `rock`: how much each wall crystal
+// lights the rock round it (was 0.035 before this light was made).
+const CAVE_LIGHT = { wall: 0.6, side: 14, roof: 2.45, reach: { wall: 30, side: 30, roof: 45 }, road: 0.14, rock: 0.06 };
 // (the road's piers: from the deck's underside down to the capital's foot, and from the footing's base to the shaft's foot)
 // (where the ladle car stands at the end of a smelter's runner, smelter-local z; its x is 9: the crane's hook is over it)
 const SMELTER_CAR = 15.6;
@@ -4542,6 +4551,16 @@ export class CinderScenery extends SceneryBase {
       V = new Vector3(),
       Y = new Vector3(),
       Z = new Vector3();
+    // (every crystal is a lamp too: see CAVE_LIGHT)
+    const lamps = (this.glowLights = []),
+      lc = new Color(),
+      lamp = (kind, x, y, z, tint, power, k) => {
+        // (its light in its own colour, deepened: a pale crystal throws a coloured light, and many of them together still do)
+        lc.set(tint);
+        const m = Math.max(lc.r, lc.g, lc.b, 1e-3),
+          q = (v) => Math.pow(v / m, 1.3) * power;
+        lamps.push({ kind, x, y, z, r: q(lc.r), g: q(lc.g), b: q(lc.b), k, reach: CAVE_LIGHT.reach[kind] });
+      };
     // crystals on every surface, each lighting the rock around it
     if (spent()) yield;
     for (let i = 0; i < 420 * this.density; i++) {
@@ -4574,7 +4593,11 @@ export class CinderScenery extends SceneryBase {
         s,
         tint,
       );
-      tintAt(r, k, col.set(tint), 0.035 * s);
+      tintAt(r, k, col.set(tint), CAVE_LIGHT.rock * s);
+      {
+        const up = 0.6 + 4.4 * s; // (the middle of the spray: its shafts are up to ten metres at scale 1)
+        lamp('wall', V.x + Y.x * up, V.y + Y.y * up, V.z + Y.z * up, tint, CAVE_LIGHT.wall * s, 2.5 + 3 * s);
+      }
     }
     // crystals crowding the roadside too
     if (spent()) yield;
@@ -4586,19 +4609,14 @@ export class CinderScenery extends SceneryBase {
         const R = rings[r],
           d = R.hw + rng.range(8, 16),
           x = R.p.x + R.X.x * side * d,
-          z = R.p.z + R.X.z * side * d;
-        sc.add(
-          'geode',
-          x,
-          this.groundAt(x, z) - 0.4,
-          z,
-          rng() * 6.283,
-          rng.range(0.5, 1.1),
-          CRYSTAL[(Math.floor(r / 9) + 3) % CRYSTAL.length],
-          rng.range(0.5, 1.2),
-          rng.range(-0.25, 0.25),
-          rng.range(-0.25, 0.25),
-        );
+          z = R.p.z + R.X.z * side * d,
+          gy = this.groundAt(x, z) - 0.4,
+          ry = rng() * 6.283, // (the numbers drawn in the order they always were: the cave's layout is unchanged)
+          k = rng.range(0.5, 1.1),
+          tint = CRYSTAL[(Math.floor(r / 9) + 3) % CRYSTAL.length],
+          sy = rng.range(0.5, 1.2);
+        sc.add('geode', x, gy, z, ry, k, tint, sy, rng.range(-0.25, 0.25), rng.range(-0.25, 0.25));
+        lamp('side', x, gy + 4.5 * sy, z, tint, CAVE_LIGHT.side * k, 1.7 + 2.55 * k);
       }
     }
     // FIREFALLS OUT OF THE WALLS, each into its own pool. (They were the `lavafall` prop: a dark block of rock as tall as the
@@ -4814,9 +4832,11 @@ export class CinderScenery extends SceneryBase {
     const hr = makeRng(977),
       hang = (prop, x, y, z, R, lx, lt, sx, sy, tint) => {
         const Y = new Vector3(0, -1, 0).addScaledVector(R.X, lx).addScaledVector(R.T, lt).normalize(),
+          mid = 8 * sy, // (its light from low on it, where its points are)
           X0 = new Vector3().copy(R.X).addScaledVector(Y, -R.X.dot(Y)).normalize(),
           Z0 = new Vector3().crossVectors(X0, Y),
           a = hr() * 6.283;
+        lamp('roof', x + Y.x * mid, y + Y.y * mid, z + Y.z * mid, tint, CAVE_LIGHT.roof * Math.sqrt(sx * sy) * (prop === 'geode' ? 1 : 1.4), 3.4 + 2.1 * sy);
         const X = X0.multiplyScalar(Math.cos(a)).addScaledVector(Z0, Math.sin(a));
         sc.addBasis(prop, x, y, z, X, Y, new Vector3().crossVectors(X, Y), sx, sy, sx, tint);
       };
@@ -4887,6 +4907,10 @@ export class CinderScenery extends SceneryBase {
     }
     if (spent()) yield;
     yield;
+    // the crystals' light on the road (CAVE_LIGHT, `_caveRoadLight`): HELD BACK by the coordinator, 17 December. As built it
+    // lifted the whole road to one even grey-mauve instead of pools of each crystal's colour, which is the flat, greyed look
+    // the owner rejects ("we want to work to bold colors and away from neutral greyed out bland lighting"). Redo as pools.
+    // yield* this._caveRoadLight(u0, u1);
     // signs of it outside: crystal breaking the surface round both mouths
     for (const R of [rings[0], rings[nr - 1]]) {
       if (spent(SL[22])) yield;
@@ -4907,6 +4931,93 @@ export class CinderScenery extends SceneryBase {
     this._hover(u0 - 40, 1, 30, 8);
     if (spent()) yield;
     yield;
+  }
+
+  /**
+   * THE CRYSTALS' LIGHT ON GLOWSTONE DEEP'S ROAD (b3, 17 December). The road through the cave took no light from them: lit
+   * only by its kerbs and the sky's faint fill, it was one even grey under a roof of glowing crystal. Now the light of every
+   * crystal (`glowLights`, CAVE_LIGHT) is worked out once, at the road's corners every 4 m along and 5 m across, each by how
+   * far the crystal is and how squarely the road faces it, and laid on the road as a skin added to what is there (as
+   * Solstice's `_canyonLight`): pools of each crystal's colour under the hanging ones and along the edges by the roadside
+   * ones, darker between. One draw, drawn only with the rest of the cave (`_caveOwn`); its strength is the material's colour.
+   */
+  *_caveRoadLight(u0, u1) {
+    const L = this.glowLights,
+      t = this.track;
+    if (!L || !L.length) return;
+    const n = t.count,
+      p = new Vector3(),
+      nn = new Vector3(),
+      NA = 16,
+      rows = [];
+    for (let u = u0; u <= u1; u += 2) {
+      if (spent()) yield;
+      const i = ((Math.round(u) % n) + n) % n,
+        w = t.halfWidth[i],
+        kc = t.kc[i],
+        span = kc > 1e-4 ? Math.min(w, Math.PI / kc) : w,
+        row = [];
+      for (let a = 0; a <= NA; a++) {
+        sectionPoint(t, i, -span + (2 * span * a) / NA, 0.06, p, nn);
+        let r = 0,
+          g = 0,
+          b = 0;
+        for (const l of L) {
+          const lx = l.x - p.x,
+            ly = l.y - p.y,
+            lz = l.z - p.z;
+          if (Math.abs(lx) > l.reach || Math.abs(lz) > l.reach) continue;
+          const d = Math.hypot(lx, ly, lz);
+          if (d > l.reach || d < 0.01) continue;
+          const face = Math.max(0, (nn.x * lx + nn.y * ly + nn.z * lz) / d),
+            e = (face * (1 - smoothstep((d - 0.6 * l.reach) / (0.4 * l.reach)))) / (1 + (d / l.k) ** 2);
+          r += l.r * e;
+          g += l.g * e;
+          b += l.b * e;
+        }
+        const k = CAVE_LIGHT.road;
+        row.push([p.x, p.y, p.z, r * k, g * k, b * k]);
+      }
+      rows.push(row);
+    }
+    const pos = [],
+      col = [];
+    for (let r = 0; r + 1 < rows.length; r++)
+      for (let a = 0; a < NA; a++) {
+        const A = rows[r][a],
+          B = rows[r][a + 1],
+          C = rows[r + 1][a + 1],
+          D = rows[r + 1][a];
+        for (const V of [A, B, C, A, C, D]) {
+          pos.push(V[0], V[1], V[2]);
+          col.push(V[3], V[4], V[5]);
+        }
+      }
+    if (!pos.length) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    g.computeBoundingSphere();
+    const m = new Mesh(
+      g,
+      new MeshBasicMaterial({
+        vertexColors: true,
+        blending: AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        fog: false, // (added light: fog would add the fog's colour to the road instead)
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      }),
+    );
+    m.matrixAutoUpdate = false;
+    m.renderOrder = 3;
+    this.group.add(m);
+    this._caveOwn.push(m);
+    this._caveRoad = m;
+    this.stats.caveRoadLight = pos.length / 9;
   }
 
   onSky(tex) {
@@ -6324,7 +6435,7 @@ export class CinderScenery extends SceneryBase {
           o.position.set(C.x + Math.cos(a) * R, y + Math.sin(t * 0.4 + ph) * 22, C.z + Math.sin(a) * R);
           o.rotation.set(Math.cos(t * 0.4 + ph) * 0.2, -a, -0.3);
         },
-        { flap: 4.2, amp: 0.75, hinge: [1.6, 0.4, 0.5] },
+        { flap: 4.2, style: 'soar' }, // (over the crater, on its heat: a beat or two now and then, otherwise soaring)
       );
       g.scale.setScalar(1.6 + i * 0.7);
     }
@@ -6360,7 +6471,7 @@ export class CinderScenery extends SceneryBase {
           o.position.set(cx + Math.cos(a) * R, yy + Math.sin(t * 0.3 + ph) * 18, cz + Math.sin(a) * R);
           o.rotation.set(Math.cos(t * 0.3 + ph) * 0.15, -a + (sp < 0 ? Math.PI : 0), sp < 0 ? 0.3 : -0.3);
         },
-        { flap: 4 + (i % 3) * 0.3, amp: 0.75, hinge: [1.6, 0.4, 0.5] },
+        { flap: 4 + (i % 3) * 0.3, style: 'soar' },
       );
       g.scale.setScalar(1.8 + (i % 3) * 0.5);
     }
@@ -6414,7 +6525,7 @@ export class CinderScenery extends SceneryBase {
             o.position.set(cx + T.x * c * a + X.x * sn * b, cy + Math.sin(th * 2 + k) * 7, cz + T.z * c * a + X.z * sn * b);
             o.rotation.set(Math.cos(th * 2 + k) * -0.12, Math.atan2(vx, vz), -dir * Math.min(0.6, (v * v * a * b) / (sp * sp * sp) / 19.6));
           },
-          { flap: 3.4 + (k % 3) * 0.5, amp: 0.7, hinge: [1.6, 0.4, 0.5] },
+          { flap: 3.4 + (k % 3) * 0.5, style: 'cruise' }, // (bursts of beats between glides, more of them climbing)
         );
         g.scale.setScalar(1.2 + (k % 3) * 0.25);
       }
@@ -6559,12 +6670,13 @@ export class CinderScenery extends SceneryBase {
 
   /**
    * A FIREBIRD'S FLIGHT (r15): a mover like `_flyer`'s, whose object is never drawn: it carries the bird's place, turn and size,
-   * which `tick` writes into the flock (props/firebird.js), with the beat of its wings (`flap` beats a second x 2pi, `amp` rad;
-   * the phase as `_flyer` gave it). `hinge` is the old model's and is built into the volume.
+   * which `tick` writes into the flock (props/firebird.js), with how fast its wings beat (`flap`, beats a second x 2pi) and how
+   * it flies (`style`: 'soar', long glides on the crater's heat; 'cruise', bursts of beats between glides). The wingbeat
+   * itself, its glides and its bursts are worked out in props/firebird.js.
    */
-  _firebird(fn, { flap = 3, amp = 0.6 } = {}) {
+  _firebird(fn, { flap = 3, style = 'cruise' } = {}) {
     const grp = new Group();
-    (this._birds ||= []).push({ grp, flap, amp, ph: this.movers.length * 1.7 });
+    (this._birds ||= []).push({ grp, flap, style, ph: this.movers.length * 1.7 });
     this.movers.push({ grp, fn });
     return grp;
   }
@@ -6633,7 +6745,7 @@ export class CinderScenery extends SceneryBase {
     if (this._flock && camera)
       this._birds.forEach((b, i) => {
         if (!b.grp.visible) b.grp.scale.setScalar(0); // (a mover put away)
-        firebirdPlace(this._flock, i, b.grp, b.flap, b.amp, b.ph, camera);
+        firebirdPlace(this._flock, i, b, dt, time, camera);
       });
     if (!this.bombs) return;
     this._bombT -= dt;
@@ -6709,6 +6821,16 @@ export const WORLD = {
     gate: 0x1a1416,
     ice: 0xffffff,
     glow: { base: [3.4, 0.42, 0.08], magnet: [3.3, 2.3, 0.4], launch: [0.5, 1.5, 3.6], pad: [3.3, 2.3, 0.4], white: [2.8, 1.8, 1.0] },
+    // CINDER'S GENERAL LIGHT, DOWN (16 December; the owner: "general ambient lighting was jacked up without be asking for it",
+    // "lighting should feel like it has sources", "shadows are fun, exciting"). Only the lift is down; every source (lava, fire,
+    // crystals, lamps, rings, kerbs, the sun) is as it was. Old values beside each, so any one can be put back. The sky's own
+    // light on the ground is the `ashfall` row's envIntensity in render/Sky.js (1.6 → 0.4).
+    fill: 0.07, // (was the default 0.25: Graphics' hemisphere fill on every surface)
+    // (the road's own light, [thrown from the kerbs, fill across]; was the default [0.06, 0.028]. Only the fill across is down:
+    //  the light thrown from the kerbs is the kerb lights' own, a source, kept at 0.06 (the task: take down general light, not
+    //  sources). The helper had halved it too, as it lit Glowstone Deep's road grey from kerb to kerb: his call if he wants it.)
+    roadSpill: [0.06, 0.004],
+    pipeFill: 0.012, // (was 0.09: the Hellmouth's road, a grey tube that washed out the ribs' shadows)
   },
   Scenery: CinderScenery,
   districts: [

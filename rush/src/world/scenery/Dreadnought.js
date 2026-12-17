@@ -25,6 +25,7 @@ import {
   Vector3,
 } from 'three';
 import { BroadsideScenery, BROADSIDE, plates } from './Broadside.js';
+import { pipeHoopLight } from './Starfall.js';
 import { Geo } from '../Geo.js';
 import { propKit } from '../SceneryBase.js';
 import { plumes } from '../../render/Plume.js';
@@ -145,7 +146,16 @@ export class DreadnoughtScenery extends BroadsideScenery {
     }
   }
   steps() {
-    return [...super.steps(), this._auger, this._spoilLine, this._ejecta, this._regolith, this._face, this._clearShips];
+    return [...super.steps(), this._auger, this._spoilLine, this._ejecta, this._regolith, this._face, this._clearShips, this._boreLight];
+  }
+  // THE BOREHOLE IS LIT BY ITS HOOPS (16 December, the owner's brief for the night circuits: "lighting should feel like it has
+  // sources"). Its road had a fill of one level from end to end (`look.pipeFill` 0.09: a pale grey tube, colour 0.2 of the
+  // way to grey); the fill is a trace now and each hoop throws a pool of its own colour, red or blue, round the pipe under it,
+  // with dark rock-cut road between: `pipeHoopLight` in Starfall.js, one draw.
+  *_boreLight() {
+    if (spent()) yield;
+    pipeHoopLight(this, 'The Borehole', { k: 0.2, fall: 2.0, reach: 5.6 });
+    if (spent()) yield;
   }
   // NO ROCK IN A SHIP (round 17, the review DN3: at s 4600 a rock of the belt sat in the lower right engine bell of the frigate
   // dead ahead, hiding its throat and its plume's root). The belt's rocks are strewn before the fleet is placed; here each rock
@@ -1918,4 +1928,7 @@ export class DreadnoughtScenery extends BroadsideScenery {
 }
 
 /** This world, as the game knows it: what it starts from, and what it changes. (A file in this folder that exports WORLD is a world.) */
-export const WORLD = { ...BROADSIDE, Scenery: DreadnoughtScenery };
+// (THE NIGHT RULE, 16 December, the owner: "a general ambient brightness is lazy and terrible game design"; "lighting should feel
+//  like it has sources". This circuit's own road light: the fill across from 0.028 to a trace, the kerbs' light up from 0.06,
+//  the Borehole's fill from 0.09 to a trace (its light is its hoops': `_boreLight`). Defaults: render/TrackMesh.js `roadSpill`.)
+export const WORLD = { ...BROADSIDE, look: { ...BROADSIDE.look, roadSpill: [0.08, 0.006], pipeFill: 0.012, fill: 0.06 }, Scenery: DreadnoughtScenery };

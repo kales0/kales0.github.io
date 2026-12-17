@@ -237,3 +237,9 @@ lamps on for nearly the whole lap wrong, the lever is `LAMP.on` and `LAMP.off` (
   since been moved out of them (`../circuits/starfall.md`). Worth a look wherever something stands in a night circuit's gap.
 - Which depth buffer his Firefox gets is not known; putting it in the free camera's readout was the assistant's own next
   step on 14 December and was never done (the readout does not show it).
+
+- THE CAR'S REFLECTIONS ARE THE SAME WHATEVER A WORLD'S LIGHTING (17 December, b4): In a race a car's reflection strength is the race scene's `userData.carEnv` (Graphics `_carEnv`, from the sky preset's
+  `carEnv`, times the shade under the avalanche or the berg), put in place of the scene's `environmentIntensity` for each car
+  draw by `carSky` in CarModel.js. The materials' own `envMapIntensity` is not read in a race (three r170 uses the scene's value
+  when a material has no map of its own). The garage, menus and podium light their cars with CarLight.js (CAR_ENV 0.55) in
+  their own scenes and are not affected.

@@ -456,6 +456,10 @@ circuit (`../../issues/headlamps-by-brightness.md`).
   other circuits was never said: ask before carrying it.
 
 ### Known faults nobody has asked about (found by reviews; the assistant's list, NOT his tasks)
+- The clear patch round the moon (e3, his) can read as a round hole with a crisp arc in a cloud bank (b5's strip-T7000-after.png).
+- (Found 17 December by b3 while reading code, NOT checked on his card) Deeps.js may never apply `heatGlow(this.propMat, ...)`
+  (about line 12564): its install exits early when the props' surface hook is already there, and it overwrites propMat's
+  program cache key.
 - `foundry` has two pairs of fighting lit faces (worst 0.69 m2; `tools/zfight.mjs`, 13 December, not re-measured).
 - `tools/bury-audit.mjs` of 11 December left one cliff house 60 % in rock and one hoist 50 %.
 - `hoist` and `monolith` have no cheaper far version: the near model is drawn at every distance (the kit's rule, no extra

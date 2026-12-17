@@ -413,6 +413,7 @@ uniform float uStars;
 uniform vec3 uSunDisc;
 uniform float uSpace, uAurora, uRings;
 uniform vec3 uPlA, uPlB, uPlC, uPlStorm;
+uniform float uMoonGlow;   // a moon's light in the cloud passing over it: on for every world (World.js MOON_GLOW; look.moonGlow tunes it)
 ` +
   AURORA_GLSL +
   CLOUD_GLSL +
@@ -429,6 +430,14 @@ vec3 planetBands(vec3 n) {
   return mix(col, uPlStorm, spot * 0.8);
 }
 
+// A moon seen through sunlit air (Sky.js: PL_DAY says how much of this a sky takes). By day the sky's light is the air in front
+// of it, not behind, so a moon only ADDS its light to the sky: nothing of it is darker than the sky round it, its night side and
+// shaded parts are the sky itself (the owner, 17 December: "the dark spots should kinda disappear into the sky .. not be
+// darker then it"). Its light is dimmed by the bright air and takes a quarter of the sky's hue.
+vec3 dayVeil(vec3 light, vec3 sky) {
+  vec3 hue = sky / max(max(sky.r, max(sky.g, sky.b)), 1e-3);
+  return sky + light * 0.38 * mix(vec3(1.0), hue, 0.25);
+}
 void main() {
   vec3 rd = normalize(vDir);
   vec4 baked = textureCube(uSky, rd);
@@ -466,6 +475,8 @@ void main() {
   starsAdd = col - starsAdd;
   if (uAurora > 0.0) col += aurora(rd, uTime) * uAurora * vis;
 
+  // (how high the sun is, for the day veil over a moon: 0 at dusk and by night, 1 by full day)
+  #define PL_DAY (smoothstep(0.08, 0.5, uSun.y) * (1.0 - uSpace))
   // ---- ringed planet ----
   vec3 behindPl = col;
   vec3 C = uPlanet;
@@ -498,7 +509,15 @@ void main() {
     } else
     // (its night side is the sky's own colour: the air in front of it is lit, only the stars behind are hidden. Drawn 8 %
     //  darker than the sky it was a grey disc round every crescent: "the circle in the sky", WAKE-G9, and on Frostbite)
-    col = mix(col, mix(skyHere, surf * 1.15 + skyHere * 0.30, lit), edge * vis);
+    {
+      vec3 pc = mix(skyHere, surf * 1.15 + skyHere * 0.30, lit);
+      // BY DAY THE AIR IN FRONT OF IT IS LIT TOO: a moon at noon is faint, low in contrast and a little the sky's colour (the
+      // sunlit air between adds its own light over the face). The owner, 17 December: "in bright full mid day daylight a far
+      // away planet or moon should be more faded / washed out by the sky color .. maybe tinted toward the sky color slightly".
+      // Only as the sun climbs: at dusk and by night (the sun low) the face is as before.
+      pc = mix(pc, dayVeil(surf * 1.15 * lit, skyHere), PL_DAY);
+      col = mix(col, pc, edge * vis);
+    }
   }
   float denom = dot(rd, uRingN);
   if (abs(denom) > 1e-4 && uRings > 0.5) {
@@ -516,7 +535,8 @@ void main() {
         float off = length(q - uSun * sh);
         float shadow = (sh < 0.0 && off < R) ? 0.15 : 1.0;
         vec3 ringCol = mix(vec3(1.0, 0.86, 0.70), vec3(0.95, 0.62, 0.52), band) * shadow * 1.25;
-        col = mix(col, ringCol + skyHere * 0.25, a * 0.80 * vis);
+        vec3 rc = ringCol + skyHere * 0.25;
+        col = mix(col, mix(rc, dayVeil(ringCol, skyHere), PL_DAY), a * 0.80 * vis);
       }
     }
   }
@@ -547,6 +567,43 @@ void main() {
 
   // ---- the deck, over all of it ----
   col = col * (1.0 - cl.a) + cl.rgb + plDelta * (cl.a - clHide);
+
+  // ---- a moon's light in the cloud in front of it (every world: uMoonGlow, World.js) ----
+  // Cloud does not only hide a moon, it carries its light. Droplets throw most of what they catch onward, within a few
+  // degrees (the aureole: a droplet of 10 microns diffracts light to about 4 degrees), so a thin veil across a moon blurs its
+  // disc and glows round its limb, whitest at the limb and browner at its rim; a thick bank leaves only a dull, broad
+  // brightening where the moon is (the light has been scattered many times and spread out); clear sky has none at all.
+  // At uMoonGlow 1 it is what the light of the face as drawn can give (the moon's own light moved, never more): of what this
+  // ray's cloud scatters, 1 - e^-tau (aG), six tenths go forward in the aureole while the cloud is thin, less as it thickens;
+  // spread over the disc and out past its limb as a disc blurred by a lobe some 2 to 6 degrees wide (half its strength at the
+  // limb). The rest goes broad and faint. The moon's disc itself is still hidden as the cloud says (above). A world may ask
+  // for more: a moon is drawn no brighter than the dusk cloud beside it, where a real one is a lamp to it.
+  // (the bake's high cirrus veil, 1 - baked.a, is thin cloud too, and the kind that most often carries an aureole: counted with the deck)
+  float aG = 1.0 - (1.0 - clHide) * (rd.y > 0.0 ? baked.a : 1.0);
+  if (uMoonGlow > 0.0 && uSpace < 0.5 && b > 0.0 && aG > 0.002) {
+    float rr = asin(min(R, 0.99));
+    float aM = acos(clamp(b, -1.0, 1.0));
+    float tau = -log(max(1.0 - aG, 0.02));
+    float wn = 0.04 + 0.06 * aG;                                         // (the aureole widens as the cloud thickens)
+    float s = (aM - rr) / wn, x = max(aM - rr, 0.0);
+    float prof = s < 0.0 ? 1.0 - 0.5 * exp(s) : 0.5 * exp(-s);          // (a disc blurred: half at the limb, smooth through it)
+    float fwd = 0.6 * exp(-0.35 * tau);
+    float g = aG * (fwd * prof + (1.0 - fwd) * 0.09 * exp(-x / 0.3));
+    // how much of the moon is lit (its phase), and its light leaning toward its lit side
+    float ph = clamp(0.5 - 0.5 * dot(uSun, C), 0.0, 1.0);
+    vec3 sl = uSun - C * dot(uSun, C), off = rd - C * b;
+    float lean = dot(off, sl) / sqrt(max(dot(off, off) * dot(sl, sl), 1e-8));
+    // (inside the disc too: a crescent's light is all on its lit edge, so the cloud over its night side takes next to none.
+    //  Seen on his card, 17 December: Solstice's ringed planet, a crescent, lit the cloud over its dark half as a grey haze.
+    //  Near the disc's centre the direction to the lit side is undefined; there it takes the phase's mean.)
+    float near = smoothstep(0.0, 0.25 * rr + 1e-4, length(off));
+    float side = mix(1.0, mix(ph, smoothstep(-0.3, 1.0, lean), near), 1.0 - ph);
+    vec3 mc = (uPlA + uPlB + uPlC) * (1.2 / 3.0);                       // (about what its lit face is drawn at)
+    vec3 tint = mix(vec3(1.0), vec3(1.0, 0.72, 0.55), smoothstep(0.0, 2.0 * wn, x));   // (an aureole's rim is browner)
+    // (the deck's share as hazed by the air in front as the deck is; the cirrus is hazed in the bake already)
+    float hz = mix(1.0, clamp(cl.a / max(clHide, 1e-3), 0.0, 1.0), clHide / aG);
+    col += mc * tint * g * ph * side * hz * uMoonGlow;
+  }
   vis *= 1.0 - cl.a;
   col += uSunDisc * 0.026 * exp(-ang * 22.0) * (0.25 + 0.75 * vis);
 
@@ -564,7 +621,17 @@ void main() {
 
 const C = (r, g, b, k = 1) => new Vector3(r * k, g * k, b * k);
 
-/** Times of day. Each is a full art-direction set: sky palette, cloud light, scene light, fog, exposure. */
+/**
+ * Times of day. Each is a full art-direction set: sky palette, cloud light, scene light, fog, exposure.
+ *
+ * `envIntensity` is the sky's light on the WORLD (image-based light on every lit surface); `carEnv` is how strongly the CARS
+ * reflect that sky, and nothing else reads it (render/Graphics.js puts it on the scene, render/CarModel.js on every car's
+ * draws). They are apart because the lighting work of 16 December lowered the world's sky light on five rows (dusk 0.55 → 0.35,
+ * ashfall 1.6 → 0.4, orbit 1.5 → 0.6, emberdusk 1.5 → 0.45, armada 2.3 → 0.8) and the cars' reflections went faint with it;
+ * the owner, 16 December: "nope same reflection setting for the car, we don't fuck with it just because lighting conditions
+ * are different". So `carEnv` is each row's value from before those cuts, and a change to a row's `envIntensity` does not
+ * touch the cars. (The garage's, menus' and podium's cars are lit by render/CarLight.js's studio and CAR_ENV, not by this.)
+ */
 export const SKY_PRESETS = {
   golden: {
     label: 'Golden hour',
@@ -589,6 +656,7 @@ export const SKY_PRESETS = {
     fogDensity: 0.000105,
     exposure: 1.0,
     envIntensity: 1.0,
+    carEnv: 1.0,
   },
   dawn: {
     label: 'First light',
@@ -613,6 +681,7 @@ export const SKY_PRESETS = {
     fogDensity: 0.00013,
     exposure: 1.05,
     envIntensity: 1.05,
+    carEnv: 1.05,
   },
   noon: {
     label: 'High noon',
@@ -637,6 +706,7 @@ export const SKY_PRESETS = {
     fogDensity: 0.00009,
     exposure: 0.86,
     envIntensity: 0.9,
+    carEnv: 0.9,
   },
   // Nightfall: the sun is gone, the last of it is a red line on the sea, and the only light
   // worth the name is what people have switched on. Headlights are not optional.
@@ -665,7 +735,10 @@ export const SKY_PRESETS = {
     fog: [0.016, 0.012, 0.04],
     fogDensity: 0.00016,
     exposure: 1.0,
-    envIntensity: 0.55,
+    // (the sky's own light on everything: 0.55 until 16 December. Only Solstice is played at nightfall (`skyDefault`), and its
+    //  owner: "general ambient lighting was jacked up without be asking for it". What is seen here is lit by what people switched on.)
+    envIntensity: 0.35,
+    carEnv: 0.55,
   },
 };
 
@@ -694,13 +767,17 @@ Object.assign(SKY_PRESETS, {
     aurora: 1.0,
     cover: -0.17,
     ground: C(0.42, 0.6, 0.74),
-    planet: { dir: [0.55, 0.36, 0.75], r: 0.07, rings: 0, a: C(0.86, 0.94, 1.0), b: C(0.56, 0.7, 0.86), c: C(1.0, 1.0, 1.0), storm: C(0.4, 0.52, 0.7) },
+    // (the moon stood 22 degrees from the sun: a new moon, a sliver lost in the glare, not seen in a race at all. The owner,
+    //  16 December: "but frostbite has a moon.. seen from the garage view.. is the sky missing it when racing?". Now across the
+    //  sky from the sun, about 140 degrees from it: most of its face lit, as the garage shows it)
+    planet: { dir: [-0.928, 0.36, -0.098], r: 0.07, rings: 0, a: C(0.86, 0.94, 1.0), b: C(0.56, 0.7, 0.86), c: C(1.0, 1.0, 1.0), storm: C(0.4, 0.52, 0.7) },
     light: [1.0, 0.84, 0.8],
     intensity: 3.5,
     fog: [0.42, 0.66, 0.78],
     fogDensity: 0.00011,
     exposure: 1.2,
     envIntensity: 1.45,
+    carEnv: 1.45,
   },
   // Kessra — noon under an ash ceiling, lit from below.
   ashfall: {
@@ -729,7 +806,12 @@ Object.assign(SKY_PRESETS, {
     fog: [0.34, 0.11, 0.11],
     fogDensity: 0.00016,
     exposure: 1.4,
-    envIntensity: 1.6,
+    // (THE SKY'S LIGHT ON THE GROUND, 16 December: 1.6 → 0.4. It is light from the whole sky on every lit surface with no shadow,
+    //  so it lit Cinder's cave road and the Hellmouth's shade as if they stood in the open: a grey wash. Read by Cinder only.
+    //  The sun (intensity, with its shadows), exposure and every lava light are as they were. The owner: "a general ambient
+    //  brightness is lazy and terrible game design".)
+    envIntensity: 0.4,
+    carEnv: 1.6,
   },
   // High orbit — no air at all. Nebulae, hard sunlight, and a storm giant filling the floor.
   orbit: {
@@ -762,7 +844,10 @@ Object.assign(SKY_PRESETS, {
     fog: [0.02, 0.02, 0.05],
     fogDensity: 0.000012,
     exposure: 1.0,
-    envIntensity: 1.5,
+    // (the sky's light on everything, the nebulae and the storm giant under the station: 1.5 to 0.6 on 16 December, the owner's
+    //  night rule, "a general ambient brightness is lazy and terrible game design". Shade is black-blue; the sun is hard.)
+    envIntensity: 0.6,
+    carEnv: 1.5,
   },
 });
 // The back country of the same four worlds: other weather, other hours.
@@ -793,6 +878,7 @@ Object.assign(SKY_PRESETS, {
     fogDensity: 0.00013,
     exposure: 0.9,
     envIntensity: 1.0,
+    carEnv: 1.0,
   },
   // Boreas — high summer on the sea ice. The sun rolls along the horizon and never sets: rose, apricot and lilac.
   midnightsun: {
@@ -822,6 +908,7 @@ Object.assign(SKY_PRESETS, {
     fogDensity: 0.00011,
     exposure: 1.08,
     envIntensity: 1.3,
+    carEnv: 1.3,
   },
   // Kessra — the highlands at dusk, upwind of the ash. Indigo and magenta, a pale moon, the first stars.
   emberdusk: {
@@ -850,7 +937,11 @@ Object.assign(SKY_PRESETS, {
     fog: [0.26, 0.08, 0.2],
     fogDensity: 0.00014,
     exposure: 1.35,
-    envIntensity: 1.5,
+    // (THE SKY'S LIGHT ON THE GROUND, the light with no source and no shadow: every surface lit by the whole sky, the floor of a slot
+    //  canyon as much as the rim. 1.5 until 16 December; the owner: "general ambient lighting was jacked up without be asking for
+    //  it", "shadows are fun, exciting". Only the Deeps reads this row (Narrows.js is not a circuit).)
+    envIntensity: 0.45,
+    carEnv: 1.5,
   },
   // High orbit — the fleet's side of the sky. Red and gold nebulae, and a ringed giant off the beam.
   armada: {
@@ -891,8 +982,12 @@ Object.assign(SKY_PRESETS, {
     intensity: 3.8,
     fog: [0.05, 0.02, 0.02],
     fogDensity: 0.000012,
+    // (16 December, the owner's night rule: the sky's light on everything, 2.3 to 0.8. "a general ambient brightness is lazy and
+    //  terrible game design": shade is black, the lamps and drives light it. The exposure stays 1.08: it scales the lights
+    //  themselves too, and he: "lava is a light source, we got into this situation cause you lowered all the light sources".)
     exposure: 1.08,
-    envIntensity: 2.3,
+    envIntensity: 0.8,
+    carEnv: 2.3,
   },
 });
 const GROUND_SEA = C(0.05, 0.2, 0.3);
@@ -991,6 +1086,7 @@ export class Sky {
         uPlB: { value: new Vector3() },
         uPlC: { value: new Vector3() },
         uPlStorm: { value: new Vector3() },
+        uMoonGlow: { value: 0 },
         ...cloudUniforms(),
       },
     });
@@ -1004,6 +1100,11 @@ export class Sky {
   /** How many slices the clouds are looked at in (by quality: Settings). */
   setCloudSlices(n) {
     this.material.uniforms.uCE.value.w = n || 12;
+  }
+
+  /** How strongly a moon lights the cloud passing over it (0: not at all). Every world, World.js MOON_GLOW; a world's `look.moonGlow` tunes it. */
+  setMoonGlow(k) {
+    this.material.uniforms.uMoonGlow.value = k || 0;
   }
 
   /** Select a time of day. The cube must be re-baked afterwards (bakeStep until true). */

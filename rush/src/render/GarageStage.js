@@ -256,7 +256,7 @@ const SYSTEMS = [
       kind: 3,
       r: 20, // (smaller than Kessra's, as their skies have them: 0.07 against 0.13; "kinda weird the moons are in the same spots and identical sizes")
       at: [190, 95, -700],
-      sky: { dir: [0.55, 0.36, 0.75], az: 2.2, el: 0.13 },
+      sky: { dir: [-0.928, 0.36, -0.098], az: 2.2, el: 0.13 }, // (Frostbite's moon's place in its sky: Sky.js 'aurora')
       // (the sun of this view chosen here, not Frostbite's: lit from behind as there, the ice world was dark on top and its moon
       //  a sliver: "the new ice planet lighting direction isn't right it feels less like ice being dark on top.. it's moon will
       //  need to be a bit more visible I think". From the upper left and ahead: the ice lit, the moon most of it lit)

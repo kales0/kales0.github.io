@@ -153,6 +153,8 @@ to a route, or to anything `Game.frame` runs: both.
   must move; things a show moves are listed for a person. HOW: every prop instance and one-off mesh is sampled all over its
   surface into 0.3 m boxes; two things with samples in the same or neighbouring boxes touch, and so does a sample at or
   under the ground, in a road's slab or in the water; what is joined to the world through no chain of touching is listed.
+  Every LOD's NEAR level counts as there wherever the camera is (17 December: before, the hillskin's hidden near level made a
+  thousand Rapids tufts look afloat).
   It asks a world for its built rock walls as ground (`_hAt`), and a world in space says so (`this.space`). About 3.5
   minutes a circuit when written. `float-band.mjs` is the same audit on one strip of the world
   (`BN=4 BI=0 node tools/float-band.mjs <track>`, then `BI=1`, 2, 3), because the whole audit no longer fits in memory on

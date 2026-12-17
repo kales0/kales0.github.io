@@ -176,8 +176,10 @@ export class Graphics {
     this.sun = null;
     this.preset = null;
     this._buildLights(q);
-    // a whisper of fill so shadowed cockpit plastics never crush to black
-    const fill = new HemisphereLight(new Color(0.55, 0.65, 1.0), new Color(1.0, 0.55, 0.35), 0.25);
+    // a whisper of fill so shadowed cockpit plastics never crush to black. ITS STRENGTH IS EACH WORLD'S (`look.fill`, set when the
+    // world goes live: World.adopt), 0.25 unless the world says otherwise: the night worlds take less, so their shadows go dark.
+    // The owner, 16 December: "general ambient lighting was jacked up without be asking for it"; "make a subjective decision".
+    const fill = (this.fill = new HemisphereLight(new Color(0.55, 0.65, 1.0), new Color(1.0, 0.55, 0.35), 0.25));
     fill.layers.enable(1);
     this.scene.add(fill);
 
@@ -445,6 +447,15 @@ export class Graphics {
     if (!p) return;
     for (const l of this.csm ? this.csm.lights : [this.sun]) if (l) l.intensity = p.intensity * sun;
     this.scene.environmentIntensity = p.envIntensity * sky;
+    this._carEnv(p);
+  }
+
+  /**
+   * How strongly the cars reflect the sky: the preset's `carEnv` (render/Sky.js), not the world's `envIntensity`, in the shade
+   * as the world is. Kept on the scene for render/CarModel.js, whose car draws put it in place of the scene's own.
+   */
+  _carEnv(p) {
+    this.scene.userData.carEnv = (p.carEnv !== undefined ? p.carEnv : p.envIntensity) * this._shade[1];
   }
 
   /** Apply a time-of-day preset's scene lighting (the sky itself is baked separately). */
@@ -461,6 +472,7 @@ export class Graphics {
     this.scene.fog.color.setRGB(...(hz ? hz.color : p.fog));
     this.scene.fog.density = hz ? hz.density : p.fogDensity;
     this.scene.environmentIntensity = p.envIntensity * this._shade[1];
+    this._carEnv(p);
     this.baseExposure = p.exposure;
   }
 

@@ -90,10 +90,13 @@ function geoView(g) {
 // a blend. No triangle is added or moved. Dreadnought and Wake had each done their own version (Broadside.js, Leviathan.js):
 // they take the define away and keep theirs. `#landfacets=1` in the address = the old way everywhere.
 const LAND_FACETS = typeof location !== 'undefined' && /[#&]landfacets=1\b/.test(location.hash || '');
-export function landShade(m) {
+// `facet`: a circuit's own [lo, hi] (its `landFacet`): the cosines of the face's slope from smooth (above hi) to faceted (below lo).
+export function landShade(m, facet = null) {
   if (LAND_FACETS) return m;
   m.flatShading = false;
-  m.defines = { ...(m.defines || {}), LAND_FACET_MIX: 1 }; // (a define is part of the program's key: no clash with the plain land)
+  const f = facet || [0.7, 0.86];
+  // (a define is part of the program's key: no clash with the plain land, nor between circuits with angles of their own)
+  m.defines = { ...(m.defines || {}), LAND_FACET_MIX: 1, LAND_FACET_LO: (+f[0]).toFixed(3), LAND_FACET_HI: (+f[1]).toFixed(3) };
   addHook(m, (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <normal_fragment_begin>',
@@ -110,7 +113,7 @@ export function landShade(m) {
     vec3 lfN = lfC / lfL;
     if (lfS) {
       float lfUp = dot(lfN, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-      vec3 lfM = mix(lfN, normal, smoothstep(0.70, 0.86, lfUp)); float lfK = length(lfM);
+      vec3 lfM = mix(lfN, normal, smoothstep(LAND_FACET_LO, LAND_FACET_HI, lfUp)); float lfK = length(lfM);
       normal = lfK > 1e-5 ? lfM / lfK : lfN;
     } else normal = lfN;
   } else if (!lfS) normal = vec3(0.0, 0.0, 1.0); }
@@ -145,6 +148,11 @@ export class SceneryBase {
     this.skin = [1.0, 0.82, 0.68];
     this.propLook = {};
     this.landSurf = ['ground', 'rock']; // (what the land is made of where it lies flat, and where it is steep: world/Surface.js; null: leave it alone)
+    // (how the land is drawn, a circuit's own values: `landRefine`, metres the true land may be off the grid's two triangles before
+    //  a cell is cut in four (Terrain.js; undefined: 0.6 m by the road on a 12 m grid, more further off; false: never); `landFacet`, the cosines of a face's
+    //  slope between which the land goes from lit smooth to lit in facets (`landShade`: [0.70, 0.86], 45 and 31 degrees))
+    this.landRefine = undefined;
+    this.landFacet = null;
   }
 
   // ── hooks ─────────────────────────────────────────────────────────────
@@ -368,7 +376,7 @@ export class SceneryBase {
     if (spent()) yield;
     yield 0.2;
     this.at = 'begin';
-    this.terrainMat = landShade(reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })));
+    this.terrainMat = landShade(reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })), this.landFacet);
     if (spent()) yield;
     // (`alphaToCoverage`: a decal's cut-out edge is smoothed over the samples of a multisampled picture: render/SurfaceTex.js.
     //  Everything else is drawn with an alpha of one, as before: full coverage.)
@@ -407,8 +415,16 @@ export class SceneryBase {
     this._grain = grain;
     grain(this.propMat, null);
     // (`landSurf`: [where it lies flat, where it is steep, and, if given, how light a colour of the land is always the first
-    //  whatever its slope: on a mountain the snow is snow on every face that is painted snow, and only bare rock is rock])
-    this._landGrain = this.landSurf ? [SURF[this.landSurf[0]] ?? SURF.ground, SURF[this.landSurf[1]] ?? SURF.rock, this.landSurf[2] || 0] : null;
+    //  whatever its slope: on a mountain the snow is snow on every face that is painted snow, and only bare rock is rock],
+    //  and a fourth, the surface where the land is green (grass, unless the world says otherwise; null: none))
+    this._landGrain = this.landSurf
+      ? [
+          SURF[this.landSurf[0]] ?? SURF.ground,
+          SURF[this.landSurf[1]] ?? SURF.rock,
+          this.landSurf[2] || 0,
+          this.landSurf[3] === null ? -1 : (SURF[this.landSurf[3]] ?? SURF.grass),
+        ]
+      : null;
     if (this._landGrain) grain(this.terrainMat, this._landGrain);
     // (what gives light is drawn a hair nearer than it is: a lit pane lying IN the face of its wall, a tube in the face of its
     //  board, is then always seen, and never flickers against it: `polygonOffset`. tools/zfight.mjs lists these as lit/glow.)
@@ -627,7 +643,7 @@ export class SceneryBase {
       let cur = [],
         t = 0;
       for (const m of all) {
-        const n = m.geometry.index.count / 3;
+        const n = m.userData.gridTris || m.geometry.index.count / 3; // (land cut finer where it bends is counted as its grid: the same draws as before)
         if (cur.length && t + n > MAX_TRIS) {
           runs.push(cur);
           cur = [];
@@ -884,7 +900,7 @@ export class SceneryBase {
     // snow line and on every face too steep to hold snow) and drawn with `_rangeMat`, whose haze thickens with distance toward
     // a limit instead of to a wall, so a range 2-8 km off keeps its form in blue air. The same triangles; one more program.
     const range = o.range ?? this._isRange(o);
-    const isl = makeIsland({ occ: this.occ, ...o, range }, range ? this._rangeMat() : this.terrainMat);
+    const isl = makeIsland({ occ: this.occ, parts: !!this._landGrain, refine: this.landRefine, ...o, range }, range ? this._rangeMat() : this.terrainMat);
     this.group.add(isl.mesh);
     this.islands.push(isl);
     this._jobs.push(isl.fill());
@@ -906,7 +922,7 @@ export class SceneryBase {
   _rangeMat() {
     if (this._rangeM) return this._rangeM;
     const m = (this._rangeM = this.gfx.register(this.terrainMat.clone()));
-    if (this.terrainMat.defines && this.terrainMat.defines.LAND_FACET_MIX) landShade(m); // (a clone keeps neither the define nor the hook)
+    if (this.terrainMat.defines && this.terrainMat.defines.LAND_FACET_MIX) landShade(m, this.landFacet); // (a clone keeps neither the define nor the hook)
     // (fog by three's own law, 1 - exp(-(density * depth)^2), is total by 2 km in thick air. Here it is held under a limit
     //  that rises with distance, 0.1 at 1.5 km to 0.42 at 9 km and beyond (`_rangeHaze`):
     //  in thin air, where the fog never reaches that limit, nothing changes)
@@ -1001,6 +1017,26 @@ export class SceneryBase {
     return h;
   }
   /**
+   * The land as drawn at (x, z) nearest the height `h` (of the island or region something is being strewn on). STREWN THINGS
+   * STAND ON THE LAND AS DRAWN where it is under its own height (a crest: the drawn triangles cut under it, and a thing stood
+   * on the height stood in the air), and on the height where the drawn land is over it (a hollow: a little sunk, as before).
+   * Only the height a thing is put at follows from this, never whether it is put: every circuit keeps its layout.
+   */
+  _drawnNear(x, z, h) {
+    let best = h,
+      d = Infinity;
+    for (const i of this.islands) {
+      // (only land already made: an island not yet filled may still be changed by what is laid after it, Solstice's land claims)
+      if (!i.built || !i.drawnAt || !i.exact || Math.abs(x - i.cx) > i.rx * 1.12 || Math.abs(z - i.cz) > i.rz * 1.12) continue;
+      const y = i.drawnAt(x, z);
+      if (Math.abs(y - h) < d) {
+        d = Math.abs(y - h);
+        best = y;
+      }
+    }
+    return best;
+  }
+  /**
    * One continuous landscape cut into a grid of tiles (each culled on its own). `height(x, z)`
    * is global; the returned "land" can be handed to _strew, whole or by region.
    */
@@ -1029,6 +1065,7 @@ export class SceneryBase {
     out = undefined,
     snap = undefined,
     lift = undefined,
+    refine = this.landRefine,
   }) {
     const nx = Math.max(1, Math.round((x1 - x0) / size)),
       nz = Math.max(1, Math.round((z1 - z0) / size));
@@ -1061,6 +1098,8 @@ export class SceneryBase {
             out,
             snap,
             lift,
+            refine,
+            parts: !!this._landGrain,
           },
           this.terrainMat,
         );
@@ -1127,20 +1166,26 @@ export class SceneryBase {
       if (sky && this.occ.roadAbove(x, z, sky) < Infinity) continue;
       // `flat`: a building, not a bush. The ground under the whole of it may not vary by more than this, and it stands on the
       // lowest of it (so no corner hangs in the air; its own footing takes up the rest).
-      let base = h;
+      // (whether it is put is decided on the land's own heights, as it always was, so every circuit keeps its layout; only the
+      //  height it is put at is taken from the land as drawn where that is lower: `_drawnNear`)
+      let base = Math.min(h, this._drawnNear(x, z, h));
       if (flat) {
         let lo = h,
-          hi = h;
+          hi = h,
+          low = base;
         for (let q = 0; q < 8; q++) {
           if (spent(SL[3])) yield;
           const fa = q * 0.7854,
             fr = r * s * (q % 2 ? 0.95 : 0.7),
-            y = isl.heightAt(x + Math.cos(fa) * fr, z + Math.sin(fa) * fr);
+            px = x + Math.cos(fa) * fr,
+            pz = z + Math.sin(fa) * fr,
+            y = isl.heightAt(px, pz);
           if (y < lo) lo = y;
           if (y > hi) hi = y;
+          low = Math.min(low, y, this._drawnNear(px, pz, y));
         }
         if (hi - lo > flat) continue;
-        base = lo;
+        base = low;
       }
       const ry = rng() * 6.283;
       this.sc.add(prop, x, base - sink, z, rot === null ? ry : rot, s, tints ? rng.pick(tints) : null);
@@ -2376,38 +2421,15 @@ export class SceneryBase {
     this.group.add(m);
   }
   /**
-   * Height of the land AS IT IS DRAWN at (x, z). The land is a grid of triangles a dozen metres across, and between the corners
-   * of one it is flat: on a steep or a broken slope that is metres away from `groundAt`, which is the height the corners were
-   * taken from. Anything that has to lie ON the land over a distance (water running down a hillside) wants this one.
+   * Height of the land AS IT IS DRAWN at (x, z), from the islands that can say (Terrain.js `drawnAt`: the grid's triangles, and
+   * the smaller ones where a cell is cut in four). `groundAt` is the land's own height, which the corners were taken from:
+   * between them the two differ. Anything that has to lie ON the land over a distance (water running down a hillside) wants this one.
    */
   meshGround(x, z, floor = 0) {
     let h = floor;
     for (const i of this.islands) {
-      const wx = i.rx * 1.12,
-        wz = i.rz * 1.12;
-      if (!i.N || Math.abs(x - i.cx) > wx || Math.abs(z - i.cz) > wz) continue;
-      const N = i.N,
-        fx = Math.min(N - 1e-6, Math.max(0, ((x - i.cx) / wx + 1) * 0.5 * N)),
-        fz = Math.min(N - 1e-6, Math.max(0, ((z - i.cz) / wz + 1) * 0.5 * N)),
-        ix = Math.floor(fx),
-        iz = Math.floor(fz),
-        tx = fx - ix,
-        tz = fz - iz;
-      const c = i._hc || (i._hc = new Map()),
-        at = (a, b) => {
-          const k = b * (N + 1) + a;
-          let v = c.get(k);
-          if (v === undefined) {
-            v = i.heightAt(i.cx + ((a / N) * 2 - 1) * wx, i.cz + ((b / N) * 2 - 1) * wz);
-            c.set(k, v);
-          }
-          return v;
-        };
-      const A = at(ix, iz),
-        B = at(ix + 1, iz),
-        C = at(ix, iz + 1),
-        D = at(ix + 1, iz + 1),
-        y = tx + tz <= 1 ? A + (B - A) * tx + (C - A) * tz : D + (C - D) * (1 - tx) + (B - D) * (1 - tz);
+      if (!i.N || !i.drawnAt || Math.abs(x - i.cx) > i.rx * 1.12 || Math.abs(z - i.cz) > i.rz * 1.12) continue;
+      const y = i.drawnAt(x, z); // (Terrain.js: the grid's triangles, and the smaller ones where a cell is cut in four)
       if (y > h) h = y;
     }
     return h;

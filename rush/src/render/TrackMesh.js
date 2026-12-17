@@ -477,6 +477,7 @@ export function riverCoord(track, look) {
  * road, so it counts only where the road is dark: under the sun or the floodlights it is a few per cent and cannot be seen.
  * Put on as the stones are (render/RoadDetail.js), on top of them, and put back after the shadow system has been rebuilt.
  */
+const ROAD_SPILL = [0.06, 0.028];
 const SPILL = { value: [0.06, 0.028, 1.0] }; // (light at the kerbs, fill across, on: settled on the card r13)
 // (IN A PIPE: the light the pipe gives the road. A road inside a glass tube lit all round (Wake's Blue Room, in the ice) was a
 //  black strip in a bright tube, for the glowing ice lights nothing. In a closed pipe the road is topped up to a further level, in
@@ -1116,6 +1117,12 @@ export class TrackMesh {
     //  Solstice and Wake say 0.03, every other world keeps the 0.09 it had. The owner: "can you stop editing all pipes at ocne
     //  the maps are all different we cannot be fucking up unrelated maps doing changes like this".)
     PIPE.value[3] = this.look.pipeFill;
+    // (THE ROAD'S OWN FILL, LIKEWISE PER WORLD: `look.roadSpill` = [light at the kerbs, fill across], [0.06, 0.028] unless a world
+    //  says otherwise. The owner, 16 December: "general ambient lighting was jacked up without be asking for it .. shadows are fun,
+    //  exciting". Each world sets its own, so one circuit's night is never another's.)
+    const rs = this.look.roadSpill || ROAD_SPILL;
+    SPILL.value[0] = rs[0];
+    SPILL.value[1] = rs[1];
     if (this.riverMat) this.riverMat.uniforms.uTime.value = time;
     if (!cam || (this._lodT -= dt) > 0) return;
     this._lodT = 0.2;

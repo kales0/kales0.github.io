@@ -35,6 +35,7 @@ import {
   Vector3,
 } from 'three';
 import { Geo } from '../Geo.js';
+const TMP_V = new Vector3();
 import { leviathan } from '../Beasts.js';
 import { waterMaterial, fallMaterial, waterEnv } from '../../render/Water.js';
 import { TrackFrame, featureOf } from '../../track/Track.js';
@@ -157,8 +158,8 @@ export const show = {
     sh.v = (sh.sTop + sh.Lb - sh.sB) / 2.7;
     sh.T0 = sh.sB / sh.v + 2.0;
     // the body: one tube, skinned each frame it is in the air. Jade back with darker saddles, pale belly, gold along the flank, a sail down the spine
-    const NR = (sh.NR = 92),
-      NS = (sh.NS = 10),
+    const NR = (sh.NR = 124),
+      NS = (sh.NS = 16),
       nv = NR * NS + NR * 2,
       pos = (sh.pos = new Float32Array(nv * 3)),
       nor = (sh.nor = new Float32Array(nv * 3)),
@@ -172,6 +173,28 @@ export const show = {
       coral = hex(0xff6a48);
     sh.rad = new Float32Array(NR);
     sh.fin = new Float32Array(NR);
+    // HOW IT SWIMS (the owner's rule: animals move as animals; footage of a sea krait swimming, stepped frame by frame, and of
+    // eels and morays: docs/shared/animals.md, Solstice). A long swimmer bends side to side in a wave that starts as a small
+    // kink just behind the head and grows and lengthens toward the tail (about 0.45 of the length a wave at the neck, 0.8 at the
+    // tail), running back along the body a little faster than the body goes forward, so the S almost stands still on the water
+    // while the body slides through it; the head runs nearly straight on its line and every part follows where it went. Here:
+    // a beat of 2.05 s (a stride about half the length, as an eel's), the wave 0.8 times as fast as it would need to be for the
+    // body to stand still, the sweep 3 m at the head growing to 17 m in the rear half. `phi` the wave's phase along the body
+    // (the wavelength growing from head to tail), `amp` its sweep.
+    sh.phi = new Float32Array(NR);
+    sh.amp = new Float32Array(NR);
+    sh.om = 6.2832 / 2.05;
+    {
+      const l0 = 0.45 * sh.Lb,
+        l1 = 0.85 * sh.Lb,
+        c = (l1 - l0) / sh.Lb;
+      for (let k = 0; k < NR; k++) {
+        const b = (k / (NR - 1)) * sh.Lb,
+          w = k / (NR - 1);
+        sh.phi[k] = ((2 * Math.PI) / c) * Math.log(1 + (c * b) / l0);
+        sh.amp[k] = R * (0.45 + 2.15 * smooth(w / 0.62)) * (1 - 0.25 * smooth((w - 0.85) / 0.15));
+      }
+    }
     for (let k = 0; k < NR; k++) {
       const w = k / (NR - 1);
       sh.rad[k] = R * (0.62 + 0.38 * smooth(w / 0.16)) * (1 - 0.94 * Math.pow(w, 2.4));
@@ -180,7 +203,7 @@ export const show = {
         (1.25 * Math.pow(Math.sin(Math.PI * Math.min(1, w * 1.12 + 0.02)), 0.55) * (0.72 + 0.28 * Math.abs(Math.sin(k * 1.37))) +
           2.2 * smooth((w - 0.9) / 0.1));
       for (let j = 0; j < NS; j++) {
-        const c = j === 0 || j === 1 || j === NS - 1 ? (k % 7 < 2 ? deep : jade) : j >= 4 && j <= 6 ? belly : k % 4 === 0 ? gold : teal,
+        const c = j <= 2 || j >= NS - 2 ? (k % 9 < 3 ? deep : jade) : j >= 6 && j <= 10 ? belly : k % 5 === 0 ? gold : teal,
           o = (k * NS + j) * 3;
         col[o] = c[0];
         col[o + 1] = c[1];
@@ -292,18 +315,24 @@ export const show = {
       sh.armed = false;
       sh.grp.visible = true;
       sh.in = sh.out = false;
+      sh.hf = null;
     }
     // it keeps time with the player all the way in: a set piece that is early or late is not one
     if (d > 0) dt *= Math.max(0.45, Math.min(1.8, 1 + (sh.T0 - P.eta(sh.u) - sh.T) * 0.9));
     const T = (sh.T += dt),
       { NR, NS, R, cen, pos, nor, rad, fin, fwd, sg } = sh,
+      SEA_Y = sh.A.y,
       h = sh.v * T,
       seg = sh.Lb / (NR - 1),
       tail = h - sh.Lb;
+    // (the swimming wave, sideways to its line: see HOW IT SWIMS in setup. Eased to a third where the body is in the sea, so
+    //  where it goes in and comes out stays where the foam is)
+    const wt = T * sh.om;
     for (let k = 0; k < NR; k++) {
-      const s = h - k * seg,
-        w = k / (NR - 1);
-      sh.at(sh.pAt(s), V).addScaledVector(fwd, R * 1.5 * Math.min(1, w * 4) * Math.sin(s * 0.06 - T * 2.2));
+      const s = h - k * seg;
+      sh.at(sh.pAt(s), V);
+      const inAir = 0.35 + 0.65 * smooth((V.y - SEA_Y) / (R * 3));
+      V.addScaledVector(fwd, sh.amp[k] * inAir * Math.sin(sh.phi[k] - wt));
       cen[k * 3] = V.x;
       cen[k * 3 + 1] = V.y;
       cen[k * 3 + 2] = V.z;
@@ -349,15 +378,36 @@ export const show = {
       pos[o] = cx + N.x * r * 0.8;
       pos[o + 1] = cy + N.y * r * 0.8;
       pos[o + 2] = cz + N.z * r * 0.8;
-      pos[o + 3] = pos[o] + N.x * fh - Tn.x * fh * 0.45;
-      pos[o + 4] = pos[o + 1] + N.y * fh - Tn.y * fh * 0.45;
-      pos[o + 5] = pos[o + 2] + N.z * fh - Tn.z * fh * 0.45;
+      // (the sail along its back is soft: its edge sways a beat behind the body under it, more toward the tail)
+      const fs = fh * (0.12 + 0.22 * (k / NR)) * Math.sin(sh.phi[k] - wt - 1.1);
+      pos[o + 3] = pos[o] + N.x * fh - Tn.x * fh * 0.45 + B.x * fs;
+      pos[o + 4] = pos[o + 1] + N.y * fh - Tn.y * fh * 0.45 + B.y * fs;
+      pos[o + 5] = pos[o + 2] + N.z * fh - Tn.z * fh * 0.45 + B.z * fs;
       nor[o] = nor[o + 3] = B.x;
       nor[o + 1] = nor[o + 4] = B.y;
       nor[o + 2] = nor[o + 5] = B.z;
       if (k === 0) {
         sh.head.position.set(cx, cy, cz).addScaledVector(Tn, R * 0.5);
-        sh.head.quaternion.setFromRotationMatrix(M.makeBasis(B, N, Tn));
+        // THE HEAD LEADS, AND LOOKS. Out of the water it turns to the cars under it (up to 0.5 rad off its line, eased in and out
+        // as a real head turns, never snapped), and goes back to its line to dive.
+        const hf = sh.hf || (sh.hf = Tn.clone());
+        let tx = Tn.x,
+          ty = Tn.y,
+          tz = Tn.z;
+        if (P.cam && cy > SEA_Y + R * 2) {
+          S1.copy(P.cam).sub(sh.head.position).normalize();
+          const an = Math.acos(Math.max(-1, Math.min(1, S1.dot(Tn)))),
+            u = Math.min(1, 0.5 / Math.max(an, 1e-3)) * smooth((cy - SEA_Y - R * 2) / (R * 3)) * (an < 2.4 ? 1 : 0);
+          tx += (S1.x - Tn.x) * u;
+          ty += (S1.y - Tn.y) * u;
+          tz += (S1.z - Tn.z) * u;
+        }
+        const e = 1 - Math.exp(-4 * dt);
+        hf.set(hf.x + (tx - hf.x) * e, hf.y + (ty - hf.y) * e, hf.z + (tz - hf.z) * e).normalize();
+        if (hf.dot(Tn) < 0.6) hf.lerp(Tn, 0.5).normalize(); // (never more than a neck can turn)
+        const hn = S1.copy(N).addScaledVector(hf, -N.dot(hf)).normalize(),
+          hb = TMP_V.crossVectors(hn, hf);
+        sh.head.quaternion.setFromRotationMatrix(M.makeBasis(hb, hn, hf));
         sh.head.scale.setScalar(R * 0.98);
       }
       if (k === 8)
@@ -366,7 +416,7 @@ export const show = {
           fn.position.set(cx, cy, cz);
           fn.quaternion.setFromRotationMatrix(M.makeBasis(B, N, Tn));
           fn.scale.setScalar(R * 0.95);
-          fn.children[0].rotation.z = (i ? -1 : 1) * (0.25 + 0.4 * Math.sin(T * 3.1));
+          fn.children[0].rotation.z = (i ? -1 : 1) * (0.3 + 0.32 * Math.sin(sh.phi[8] - wt + (i ? Math.PI : 0)));
         }
     }
     sh.body.geometry.attributes.position.needsUpdate = true;

@@ -31,6 +31,7 @@ import { cliffSkin } from '../props/cliffskin.js';
 import { bough, curve, leafMass, leafCards, cardStrip } from '../props/canopy.js';
 import { hillSkin } from '../props/hillskin.js';
 import { fishnet, junk, marker } from '../props/lagoon.js';
+import { leapFish, fishLeap } from '../props/leapfish.js';
 
 const SL = slots(14); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -436,17 +437,11 @@ export class RapidsScenery extends MonsoonScenery {
     def('fishnet', (s, g) => fishnet(s, g, false), { glowAnim: 'flicker', far: (s) => fishnet(s, null, true) });
     def('junk', (s, g) => junk(s, g, false), { glowAnim: 'flicker', far: (s) => junk(s, null, true) });
     def('marker', (s, g) => marker(s, g, false), { glowAnim: 'flicker', far: (s) => marker(s, null, true) });
-    // dragonflies that do not glow: Monsoon Falls' are made of light, and a swarm of small, very bright, flapping things a long way off is a flicker that hurts to look at
-    def('dragonfly', (s, g) => {
-      s.ball(0.5, 0, 0, 1.2, 0x3fbf9a, 1, 1, 1.4, 6, 0x2f9a4c);
-      s.add(new BoxGeometry(0.26, 0.26, 3), 0x2a8a7a, 0, 0, -0.5);
-      g.ball(0.1, 0.2, 0.25, 1.7, [0.5, 1.3, 1.0], 1, 1, 1, 4);
-      g.ball(0.1, -0.2, 0.25, 1.7, [0.5, 1.3, 1.0], 1, 1, 1, 4);
-    });
-    def('dragonwing', (s) => {
-      s.add(new BoxGeometry(4.4, 0.04, 0.9), 0xdff5f0, 2.2, 0, 0.5, 0, 0.12, 0);
-      s.add(new BoxGeometry(3.6, 0.04, 0.7), 0xc8ece6, 1.8, 0, -0.5, 0, -0.15, 0);
-    });
+    // THE FISH THAT LEAP THE RAPIDS (A3, 16 December: a ball and a cone that came up out of the water nose first and went back
+    // the same way, and none of them stood anywhere: the parent's places for them are on the road or the bank here). A river
+    // fish with a spine that bends, leaping as salmon leap falls: props/leapfish.js, `LIFE.salmon`. Placed by `_afloat` below.
+    def('fish', (s) => leapFish(s, false), { anim: 'salmon', far: (s) => leapFish(s, true) });
+    // (the dragonflies are props/flyers.js now, one instanced flock flown by Monsoon's `skyLife`; they do not glow, as these did not)
     // vines hanging down a cliff from a cushion of moss on a ledge. Local: X along the face, Y up (they hang ten metres down from 0), Z out of the rock
     // (a few long strands close together and some short ones about them, each a little crooked, the leaves hanging: evenly
     //  spaced and all one length, with the leaves out sideways, it was a trellis.) (THE TRIANGLE AUDIT OF 12 DECEMBER: every
@@ -623,6 +618,7 @@ export class RapidsScenery extends MonsoonScenery {
   // strip, along the flow as a moored boat lies, never on a fall or a rapid, its whole length over water that is deeper than
   // the bed under it, nothing of the road low over it, and not on top of the last one.
   _afloat(prop, i0, i1, n, rng, o = {}) {
+    if (prop === 'fish') return this._leapers(i0, i1, n, rng, o);
     const B = BANKED[prop];
     if (!B) return super._afloat(prop, i0, i1, n, rng, o);
     // (the old placement is run first with nothing put down, so that it takes from `rng` exactly what it always took and
@@ -670,6 +666,113 @@ export class RapidsScenery extends MonsoonScenery {
       if (this._markBoat) this._markBoat(x, z, B.len * s * 0.5);
       this.sc.add(prop, x, w - B.sink, z, Math.atan2(tx, tz) + (rng() < 0.5 ? 0 : Math.PI) + (rng() - 0.5) * 0.16, s, tints ? rng.pick(tints) : null);
       placed++;
+    }
+  }
+  /**
+   * THE LEAPING FISH: in the water between the road's edge and the bank, never on the road, under it or in a boat; leaping
+   * upstream (the way the cars go: the river runs against them), on white water where there is some, as fish run rapids.
+   * The parent's tries are taken from `rng` first, so everything strewn after is where it always was.
+   */
+  _leapers(i0, i1, n, rng, o) {
+    {
+      const add = this.sc.add;
+      this.sc.add = () => undefined;
+      try {
+        super._afloat('fish', i0, i1, n, rng, o);
+      } finally {
+        this.sc.add = add;
+      }
+    }
+    rng = makeRng(4421 + i0 * 31 + i1 * 17);
+    const R = this.river,
+      put = this._moored || (this._moored = []),
+      fish = this._fish || (this._fish = []),
+      want = Math.round(n * this.density * 0.6);
+    for (let k = 0, placed = 0; k < want * 6 && placed < want; k++) {
+      const j = Math.min(R.length - 2, Math.max(0, Math.round(i0 + rng() * (i1 - i0)))),
+        q = R[j];
+      if (q.fall > 0.05 || q._h === undefined) continue;
+      const f = this.frame(q.u),
+        side = rng() < 0.5 ? 1 : -1,
+        s = rng.range(0.75, 1.1),
+        room = q._h - f.hw - 1.5;
+      if (room < 3) continue;
+      const c = f.hw + 1.5 + rng.range(0.25, 0.75) * room,
+        x = q.p.x + q.r.x * side * c,
+        z = q.p.z + q.r.z * side * c,
+        tl = Math.hypot(f.t.x, f.t.z) || 1,
+        tx = f.t.x / tl,
+        tz = f.t.z / tl,
+        w = this.waterAt(x, z),
+        half = 5.5 * s; // (the leap is at most 9 long; the splash a metre or two either end)
+      if (w === null || Math.abs(w - q.p.y) > 0.6) continue;
+      if (put.some((p) => (p[0] - x) ** 2 + (p[1] - z) ** 2 < (p[2] + half) ** 2)) continue;
+      if (fish.some((p) => (p[0] - x) ** 2 + (p[2] - z) ** 2 < 14 ** 2)) continue;
+      if (this.occ.roadOver(x, z, half + 2, w + 12)) continue;
+      let wet = true;
+      for (const a of [-1, -0.5, 0, 0.5, 1]) {
+        const px = x + tx * a * half,
+          pz = z + tz * a * half,
+          pw = this.waterAt(px, pz);
+        if (pw === null || Math.abs(pw - w) > 0.5 || this.meshGround(px, pz, -1e9) > w - 0.8) wet = false;
+      }
+      if (!wet) continue;
+      const ry = Math.atan2(tx, tz) + (rng() - 0.5) * 0.3;
+      this.sc.add('fish', x, w, z, ry, s);
+      fish.push([x, w, z, ry, s, x * 0.37 + z * 0.71 + w * 0.13]);
+      placed++;
+    }
+  }
+  /** Where each fish's leap breaks the water, pressed into the river's foam map as the cars' wakes are (the JS twin of `LIFE.salmon`). */
+  _fishFoam(time, focus) {
+    const st = this.waterStamps || (this.waterStamps = []),
+      t = this._lifeTime ? this._lifeTime.value : time;
+    for (const F of this._fish) {
+      const [x, w, z, ry, s, lp] = F;
+      if ((x - focus.x) ** 2 + (z - focus.z) ** 2 > 300 * 300) continue;
+      const L = fishLeap(lp, t),
+        sx = Math.sin(ry),
+        sz = Math.cos(ry);
+      for (let e = 0; e < 2; e++) {
+        const k = e ? L.back : L.out;
+        if (k < 0) {
+          F[6 + e] = 0;
+          continue;
+        }
+        const d = (e ? 0.5 : -0.5) * L.R * s,
+          px = x + sx * d,
+          pz = z + sz * d,
+          big = e ? 1.25 : 0.8;
+        st.push(px, pz, (1.2 + 2.6 * k) * s * big, 0.9 * (1 - k));
+        // the crown: thrown up and out round the hole as it breaks the surface, once; going in, more and higher, and some
+        // thrown on along the way it was going
+        if (!F[6 + e] && this.spray) {
+          F[6 + e] = 1;
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * 6.2832 + Math.random() * 0.6,
+              o = (1.6 + Math.random() * 1.4) * s * big;
+            this.spray.burst(
+              3,
+              px + Math.cos(a) * 0.5 * s,
+              w + 0.1,
+              pz + Math.sin(a) * 0.5 * s,
+              Math.cos(a) * o,
+              (4.2 + Math.random() * 2.4) * big * s,
+              Math.sin(a) * o,
+              1.2,
+              1.15,
+              1.3,
+              1.3,
+              0.9,
+              0.14 * s * big,
+              12,
+              0.9,
+            );
+          }
+          const fw = e ? 2.5 : -1.5;
+          this.spray.burst(20, px, w + 0.2, pz, sx * fw * s, 7.5 * big * s, sz * fw * s, 2.2 * s, 1.2, 1.35, 1.35, 1.2, 0.38 * s * big, 12, 0.6);
+        }
+      }
     }
   }
   // Whatever is strewn over the land stands on the land AS DRAWN. The parent puts each thing at the height the land was computed
@@ -2131,6 +2234,7 @@ export class RapidsScenery extends MonsoonScenery {
     if (this._plunge) this._plunge.tick(dt, focus || camera.position);
     const n = (this._rivers || []).length;
     if (n && this._clockedN !== n && this._oneClock()) this._clockedN = n;
+    if (this._fish && focus) this._fishFoam(time, focus);
     if (this.veilFoot && focus) {
       const st = this.waterStamps || (this.waterStamps = []);
       for (const p of this.veilFoot) if ((p.x - focus.x) ** 2 + (p.z - focus.z) ** 2 < 6400) st.push(p.x, p.z, 7, 0.9);

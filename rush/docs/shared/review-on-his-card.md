@@ -50,7 +50,8 @@ timing are done there, on the RTX 3080 Ti. This is his Chrome, not his Firefox.
 - The owner, 12 December: "continue all remaining work and use subagents as much as you want"; of later rounds he said only
   "keep working". The standing instruction of 15 December is in `../02-owner-rules.md`: use them, and the coordinator stays
   answerable for every line.
-- One Chrome tab per helper, made by the helper itself; it rests on `agents/builds/idle.html` between bouts of looking (Chrome
+- One Chrome tab per helper, made by the helper itself; parked on `agents/builds/idle.html` whenever it is not looking, never left
+  on the game or a video; reference and extra tabs closed as soon as done (his ask, 16 December) (Chrome
   dropped every tab twice with a dozen worlds loaded at once). NEVER close the FIRST tab of the tab group: it dissolves the
   group and strands every helper's tab. Successors reuse the tab id in `PROGRESS.md`; the coordinator keeps one anchor tab.
 - A build is delivered by copying `dist/index.html` to the outputs folder as `gpu/w-<name>.html` and committing it to the PC;
@@ -66,3 +67,10 @@ timing are done there, on the RTX 3080 Ti. This is his Chrome, not his Firefox.
   (`issues/` here holds only the headlamp note and the documentation reports), so nothing in `agents/` was checked for this
   file.
 - Script times in lap-tests are not comparable while helpers run.
+
+- WATCH FOR FAULTS (the owner, 16 December, of a helper's tab with the red box up: "are they smart enough to watch for these
+  errors? it kinda feels like it is continuying to test and ignoriung it"). The game shows a red box ("Something went wrong;
+  the game is carrying on") when a frame throws; a picture taken under it is not the picture you think. After loading, after
+  every `__cam` set, and every few steps: look for that text in `document.body.innerText` and read the console's errors
+  (read_console_messages, onlyErrors). One appears: stop, find whether your harness or the game threw, fix it, redo what was
+  taken under it. `window.__cam` is always `{ pos: [x,y,z], look: [x,y,z], fov }`: a missing `look` throws every frame.

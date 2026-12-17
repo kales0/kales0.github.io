@@ -297,3 +297,26 @@ Added in the Crossroads play-test rounds (all from the owner, in their words whe
 - No copyrighted characters, music or branding.
 - A circuit is not done until its autopilot laps all pass (`tools/sim-test.mjs`).
 - Saved data must survive changes: migrate records rather than dropping them.
+
+- A TASK TO TAKE DOWN GENERAL LIGHT IS NOT A TASK TO DIM LIGHT SOURCES (16 December). The 16 December lighting work asked for
+  less fill and ambient and light from sources; n2 dimmed the lava and n3 lowered Dreadnought's exposure, the opposite of the
+  instructions, and both were put back. Not a standing rule on the lights themselves: light levels are subjective and may be
+  adjusted later. He: "lava is a light source, we got into this situation cause you lowered all the light sources and raised
+  ambient light, why would you reduce the lava brightness?"; then "as a rule it is subjective we may need to adjust lights
+  later, just for the task you were on dimming lights was the opposite of theinstructions".
+
+## Added 16 December (his answers to the animal batch; full text in archive/owner-words-2026-12-14-and-15.md)
+- REPOSITION, DON'T REMOVE: "we should not just be removing things that are poorly placed, we should reposition them to not
+  be poorly placed" (said of Frostbite's floodlights, which a helper had cut out of the avalanche's path).
+- THE CAR REFLECTS THE SAME EVERYWHERE: "same reflection setting for the car, we don't fuck with it just because lighting
+  conditions are different". A world's lighting may change; the car's reflection strength does not.
+- GOOD FROM EVERY ANGLE: "people may see these from angles other then driving including the cinematic chase cameras, so we
+  just need it good from all angles" (said of the Cinderback; true of anything the chase cameras can see).
+- BELIEVABILITY IS OURS TO DELIVER: "it is on you to make these look believable, if you know it should not be so square then
+  do better don't ask" (said of the wyrm's wing). A known flaw in how something moves or looks is fixed, not asked about.
+- TEST THE ACTUAL THING, ALWAYS. A check that only proves a page loaded is not a check: look at the change itself, on his
+  card, from where it is seen (the moon glow means pointing at the moon behind cloud on each circuit it touches). His words
+  (16 December), after a "quick" check that loaded eight circuits and looked at none: "if you took my 'be quick' as
+  permission to do NOTHING you are way off, you must test the actual thing, just stop being quick be correct, be better then
+  correct, be perfect, better then perfect, I expect to get excellence the like of which people have never seen, you must do
+  good work". His card (RTX 3080 Ti) is the place to look; several tabs at once are fine ("or 8 tabs, just get it done").

@@ -8,6 +8,10 @@ import { Ground } from './Ground.js';
 import { TrackMesh, roadTexturesReady, roadPlainReady, roadMayNeedPlain } from './TrackMesh.js';
 import { SUN_DIR } from './Graphics.js';
 
+/** How strongly a moon lights the cloud in front of it, every world (1 = the light its drawn face can give; 2 chosen by eye on his
+ *  card on the Deeps, 17 December). A world's `look.moonGlow` overrides it. */
+const MOON_GLOW = 2;
+
 export class World {
   /** @param {import('./Graphics.js').Graphics} gfx */
   constructor(gfx) {
@@ -151,8 +155,17 @@ export class World {
     // (`keep`: what comes down is being put aside to be shown again, so its sky is kept with it: Game's Previews, `_parkWorld`)
     gfx.applyPreset(this.sky.commit(keep ? old : null), (this.theme && this.theme.haze) || null);
     gfx.setEnvironment(this.sky.envMap);
+    this._fill();
     this._presetChanged();
     return old;
+  }
+  /** The scene's general fill at this world's strength (`look.fill`, 0.25 unless it says otherwise: Graphics), and its moon's glow in cloud. */
+  _fill() {
+    const look = this.theme && this.theme.look;
+    if (this.gfx.fill) this.gfx.fill.intensity = look && look.fill !== undefined ? look.fill : 0.25;
+    // (and how much its moon lights the cloud passing over it: on for EVERY world, a world's `look.moonGlow` only tunes it. The
+    //  owner, 16 December: "if the rule is light from moons and things shine through it would be more universal". Sky.js)
+    this.sky.setMoonGlow(look && look.moonGlow != null ? look.moonGlow : MOON_GLOW);
   }
   /** Take what is showing out of the scene without freeing it. */
   detach() {
@@ -214,6 +227,7 @@ export class World {
     gfx.applyPreset(this.sky.setPreset(this.skyName()), (this.theme && this.theme.haze) || null);
     while (!this.sky.bakeStep()) yield [0.04 + this.sky.progress * 0.4, 'Painting the sky'];
     gfx.setEnvironment(this.sky.envMap);
+    this._fill();
     yield [0.48, 'Laying the ground'];
     if (theme.ground === 'ocean') this.ground = new Ocean(this.sky.cubeRT.texture, SUN_DIR, theme.sea);
     else if (theme.ground !== 'none') this.ground = new Ground(theme.ground, this.sky.cubeRT.texture, SUN_DIR, this.sky.preset);
@@ -270,6 +284,7 @@ export class World {
   rebakeStep() {
     if (!this.sky.bakeStep()) return false;
     this.gfx.setEnvironment(this.sky.envMap);
+    this._fill();
     return true;
   }
 

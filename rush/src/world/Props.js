@@ -27,6 +27,7 @@ import {
 } from 'three';
 import { Geo, archGeo, hipGeo, rgb } from './Geo.js';
 import { flameSpots } from './props/softflame.js';
+import { skyWhale } from './props/skywhale.js';
 import { fbm3, makeRng } from '../core/math.js';
 import { registerPalette, DECAL } from './Surface.js';
 import { launcher } from './Launcher.js';
@@ -2002,44 +2003,41 @@ export function buildProps() {
   def('jelly', (s, g) => {
     // A SKY JELLY, drifting. (It was a half ball and six sticks.) A bell with a scalloped hem, its underside lit dimmer so the
     // hollow of it shows from below, the bright organs inside, four frilled arms that twist down from its middle, and a ring
-    // of fine trailing threads from its hem.
-    const bell = [
-      [0.0001, 2.3],
-      [1.5, 2.05],
-      [2.6, 1.2],
-      [3.0, 0.2],
-      [3.05, -0.25],
-    ];
-    g.add(lathe(bell, 10, { flute: 0.05, nf: 10 }), G.violet);
+    // of fine trailing threads from its hem. (r18 animals: the bell is a smooth dome now, and the arms and threads have rings
+    // all along them, so that the pulse (LIFE.skyjelly, scenery/SolsticeLife.js) can draw the hem in and send its wave down
+    // them as a curve; they were three points each and bent only at those.)
+    const bell = [];
+    for (let k = 0; k <= 9; k++) {
+      const a = (k / 9) * 1.62; // (from the crown, over the shoulder, to the hem turned a little in)
+      bell.push([Math.max(0.0001, Math.sin(a) * 3.05), 2.3 * Math.cos(Math.min(a, 1.5708)) - Math.max(0, a - 1.5708) * 3.4]);
+    }
+    g.add(lathe(bell, 16, { flute: 0.05, nf: 16 }), G.violet);
     const inner = lathe(
       bell.map(([r, y]) => [r * 0.94, y - 0.22]),
-      10,
+      16,
     );
     inner.scale(-1, 1, 1); // (turned inside out: seen from under the bell)
     g.add(inner, [0.6, 0.25, 1.3]);
-    for (let i = 0; i < 4; i++) g.add(new SphereGeometry(0.45, 4, 3), G.pink, Math.cos(i * 1.571) * 0.8, 1.2, Math.sin(i * 1.571) * 0.8, 0, 0, 0, 1, 0.6, 1);
+    for (let i = 0; i < 4; i++) g.add(new SphereGeometry(0.45, 6, 4), G.pink, Math.cos(i * 1.571) * 0.8, 1.2, Math.sin(i * 1.571) * 0.8, 0, 0, 0, 1, 0.6, 1);
     for (let i = 0; i < 4; i++) {
       const a = i * 1.571 + 0.785,
         pts = [];
-      for (let k = 0; k <= 5; k++) pts.push([Math.cos(a + k * 0.7) * (0.3 + k * 0.1), 1.0 - k * 1.3, Math.sin(a + k * 0.7) * (0.3 + k * 0.1)]);
+      for (let k = 0; k <= 10; k++) pts.push([Math.cos(a + k * 0.36) * (0.3 + k * 0.05), 1.0 - k * 0.68, Math.sin(a + k * 0.36) * (0.3 + k * 0.05)]);
       tube(g, [1.4, 0.5, 2.2], pts, (t) => 0.26 - t * 0.2, 3, null, 2);
     }
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * 6.283,
-        r = 2.85;
-      tube(
-        g,
-        [0.3, 1.6, 2.2],
-        [
-          [Math.cos(a) * r, -0.2, Math.sin(a) * r],
-          [Math.cos(a) * (r - 0.3), -3.5, Math.sin(a) * (r - 0.3)],
-          [Math.cos(a + 0.4) * (r - 0.5), -7.5 - (i % 3), Math.sin(a + 0.4) * (r - 0.5)],
-        ],
-        (t) => 0.07 - t * 0.05,
-        3,
-        null,
-        0,
-      );
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * 6.283,
+        r = 2.85,
+        L = 7.5 + (i % 3),
+        pts = [];
+      // (each hangs in a gentle curve of its own, falling a little inward)
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8,
+          rr = r - 0.5 * t + Math.sin(t * 3.1 + i) * 0.12,
+          aa = a + 0.4 * t * t;
+        pts.push([Math.cos(aa) * rr, -0.2 - t * L, Math.sin(aa) * rr]);
+      }
+      tube(g, [0.3, 1.6, 2.2], pts, (t) => 0.07 - t * 0.05, 3, null, 0);
     }
     void s;
   });
@@ -6210,18 +6208,8 @@ export function buildProps() {
     s.surf(null);
   };
   def('bunting', (s) => buntingB(s, false), { far: (s) => buntingB(s, true) });
-  def('whale', (s, g) => {
-    s.ball(10, 0, 0, 0, P.navy, 1, 0.85, 3.3, 14, P.steel);
-    s.ball(8, 0, -2.5, -6, P.cream, 0.9, 0.6, 2.2, 10);
-    s.add(new BoxGeometry(16, 0.8, 7), P.navy, 0, 1, 33, 0.15, 0, 0);
-    s.add(new BoxGeometry(9, 0.7, 5), P.navy, -11, -3, -8, 0, 0.3, 0.5);
-    s.add(new BoxGeometry(9, 0.7, 5), P.navy, 11, -3, -8, 0, -0.3, -0.5);
-    s.add(new Geo().cyl(1.5, 6, 14, 0, 0, 0, P.navy, 8).build(), [1, 1, 1], 0, 0.5, 26, Math.PI / 2, 0, 0, 1, 1, 0.8);
-    for (let i = 0; i < 6; i++) {
-      g.ball(0.7, 8.6, 2 - (i % 2), -14 + i * 6, G.cyan, 0.4, 1, 1, 6);
-      g.ball(0.7, -8.6, 2 - (i % 2), -14 + i * 6, G.cyan, 0.4, 1, 1, 6);
-    }
-  });
+  // the sky whale (r18 animals: it was a ball and four boxes, rigid): a humpback with joints the shader bends (props/skywhale.js)
+  def('whale', (s, g) => skyWhale(s, g, P), { lod: false });
   def('liner', (s) => {
     // high-altitude airliner
     s.add(new Geo().cyl(3, 3, 60, 0, 0, 0, P.white, 10).build(), [1, 1, 1], 0, 0, 0, Math.PI / 2, 0, 0);

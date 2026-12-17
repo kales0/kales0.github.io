@@ -11,6 +11,8 @@ import { Sparks } from '../../render/Particles.js';
 import { TrackFrame } from '../../track/Track.js';
 import { TF, UP, lean } from '../KitTools.js';
 import { dragon } from '../props/dragon.js';
+import { serpentHead } from '../props/serpenthead.js';
+import { lanternCarp } from '../props/lanterncarp.js';
 
 /** How this kit's pieces behave: `pier` the two colours of what a route stands on, `hoop` how its hoops turn and burst ('ember', 'frost', 'fire', 'warp' or plain),
  * `spout` the colour of what its vents throw up and whether that is `hot`, `coilDrop` how far its coils hang below the road. */
@@ -38,24 +40,9 @@ export function props(def0) {
   // the parade's paper dragon, carried on poles: three circles long, head at +Z (r13, SOL-G6: it was nine balls on a string;
   // now one body on cane hoops, fins, fringe, poles, lanterns, a head with open jaws and the pearl it chases: props/dragon.js)
   def('x_dragon', (s, g) => dragon(s, g), { cast: true, glowAnim: 'flicker' });
-  def(
-    'x_koi',
-    (s, g) => {
-      // a lantern carp the size of a house, floating over its cart. Radius 1
-      s.box(1.1, 0.22, 1.5, 0, 0, 0, 0x6a4a2a);
-      for (const k of [-1, 1]) s.cyl(0.03, 0.03, 0.9, k * 0.3, 0.2, 0, 0x2a2228, 4);
-      s.ball(1, 0, 1.8, 0, 0xff8a2a, 0.7, 0.78, 1.25, 10, 0xfff0d8);
-      lean(s, new BoxGeometry(0.05, 1.0, 0.8), 0xffc247, 0, 1.8, -1.5);
-      lean(s, new BoxGeometry(0.05, 0.5, 0.9), 0xd8382c, 0, 2.66, -0.1);
-      for (const k of [-1, 1]) {
-        lean(s, new BoxGeometry(0.5, 0.04, 0.4), 0xffc247, k * 0.78, 1.5, 0.3, 0, k * -0.5);
-        g.ball(0.13, k * 0.44, 2.05, 0.98, [3.4, 2.6, 0.9], 1, 1, 1, 5);
-        g.ball(0.12, k * 0.72, 1.8, 0, [3.4, 1.9, 0.5], 0.3, 1.6, 3.2, 5);
-      }
-      g.box(0.3, 0.05, 1.7, 0, 1.0, 0, [3.2, 1.5, 0.4]);
-    },
-    { cast: true, glowAnim: 'throb' },
-  );
+  // the lantern carp of the parade, on its float, worked on poles so that it swims (r18: it was a ball and two boxes over a
+  // box: props/lanterncarp.js; its swim and its light are LIFE.koiswim, given to its movers by Solstice's `_mover`)
+  def('x_koi', (s, g) => lanternCarp(s, g), { cast: true });
   const xStall = (s, g) => {
     // A FESTIVAL STALL, SHUT FOR THE RACE. About 1 across (scaled where it is put; front to +Z). (REBUILT, part 6 of the review:
     // it was a box, two sticks and a tilted board.) A counter of boards on a plinth, its front closed by a shutter of slats with
@@ -150,26 +137,45 @@ export function props(def0) {
   def(
     'x_hoop',
     (s, g) => {
-      // the serpent with its tail in its mouth: a whole ring of it, turning. Radius 1, across the line of flight
+      // the serpent with its tail in its mouth: a whole ring of it, turning. Radius 1, across the line of flight. (r18: a body
+      // of 12 sides that the life shader can bend, and a serpent's head (props/serpenthead.js) with the tail in its open jaws
+      // in place of a ball: it SWIMS round itself, LIFE.serpring, given to its movers by Solstice's `_mover`)
       const pts = [];
-      for (let i = 0; i <= 30; i++) {
-        const a = 0.14 + (i / 30) * 5.95;
+      for (let i = 0; i <= 64; i++) {
+        const a = 0.14 + (i / 64) * 5.95;
         pts.push(new Vector3(Math.cos(a), Math.sin(a), 0));
       }
+      s.surf('paint');
       s.add(
         tubeGeo(
           pts,
           (a) => 0.045 + 0.085 * Math.pow(1 - a, 0.7),
-          7,
-          (a, j) => (j > 0.3 && j < 0.7 ? [0.91, 0.94, 0.78] : Math.floor(a * 30) % 5 < 2 ? [0.07, 0.35, 0.32] : [0.12, 0.54, 0.48]),
+          12,
+          (a, j) =>
+            j > 0.3 && j < 0.7
+              ? [0.91, 0.94, 0.78]
+              : Math.floor(a * 40) % 5 < 2
+                ? [0.07, 0.35, 0.32]
+                : j > 0.2 && j < 0.8
+                  ? [0.22, 0.72, 0.62]
+                  : [0.12, 0.54, 0.48],
         ),
         [1, 1, 1],
       );
-      s.ball(0.17, 1.0, 0.03, 0, 0x1f8a7a, 0.9, 1.45, 0.85, 8, 0x135a52);
-      for (const k of [-1, 1]) {
-        g.ball(0.035, 1.0 + k * 0.1, 0.12, 0.09, [4.4, 2.8, 0.4], 1, 1, 1, 5);
-        lean(s, new ConeGeometry(0.03, 0.26, 4), 0xffc247, 1.0 + k * 0.1, -0.2, 0.06, -0.5, Math.PI + k * 0.3);
+      // the head at the front of the body (angle 0.14), aimed so that the tail's tip (angle -0.19) lies in its open jaws
+      {
+        const J = new Vector3(Math.cos(0.14), Math.sin(0.14), 0),
+          T = new Vector3(Math.cos(-0.19), Math.sin(-0.19), 0),
+          ph = Math.atan2(T.y - J.y, T.x - J.x) + 0.149,
+          f = new Vector3(Math.cos(ph), Math.sin(ph), 0),
+          u = new Vector3(-f.y, f.x, 0),
+          m = new Matrix4()
+            .makeBasis(new Vector3().crossVectors(u, f), u, f)
+            .scale(new Vector3(0.24, 0.24, 0.24))
+            .setPosition(J);
+        serpentHead(s, g, { m, gape: 0.42, frill: true });
       }
+      s.surf(null);
       for (let i = 2; i < 30; i += 2) {
         const a = 0.14 + (i / 30) * 5.95,
           h = 0.1 + 0.1 * Math.sin(i * 0.4) ** 2;
@@ -203,18 +209,8 @@ export function props(def0) {
     },
     { cast: true, anim: 'breathe' },
   );
-  def(
-    'x_head',
-    (s, g) => {
-      // and the end of it that looks at you. About 1 across
-      s.add(new Geo().ball(1, 0, 0, 0, 0x1f8a7a, 0.6, 0.55, 1.1, 8, 0x16665c).build(), [1, 1, 1], 0, 0, 0.5);
-      s.cyl(0.42, 0.5, 2.6, 0, -2.6, 0, 0x1f8a7a, 8);
-      for (const k of [-1, 1]) {
-        g.ball(0.13, k * 0.36, 0.26, 1.1, [3.4, 2.4, 0.4], 1, 1, 1, 5);
-        lean(s, new ConeGeometry(0.1, 0.7, 4), 0xffc247, k * 0.3, 0.6, 0.1, -0.5, k * -0.4);
-      }
-      lean(s, new BoxGeometry(0.03, 1.4, 1.6), 0xffc247, 0, 0.4, -0.3);
-    },
-    { anim: 'swing' },
-  );
+  // and the end of it that looks at you: a serpent's head on its neck, standing out of the water beside the take-off (r18: it was
+  // a ball on a cylinder that swung; now props/serpenthead.js, and LIFE.serphead in scenery/SolsticeLife.js gives it life:
+  // breathing with its jaws as a moray does, looking about, and watching the car come, the neck bending to turn the head)
+  def('x_head', (s, g) => serpentHead(s, g, { withNeck: true }), { anim: 'serphead' });
 }

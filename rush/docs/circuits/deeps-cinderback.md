@@ -97,6 +97,22 @@ only the layout's feature TYPE is still `wyrm`.
 - STILLS: `tools/titan-shot.mjs` (arguments: `e`, then camera and target as x,y,z:tx,ty,tz in its own frame) holds it in the
   pose it has with a car `e` seconds off (9 lying, 5 standing, 3 rearing, 2 roaring). The free camera of `free-shot` cannot show
   it: the show follows the race.
+- 16 December (a5): LEGS: three parts each: upper arm (a `tortneck` joint, instances 11-14), forearm (`tortleg`, wrist
+  3.2 and elbow 15.6 over the sole), foot (`tortfoot`); two-bone IK from the shoulder (body-local (+-23, 8.5, +-26)) to the
+  planted foot; homes lying (39, 36)/(37, -35), standing (34, 34)/(33, -32), braced (31, 30)/(33, -31). THE RIG is
+  `world/cinderback-rig.js` (`poseTitan`), outside `shows/` because every file there is a show. Instanced parts use
+  `beastlimb` (the pattern fixed per instance: `beast` placed it by position, so it slid over moving parts). The show's
+  stamp effects are passed in as `onStamp`. `globalThis.__titanW` is the show's W, for review tools. Draws 11.
+- The show's sequence is unchanged since 16 December (a5): it rears up on straightened legs (front +5.5 units), stamps with
+  its forefeet once the roar is done, and lies down hind first.
+- 17 December (b5): ITS FEET, CHIN AND TAIL ARE ON ITS ROCK. The rig is given the rock (`W.rock`, the scenery's `mounds`
+  entry; `W.gh(x, z)` its height). `onRock()` feels the rock under each pad (20 places turned with the foot, and the claw tips),
+  puts the sole on the plane that fits and tips the foot to it (20 degrees at most), raised by anything that still comes
+  through; done when a foot is put down and through a swing, never while it stands. Feet had been at one height and stood up
+  to 2.6 m over the rock where it falls away to its rim. The toe limit is from the claws' real reach (19.6 from the wrist).
+  Reared on the lower ground a foreleg came short: the body is let down by what the furthest leg lacks (`W.drop`, at most
+  1.34 m in the rear). Lying, the head is kept 16 units over the rock (its jaw had been 12.9 m into the rock top, not in the
+  lake); the tail's joints 3.4 x their thickness over it. Measured over whole shows on his card (agents\builds\b5-harness.js).
 
 ### Traps
 - Legs 45 m long (not a turtle); a flat underside; a first rock that was a smooth low dome; a retexture that made most of every
@@ -106,6 +122,10 @@ only the layout's feature TYPE is still `wyrm`.
 - A big boom was only heard within 260 m and the car is 320 m off at the roar: for a while the roar did not sound at all.
 - A shadowed name cost a build: inside its block the path array was once called `P`, which is also the show's view of the race.
 - A grey frame in a still by the Cinderback is the white flash of the player's own boost pad or launch, not smoke.
+- Game.js resets `scenery.watchCars` every frame (a harness that sets it is ignored); W.vz after posing is the
+  tail's last joint (the breath once went along it); LIFE is not yet made when a module beside SceneryBase is read.
+- `rock.h` returns -1e9 off the rock (W.gh falls back to W.yI); the 12 December audit's "chin in the lake" was the
+  rock top.
 
 ### Not verified
 - IT HAS NEVER BEEN SEEN IN MOTION OR HEARD BY THE ASSISTANT: the shake, the roar's sound, the picture's distortion, the neck,
@@ -116,6 +136,10 @@ only the layout's feature TYPE is still `wyrm`.
 - Frame cost at the Cinderback on his card: never measured.
 - Numbers above that come from the notes of 10 and 11 December and were not re-read line by line in the code: seventeen
   rivulets, the debris shares, the eye's sizes.
+- Seen in motion by the assistant (strips in `issues/stills/a5-cinderback/`, 16 December); not by him. From the road at 250-300 m the rim and the rock hide most of the leg work: what moves for a driver is the shell, head, neck, jaw and the breath.
+- 17 December (b5), seen by the assistant only: lying, the forearm's low side lies up to 7 m into the rock beside the pad
+  (reads as a heavy limb resting); the tail's root joint up to 2 m under the shell's rear rim as the front rises; a tall dark
+  slab stands by its rock on the lake side, not examined.
 
 ### Known faults nobody has asked about (the assistant's list, NOT his tasks)
 - An audit of 12 December found its jaw 43 % in the ground and 9 % in the road. Judged intended the same day: at rest its chin

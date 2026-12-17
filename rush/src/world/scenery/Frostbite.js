@@ -43,6 +43,9 @@ import { iceberg } from '../props/iceberg.js';
 import { icePalace } from '../props/icepalace.js';
 import { chuteMast, snowShed, chuteDeck, lipFence, openBox, CHUTEDECK_SEATS, PIPE, SHED, LIPFENCE } from '../props/chute.js';
 import { liftChalet, LIFTCHALET } from '../props/liftchalet.js';
+import { penguinsSetup, penguinSkin, PW } from '../Penguins.js';
+import { yetiSetup, yetiSkin, yetiMerge, YW } from '../Yeti.js';
+import { wyrmSetup } from '../Wyrms.js';
 
 const SL = slots(26); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
@@ -82,7 +85,6 @@ const G = {
   white: [2.2, 2.5, 2.8],
 };
 // (how far the lift's cable sags at the middle of a span, at most: see `liftcable`)
-const SLIDE_CLEAR = 280; // (metres before the avalanche chute's end where the slide's roof has thinned away: shows/avalanche.js)
 const LIFT_SAG = 1.4,
   LIFT_TRAIN = 1.6, // (half the length of the cable's run over a sheave train: from the first sheave's top to the last's)
   GRIP_PIN = -0.22; // (the height of the pin the car hangs on, under the cable's top, 0.5 out)
@@ -93,6 +95,8 @@ const ICESPIKES = ['icespike', 'icespike2', 'icespike3', 'icespike4'];
 //  ROAD: the owner, 14 December: "frostbite peaks had some giant ice spikes that are going right through the track". Now r: 11.)
 const FISHHUTS = ['fishhut', 'fishhut_b', 'fishhut_c', 'fishhut_d'];
 const FILLERS = new Set(['pine', 'pine_b', 'pine_c', 'drift', ...ICESPIKES, 'boulder', 'snowman', 'penguin', 'igloo', 'lantern', 'iceberg', 'gateflag']);
+let penguinRig = null, // (the skinned bird for world/Penguins.js, made by the kit: `penguin`)
+  yetiRig = null; // (the skinned yeti for world/Yeti.js)
 
 // THE SAME ROCK, LIGHTER, for a far version. Geo.rock at detail 1 is an icosahedron cut once (80 faces) and pushed in and out
 // by noise; its far version used to be the uncut one (20 faces), a different and pointier stone. This is the CUT one, with the
@@ -1347,9 +1351,19 @@ function frostProps() {
   // and a head that sits forward; flattened front to back. A white shirt-front laid on it from the chin down (its own lathe,
   // a hand's breadth round the front, 3 cm proud), a gold patch behind each eye running down into the neck, the beak in two
   // mandibles with a gold stripe on the lower, beads of eyes, flippers that hang from the shoulders flattened and tapering to
-  // their tips, a short stiff tail down to the ice behind, and feet: a pad and three toes each. (220 on the lake: about 520
-  // triangles; the far one is the same lathe coarser, 120.)
-  const penguin = (s, far) => {
+  // their tips, a short stiff tail down to the ice behind, and feet: a pad and three toes each, tapering. (Round 19: the lathe
+  // rounder, 14 sides, its facets showed at twenty metres; it walks on its own bones: world/Penguins.js. About 790 triangles;
+  // the far one is the same lathe coarser, 200.)
+  // (`rig`, world/Penguins.js: [] filled with [first vertex, one past the last, weights] for each part: the bird walks on its
+  //  own bones, its body, head, flippers and feet)
+  const penguin = (s, far, rig = null) => {
+    let v0 = 0;
+    const tag = (fn) => {
+      if (!rig) return;
+      const v = s.p.length / 3;
+      if (v > v0) rig.push([v0, v, fn]);
+      v0 = v;
+    };
     const prof = (pts, k = 1) => pts.map(([y, r]) => new Vector2(Math.max(0.001, r * k), y)),
       // (height, radius) from the feet to the crown
       BODY = [
@@ -1380,7 +1394,8 @@ function frostProps() {
         return g;
       };
     s.surf('paint');
-    s.add(head(lathe(far ? BODYF : BODY, far ? 6 : 9)), P.black);
+    s.add(head(lathe(far ? BODYF : BODY, far ? 7 : 14)), P.black);
+    tag(PW.bodyHead);
     // the shirt-front: from under the chin to the feet, round the front (+z) only
     const SHIRT = [
       [0.12, 0.25],
@@ -1393,7 +1408,8 @@ function frostProps() {
       [1.33, 0.2],
       [1.37, 0.17],
     ];
-    s.add(head(new LatheGeometry(prof(far ? [SHIRT[0], SHIRT[1], SHIRT[3], SHIRT[5], SHIRT[6], SHIRT[8]] : SHIRT, 1.06), far ? 3 : 5, -1.15, 2.3)), P.white);
+    s.add(head(new LatheGeometry(prof(far ? [SHIRT[0], SHIRT[1], SHIRT[3], SHIRT[5], SHIRT[6], SHIRT[8]] : SHIRT, 1.06), far ? 3 : 8, -1.15, 2.3)), P.white);
+    tag(PW.bodyHead);
     if (!far) {
       // the gold patches behind the eyes, down into the neck
       for (const k of [-1, 1]) s.add(new SphereGeometry(0.1, 5, 3), P.mustard, k * 0.17, 1.33, 0.06, 0.5, 0, k * 0.35, 0.35, 1.0, 0.6);
@@ -1403,20 +1419,44 @@ function frostProps() {
     // the beak: an upper mandible, dark, and the lower with its gold stripe
     s.add(new ConeGeometry(0.055, 0.26, 4), P.black, 0, 1.45, 0.36, Math.PI / 2 + 0.12, Math.PI / 4, 0, 1, 1, 0.7);
     s.add(new ConeGeometry(0.045, 0.22, 4), P.orange, 0, 1.41, 0.35, Math.PI / 2 + 0.28, Math.PI / 4, 0, 1, 1, 0.6);
+    tag(PW.head);
     // the flippers: flattened and tapering, hung from inside the shoulders, held a little out
     for (const k of [-1, 1]) s.add(new SphereGeometry(0.3, far ? 4 : 6, far ? 3 : 4), P.black, k * 0.31, 0.82, -0.02, 0.1, 0, k * 0.22, 0.17, 1.15, 0.42);
+    tag(PW.flipper);
     // the tail, stiff, down to the ice behind
     s.add(new ConeGeometry(0.1, 0.32, 4), P.black, 0, 0.12, -0.33, -1.9, Math.PI / 4, 0, 1, 1, 0.45);
+    tag(PW.body);
     // the feet: a pad and three toes, the toes splayed forward
     for (const k of [-1, 1]) {
       s.add(new SphereGeometry(0.11, far ? 4 : 5, 3), P.orange, k * 0.13, 0.045, 0.16, 0, 0, 0, 1, 0.42, 1.2);
       if (far) continue;
       for (const t of [-0.4, 0, 0.4])
-        s.add(new BoxGeometry(0.05, 0.04, 0.16), P.orange, k * 0.13 + Math.sin(t) * 0.12, 0.022, 0.2 + Math.cos(t) * 0.12, 0, t, 0);
+        s.add(
+          new CylinderGeometry(0.012, 0.026, 0.17, 5).rotateX(Math.PI / 2),
+          P.orange,
+          k * 0.13 + Math.sin(t) * 0.12,
+          0.022,
+          0.2 + Math.cos(t) * 0.12,
+          0,
+          t,
+          0,
+          1,
+          0.7,
+          1,
+        );
     }
+    tag(PW.foot);
     s.surf(null);
   };
-  def('penguin', (s) => penguin(s, false), { anim: 'waddle', far: (s) => penguin(s, true) });
+  // (round 19: no longer placed as a prop: the birds on the lake are world/Penguins.js, built from `penguinRig` below. The
+  //  definition stays for the review tools' sheets of props, still: it is not drawn on the lake.)
+  def('penguin', (s) => penguin(s, false), { far: (s) => penguin(s, true) });
+  penguinRig = (far) => {
+    const s = new Geo(),
+      rig = [];
+    penguin(s, far, rig);
+    return penguinSkin(s.build(), rig);
+  };
   def(
     'lantern',
     (s, g) => {
@@ -1756,9 +1796,18 @@ function frostProps() {
       );
     }
   };
-  def(
-    'yeti',
-    (s, g) => {
+  // (round 19: it stands on its own bones, world/Yeti.js: `rig` { s: [], g: [] } is filled with [first vertex, one past the last,
+  //  weights] for each part, as it is built)
+  const yetiBody = (s, g, rig = null) => {
+    let sv = 0,
+      gv = 0;
+    const tag = (fn) => {
+      if (!rig) return;
+      const v = s.p.length / 3;
+      if (v > sv) rig.s.push([sv, v, fn]);
+      sv = v;
+    };
+    {
       // the legs, knees bent, and the feet with their claws
       for (const k of [-1, 1]) {
         limb(s, P.snow, [k * 2.3, 7.2, -0.2], [k * 2.7, 3.6, 0.6], 2.0, 1.7);
@@ -1771,20 +1820,27 @@ function frostProps() {
           s.add(new ConeGeometry(0.2, 0.8, 4), P.tusk, k * 2.6 + c * 0.66, 0.3, 3.35, Math.PI / 2 - 0.25, 0, 0);
         }
         s.ball(0.8, k * 2.6, 0.55, -0.6, P.shade, 1, 0.7, 1, 6);
+        tag(YW.leg);
       }
       // the body and the hump of the shoulders, the fur hanging off them
       s.ball(5, 0, 10.2, 0, P.snow, 1.05, 1.2, 0.86, 10, P.shade);
       s.ball(3.4, 0, 14.3, -0.9, P.snow, 1.25, 0.9, 0.9, 8);
       s.ball(3.2, 0, 9.4, 2.2, P.shade, 1, 1.3, 0.5, 8); // (the chest and belly, where the fur is thinner)
+      tag(YW.torso);
       locks(s, 12, 4.6, 6.6, 0, 2.4, 0.35, 0.2);
+      tag(YW.pelvis);
       locks(s, 9, 4.3, 14.6, -0.6, 1.8, 0.5, 1.1);
+      tag(YW.chest);
       // the fur standing out of its outline: over the shoulders and the hump, down the flanks, round the thighs and the
       // calves where it falls over the feet, and a ruff round the face
       shag(s, [0, 10.2, 0], [5.2, 6.0, 4.3], 40, 0.55, 1.75, 1.5, 61);
+      tag(YW.torso);
       shag(s, [0, 14.3, -0.9], [4.1, 2.9, 2.9], 20, 0.1, 1.2, 1.3, 62, 2.2, 6.2832 + 0.9);
+      tag(YW.chest);
       for (const k of [-1, 1]) {
         shag(s, [k * 2.5, 5.4, 0.2], [1.9, 2.0, 1.9], 13, 0.9, 2.2, 1.1, 63 + k);
         shag(s, [k * 2.6, 2.0, 0.4], [1.6, 1.5, 1.6], 12, 1.0, 2.0, 1.0, 66 + k);
+        tag(YW.leg);
       }
       // the head, sunk into the shoulders
       s.ball(2.8, 0, 17.1, 0.9, P.snow, 1, 0.95, 1, 9);
@@ -1809,10 +1865,12 @@ function frostProps() {
         limb(s, P.tusk, [k * 3.4, 19.9, -0.4], [k * 4.1, 21.4, -1.6], 0.45, 0.28, 6);
         s.add(new ConeGeometry(0.28, 1.3, 6), P.tusk, k * 4.3, 22.3, -2.0, -0.7, 0, -k * 0.35);
       }
-    },
-    { cast: true },
-  );
-  def('yetiarm', (s) => {
+      tag(YW.head);
+      if (rig && g.p.length / 3 > gv) rig.g.push([gv, g.p.length / 3, YW.head]);
+    }
+  };
+  def('yeti', (s, g) => yetiBody(s, g), { cast: true });
+  const yetiArm = (s, rig = null) => {
     // right arm, hinged at the shoulder (the hinge is in the body): the shoulder, the upper arm out and down, the elbow, the
     // forearm raised, the hand with three claws, the fur hanging from the arm
     s.ball(2.1, 0.6, 0, 0, P.snow, 1, 1, 1, 8);
@@ -1837,7 +1895,22 @@ function frostProps() {
     shag(s, [2.6, -0.8, 0.3], [2.4, 1.6, 1.6], 15, 0.8, 2.6, 1.0, 71);
     shag(s, [6.0, 0.0, 0.9], [1.7, 1.6, 1.3], 12, 0.9, 2.4, 0.8, 72);
     for (let i = 0; i < 4; i++) s.add(new ConeGeometry(0.45, 1.6, 4), i % 2 ? P.snow : P.shade, 1.6 + i * 0.9, -2.0 - i * 0.2, 0.2, Math.PI, 0, 0.2);
-  });
+    if (rig) rig.push([0, s.p.length / 3, YW.arm]);
+  };
+  def('yetiarm', (s) => yetiArm(s));
+  // (the whole yeti, body and both arms, skinned, for world/Yeti.js; the two props above stay for the review tools' sheets)
+  yetiRig = () => {
+    const s = new Geo(),
+      g = new Geo(),
+      a = new Geo(),
+      rig = { s: [], g: [] },
+      ra = [];
+    g.glow = true;
+    yetiBody(s, g, rig);
+    yetiArm(a, ra);
+    const solid = yetiMerge(yetiSkin(s.build(), rig.s), yetiSkin(a.build(), ra));
+    return { solid, glow: g.empty ? null : yetiSkin(g.build(false), rig.g) };
+  };
   // THE ICE PALACE: props/icepalace.js (round 13: rebuilt as a castle of ice, platform, curtain, towers with galleries and
   // spires, lit windows; it was thirteen plain cylinders with cones, FROST2-H7). One builder with a `far` flag.
   def('icepalace', (s, g) => icePalace(s, g, false, P, G), { cast: true, mat: 'ice', far: (s, g) => icePalace(s, g || new Geo(), true, P, G) });
@@ -3018,13 +3091,18 @@ function frostProps() {
       geo.computeVertexNormals();
       return geo;
     };
+    // (17 December, b2: the arm is a humerus and a forearm with an ELBOW between them, bent a little back as a bat's is when
+    //  spread, so that the wing folds at the elbow as well as at the wrist: `Wyrms.js` FOLD. It was one straight rod.)
     const root = sc([0, 0, 2]),
+      elbow = sc([6.5, 1.3, -1.6]),
       wrist = sc([17, 2.5, -1]),
       tips = [sc([31, 1.2, -6]), sc([28, 0.6, -13]), sc([22, 0.1, -17.5]), sc([13, -0.3, -18])],
       back = sc([2, 0, -10]);
     const BONE = 0x1a2a3a,
       VEIN = 0x9fbfd2; // (pale: lit, not glowing; a glow of its own was two more draws wherever the wyrms are seen, the start line too)
-    rod(s, BONE, root, wrist, 1.5);
+    rod(s, BONE, root, elbow, 1.6);
+    rod(s, BONE, elbow, wrist, 1.35);
+    s.ball(1.45, elbow[0], elbow[1], elbow[2], BONE, 1, 1, 1, 6);
     // (each finger starts half a metre out from the middle of the wrist, still inside its knuckle: from the very middle, two of
     //  them lay face on face where they left it, and fought)
     const along = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
@@ -3036,7 +3114,14 @@ function frostProps() {
     // the skin: from the arm to the first tip, then between each two tips, its trailing edge drawn in toward the wrist
     const mid = (A, B, k) => along(wrist, along(A, B, 0.5), k);
     s.surf('cloth');
-    s.add(panel(root, wrist, back, DARK, DARK, THIN), [1, 1, 1]);
+    // (the arm's skin, root to elbow to wrist and back to the body, as four triangles round a point behind the elbow that the fold
+    //  lets slacken; its edge from the wrist to the body is left whole, as the hand's skin beside it has it)
+    const ac = [0, 1, 2].map((j) => elbow[j] + 0.45 * (back[j] - elbow[j]) + 0.25 * (wrist[j] - elbow[j])),
+      MID = [(DARK[0] + THIN[0]) / 2, (DARK[1] + THIN[1]) / 2, (DARK[2] + THIN[2]) / 2];
+    s.add(panel(root, elbow, ac, DARK, DARK, MID), [1, 1, 1]);
+    s.add(panel(elbow, wrist, ac, DARK, DARK, MID), [1, 1, 1]);
+    s.add(panel(wrist, back, ac, DARK, THIN, MID), [1, 1, 1]);
+    s.add(panel(back, root, ac, THIN, DARK, MID), [1, 1, 1]);
     const edges = [back, ...tips.slice().reverse()];
     for (let e = 0; e + 1 < edges.length; e++) {
       const A = edges[e],
@@ -3060,7 +3145,8 @@ function frostProps() {
         s.add(new BoxGeometry(0.16, L, 0.16), VEIN, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, Math.atan2(dz, dyy), 0, -Math.asin(dx / L));
       }
     };
-    vein(along(root, wrist, 0.15), along(wrist, root, 0.06));
+    vein(along(root, elbow, 0.3), along(elbow, root, 0.12));
+    vein(along(elbow, wrist, 0.1), along(wrist, elbow, 0.08));
     for (const t of tips) vein(along(wrist, t, 0.08), along(t, wrist, 0.04));
     for (const t of tips) {
       const L = Math.hypot(t[0] - wrist[0], t[1] - wrist[1], t[2] - wrist[2]),
@@ -3668,8 +3754,8 @@ export class FrostbiteScenery extends SceneryBase {
 
   // WHAT HANGS OVER THE CHUTE (FROST-G1: between the seven arches the driver saw 2.3 km of bare wall and sky). In each stretch of
   // 340 m between one sleigh stand on the right and the next (a stand at +0, an arch at +42, the stand on the left at +85, in
-  // samples of 2 m) three floodlight gantries span the pipe at +20, +64 and +106; from +122 to +152 an avalanche gallery
-  // roofs the run in every other stretch, a spectators' platform hangs over the lip in the others. All of it stands on the
+  // samples of 2 m) three floodlight gantries span the pipe at +20, +64 and +106; at +135 a spectators' platform hangs over
+  // the lip in every other stretch (the others had an avalanche gallery, removed at his word). All of it stands on the
   // snow beside the trough (7.5 m under the floor all the way down: each foot is checked) and is turned to the run.
   *_chuteDress(u0, u1) {
     const sc = this.sc.group('chute'),
@@ -3689,29 +3775,19 @@ export class FrostbiteScenery extends SceneryBase {
         return true;
       },
       yawOf = (f) => Math.atan2(f.t.x, f.t.z);
-    // NOTHING STANDS UP THROUGH THE AVALANCHE. (The owner, of the gallery roofs over the chute: "thesr roofs ruin the feeling of
-    // the avalanch cause you can see them through it".) The slide's roof of snow (shows/avalanche.js) lies 15 m over the floor,
-    // on the lips, over the whole pipe from where it lets go until it thins away towards the end: gone `SLIDE_CLEAR` metres
-    // before the pipe's end (its roof thins from 560 m before the end and is gone at 260). There are no galleries (removed, his word). The floodlight gantries (27.5 m
-    // high), the spectators' platforms (their deck 16 m up, the people on it) and the snow fence along the lips (2.4 m over
-    // them) cannot be under it and still do what they are for (light the pipe over its lips, look into it, fence its lips),
-    // and they stood 2 to 16 m up through it, measured, every one of them; lifting the roof over them all would be another
-    // avalanche. So they stand only where the slide's roof never is: the pipe's last stretch. (16 December.)
-    let pipeEnd = Math.round(this.feature('Avalanche Chute').u0);
-    {
-      const T = this.track,
-        f0 = this.feature('Avalanche Chute').u0;
-      while (pipeEnd < f0 + 1400 && pipeEnd < T.count - 2 && T.kc[pipeEnd + 1] > 0.02) pipeEnd++; // (as the show finds the pipe's end)
-    }
-    const clearOfSlide = (u) => u > pipeEnd - SLIDE_CLEAR / this.track.ds;
-    // the snow fence along both lips, where the pipe is whole (ten metres a piece)
+    // THEY STAND ALL THE WAY DOWN, AND THE AVALANCHE GOES OVER AND THROUGH THEM. (16 December they were cut back to the pipe's
+    // last 280 m because they stood 2-16 m up through the slide's roof; the owner: "why would you have gotten rid of my
+    // floodlights?  I love my floodlights, they are a major feature of the map", and "the point of the avalanche is it blocks
+    // our view for a  bit, but the tunnel still needed some set dressing even if we cannot see them during the avalanche".
+    // The whiteout hides them while it passes; they are placed for how they look when it is not running.)
+    // the snow fence along both lips, all the way down where the pipe is whole (ten metres a piece)
     {
       const du = LIPFENCE.len / this.track.ds;
       let i = 0;
       for (let u = u0; u < u1; u += du) {
         if (spent(SL[3])) yield;
         const f = pipeAt(u);
-        if (!f || f.hw * f.kc < 1.7 || Math.abs(f.t.y + PIPE.fall / Math.hypot(1, PIPE.fall)) > 0.01 || this.routeBeside(u) || !clearOfSlide(u)) continue; // (its slats are laid to the steady fall)
+        if (!f || f.hw * f.kc < 1.7 || Math.abs(f.t.y + PIPE.fall / Math.hypot(1, PIPE.fall)) > 0.01 || this.routeBeside(u)) continue; // (its slats are laid to the steady fall)
         // (every other piece a hair taller: where two pieces' slats overlap on a straight they are 3 cm apart, not one plane)
         sc.add('lipfence', f.p.x, f.p.y, f.p.z, yawOf(f), 1, null, i++ % 2 ? 1.002 : 1);
         put.fence = i;
@@ -3723,7 +3799,7 @@ export class FrostbiteScenery extends SceneryBase {
       for (const o of [20, 64, 106]) {
         const u = P + o,
           f = pipeAt(u);
-        if (!f || this.routeBeside(u) || !footOK(f, [-15.6, 15.6]) || !clearOfSlide(u)) continue;
+        if (!f || this.routeBeside(u) || !footOK(f, [-15.6, 15.6])) continue;
         sc.add('chutemast', f.p.x, f.p.y, f.p.z, yawOf(f));
         put.mast++;
       }
@@ -3734,7 +3810,7 @@ export class FrostbiteScenery extends SceneryBase {
         //  avalanch tunnel". The `snowshed` prop stays defined for nothing; these stretches are left open.)
       } else {
         const f = pipeAt(P + 135);
-        if (f && !this.routeBeside(f.u) && clearOfSlide(f.u)) {
+        if (f && !this.routeBeside(f.u)) {
           // (on the side away from the next stand; turned so its +x looks out to that side)
           const side = period % 4 === 1 ? -1 : 1,
             yaw = yawOf(f),
@@ -3975,7 +4051,8 @@ export class FrostbiteScenery extends SceneryBase {
         if (o.kinds) {
           const yaw = rng() * 6.283;
           sc.add(rng.pick(o.kinds), x, 0, z, yaw, s, null);
-        } else sc.add(prop, x, 0, z, rng() * 6.283, s, o.tints ? rng.pick(o.tints) : null);
+        } else if (o.to) o.to.push({ x, z, s, ry: rng() * 6.283 });
+        else sc.add(prop, x, 0, z, rng() * 6.283, s, o.tints ? rng.pick(o.tints) : null);
         i++;
       }
     };
@@ -3987,7 +4064,10 @@ export class FrostbiteScenery extends SceneryBase {
     put('igloo', 30, 30, 300, { r: 4 });
     if (spent()) yield;
     yield;
-    put('penguin', 220, 8, 160, { r: 0.6, sc: [0.8, 1.4] });
+    // (THE PENGUINS: their places are drawn as they always were, the same throws of the dice, so nothing else on the lake moves;
+    //  they are not placed as props but grouped, sent on their errands and walked by world/Penguins.js, from `skyLife`)
+    this._penguinAt = [];
+    put('penguin', 220, 8, 160, { r: 0.6, sc: [0.8, 1.4], to: this._penguinAt });
     if (spent()) yield;
     yield;
     put('lantern', 60, 6, 120, { r: 1 });
@@ -5128,46 +5208,18 @@ export class FrostbiteScenery extends SceneryBase {
     this._weather({ count: 2600, box: 150, color: [1.5, 1.6, 1.8], size: 0.55, vel: [5, -9, 2], sway: 2.2, alpha: 0.8, seed: 3, streak: 0.017 });
     if (spent()) yield;
     this._weather({ count: 1400, box: 520, color: [1.2, 1.3, 1.5], size: 1.3, vel: [9, -6, 3], sway: 6, alpha: 0.45, seed: 4, streak: 0.017 });
-    // wyrms circling Stormcrown
+    // wyrms circling Stormcrown: long glides and steep held turns round a rounded polygon (three legs, and four), a bout of bat-like
+    //  wingbeats to climb as each rolls out of a turn, the body swimming (world/Wyrms.js, from footage: issues/reports/a8-wings.md;
+    //  they were `_flyer`s, rigid bodies with rigid wings flapping on one sine)
     if (spent()) yield;
-    for (let i = 0; i < 2; i++) {
-      if (spent(SL[16])) yield;
-      const R = 330 + i * 190,
-        sp = 0.05 - i * 0.012,
-        ph = i * 3.1,
-        y = 520 + i * 90,
-        h = this.horn;
-      const g = this._flyer(
-        'wyrm',
-        'wyrmwing',
-        (o, t) => {
-          const a = t * sp + ph;
-          o.position.set(h.x + Math.cos(a) * R, y + Math.sin(t * 0.21 + ph) * 40, h.z + Math.sin(a) * R);
-          o.rotation.set(Math.cos(t * 0.21 + ph) * 0.14, -a, Math.sin(t * 0.3 + ph) * 0.2);
-        },
-        { flap: 1.5, amp: 0.5, hinge: [2.5, 1, -12] },
-      );
-      g.scale.setScalar(2.2 - i * 0.5);
-      // (its own hide: the props' material takes most of its light from the world round it, and five hundred metres over a
-      //  snowfield that is the snow, so its underside, all the road ever sees, came out as pale as the sky behind it whatever
-      //  colour it was painted (seen on the GPU with its vertex colours drawn unlit: dark slate; lit: pale grey). The same
-      //  colours, with the world's light on it cut to a third.)
-      if (!this._wyrmMat) {
-        this._wyrmMat = this.gfx.register(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, envMapIntensity: 0.3 }));
-        this._wyrmSkin = this.gfx.register(
-          new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, envMapIntensity: 0.3, side: DoubleSide }),
-        );
-      }
-      const wingGeo = this.props.wyrmwing.solid;
+    {
       // (round 13, FRO-R4: still "greyed by haze into a pale cut-out" at 600-900 m and over the village. It flies in the cloud
       //  over the summit, half a kilometre up, and the world's haze is laid on by distance along the ground: the same haze over
       //  that much air turned its dark hide the colour of the sky. Drawn with the haze at less than half its density, so its
       //  form stays a dark shape against the sky: the fog's density is lowered just while each of its meshes is drawn (the
       //  material's fog values are read from the scene as it is drawn) and put back straight after.)
-      const scene = this.gfx.scene;
-      g.traverse((o) => {
-        if (o.isMesh && o.material === this.propMat) o.material = o.geometry === wingGeo ? this._wyrmSkin : this._wyrmMat;
-        if (o.isMesh) {
+      const scene = this.gfx.scene,
+        fog = (o) => {
           o.onBeforeRender = () => {
             const f = scene.fog;
             if (f && f.density !== undefined && o.userData.fd === undefined) {
@@ -5181,27 +5233,19 @@ export class FrostbiteScenery extends SceneryBase {
               o.userData.fd = undefined;
             }
           };
-        }
-      });
+        };
+      for (let i = 0; i < 2; i++) {
+        if (spent(SL[16])) yield;
+        wyrmSetup(this, { R: 330 + i * 190, N: 3 + i, r: 200 - i * 20, y: 520 + i * 90, ph: i * 3.1, scale: 2.2 - i * 0.5, horn: this.horn }, fog);
+      }
     }
-    // the yeti, cheering the cars on
+    // the penguins on the lake, on their errands (world/Penguins.js: after every prop is placed, so their ways keep clear of them)
     if (spent()) yield;
-    if (this.yetiAt) {
-      const [x, y, z, ry] = this.yetiAt;
-      const g = this._flyer(
-        'yeti',
-        'yetiarm',
-        (o, t) => {
-          o.position.set(x, y + Math.abs(Math.sin(t * 2.4)) * 1.2, z);
-          o.rotation.y = ry + Math.sin(t * 0.5) * 0.25;
-        },
-        { flap: 2.4, amp: 0.45, hinge: [3.3, 13.8, 0] },
-      );
-      g.scale.setScalar(2.2);
-      g.children.forEach((c) => {
-        c.castShadow = true;
-      });
-    }
+    if (this._penguinAt && penguinRig) penguinsSetup(this, this._penguinAt, penguinRig);
+    // the yeti, cheering the cars on: it stands, shifts its weight, watches the cars, beats its chest, roars and stamps
+    //  (world/Yeti.js; it was a `_flyer` that hopped and flapped two rigid arms)
+    if (spent()) yield;
+    if (this.yetiAt && yetiRig) yetiSetup(this, this.yetiAt, yetiRig, 2.2);
     // the chalets' fittings over every chalet drawn near (`chalettrim`: no shadow)
     if (spent()) yield;
     this._trimOver('chalet', 'chalettrim');
@@ -5431,6 +5475,12 @@ export const WORLD = {
   ground: 'ice',
   floor: 0.6,
   look: {
+    // (THE AURORA TUBE'S ROAD, 16 December: `pipeFill` 0.09 → 0. The light topped up on a closed pipe's road made the tube's road a
+    //  flat pale steel blue, brighter than the open road either side of it (measured on his card: the road's pixels 43/90/129 in
+    //  the tube against 57/64/89 just before it; the picture's luminance spread 0.15). The tube stands in the open twilight, so
+    //  its road takes the sky's light as the road outside does; the rings, the kerb boards and the aurora are the bright things.
+    //  The owner: "a general ambient brightness is lazy and terrible game design".)
+    pipeFill: 0,
     asphalt: '#8494a8',
     wear: '34,46,66',
     kerb: ['#ffffff', '#2f8fe8'],

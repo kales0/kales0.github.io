@@ -55,6 +55,28 @@ const KB = 8,
   ROLE = [];
 for (let i = 0; i < N; i++) ROLE.push(i <= KB ? 0 : i <= KB + KC ? 1 : i <= I_RT ? 2 : i < I_LT ? 3 : i < I_LT + KW ? 2 : 1); // floor, cove, wall, arch
 const SL = slots(42);
+// THE LIGHT DOWN HERE, IN ONE PLACE (16 December). The owner, of all the game's dark places: "general ambient lighting was jacked up
+// without be asking for it", "shadows are fun, exciting", "work to bold colors and away from neutral greyed out bland lighting".
+// As first built the whole cave was lit at a third to a half of the sky's light, the deep floor and the rock tunnel included,
+// with a fifth of the sky's light kept even where none reaches, and the ice glowed in its own pale colour: one even, pale blue-grey
+// from wall to wall (measured on his card, seat views 400-600 m along the route: mean brightness 0.41-0.54, spread 0.14-0.19,
+// saturation 0.39-0.55; after: 0.20-0.39, 0.14-0.20, 0.72-0.94). Now the light comes from
+// where it comes from: down through the lake's ice (bright under it, falling away fast with depth), in at the hole (a pool
+// round the foot of the fall), from the cut at the end; the ice glows a deep, saturated blue where light comes through it,
+// and the floor of the deep basin and the tunnel is dark between, for the car's own lamps (which switch on by brightness).
+// Old values in brackets, so any one can be put back.
+const LIGHT = {
+  deep: 0.1, // (0.4) the share of the light through the lake's ice that still reaches the deepest point
+  fall: 11, // (16) metres of depth under the lake's ice over which that light falls away
+  hole: 0.8, // (0.55) the light that falls in at the hole, round it
+  floor: 0.05, // (0.2) the sky's indirect light kept where none of it reaches (a floor, so nothing is ever flat black)
+  tint: [0.3, 0.64, 1.0], // ([1, 1, 1]) the ice's glow: light come through thick ice is a deep blue, not the ice's pale colour
+  gain: 1.25, // (1) and its strength
+  thru: [0.34, 0.66, 1.0], // ([1, 1, 1]) the colour of the sky's and the sun's light come down through the ice, where only part of it gets in (white where it all does)
+  // (and the sun's own light, as a beam, falls away as the square of the share that gets in (it was in step with it): a wall twenty
+  //  metres down under the lake took a third of the low sun's full light and stood out as a white haze beside the road)
+  spec: 0.3, // (1) the sky seen mirrored in the glossy ice: a cave's walls see each other, not the open sky (it was a pale sheen on every wall)
+};
 
 /** One row's loop in the road's own section: [across, up] for each point. */
 function loop(w, yf, P) {
@@ -331,7 +353,7 @@ export function* iceCave(S = this) {
       let ls, ld;
       if (k === 'mound' || k === 'chute') {
         ls = L <= EDGE_IN ? 1 : Math.exp(-(L - EDGE_IN) / 14);
-        ld = 0.4 + 0.6 * Math.exp(-(SKY - y) / 16);
+        ld = LIGHT.deep + (1 - LIGHT.deep) * Math.exp(-(SKY - y) / LIGHT.fall);
       } else if (k === 'tunnel') {
         ls = 0.85 * Math.exp(-sky[ri] / 18);
         ld = 1;
@@ -340,7 +362,7 @@ export function* iceCave(S = this) {
         ld = k === 'bank' ? 1 : 0.72 + 0.28 * clamp((y + 10) / 10, 0, 1);
       }
       const lh = holeLight(x, z),
-        lit = clamp(ls * ld + 0.55 * lh, 0.05, 1);
+        lit = clamp(ls * ld + LIGHT.hole * lh, 0.05, 1);
       // what it is made of
       let ice = 1;
       if (role === 0) {
@@ -688,20 +710,23 @@ export function* iceCave(S = this) {
       .replace('#include <common>', '#include <common>\nattribute vec2 cave; varying vec2 vCave;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCave = cave;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vCave; vec2 gCave;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCave; vec2 gCave; vec3 gThru;')
       // (a back face is the cave's outside: the bank seen from the lake, a lip of the cut. Snow, in the open.)
       .replace(
         '#include <color_fragment>',
         '#include <color_fragment>\n  gCave = gl_FrontFacing ? vCave : vec2(1.0, 0.03);\n  if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), 0.85);',
       )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * gCave.y;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(${LIGHT.tint.map((v) => v.toFixed(3)).join(', ')}) * (gCave.y * ${LIGHT.gain.toFixed(3)});`,
+      )
       .replace(
         '#include <lights_fragment_begin>',
-        '#include <lights_fragment_begin>\n  reflectedLight.directDiffuse *= gCave.x; reflectedLight.directSpecular *= gCave.x;',
+        `#include <lights_fragment_begin>\n  gThru = mix(vec3(${LIGHT.thru.map((v) => v.toFixed(3)).join(', ')}), vec3(1.0), gCave.x * gCave.x);\n  reflectedLight.directDiffuse *= gCave.x * gCave.x * gThru; reflectedLight.directSpecular *= gCave.x * gCave.x * gThru;`,
       )
       .replace(
         '#include <lights_fragment_end>',
-        '  irradiance *= mix(0.2, 1.0, gCave.x); iblIrradiance *= mix(0.2, 1.0, gCave.x); radiance *= gCave.x * gCave.x;\n#include <lights_fragment_end>',
+        `  irradiance *= mix(${LIGHT.floor.toFixed(3)}, 1.0, gCave.x) * gThru; iblIrradiance *= mix(${LIGHT.floor.toFixed(3)}, 1.0, gCave.x) * gThru; radiance *= gCave.x * gCave.x * ${LIGHT.spec.toFixed(3)};\n#include <lights_fragment_end>`,
       );
   });
   {

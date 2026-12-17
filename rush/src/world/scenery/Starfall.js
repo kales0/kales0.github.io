@@ -3,15 +3,18 @@
 // Hydroponics, the Sunfields, the Gravity Lattice, the Spindle, a moonlet being mined,
 // and the Shipyards. White panels, gunmetal, gold foil, violet and teal light.
 import { registerPalette } from '../Surface.js';
-import { featuresOf, routeOf } from '../../track/Track.js';
+import { featuresOf, routeOf, FLAG } from '../../track/Track.js';
+import { sectionPoint } from '../../track/Section.js';
 import { spent, slots } from '../../core/Slice.js';
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
+  DoubleSide,
   DynamicDrawUsage,
   Euler,
   Float32BufferAttribute,
@@ -25,6 +28,7 @@ import {
   LatheGeometry,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   Quaternion,
   SphereGeometry,
   TorusGeometry,
@@ -34,7 +38,7 @@ import {
 import { SceneryBase, propKit, LIFE } from '../SceneryBase.js';
 import { Geo } from '../Geo.js';
 import { flameSpots, softFlames } from '../props/softflame.js';
-import { makeRng, fbm3, ridged3 } from '../../core/math.js';
+import { makeRng, fbm3, ridged3, smoothstep } from '../../core/math.js';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Sparks } from '../../render/Particles.js';
 import { spindle, spindleWash, SPINDLE_STOREYS } from '../props/spindle.js';
@@ -129,6 +133,9 @@ function ferryDecals() {
   return FERRY_DECALS;
 }
 
+// (the Zero-G Tube's hoops' light on its road: `pipeHoopLight`, 16 December. The tube is glass in sunlight, so the pools are
+//  seen most where the sun does not reach the road)
+const STAR_HOOP_LIGHT = { k: 0.12, fall: 1.6, reach: 4.6 };
 const SL = slots(31); // (one count for each loop below that asks whether its time is up: core/Slice.js)
 
 const P = {
@@ -5792,6 +5799,9 @@ export class StarfallScenery extends SceneryBase {
     if (spent()) yield;
     this._hover(f.u1 + 70, -1, 30, 8);
     if (spent()) yield;
+    // (the tube's light is its hoops', thrown on the road round each: `pipeHoopLight`. Its fill went to a trace, `look.pipeFill`)
+    pipeHoopLight(this, 'Zero-G Tube', STAR_HOOP_LIGHT);
+    if (spent()) yield;
     yield;
   }
 
@@ -6778,6 +6788,132 @@ export class StarfallScenery extends SceneryBase {
 }
 
 /**
+ * THE LIGHT OF A PIPE'S HOOPS ON ITS ROAD (16 December, the owner's brief for the night circuits: "lighting should feel like it has
+ * sources"; "a general ambient brightness is lazy and terrible game design"). A pipe's road was lit by a fill of one level the
+ * whole way through (`look.pipeFill`, 0.09: a pale grey tube from lip to lip); that fill is taken down to a trace, and the light
+ * now comes from the hoops: under each, all the way round the pipe, a pool of ITS colour (the track's hoops alternate the
+ * world's `launch` and `magnet` glow, render/TrackMesh.js `_buildGates`), falling off along the pipe within a few metres, and
+ * dark road between one hoop and the next. Baked: a skin over the road's inside, added to what is under it, one draw for the
+ * pipe; nothing real-time. `name`: the pipe's feature; `k`: the pool's brightness at the hoop (linear, added); `fall`: metres
+ * to half; `reach`: metres where it is gone. The hoops are found by the same rule the track uses to place them, so each pool is
+ * under its own hoop and the colour is the hoop's.
+ */
+export function pipeHoopLight(sc, name, { k = 0.16, fall = 2.4, reach = 6.5, NA = 24 } = {}) {
+  const t = sc.track,
+    n = t.count,
+    f = sc.feature(name);
+  if (!f) return null;
+  const look = (sc.ctx.theme && sc.ctx.theme.look) || {},
+    glow = look.glow || {},
+    hue = (c) => {
+      const m = Math.max(c[0], c[1], c[2], 1e-3);
+      return [c[0] / m, c[1] / m, c[2] / m];
+    },
+    LAUNCH = hue(glow.launch || [3.4, 0.5, 1.6]),
+    MAGNET = hue(glow.magnet || [0.25, 2.0, 2.6]);
+  // (the track's own rule, word for word: render/TrackMesh.js `_buildGates`, the list and its runs; a hoop's colour is by its
+  //  place in its run, odd magnet, even launch)
+  const list = [];
+  let last = -100;
+  for (let i = 0; i < n; i++) {
+    const fl = t.flags[i];
+    if (!(fl & FLAG.SURFACE)) continue;
+    const ang = t.halfWidth[i] * t.kc[i],
+      pipe = ang > 2.4,
+      half = ang > 1.2 && !pipe,
+      want = fl & FLAG.GATES || fl & FLAG.LAUNCH || pipe,
+      spacing = pipe ? 7 : fl & FLAG.LAUNCH ? 9 : 10;
+    if (want && !half && i - last >= spacing) {
+      list.push(i);
+      last = i;
+    }
+  }
+  const isHoop = (i) => t.halfWidth[i] * t.kc[i] > 2.4,
+    hoops = [];
+  let run = [];
+  const flush = () => {
+    if (run.length && isHoop(run[0])) run.forEach((i, q) => hoops.push([i, q % 2 ? MAGNET : LAUNCH]));
+    run = [];
+  };
+  for (const i of list) {
+    if (run.length && (i - run[run.length - 1] > 30 || isHoop(i) !== isHoop(run[0]) || run.length >= 40)) flush();
+    run.push(i);
+  }
+  flush();
+  const ds = t.ds || 2,
+    u0 = Math.round(f.u0),
+    u1 = Math.round(f.u1),
+    near = hoops.filter(([i]) => i >= u0 - 8 && i <= u1 + 8);
+  if (!near.length) return null;
+  const p = new Vector3(),
+    rows = [];
+  for (let i = u0; i <= u1; i++) {
+    if (!(t.flags[i] & FLAG.SURFACE)) {
+      rows.push(null);
+      continue;
+    }
+    let r = 0,
+      g = 0,
+      b = 0;
+    for (const [h, c] of near) {
+      const d = Math.abs(i - h) * ds;
+      if (d >= reach) continue;
+      const I = (k / (1 + (d / fall) ** 2)) * (1 - smoothstep((d - reach * 0.55) / (reach * 0.45)));
+      r += c[0] * I;
+      g += c[1] * I;
+      b += c[2] * I;
+    }
+    const kc = t.kc[i],
+      w = t.halfWidth[i],
+      span = kc > 1e-4 ? Math.min(w, Math.PI / kc) : w,
+      row = [];
+    for (let q = 0; q <= NA; q++) {
+      sectionPoint(t, i, -span + (2 * span * q) / NA, 0.05, p, null);
+      row.push([p.x, p.y, p.z, r, g, b]);
+    }
+    rows.push(row);
+  }
+  const pos = [],
+    col = [];
+  for (let j = 0; j + 1 < rows.length; j++) {
+    const A = rows[j],
+      B = rows[j + 1];
+    if (!A || !B || A[0][3] + A[0][4] + A[0][5] + B[0][3] + B[0][4] + B[0][5] < 0.003) continue; // (the dark between two hoops: nothing drawn)
+    for (let q = 0; q < NA; q++)
+      for (const V of [A[q], A[q + 1], B[q + 1], A[q], B[q + 1], B[q]]) {
+        pos.push(V[0], V[1], V[2]);
+        col.push(V[3], V[4], V[5]);
+      }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  geo.computeBoundingSphere();
+  const m = new Mesh(
+    geo,
+    new MeshBasicMaterial({
+      vertexColors: true,
+      blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+      toneMapped: false,
+    }),
+  );
+  m.name = 'hoopLight';
+  m.matrixAutoUpdate = false;
+  m.renderOrder = 3;
+  m.castShadow = m.receiveShadow = false;
+  sc.group.add(m);
+  sc.stats.hoopLight = (sc.stats.hoopLight || 0) + pos.length / 9;
+  return m;
+}
+
+/**
  * This world, as the game knows it: its sky, what lies under the circuit, how the road is painted, who builds the scenery and the
  * districts a lap passes through. A file in this folder that exports WORLD is a world (its id is the file's name in lower case);
  * tools/registry.mjs finds it, nothing lists it.
@@ -6788,6 +6924,13 @@ export const WORLD = {
   ground: 'none',
   floor: null, // floor: far below the lowest road (computed)
   look: {
+    // (THE NIGHT RULE, 16 December, the owner: "a general ambient brightness is lazy and terrible game design"; "lighting should
+    //  feel like it has sources". The road's fill across went from 0.028 to a trace and its light at the kerbs, the rail lights'
+    //  throw, up from 0.06; the Zero-G Tube's fill from 0.09 to a trace, its light now the hoops' (`pipeHoopLight`). Defaults and
+    //  what they do: render/TrackMesh.js `roadSpill`.)
+    roadSpill: [0.08, 0.006],
+    pipeFill: 0.012,
+    fill: 0.06, // (the scene's general fill, 0.25 by default: Graphics)
     asphalt: '#4c4b60',
     wear: '22,20,40',
     kerb: ['#e8e6ff', '#7a3cff'],

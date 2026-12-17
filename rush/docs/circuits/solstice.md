@@ -228,7 +228,7 @@ CARRIED FROM EARLY DECEMBER (the substance is his, the wording is not: `../02-ow
    A QUESTION TO PUT TO HIM, with a still of the quay from the seat: do the guide lights go here as they did on the ice?
    Change nothing before he answers.
 10. THE LAND reading as "weirdly geometric with very visible triangles", every circuit: step one (smooth shading of gentle
-    land) is in and has NOT been seen from the seat here. The steps left are in `rapids.md`.
+    land) and step two (crests drawn finer, grain per pixel: 17 December) are in and have NOT been seen from the seat here. The steps left are in `rapids.md`.
 
 ### Changed on 14 December and not yet seen by him on his card
 - The six monoliths are gone (his order). Each carried its own rings of light, so by the code they went with it. Nobody has

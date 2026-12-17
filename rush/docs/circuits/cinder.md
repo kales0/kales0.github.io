@@ -95,8 +95,8 @@ CARRIED from early December (the substance is his, the wording is not; `../02-ow
      lists it as reading as a dome. (The other skull, prop `skull`, lies in the ground near the Hellmouth and the Cinder Wall.)
    - The brazier stand: prop `brazier` in `world/scenery/Cinder.js`, a fire basket on three iron legs, lined along the start,
      the Caldera Ring and elsewhere.
-2. The land reading as "weirdly geometric with very visible triangles" (every circuit; steps in `rapids.md`). Step one is in
-   and has NOT been seen from the seat here.
+2. The land reading as "weirdly geometric with very visible triangles" (every circuit; steps in `rapids.md`). Steps one and two
+   (17 December) are in and have NOT been seen from the seat here.
 3. Every open area on every circuit: no road forced down the middle (`../../NEXT.md` item 10). Not looked at here. The cave is
    this circuit's open area (eighty metres across) and its layout still lays a guide line through it (`b.guide` in
    `track/layouts/cinder.js`), which `TrackMesh` draws as lights in the road.
@@ -142,6 +142,23 @@ CARRIED from early December (the substance is his, the wording is not; `../02-ow
 - Six more piers under raised road (`Extras.js through()`).
 - Shared changes that reach this circuit and were not looked at here: smooth-lit gentle land; glow drawn with no slope offset;
   boost pads and launch runways as light only; arches and the Hellmouth's hoops at full strength; no painted lane dashes.
+
+### Changed on 16-17 December and not yet seen by him
+- GLOWSTONE DEEP'S CRYSTALS LIGHT THE CAVE AND ITS CRABS (b3, `issues/reports/b3-cinder-crystals.md`). His words, 16
+  December: "isn't that cave full of crystals that should be glowing?  I also tend to think this means we should add some
+  glowing parts to the crabs too". Every crystal the cave places is also a lamp (`glowLights`, `CAVE_LIGHT` at the top of
+  Cinder.js: strength by kind, reach). Their light is baked into the rock round them (0.06 x size, was 0.035) and thrown on
+  the crabs each frame (`crabLight` in world/Crabs.js: two directions and an even glow, eased; x3.2, the helper's own
+  tuning). The general fill (0.07) is unchanged.
+- HELD BACK: the crystals' light on the ROAD (`_caveRoadLight`, an additive skin worked out at load) is built but not
+  called. As built it lifted the whole cave road to one even grey-mauve, not pools of each crystal's colour: the flat greyed
+  look he rejects. To redo as real pools of colour with dark between (the call is commented out in `_cave`).
+- THE MAGMA CRABS HAVE FIRE IN THEM: a seam of lava light round the carapace under its lip, grooves down the back, cracks of
+  fire round every joint, dull red tips to the feet and claw fingers, hot teeth on the claws, ember eyes; brighter as it
+  rears. Still five draws for all crabs (their lit meshes have their own material, `crabMaterial`); 16.2k triangles a crab
+  (was 10.8k). Shape and motion unchanged.
+- The cave road's base grey comes from the sky's environment light (`envIntensity` 0.4) reaching into a closed cave
+  (helper's finding, not changed).
 
 ### Remade after his last words here (rounds 12 to 15, 13 December): his verdict is not recorded
 - FOUR KINDS OF PYRAMID, laid out and not strewn: one great one (six tiers, stairs of fire down all four faces, a crucible

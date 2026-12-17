@@ -22,7 +22,9 @@ the floe. Nobody has built a harbour here: no port, no kites, no bunting, no lig
 ### The lap, in order (10.3 km, 2 laps, layout `rev` 5; about 101 s a lap for the test driver on 11 December)
 1. THE BONEYARD: the grid is under the ribs of a leviathan long dead (`ribarch`, `vertebra`, a jawbone for the `gantry`).
 2. BREACH BAY: two hops of 150 m over open water (Breach I, Breach II). The set piece (`shows/breach.js`): a leviathan
-   comes out of the sea beside each gap and goes over it ahead of the car.
+   comes out of the sea beside each gap and goes over it ahead of the car. Since 16 December (a4) the breach is keyed from
+   breach footage (`LIFE.levbreach`, `scenery/WakeLife.js`: steep exit, flippers spread, rolling, falls on its side) and
+   goes as the car is 3.4-4.6 s out, so the car jumps through the crash. His eyes not yet.
 3. THE GREAT WAVE: a frozen breaking wave ridden as a quarter-pipe 44 m across. Its inside edge lies flat on the floe and
    it curls up through 80 degrees to the foot of the wave; the strips are high on the wall. It must stay a right-hander:
    the wave's profile is one-sided.
@@ -155,7 +157,9 @@ anything in Firefox.
   nobody has looked at whether it cured Wake's.
 - A course creature dipped into the ground near x 146, y 10, z -1475 (12 December; never looked at in the world).
 - Never judged by anyone: the Colossus as a model, the whalers' station, the hulks, the stand on the sawn berg (`icestand`),
-  the bone pile after its two rebuilds, the rolling leviathans in motion.
+  the bone pile after its two rebuilds. The leviathans in the leads swim with a bending spine since 16 December (a4,
+  `levswim` in `scenery/WakeLife.js`, placed by `Wake._sea`): judged by the assistant from strips, not by him. Calves, seals and terns redone
+  from footage on 17 December (a9): judged by the assistant from strips, not by him.
 - The Table has a long straight before Crevasse Field (flex `D`, 225 m in early December; not re-measured) that wants a
   second set piece (the assistant's own note of early December).
 - 0.6 m of the frozen wave stood over the outer 2 m of the Great Wave's last few metres (early December; not re-checked).

@@ -1,17 +1,45 @@
-# Solstice Rush: START HERE (15 December 2026)
+# Solstice Rush: START HERE (17 December 2026)
 
 The entry point for a new chat. Then `docs/README.md` (what to read for which job, and how the documentation is kept).
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797406675-a358` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797483801-70f0` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.
 - Old copies anywhere (`rush-dec9.html`, `agents/avalanche-before-round13.js`, old trees) are reference only: "just be very
   careful you don't get confused and think the old sourse is our current code".
 - No `.gitignore` in `rush/`. Nothing can be deleted on his PC.
-- Nothing running. Every helper of 16 December is merged and published.
+- NOTHING RUNNING (17 December). Every helper's work of 16-17 December is merged; reports in `issues/reports/` (n1-n5
+  lighting, l1 land, a1-a9 animals, b1-b5 his answers). Working copies and bases under /home/claude are scratch.
+- LEFT OVER FROM THAT WORK (the assistant's to do, not new asks):
+  - Cinder: the crystals' light on the cave ROAD is built but not called (`_caveRoadLight`): it lifted the road to one even
+    grey; redo as pools of each crystal's colour with dark between (`circuits/cinder.md`).
+  - Frostbite: a pale veil shows over a wyrm in an occasional frame (a8, b2 strips); not traced.
+  - THE JUMP HEADS (`x_head`): he will review them case by case ("I rather just review these case by case"). Find which
+    circuits place one, a still of each, show him circuit by circuit.
+- HIS, LATER (not to start until he raises it):
+  - A WIDER DISCUSSION on exciting moments: "I do want to have a wider discussion on more exciting moments on maps later";
+    "I wanted exciting unique experiences at each jump, not 1 statue per map". Jumps today: Cinder (Eruption, Lava Hop, Leap
+    of Faith), the Deeps (The Blowhole, The Cauldron, The Great Wheel, The Updraft, High Road Leap), Dreadnought (Catapult,
+    Bow Gun, Escape Velocity), Frostbite (Crevasse Leap), Rapids (The Weir, The Leap), Solstice (1), Starfall (1), Wake (The
+    Tusks, The Crevasse, Breach I/II), plus any on routes.
+  - MAPS AS DATA (his task, not started): "maps must be actually stored as some sort of data structure, aspects of them
+    could be dynamic like a example could be grass systems.. but we need to be able to track a lot more of this data in a
+    way that allows finer adjustments, these massive dynamic rule files sound unmaintainable". Today every circuit is placed
+    by rule at each load (scenery files, `Extras.js`); moving a prop means a new condition in a rule (SLIDE_CLEAR,
+    AWNING_BAYS by build name, about 110 `occ.free` checks); rules share random streams, so one change upstream shifts
+    everything after it (Rapids' vines); things can silently never be placed (the jump heads on Cinder and Solstice). Also
+    his: "wait so when we move a prop slightly, is it adding tons of conditions to existing rules?  that sounds insane".
+    First step: a design for the stored map (what is stored, how it is edited and reviewed, how it loads in the single-file
+    build within the frame budget) for him to approve, then one circuit at a time. The structure must be sensible enough for
+    a map editor one day ("in the future I can imagine wanting map editor tools"); the EDITOR is NOT on the list: "don't
+    need map editor in the work list right now, we got a lot of other things to do, just need a sensible data structure
+    when we do that part".
+- STOPPED BY HIM, not to be restarted unless he asks: g1 Cinder's skull and braziers, g2 Frostbite's bonfire, g3 Starfall's
+  lattice, g4 the dotted line.
+- YouTube is logged in on his Chrome: reference footage may come from there.
 
 ## 2. How he wants the work done
 `docs/02-owner-rules.md` is the full text; read it whole. The points that bite most often: short replies, bottom line first,
@@ -33,11 +61,14 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 4. WAKE: serpent, whale and moon BUILT (section 4); detail back in the clear tunnel ice is the assistant's own debt, not his ask.
 5. FROSTBITE: all BUILT (section 4).
 6. EVERY OPEN AREA, every circuit: no road forced down the middle. Questions for him per place in section 5.
-7. "Below-bar leftovers" (his answer on what goes first): Cinder's show skull and brazier stand, Frostbite's bonfire, Starfall's
-   lattice at distance, Deeps' `cliffhall` and `clifftower` (d5).
-8. Land "weirdly geometric with very visible triangles", every circuit: step one done (`docs/circuits/rapids.md`).
-9. ANIMALS: "honestly like 90% of the animals fail that ruel today you have basically not even tried to do them properly". The
-   inventory is in `docs/shared/animals.md`; method: reference video, frame by frame.
+7. "Below-bar leftovers": the Deeps' halls and towers BUILT 15 December; Cinder's skull and braziers, Frostbite's bonfire and
+   Starfall's lattice: their helpers were stopped by him on 16 December (unbuilt).
+8. Land "weirdly geometric with very visible triangles", every circuit: steps one and two done (smooth shading; crests drawn
+   finer, grain and colour per pixel, grass); bare soil made brown after his "not reading as soil". Left: the smooth-to-
+   faceted angle per circuit (`docs/circuits/rapids.md`).
+9. ANIMALS: "honestly like 90% of the animals fail that ruel today you have basically not even tried to do them properly".
+   16-17 December every circuit's animals were redone from footage stepped frame by frame (a1-a9, b2, b3, b5); none judged
+   by him yet. The inventory and what is left are in `docs/shared/animals.md`.
 10. Smaller things of his still open: "the dotted line on roads further away looks larger / thicken for some reason"; "stuff in
     the distance is flickering bad in current builds and did less so in much older builds" (cures in, three never seen on his
     card, he has not said it is gone); "anything below high is a blurry mess" (two causes cured, Medium and Low never compared
@@ -51,9 +82,21 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 - Deeps: steam mains, canvas awnings, no poles in the road (`circuits/deeps.md` 5-7).
 - Wake: the serpent one curve with a travelling wave; the whale swims; clouds in front of the moon (`circuits/wake.md` 2-4).
 - Frostbite: mammoths walk on four legs; skaters of every kind; the chute's gallery roofs REMOVED (his ask) and the avalanche
-  as it was; the floodlight gantries and stands moved to the chute's end (HIS CALL: back along the chute?); chalets at both chairlift ends
+  as it was; the floodlight gantries, platforms and fence back along the whole chute (b1); chalets at both chairlift ends
   (`circuits/frostbite.md` 1-4); an ice cave under the lake (5).
 - Starfall: the astronauts and spacers are six of the crowd's kinds (`issues/reports/f3-spacers.md`).
+- LIGHT FROM SOURCES (his words of 16 December): Solstice at night (n1: stands lit by their lamps, the Barrel darker, Lantern Bay
+  lit channels and buoys, a proper airliner), the Deeps (n2), Starfall and Dreadnought (n3), the tunnels of Wake and Frostbite and the ice cave (n4; Rapids has none), Cinder (n5) merged and published; every value
+  changed, old and new, in `issues/reports/n2-deeps.md` and `n3-space.md`. The car's reflections: back as they were (b4). The general fill (Graphics' HemisphereLight) is per world now, `look.fill` (World._fill), 0.25 by
+  default; the night worlds take less: Solstice and the Deeps 0.08, Starfall and Dreadnought 0.06 (his: "make a subjective
+  decision"; he keeps the shadow tint and bloom as they are). LIGHT SOURCES WERE NOT TO BE DIMMED in this task (his words; not a standing rule, lights may be adjusted later): n2 had cut the
+  lava's light on the Deeps' rock (180 m, 0.6 to 110 m, 0.36) and n3 Dreadnought's exposure (1.08 to 1.0); both are back. His
+  words: "lava is a light source, we got into this situation cause you lowered all the light sources and raised ambient light".
+- 16-17 December, from his answers: Frostbite's floodlights back along the chute (b1); the wyrm's wing has an elbow (b2);
+  Cinder's crystals light the rock and crabs, the crabs carry fire (b3); the car reflects as before on every circuit (b4);
+  a moon glows through thin cloud on every world (seen on his card on each; no haze over a crescent's dark side), Frostbite's moon
+  moved out of the sun's glare so it shows in a race, moons by day veiled by the sky (Rapids), no cut in the clouds round a moon (they form less there), and the Cinderback stands on its rock (b5); every circuit's animals redone from
+  footage (a1-a9); the land drawn finer with grass grain and brown soil (l1).
 - Found, not his ask: after a forced context loss on the Deeps the picture stays dark (speed lines only) on his card, in the
   build before today's too (d6-mains report).
 
@@ -99,3 +142,8 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 ## 6. Working method
 `docs/05-working-method.md`: build, check, look on his card, publish, commit, helpers. Check-in = bring `docs/` and this file up
 to date, publish, then commit `index.html`, changed `src/` files and changed docs to his folder.
+
+- ON HIS CARD A LOAD TAKES 1-3 MINUTES when the Chrome window is not in front (frames are throttled; Rapids at High took 190 s
+  on 16 December, 22 s in the cloud). Not a hang: poll `window.__game.world.scenery.at` to see it moving. tools/errs.mjs (the
+  quick check) now loads the dist of the folder it is run from; before 16 December every helper's quick check tested the
+  coordinator's dist.

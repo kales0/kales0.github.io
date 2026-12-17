@@ -215,7 +215,9 @@ export function* hillSkin(S, u0, u1, o = {}) {
           y = pos[k * 3 + 1] + gx * ox + gz * oz;
         const dense = 0.4 + 0.3 * (1 - DE[k] / (clear + 30)),
           bank = DE[k] < clear + 6; // (r17: stones along the bank, many more than on the open turf)
-        if (h < dense) S.sc.add('tuft', x + ox, y - 0.08, z + oz, h2 * 6.283, 0.9 + 1.0 * h2);
+        // (no tuft where the skin is a cliff: moved off its corner along a slope of more than about 50 degrees it was metres off the
+        //  ground, at the foot of the Skyfall escarpment: the float audit of 17 December)
+        if (h < dense && Math.abs(gx) + Math.abs(gz) < 1.2) S.sc.add('tuft', x + ox, y - 0.08, z + oz, h2 * 6.283, 0.9 + 1.0 * h2);
         else if (h > (bank ? 0.93 : 0.985) && Math.abs(gx) + Math.abs(gz) < 0.6)
           S.sc.add('mossrock', x + ox, y - 0.5, z + oz, h * 6.283, (0.12 + 0.12 * h2) * (bank ? 1.6 : 1));
       }

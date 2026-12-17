@@ -36,6 +36,7 @@ import { CORE, DISC, EMBER, FIRE, HEAT, PUFF, STREAK, UP, due, rnd, smooth } fro
 // (No FLASH here: that row is blue-white, a gun's. The owner: "when lava explodes upward in the map I am seeing blue flashes which
 //  seem kinda out of place from our reddish coloring of the lava". What a burst of lava lights is CORE: white-yellow to red.)
 import { fbm3 } from '../../core/math.js';
+import { limbKind, poseTitan, rigTitan } from '../cinderback-rig.js';
 
 const NR = 90, // how many thrown rocks there can be in the air at once
   G_ROCK = 22, // how hard a thrown boulder falls (a little less than a car: they are meant to be watched)
@@ -154,8 +155,7 @@ function pourMesh(S, top, out, width, H, o = {}) {
 //   the spray     hundreds of bright drops on long arcs, far out
 //   the bombs     rocks, from the pool the vents throw from (`lob`, when the caller has it)
 //   after         what fell goes on glowing where it landed for a moment
-const NECK = 6, // (of the Cinderback's eleven joints, how many are its neck)
-  G_MAG = 26;
+const G_MAG = 26;
 const FR = [0, 0, 1, 0]; // (where a piece leaves from: one array, written over for each, not one made for each)
 // FOUR KINDS OF IT, so that no two in a row look alike (the owner: "design like 2 or 3 dif erupting effects so it is less
 // repetitive in game, vary their rotation and size and height so they look more varied"). Each is given at random unless asked
@@ -544,21 +544,29 @@ export const show = {
     }
     // ── the Cinderback: its shell and body, four legs, a head, a jaw, and eleven joints of neck and tail ──
     st.ti = null;
-    if (S.titan && S.props.tortshell && S.props.tortleg && S.props.torthead && S.props.tortjaw && S.props.tortneck) {
-      const N = 11, // (six joints of neck and five of tail)
+    if (S.titan && S.props.tortshell && S.props.tortleg && S.props.tortfoot && S.props.torthead && S.props.tortjaw && S.props.tortneck) {
+      limbKind();
+      const N = 15, // (six joints of neck, five of tail, and the four upper arms and thighs of its legs)
         seg = S.props.tortneck,
-        // (all of it is `ember`: black crust with fire in every crack, fixed in the thing itself so it does not swim as it moves)
+        // (all of it is `ember`: black crust with fire in every crack, fixed in the thing itself so it does not swim as it moves.
+        //  Its instanced parts, `beastlimb` (world/cinderback-rig.js), have the pattern fixed to each part, not to where it stands.)
         hot = S._lifeMat ? S._lifeMat('beast', false) : S.propMat,
-        joints = new InstancedMesh(seg.solid, hot, N),
+        hotLimb = S._lifeMat ? S._lifeMat('beastlimb', false) : S.propMat,
+        joints = new InstancedMesh(seg.solid, hotLimb, N),
         fire = seg.glow ? new InstancedMesh(seg.glow, S.glowMat, N) : null,
         grp = new Group();
-      // (its four legs are one mesh drawn four times, as its joints are: two draws for the four of them, not eight)
+      // (its four forearms are one mesh drawn four times, as its joints are, and its four feet another: three draws for the
+      //  four legs; their upper arms are four more of the joints)
       const leg = S.props.tortleg,
-        legs = new InstancedMesh(leg.solid, hot, 4),
-        legFire = leg.glow ? new InstancedMesh(leg.glow, S.glowMat, 4) : null;
-      joints.name = "the Cinderback's neck and tail";
-      legs.name = "the Cinderback's legs";
-      for (const m of [joints, fire, legs, legFire])
+        legs = new InstancedMesh(leg.solid, hotLimb, 4),
+        legFire = leg.glow ? new InstancedMesh(leg.glow, S.glowMat, 4) : null,
+        foot = S.props.tortfoot,
+        feetM = new InstancedMesh(foot.solid, hotLimb, 4),
+        feetFire = foot.glow ? new InstancedMesh(foot.glow, S.glowMat, 4) : null;
+      joints.name = "the Cinderback's neck, tail and upper legs";
+      legs.name = "the Cinderback's forearms";
+      feetM.name = "the Cinderback's feet";
+      for (const m of [joints, fire, legs, legFire, feetM, feetFire])
         if (m) {
           m.frustumCulled = false;
           grp.add(m);
@@ -580,9 +588,11 @@ export const show = {
           gape: 0,
           legs,
           legFire,
+          feetM,
+          feetFire,
           legQ: new Quaternion(),
           legS: new Vector3(),
-          belly: 0,
+          belly: T.yI + 13.4 * T.SZ,
           placed: false,
           lift: [0, 0, 0, 0],
           rise: 0,
@@ -634,6 +644,9 @@ export const show = {
         W.joints.setMatrixAt(i, W.M);
         if (W.fire) W.fire.setMatrixAt(i, W.M);
       };
+      // (the rock it stands on, as the scenery made it: its feet, chin and tail are put ON it, not at one height. scenery `mounds`)
+      W.rock = (S.mounds || []).find((m) => m.h(T.c.x, T.c.z) > -1e8) || null;
+      rigTitan(W); // (its feet, its weight, its turn, its tail: world/cinderback-rig.js)
       st.ti = W;
     }
     return st;
@@ -1902,16 +1915,10 @@ export const show = {
         const up = smooth(W.rise),
           t = W.t,
           Z = W.SZ,
-          at = W.at,
-          L = W.L,
-          bez = W.bez,
-          joint = W.joint,
-          // `belly`: the height of the rim of its shell. Lying, the studs under its plastron are on the rock (they are 13.4 under
-          // the rim); standing, eight more: a turtle's legs, not stilts
-          belly = W.yI + (13.4 + 8 * up + Math.sin(t * 0.8) * 0.5 * up) * Z + (W.rise < 0.98 && want ? Math.sin(t * 23) * 0.35 * (1 - up) : 0);
-        W.belly = belly;
-        // (It LIES on its rock, on its plastron, legs short under it and head down in front of it: a hill of spikes. And it STANDS.)
-        // Its weight goes off whichever foot is in the air: the shell rolls and pitches away from it.
+          at = W.at;
+        // (It LIES on its rock, on its plastron, its legs folded out at its sides and its head down in front of it: a hill of
+        // spikes. And it STANDS, as a giant tortoise does: the plastron carried clear on four bent legs, eight units higher; a
+        // turtle's legs, not stilts.)
         // IT RISES, IT SHAKES, IT ROARS (the owner: "could he shake his shell and lava flies off, as we approach, so you see him
         // there .. rise up, shake, roar .. and the whole time there is lava explosions all over, intensity goes up during the
         // roar"). `shake`: once it is up, from six and a half seconds off to four, it shakes itself as a wet dog does: the shell
@@ -1922,54 +1929,48 @@ export const show = {
         if (shake > 0) W.shk += dt * 11.5;
         else W.shk = 0;
         W.fury += ((coming && e < 3.2 ? 1 : 0) - W.fury) * Math.min(1, dt * (coming && e < 3.2 ? 3 : 0.8));
-        // (LYING STILL, it is not posed again: every part of it is where the last frame put it. A lap is two minutes and it is up
-        //  for fifteen seconds of them.)
-        if (!W.placed || up > 0.0005 || want) {
+        // the rear, for the roar: up on straightened legs, the front highest, the neck stretched up, the mouth wide (as a Galapagos
+        // tortoise rears to out-top another); and it breathes fire from the roar until the car is by
+        const rear = coming ? smooth((3.6 - e) / 0.8) * (1 - smooth((1.5 - e) / 0.9)) : 0,
+          breathing = W.roared && coming && e < 2.6 && e > -0.4 ? 1 : 0;
+        // (LYING STILL with no one near, it is not posed again: every part of it is where the last frame put it. Lying with the
+        //  camera within a kilometre and a half it breathes, its forelegs and head going out and in with each breath, as a
+        //  tortoise breathes: posing it is a few dozen sums and nineteen matrices.)
+        if (!W.placed || up > 0.0005 || want || d2 < 1500 * 1500) {
           W.placed = true;
-          let roll = 0,
-            pitch = 0;
-          for (let i = 0; i < 4; i++) {
-            roll += (i % 2 ? -1 : 1) * W.lift[i];
-            pitch += (i < 2 ? 1 : -1) * W.lift[i];
-          }
           // (the owner: "the turtle could use some more emissive light on them while he is sitting on approach, a bit too dark":
           //  lying, the fire in it shows through it half as bright again, and comes and goes as it breathes; and its crater spits)
           if (S.beastGlow) S.beastGlow.value = 1 + (1 - up) * (0.75 + 0.3 * Math.sin(t * 1.3));
-          if (up < 0.15 && due(W, 'idle', 0.45, dt)) erupt(st, W.c.x, W.c.z, 0.9, 16, 0, 0, belly + 25 * Z);
-          W.body.position.set(W.c.x, belly - 14 * Z, W.c.z); // (its rim is drawn fourteen over its origin)
-          W.body.scale.setScalar(Z);
-          W.body.rotation.set(
-            Math.sin(t * 0.6) * 0.012 * up + pitch * 0.004,
-            W.yaw + Math.sin(W.shk - 0.9) * 0.05 * shake,
-            Math.sin(t * 0.71) * 0.014 * up + roll * 0.005 + swing * 0.16,
-          );
-          // legs: soles on the rock, hips in its body; they stamp in turn when it is up
-          for (let i = 0; i < 4; i++) {
-            const lx = (i % 2 ? 1 : -1) * 25,
-              lz = (i < 2 ? 1 : -1) * 27,
-              ph = Math.sin(t * 1.7 + i * 1.571 + (i > 1 ? 0.6 : 0)),
-              lift = Math.pow(Math.max(0, ph), 3) * 3.4 * up;
-            at(W.p, lx * Z, W.yI + lift * Z, lz * Z);
-            // (splayed: the front feet out and forward, the hind feet back; a turtle's leg: a fifth of its shell through)
-            W.M.compose(
-              W.p,
-              W.legQ.setFromAxisAngle(UP, W.yaw + (i % 2 ? 1 : -1) * (i < 2 ? 0.5 : 2.4)),
-              W.legS.set(0.72 * Z, Math.max(0.12 * Z, (belly - 2.5 * Z - W.yI - lift * Z) / 17), 0.72 * Z),
-            );
-            W.legs.setMatrixAt(i, W.M);
-            if (W.legFire) W.legFire.setMatrixAt(i, W.M);
-            if (up > 0.7 && W.lift[i] > 0.5 && lift <= 0.5) {
+          if (up < 0.15 && due(W, 'idle', 0.45, dt)) erupt(st, W.c.x, W.c.z, 0.9, 16, 0, 0, W.belly + 25 * Z);
+          // its body, its legs, its neck, head and jaw and its tail: world/cinderback-rig.js. A forefoot it stamps with comes down
+          // here: a blow felt in the ground, stone and sparks from under the foot, and the lake jumps at the shore beyond it.
+          poseTitan(W, {
+            up,
+            rise: W.rise,
+            t,
+            dt,
+            shake,
+            swing,
+            shk: W.shk,
+            rear,
+            breathing,
+            coming,
+            e,
+            want,
+            // (it stamps once the roar is done and the car is coming under it, and after, until it starts to lie down)
+            stampOK: W.rise > 0.75 && shake < 0.01 && rear < 0.02 && (!coming || e < 1.4),
+            onStamp: (f) => {
+              const p = f.P;
               S.booms.push({ x: W.c.x, y: W.yI + 4, z: W.c.z, quake: 0.95 });
-              S.booms.push({ x: W.p.x, y: W.p.y, z: W.p.z, size: 1 });
-              // a stamp on rock: stone and sparks from under the foot, and the lake jumps at the shore beyond it
+              S.booms.push({ x: p.x, y: p.y, z: p.z, size: 1 });
               for (let j = 0; j < 36; j++) {
                 const an = rnd(0, 6.283);
                 fx.emit(
                   EMBER,
                   STREAK,
-                  W.p.x + Math.cos(an) * 13,
-                  W.p.y + 0.5,
-                  W.p.z + Math.sin(an) * 13,
+                  p.x + Math.cos(an) * 13,
+                  p.y + 0.5,
+                  p.z + Math.sin(an) * 13,
                   Math.cos(an) * rnd(8, 24),
                   rnd(6, 22),
                   Math.sin(an) * rnd(8, 24),
@@ -1981,88 +1982,16 @@ export const show = {
                   0.03,
                 );
               }
-              lob({ p: W.p.clone(), hh: 0.7 });
-              at(W.k, lx * 3.3 * Z, 0, lz * 3.6 * Z);
+              lob({ p: p.clone(), hh: 0.7 });
+              W.k
+                .set(p.x - W.c.x, 0, p.z - W.c.z)
+                .multiplyScalar(3.4)
+                .add(W.c);
               if (S.land.heightAt(W.k.x, W.k.z) < 0.4 && !S.roadNear(W.k.x, -5, 120, W.k.z, 13)) bigSplash(st, fx, W.k.x, W.k.z, 1.6, null, W.yI + 10);
-            }
-            W.lift[i] = lift;
-          }
-          // THE NECK AND THE HEAD. Its neck comes out from between its two shells, under the arch at the front of the rim, level
-          // at first and then up: a turtle's, a quarter of the length of its shell. Lying, its head is down in front of it; up,
-          // it is out over the road's edge, swaying; and it rears for the roar. It LOOKS AT THE CAR, and turns to follow it as a
-          // heavy thing does, not at once.
-          const rear = coming ? smooth((3.6 - e) / 0.8) * (1 - smooth((1.5 - e) / 0.9)) : 0;
-          L(0, -7, 33);
-          W.a.copy(W.p);
-          L(
-            Math.sin(t * 0.63) * 6 + Math.sin(W.shk + 0.7) * 8 * shake,
-            1.5 + Math.sin(t * 0.9) * 2.5 + rear * 11 - 3 * shake,
-            60 + Math.sin(t * 0.47) * 2 - rear * 5,
-          );
-          W.b.copy(W.p);
-          L(0, -7.5, 40);
-          W.hp.copy(W.p).lerp(W.b, up * up);
-          W.c2.copy(W.a).lerp(W.hp, 0.6);
-          W.c2.y = W.a.y + (up + rear * 4) * Z;
-          // (six joints; it breathes: a swelling goes along them)
-          for (let i = 0; i < NECK; i++) {
-            bez(W.p, i / NECK);
-            bez(W.b, (i + 1) / NECK);
-            joint(i, W.p, W.b, (1.95 - i * 0.03) * (1 + 0.035 * Math.sin(t * 2.1 - i * 0.9)));
-          }
-          W.vz.set(W.tg.x - W.hp.x, (W.tg.y - W.hp.y) * 0.6 + rear * 40, W.tg.z - W.hp.z).normalize(); // (at what it minds: see above)
-          if (shake > 0) W.vz.addScaledVector(W.X, Math.sin(W.shk + 1.2) * 0.7 * shake).normalize(); // (its head goes with the shake, a little after the shell)
-          // (WITH NOTHING COMING it looks where its neck points, and it never looks back ALONG its neck at all. The owner:
-          //  "whenever the turtle goes back into a rest state after looking at cars he faces his head through his neck
-          //  awkwardly until fully at rest": it was still looking at the car that had gone, which was behind it by then.)
-          W.k.copy(W.hp).sub(W.a).setY(0).normalize();
-          if (!coming || up < 0.2)
-            W.vz
-              .set(W.k.x, -0.1, W.k.z)
-              .lerp(W.b.set(W.F.x, -0.1, W.F.z), 0.5)
-              .normalize();
-          else {
-            const d = W.vz.x * W.k.x + W.vz.z * W.k.z;
-            if (d < 0.25) W.vz.addScaledVector(W.k, (0.25 - d) * 1.4).normalize();
-          }
-          W.look.lerp(W.vz, Math.min(1, dt * (3.2 + 9 * shake))).normalize();
-          W.vz.copy(W.look);
-          W.k.crossVectors(UP, W.vz);
-          if (W.k.lengthSq() > 0.01) W.vx.copy(W.k).normalize();
-          W.vy.crossVectors(W.vz, W.vx).normalize();
-          W.head.quaternion.setFromRotationMatrix(W.M.makeBasis(W.vx, W.vy, W.vz));
-          W.head.scale.setScalar(Z);
-          W.head.position.copy(W.hp).addScaledVector(W.vy, -10 * Z); // (its head is drawn ten over its origin)
-          // its jaw: shut when it lies, a little open when it is up (it pants, slowly), wide for the roar and while it breathes fire
-          {
-            const breathing = W.roared && coming && e < 2.6 && e > -0.4 ? 1 : 0,
-              gape = up * (0.12 + 0.06 * Math.sin(t * 1.9)) + Math.max(rear, breathing) * 0.62;
-            W.gape += (gape - W.gape) * Math.min(1, dt * 7);
-            W.jaw.quaternion.copy(W.head.quaternion).multiply(Q.setFromAxisAngle(W.k.set(1, 0, 0), W.gape));
-            W.jaw.position
-              .copy(W.head.position)
-              .addScaledVector(W.vy, 5.4 * Z)
-              .addScaledVector(W.vz, Z) // (the hinge)
-              .addScaledVector(W.k.set(0, 1, 0).applyQuaternion(W.jaw.quaternion), -10 * Z); // (and it too is drawn ten over its origin)
-            W.jaw.scale.setScalar(Z);
-          }
-          // the tail: five joints, short and thick, tapering, drooping, going from side to side
-          L(0, -7, -31);
-          W.a.copy(W.p);
-          for (let j = 0; j < W.N - NECK; j++) {
-            L(
-              Math.sin(t * 1.25 - (j + 1) * 0.6) * (j + 1) * 1.4 * (0.3 + up) + Math.sin(W.shk - 1.4 - j * 0.5) * (j + 1) * 3 * shake,
-              -7 - (j + 1) * 1.3,
-              -31 - (j + 1) * 5.2,
-            );
-            W.b.copy(W.p);
-            joint(NECK + j, W.a, W.b, 1.9 - j * 0.3);
-            W.a.copy(W.b);
-          }
-          W.joints.instanceMatrix.needsUpdate = W.legs.instanceMatrix.needsUpdate = true;
-          if (W.fire) W.fire.instanceMatrix.needsUpdate = true;
-          if (W.legFire) W.legFire.instanceMatrix.needsUpdate = true;
+            },
+          });
         }
+        const belly = W.belly;
         // what the shake throws off it: lava in sheets off whichever side the shell is going to, from all over its back; sparks
         // through it; stones; and where it comes down in the lake, the lake jumps
         if (shake > 0.05) {
@@ -2210,12 +2139,12 @@ export const show = {
             fx.emit(
               n % 3 ? CORE : FIRE,
               PUFF,
-              W.hp.x + W.vz.x * 13 * W.SZ,
+              W.hp.x + W.aim.x * 13 * W.SZ,
               W.hp.y - 4 * W.SZ,
-              W.hp.z + W.vz.z * 13 * W.SZ,
-              W.vz.x * rnd(30, 52) + rnd(-5, 5),
+              W.hp.z + W.aim.z * 13 * W.SZ,
+              W.aim.x * rnd(30, 52) + rnd(-5, 5),
               10 + rnd(0, 16),
-              W.vz.z * rnd(30, 52) + rnd(-5, 5),
+              W.aim.z * rnd(30, 52) + rnd(-5, 5),
               rnd(0.8, 1.5),
               rnd(1, 2),
               rnd(2.5, 5),

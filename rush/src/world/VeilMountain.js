@@ -649,6 +649,10 @@ export function* buildVeilMountain(S0, V) {
   if (spent()) yield;
   yield;
   // ── the cascades ──────────────────────────────────────────────────────
+  // (the cascades' stones and ferns have dice of their own: how many they take follows the land as it is drawn, and the land is
+  //  cut finer where it bends (Terrain.js `refine`), so on the one stream every vine, fern, palm and stone laid after them moved
+  //  whenever the land did, and one vine came to hang in the air: the float audit of 17 December)
+  const crng = makeRng(7331);
   // Each starts where a spring comes out of the foot of a riser, runs across the bench in a stream, and goes down the next riser
   // white, on the rock: these are slopes of seventy degrees, not overhangs, and water on a slope like that slides. They follow
   // the land as it is drawn (`meshGround`), not as it is computed: between the corners of the grid the two are metres apart.
@@ -745,10 +749,10 @@ export function* buildVeilMountain(S0, V) {
         const ft = seg[seg.length - 1];
         feet.push(new Vector3(ft.x, ft.y + 1, ft.z));
         for (const a of [-1, 1]) {
-          const scl = rng.range(0.7, 1.3),
-            x = ft.x + T.x * a * (w * 1.5 + 2.4 * scl) + N.x * rng.range(-1, 3),
-            z = ft.z + T.z * a * (w * 1.5 + 2.4 * scl) + N.z * rng.range(-1, 3);
-          if (!ft.pool) sc.add('mossrock', x, S0.meshGround(x, z, -1e9) - 0.7 * scl, z, rng() * 6.283, scl);
+          const scl = crng.range(0.7, 1.3),
+            x = ft.x + T.x * a * (w * 1.5 + 2.4 * scl) + N.x * crng.range(-1, 3),
+            z = ft.z + T.z * a * (w * 1.5 + 2.4 * scl) + N.z * crng.range(-1, 3);
+          if (!ft.pool) sc.add('mossrock', x, S0.meshGround(x, z, -1e9) - 0.7 * scl, z, crng() * 6.283, scl);
         }
       } else if (seg.length > 1) {
         // (white where it has just landed, running clear by the time it reaches the next edge; stones and ferns along both banks)
@@ -768,12 +772,12 @@ export function* buildVeilMountain(S0, V) {
         for (let k = 2; k < seg.length - 1; k += 3) {
           const q = seg[k],
             a = k % 2 ? 1 : -1,
-            scl = rng.range(0.45, 0.9),
+            scl = crng.range(0.45, 0.9),
             d = w + 1.2 + 2.2 * scl,
             x = q.x + T.x * a * d,
             z = q.z + T.z * a * d;
-          if (rng() < 0.6) sc.add('mossrock', x, S0.meshGround(x, z, -1e9) - 0.8 * scl, z, rng() * 6.283, scl);
-          else sc.add('fern', x, S0.meshGround(x, z, -1e9), z, rng() * 6.283, rng.range(0.8, 1.6));
+          if (crng() < 0.6) sc.add('mossrock', x, S0.meshGround(x, z, -1e9) - 0.8 * scl, z, crng() * 6.283, scl);
+          else sc.add('fern', x, S0.meshGround(x, z, -1e9), z, crng() * 6.283, crng.range(0.8, 1.6));
         }
       }
       i = j + 1;
@@ -790,7 +794,7 @@ export function* buildVeilMountain(S0, V) {
       if (spent(SL[9])) yield;
       const x = top.x + T.x * a * w - N.x * b,
         z = top.z + T.z * a * w - N.z * b;
-      sc.add('mossrock', x, S0.meshGround(x, z, -1e9) - 0.6 * scl, z, rng() * 6.283, scl);
+      sc.add('mossrock', x, S0.meshGround(x, z, -1e9) - 0.6 * scl, z, crng() * 6.283, scl);
     }
     yield;
   }

@@ -29,7 +29,10 @@ import { decalMesh } from '../../render/DecalTex.js';
 import { buildStalwart, buildStalwartSteps, HB, STERN, STEM } from '../Stalwart.js';
 import { buildColossus } from '../Colossus.js';
 import { leviathan, LEVI } from '../Beasts.js';
-import { makeRng, fbm3, smoothstep, lerp } from '../../core/math.js';
+import { LEV, LEV_SPAN, levState, levPoint, levLife } from './WakeLife.js';
+import { buildTerns } from './WakeTerns.js';
+import { MIST, DROP, FOAM, PUFF, STREAK } from '../ShowTools.js';
+import { makeRng, fbm3, smoothstep, lerp, clamp } from '../../core/math.js';
 import { pressRidge } from '../props/pressridge.js';
 import { bergStand, bergIce } from '../props/bergstand.js';
 import { whaleCamp, campFlag, lookout, hulk, quayGear, iceMark } from '../props/floemarks.js';
@@ -1087,6 +1090,10 @@ function wakeProps() {
     cell: 1000, // (big squares: each is a draw)
   });
   def('leviathan', (s, g) => leviathan(s, g));
+  // THE LEVIATHANS IN THE LEADS SWIM (`LIFE.levswim`, scenery/WakeLife.js): the same animal, its body bent in the vertex shader, each
+  // copy at a time of its own: a breath (the blow, the back rolling over the surface), a sounding further on with the flukes up, and
+  // back the other way. (cell: all of them one square, so one draw for the bodies and one for their lights, as the movers were.)
+  def('levswim', (s, g) => leviathan(s, g), { anim: 'levswim', cell: 20000 });
   // THE FLOE BESIDE THE ROAD (round 12, WAK-3..10): pressure ridges, and the whalers' camps (src/world/props/: the models and
   // why they are there). Two ridges from two seeds, so that a wall of them laid end to end is not one slab pattern repeated.
   for (const [n, seed] of [
@@ -1114,6 +1121,9 @@ function wakeProps() {
   return K;
 }
 
+// The Blue Room's light at full depth: [the sun's share, the sky's share] (see `_blueDark`). Put back: [1, 1].
+const BLUE_DARK = [0.1, 0.3];
+
 export class WakeScenery extends LeviathanScenery {
   /** Far versions cast shadows only near (Monsoon.js `farShade`): bergs and floes 400 m, the rest 250 m. */
   afterScatter(reg) {
@@ -1135,6 +1145,7 @@ export class WakeScenery extends LeviathanScenery {
     this.crowdColors = [0xd8392c, 0xf4b62a, 0xf6f4f0, 0x2a9a9a, 0xff9ec4, 0x7a4a3a];
   }
   makeProps() {
+    levLife(); // (the leviathans' swim, `levswim`: scenery/WakeLife.js)
     return Object.assign(super.makeProps(), wakeProps());
   }
   /** A stand on a berg brings its berg (one material a prop: the berg is ice, the stand timber). */
@@ -1254,10 +1265,236 @@ export class WakeScenery extends LeviathanScenery {
     if (spent()) yield;
     yield;
   }
+  // INSIDE THE BERG THE SKY'S LIGHT IS SHUT OUT (16 December). The Blue Room runs down through the berg under a rind of ice that
+  // already shades it from the sun; but the sky's own light (the environment's, which no shadow stops) lit the tube's road and
+  // everything in it as brightly as the open floe: a pale, even blue-grey from end to end. The owner: "general ambient lighting
+  // was jacked up without be asking for it", "lighting should feel like it has sources". So while the eye is in the tube the
+  // scene's own light is turned down (`Graphics.setShade`, as the avalanche's roof does on Frostbite), coming in over the first
+  // and last 48 m: what lights the tube is then its own light, the clear ice's glow (unlit, untouched), the rings, the pads
+  // and the car's lamps, which switch on by the brightness the eye sees (Game.js `_dayLamp`), not by where the car is.
+  // `BLUE_DARK`: [the sun's share, the sky's share] at full depth. Put back: [1, 1].
+  _blueDark(camera) {
+    let st = this._blueSt;
+    if (st === undefined) {
+      st = this._blueSt = null;
+      const f = featureOf(this.track, 'The Blue Room');
+      if (f) {
+        st = this._blueSt = [];
+        for (let u = f.u0; u <= f.u1; u += 4) {
+          const fr = this.frame(u);
+          st.push(fr.p.addScaledVector(fr.n, 13)); // (the tube's middle, as `_blue` builds it)
+        }
+      }
+    }
+    if (!st || !this.gfx || !this.gfx.setShade || !camera) return;
+    const c = camera.position;
+    let best = Infinity,
+      bi = 0;
+    for (let i = 0; i < st.length; i++) {
+      const d = st[i].distanceToSquared(c);
+      if (d < best) ((best = d), (bi = i));
+    }
+    // (in the tube: within its radius of its middle (13 m to the road, the ice a little further out), and how far in from a mouth)
+    const inside = 1 - smoothstep(clamp((Math.sqrt(best) - 15) / 7, 0, 1)),
+      deep = clamp(Math.min(bi, st.length - 1 - bi) / 6, 0, 1),
+      k = inside * deep * deep * (3 - 2 * deep);
+    if (Math.abs(k - (this._blueK || 0)) < 0.004 && !(k === 0 && this._blueK > 0)) return;
+    this._blueK = k;
+    this.gfx.setShade(1 - (1 - BLUE_DARK[0]) * k, 1 - (1 - BLUE_DARK[1]) * k);
+  }
+  *disposeSteps() {
+    if (this._blueK > 0 && this.gfx && this.gfx.setShade) this.gfx.setShade(1, 1); // (never leave the next circuit in the berg's shade)
+    this._blueK = 0;
+    yield* super.disposeSteps();
+  }
   // She knows you are coming. As you come in under her bow door she sounds her horn (one long, one short) and sends up everything
   // in the signal locker: nine seconds of it, over her whole length. Once a visit: she is quiet again until you have been away.
+  /**
+   * The leviathans in the leads (`levswim`): their breath and the water they break, from the same table as the shader's (`levState`,
+   * `levPoint` in scenery/WakeLife.js), within 1600 m of the camera, with the circuit's own particles (the show's `fx`): the blow as
+   * the blowholes clear, foam where the back cuts the surface, water pouring off the flukes as they stand. Also, once: each batch of
+   * them is told how far its copies swim from where they were placed, so that it is not culled too soon.
+   */
+  /** A calf's blow (world/Creatures.js `fin`, as the blowhole clears the water in its hole): a short column of breath and spray at p,
+   *  for an animal of radius r (its own units), the whale's blow (`_levTick`) at the calf's size. */
+  _calfBlow(p, r) {
+    const fx = this._show && this._show.fx;
+    if (!fx) return;
+    const R = (a, b) => a + Math.random() * (b - a),
+      k = r / 4.2;
+    for (let i = 0; i < 14; i++) {
+      const h = R(0.1, 1);
+      fx.emit(
+        FOAM,
+        PUFF,
+        p.x + R(-0.3, 0.3) * k,
+        p.y + R(0, 0.4) * k,
+        p.z + R(-0.3, 0.3) * k,
+        R(-0.5, 0.5),
+        (3 + 7 * h) * k,
+        R(-0.5, 0.5),
+        R(1.0, 1.6),
+        R(0.6, 1.0) * k,
+        (1.4 + 1.8 * h) * k,
+        0,
+        2.6,
+        0,
+        i * 0.01,
+      );
+    }
+    for (let i = 0; i < 16; i++) {
+      const h = R(0.1, 1);
+      fx.emit(
+        MIST,
+        PUFF,
+        p.x + R(-0.5, 0.5) * k,
+        p.y + R(0, 0.8) * k,
+        p.z + R(-0.5, 0.5) * k,
+        R(-0.8, 0.8) + h,
+        (2.5 + 7 * h) * k,
+        R(-0.8, 0.8),
+        R(1.8, 3),
+        R(0.9, 1.4) * k,
+        (2.2 + 2.6 * h) * k,
+        0,
+        2.2,
+        0,
+        0.04 + i * 0.008,
+      );
+    }
+    for (let i = 0; i < 18; i++)
+      fx.emit(DROP, STREAK, p.x, p.y, p.z, R(-2.5, 2.5), R(5, 10) * k, R(-2.5, 2.5), R(0.9, 1.5), 0.14, 0.06, 9.8, 0.4, 0.04, i * 0.01);
+  }
+  _levTick(dt, time, camera) {
+    if (!this._levs) {
+      this._levs = [];
+      const m = new Matrix4(),
+        far = Math.max(-LEV_SPAN[0], LEV_SPAN[1], LEV.ZH - LEV.ZT) + 20;
+      // (every copy from the placing's own list: a batch's lists change as copies go over to the far shape and back)
+      let big = 0;
+      for (const b of (this.sc && this.sc.batches && this.sc.batches.values()) || [])
+        if (b.prop === 'levswim')
+          for (let i = 0; i < b.mats.length; i += 16) {
+            const A = b.mats,
+              k = Math.hypot(A[i], A[i + 1], A[i + 2]);
+            big = Math.max(big, k);
+            this._levs.push({ M: m.clone().fromArray(A, i), k, lp: A[i + 12] * 0.37 + A[i + 14] * 0.71 + A[i + 13] * 0.13, e: -1, blew: false, f: 0, g: 0 });
+          }
+      for (const b of (this.sc && this.sc.built) || [])
+        if (b.prop === 'levswim') {
+          for (const im of [b.solid, b.glow, b.lo, b.lg]) if (im && im.boundingSphere) im.boundingSphere.radius += far * big;
+          b.r += far * big;
+        }
+      // (the moment in each kind of round the blowholes come clear of the water, found once from the table)
+      this._levBlow = LEV.kinds.map((K, kind) => {
+        const ev = LEV.ev.find((e) => e[1] === kind);
+        for (let tau = 0; tau < K.show; tau += 0.02) if (levPoint(levState(0, ev[0] + tau), ...LEV.blowhole)[1] > 0.3) return tau;
+        return 1;
+      });
+    }
+    const fx = this._show && this._show.fx;
+    if (!fx || !(dt > 0) || !this._levs.length) return;
+    const c = camera.position,
+      p = [0, 0, 0],
+      q = new Vector3(),
+      r = (a, b) => a + Math.random() * (b - a),
+      H = LEV.body;
+    for (const w of this._levs) {
+      const e = w.M.elements,
+        d = Math.hypot(e[12] - c.x, e[14] - c.z);
+      if (d > 1600) continue;
+      const st = levState(w.lp, time),
+        k = w.k;
+      if (st.e !== w.e) {
+        w.e = st.e;
+        w.blew = false;
+      }
+      if (!st.vis) continue;
+      // THE BLOW: a column of breath straight up from the blowholes as they clear, full height at once (the whale's, e2, from the
+      // same reference), as big again as the whale's for an animal three times its length; it drifts down the wind and thins
+      if (!w.blew && st.tau >= this._levBlow[st.kind]) {
+        w.blew = true;
+        if (st.tau < this._levBlow[st.kind] + 0.5) {
+          q.fromArray(levPoint(st, ...LEV.blowhole, p)).applyMatrix4(w.M);
+          const s = Math.sqrt(k / 0.3),
+            y = Math.max(q.y, 0.5);
+          for (let i = 0; i < 30; i++) {
+            const h = r(0.05, 1);
+            fx.emit(
+              FOAM,
+              PUFF,
+              q.x + r(-0.6, 0.6) * k,
+              y + r(0, 1) * k,
+              q.z + r(-0.6, 0.6) * k,
+              r(-0.8, 0.8),
+              (5 + 14 * h) * s,
+              r(-0.8, 0.8),
+              r(1.5, 2.4),
+              r(1.6, 2.4) * k,
+              (3 + 4 * h) * k,
+              0,
+              2.6,
+              0,
+              i * 0.008,
+            );
+          }
+          for (let i = 0; i < 40; i++) {
+            const h = r(0.1, 1);
+            fx.emit(
+              MIST,
+              PUFF,
+              q.x + r(-1, 1) * k,
+              y + r(0, 1.6) * k,
+              q.z + r(-1, 1) * k,
+              r(-1.4, 1.4) + 2 * h,
+              (4 + 15 * h) * s,
+              r(-1.4, 1.4) + h,
+              r(2.8, 4.4),
+              r(2.2, 3.2) * k,
+              (5 + 6 * h + r(0, 2)) * k,
+              0,
+              2.2,
+              0,
+              0.05 + i * 0.006,
+            );
+          }
+          for (let i = 0; i < 36; i++) fx.emit(DROP, STREAK, q.x, y, q.z, r(-4, 4), r(10, 20) * s, r(-4, 4), r(1.2, 2.0), 0.22, 0.08, 9.8, 0.4, 0.04, i * 0.01);
+        }
+      }
+      if (d > 1000) continue;
+      // FOAM where the body cuts the water, and white water thrown off what comes up through it
+      w.f += dt * (d < 450 ? 50 : 14);
+      while (w.f >= 1) {
+        w.f -= 1;
+        const i = 1 + ((Math.random() * (H.length - 1)) | 0),
+          t = Math.random(),
+          z = H[i][0] + (H[i - 1][0] - H[i][0]) * t,
+          hw = H[i][1] + (H[i - 1][1] - H[i][1]) * t,
+          hu = H[i][2] + (H[i - 1][2] - H[i][2]) * t,
+          top = levPoint(st, 0, hu, z, p)[1],
+          mid = levPoint(st, 0, 0, z, p)[1];
+        if (top < -0.3 || mid > 1.2) continue; // (under, or standing clear of the water)
+        q.fromArray(levPoint(st, (Math.random() < 0.5 ? -1 : 1) * hw * r(0.6, 1.05), 0, z, p)).applyMatrix4(w.M);
+        fx.emit(FOAM, PUFF, q.x, 0.3 * k, q.z, r(-2, 2), r(0.3, 1.6), r(-2, 2), r(1.6, 3), r(1.6, 2.6) * k, r(4, 7) * k, 1.5, 1.2);
+      }
+      // THE FLUKES standing up on a sounding: water runs off them and falls from the trailing edge
+      if (st.kind === 1) {
+        w.g += dt * (d < 450 ? 70 : 24);
+        while (w.g >= 1) {
+          w.g -= 1;
+          const t = r(-1, 1);
+          q.fromArray(levPoint(st, t * 17, 0.4, -50.5 - Math.abs(t) * 4.5, p)).applyMatrix4(w.M);
+          if (q.y < 1) continue;
+          fx.emit(DROP, STREAK, q.x, q.y, q.z, r(-0.8, 0.8), r(-1, 0.5), r(-0.8, 0.8), r(1, 1.8), 0.2 * Math.sqrt(k), 0.07, 9.8, 0.2, 0.05);
+        }
+      }
+    }
+  }
   tick(dt, time, camera, focus) {
     super.tick(dt, time, camera, focus);
+    this._levTick(dt, time, camera);
+    if (this._terns) this._terns.tick(time);
+    this._blueDark(camera);
     if (this._fires) this._fires.update(camera, time);
     if (this._col) this._col.tick(dt, time, focus || camera.position);
     const S = this._ship;
@@ -2417,23 +2654,28 @@ export class WakeScenery extends LeviathanScenery {
         dx = Math.sin(a),
         dz = Math.cos(a),
         sc = rng.range(0.55, 0.9),
-        // (THE WHOLE ANIMAL is over open water the whole way: the motion audit of 12 December found them coming up through
-        //  the floe. Its middle runs 75 m either way, and it is 54 m from its middle to the tips of its flukes and 53 to its
-        //  tusks, and its flippers reach 21 m out to either side: all of that, scaled, has to be water, not just a line 80 m
-        //  long and 24 wide)
-        run = 75 + 55 * sc + 4,
-        half = 21 * sc + 3;
+        // (THE WHOLE ANIMAL is over open water wherever any of it comes up: the motion audit of 12 December found them coming up
+        //  through the floe. Since they swim (`LEV`, scenery/WakeLife.js) that is worked out from the swim itself: `LEV_SPAN` is how
+        //  far along its line and to either side any part of it breaks the surface on any of its rounds, flippers and flukes and all.
+        //  All of that, scaled, and a margin, has to be water.)
+        u0 = LEV_SPAN[0] * sc - 6,
+        u1 = LEV_SPAN[1] * sc + 6,
+        l0 = LEV_SPAN[2] * sc - 4,
+        l1 = LEV_SPAN[3] * sc + 4;
       let ok = true;
-      for (let s = -run; s <= run && ok; s += 10) {
+      for (let s = u0; s <= u1 + 0.1 && ok; s += (u1 - u0) / Math.ceil((u1 - u0) / 10)) {
         if (spent(SL[28])) yield;
-        for (const l of [-half, 0, half]) if (ok) ok = water(x + dx * s + dz * l, z + dz * s - dx * l);
+        for (const l of [l0, (l0 + l1) / 2, l1]) if (ok) ok = water(x + dx * s + dz * l, z + dz * s - dx * l);
       }
       if (!ok || this.rollers.some((r) => (r.x - x) ** 2 + (r.z - z) ** 2 < 150 * 150)) continue;
-      this.rollers.push({ x, z, dx, dz, a, ph: rng(), per: rng.range(17, 26), sc });
-      // (it is not a prop, so the sea's chart does not know it is there: without this the swell heaves through its back as it
-      //  rolls. The water lies flat along the whole of its run: SceneryBase._seaChart)
-      const calm = this.seaCalm || (this.seaCalm = []);
-      for (let s = -run; s <= run + 1; s += run / 4) calm.push([x + dx * s, z + dz * s, half]);
+      this.rollers.push({ x, z, dx, dz, a, sc });
+      this.sc.add('levswim', x, 0, z, a, sc);
+      // (it is not a prop of the sea's chart, so without this the swell heaves through its back as it rolls: the water lies flat
+      //  along the whole of its line. SceneryBase._seaChart)
+      const calm = this.seaCalm || (this.seaCalm = []),
+        lm = (l0 + l1) / 2,
+        half = (l1 - l0) / 2;
+      for (let s = u0; s <= u1 + 1; s += (u1 - u0) / 8) calm.push([x + dx * s + dz * lm, z + dz * s - dx * lm, half]);
     }
     if (spent()) yield;
     yield;
@@ -2483,38 +2725,14 @@ export class WakeScenery extends LeviathanScenery {
     if (this.funnels)
       this._smoke(this.funnels, { per: 12, color: [0.2, 0.18, 0.22], rise: 60, spread: 8, size: 15, life: 9, wind: [9, 4], alpha: 0.55, grow: 2.2, seed: 8 });
     if (spent()) yield;
-    for (const r of this.rollers || []) {
-      if (spent(SL[15])) yield;
-      const grp = this._mover('leviathan', (o, t) => {
-        const k = (((t / r.per + r.ph) % 1) + 1) % 1,
-          u = k / 0.42;
-        if (u > 1) {
-          o.visible = false;
-          r.blew = false;
-          return;
-        }
-        const s = (u - 0.5) * 150,
-          y = -13 + 11.5 * Math.sin(u * Math.PI) * r.sc;
-        o.visible = true;
-        o.position.set(r.x + r.dx * s, y, r.z + r.dz * s);
-        o.rotation.set(0, r.a, 0);
-        o.rotateX(-Math.cos(u * Math.PI) * 0.24);
-        if (u > 0.4 && !r.blew && this.splash) {
-          r.blew = true;
-          const hx = o.position.x + r.dx * 20 * r.sc,
-            hz = o.position.z + r.dz * 20 * r.sc;
-          this.splash.burst(70, hx, 3, hz, 0, 30, 0, 4, 2.6, 2.6, 3.0, 1.6, 1.2, 24, 0.5);
-        }
-      });
-      grp.scale.setScalar(r.sc);
-      grp.visible = false;
-    }
+    // (the leviathans in the leads are no longer movers: they swim in the shader, `levswim`, and breathe from `_levTick`)
     // terns, working the wind over the leads. (THE MOTION AUDIT OF 12 DECEMBER: each flew a circle at one height, and the
     // circles crossed the Table, ninety metres of berg, and the spine of the skeleton on it: terns went through the ice and
     // through the bones. Each now keeps a height worked out once round its whole circle from what is under it (Monsoon.js
     // `airPlan`, the macaws' answer to the same thing): it climbs ahead of the berg and comes down after it.)
     if (spent()) yield;
-    const air = yield* airPlan(this);
+    const air = yield* airPlan(this),
+      terns = [];
     for (let i = 0; i < 14; i++) {
       if (spent(SL[16])) yield;
       const R = 90 + i * 24,
@@ -2522,7 +2740,7 @@ export class WakeScenery extends LeviathanScenery {
         ph = i * 1.7,
         y = 50 + (i % 5) * 14,
         c = this.frame(40 + i * 280).p,
-        reach = 9, // (a wing 6.4 m long from a hinge 0.4 out, at 1.4 times: and the bird leans into its turn)
+        reach = 10, // (a wing reaching 6.8 out, at 1.4 times: and the bird leans into its turn)
         n = 96,
         H = new Float32Array(n);
       for (let j = 0; j < n; j++) {
@@ -2531,18 +2749,10 @@ export class WakeScenery extends LeviathanScenery {
         H[j] = Math.max(y, air.top(c.x + Math.cos(a) * R, c.z + Math.sin(a) * R, reach) + reach + 8 + 3); // (and room for its rise and fall of 8 m)
       }
       easeRing(H, (6.2832 * R) / n, 0.3);
-      const g = this._flyer(
-        'tern',
-        'ternwing',
-        (o, t) => {
-          const a = t * sp + ph;
-          o.position.set(c.x + Math.cos(a) * R, ringAt(H, a / 6.2832) + Math.sin(t * 0.5 + ph) * 8, c.z + Math.sin(a) * R);
-          o.rotation.set(0, -a, -0.4);
-        },
-        { flap: 3.2, amp: 0.5, hinge: [0.4, 0.1, 0] },
-      );
-      g.scale.setScalar(1.4);
+      terns.push({ c, R, sp, ph, H });
     }
+    // (one instanced draw for the fourteen, each with its own beat, glides and hovers: scenery/WakeTerns.js)
+    this._terns = buildTerns(this, terns);
   }
 }
 
@@ -2550,7 +2760,9 @@ export class WakeScenery extends LeviathanScenery {
 export const WORLD = {
   ...LEVIATHAN,
   Scenery: WakeScenery,
-  look: { ...LEVIATHAN.look, packIce: true, pipeFill: 0.03 }, // (pipeFill: the Blue Room's road is dark, as the owner asked on 14 December)
+  // (pipeFill: the Blue Room's road is dark, as the owner asked on 14 December: 0.03 then, 0 since 16 December, when the light
+  //  topped up there was the last of a fill under the tube's own lights. See `_blueDark` for the rest of the light in the tube.)
+  look: { ...LEVIATHAN.look, packIce: true, pipeFill: 0 },
   districts: [
     { id: 'boneyard', name: 'The Boneyard', blurb: 'The grid is under its ribs. It was here before the ice was.', anchor: null, lead: 0 },
     { id: 'thin', name: 'Thin Ice', blurb: 'A hand of sea ice, and esses. The buoys are a suggestion.', anchor: 'Thin Ice', lead: 60 },

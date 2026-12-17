@@ -509,15 +509,21 @@ vec4 clouds(vec3 rd) {
   // every bank, the banks seeming to bend round it. The owner, of Wake's moon: "am I crazy or does it look liek the clouds
   // are physically wrapping around the moon?" .. "and if some space is cut out near the moon, cut more beyond so it feel
   // normal, moon only looks bizarre".)
+  // A MOON'S SKY CLOUDS OVER LESS: no cut. The cover falls off round it so gently and so wide (a bell some two of its patch
+  // widths across) that the clouds simply form less there; every gap is the clouds' own edge, nothing has the patch's shape.
+  // (A cut with a steep edge drew a clean hole in every bank crossing a moon, the shape of the cut, not of cloud: the owner,
+  // 17 December: "the opening needs to look natual like part of the clouds, the clouds just need to generate less around
+  // the thing, that cut away is so dumb". Before that, 16 December, a ring of rifts hugging the disc: "am I crazy or does it
+  // look liek the clouds are physically wrapping around the moon?")
   if (uPlanetR > 1e-4) {
-    float ca = dot(rd, uPlanet), S = 3.0 * asin(min(uPlanetR, 0.99)) + 0.2;          // S: the patch's reach (radians)
+    float ca = dot(rd, uPlanet), S = 3.0 * asin(min(uPlanetR, 0.99)) + 0.2;          // S: the reach (radians)
     vec3 t1 = normalize(cross(uPlanet, vec3(0.0, 1.0, 0.02))), t2 = cross(uPlanet, t1);
-    vec2 q = vec2(dot(rd, t1), dot(rd, t2)) / S;                                       // across the sky round it
-    if (ca > 0.0 && dot(q, q) < 2.25) {                                                // (bent by 0.42 at most: none past 1.5)
-      vec2 wn = textureLod(uCN, q * 0.3 + vec2(0.43, 0.17) + vec2(0.00031, -0.00022) * tm, 5.0).ab;
-      q += (wn - 0.5) * 0.6;                                                           // (its outline, bent and drifting)
-      cov *= 1.0 - 0.75 * (1.0 - smoothstep(0.25, 1.05, length(q))) * smoothstep(0.0, 0.3, ca);
-    }
+    vec2 q = vec2(dot(rd, t1), dot(rd, t2)) / S;
+    // (0.45 at the middle, a bell a little narrower than the reach: measured with tools/cloud-cover.mjs over 12 times of
+    //  drift, the cover within 25 degrees of each planet stays near the rest of its sky's (the Deeps 21 % against 20 %, Wake
+    //  14 against 26, Rapids 38 against 26; Solstice's sky is clearer there of itself, 17 % with no thinning) while the
+    //  planet is seen 60 to 98 % of the time; at 0.6 and twice as wide, Wake's and Solstice's read as clear zones, 8 %)
+    if (ca > 0.0) cov *= 1.0 - 0.45 * exp(-dot(q, q)) * smoothstep(0.0, 0.3, ca);
   }
   cov = clamp(cov, 0.0, 0.97);
   if (cov < 0.03) return vec4(0.0);

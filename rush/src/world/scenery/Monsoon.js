@@ -29,6 +29,7 @@ import { SceneryBase, propKit } from '../SceneryBase.js';
 import { Geo, hipGeo, rgb } from '../Geo.js';
 import { fernNear, palmNear, fernFar, palmFar, tuft, tuftCards } from '../props/plants.js';
 import { cardStrip } from '../props/canopy.js';
+import { Flock, macawGeo, dragonflyGeo } from '../props/flyers.js';
 import { shadowFromFar } from '../ShadowFar.js';
 import { makeRng, fbm3, ridged3, smoothstep, lerp } from '../../core/math.js';
 
@@ -3255,27 +3256,7 @@ function monsoonProps() {
   };
   def('trestle', (s) => trestle(s, true), { cast: true, lod: false });
   def('trestlestory', (s) => trestle(s, false), { cast: true, lod: false });
-  // ── what flies ──
-  def('macaw', (s) => {
-    s.ball(1, 0, 0, 0, P.red, 0.6, 0.6, 1.8, 6, P.saffron);
-    s.ball(0.6, 0, 0.4, 1.7, P.red, 1, 1, 1, 6);
-    lean(new ConeGeometry(0.3, 0.9, 4), P.saffron, 0, 0.2, 2.5, Math.PI / 2, 0)(s);
-    s.add(new BoxGeometry(0.6, 0.12, 4), 0x2a6ad8, 0, 0, -3.2);
-  });
-  def('macawwing', (s) => {
-    s.add(new BoxGeometry(3.6, 0.12, 1.8), P.red, 1.8, 0, 0);
-    s.add(new BoxGeometry(2.6, 0.1, 1.5), 0x2a6ad8, 4.4, 0, -0.3, 0, 0.3, 0);
-    s.add(new BoxGeometry(1.4, 0.1, 1.2), P.saffron, 6, 0, -0.8, 0, 0.5, 0);
-  });
-  def('dragonfly', (s, g) => {
-    g.ball(0.5, 0, 0, 1.2, G.jade, 1, 1, 1.4, 6);
-    g.add(new BoxGeometry(0.3, 0.3, 5), G.jade, 0, 0, -1.6);
-    s.ball(0.5, 0, 0, 0, P.jade, 1, 1, 1, 5);
-  });
-  def('dragonwing', (s, g) => {
-    g.add(new BoxGeometry(4.4, 0.04, 0.9), [0.9, 1.6, 1.8], 2.2, 0, 0.5, 0, 0.12, 0);
-    g.add(new BoxGeometry(3.8, 0.04, 0.8), [0.9, 1.6, 1.8], 1.9, 0, -0.6, 0, -0.16, 0);
-  });
+  // (what flies, the macaws and the dragonflies, is not a prop: props/flyers.js, flown by `skyLife`)
   return K;
 }
 
@@ -4425,25 +4406,33 @@ export class MonsoonScenery extends SceneryBase {
     // quick ones overtake the slow ones over their heads and not through them.)
     if (spent()) yield;
     const t = this.track,
-      air = yield* airPlan(this);
+      air = yield* airPlan(this),
+      lap = t.count * t.ds;
+    // THE MACAWS, rebuilt (A3, 16 December: they were balls and boxes with two flat boards for wings flapping on one sine): the
+    // scarlet macaw with jointed wings (props/flyers.js), flying as the pair in the reference flies, side by side, the beats
+    // nearly together and drifting in and out of step. Six pairs. Each bird keeps the path worked out for it before (the same
+    // four speeds and heights), its mate a wing's length and a half further out and a little behind. They lean into the
+    // bends, nose up as they climb, and glide (wings held out, a little bowed) where the path comes down and now and then.
+    const MAC = new Flock(this, macawGeo(), 'macaw', 12),
+      birds = [];
     for (let i = 0; i < 12; i++) {
       if (spent(SL[9])) yield;
-      const sp = 0.012 + (i % 4) * 0.004,
-        ph = i * 0.083,
-        lift = 20 + (i % 4) * 18,
-        off = (i % 2 ? 1 : -1) * (24 + (i % 3) * 14),
-        scl = 1.5 + (i % 3) * 0.4,
-        reach = 7.6 * scl + 2, // (a wing is 6.9 long on a hinge half a metre out, and it beats through 0.8 of a radian)
+      const pr = i >> 1,
+        mate = i & 1,
+        sp = 0.012 + (pr % 4) * 0.004,
+        scl = (1.5 + (pr % 3) * 0.4) * (mate ? 0.95 : 1),
+        span = 10.2 * scl,
+        lift = 20 + (pr % 4) * 18 + mate * 2.5,
+        off = (pr % 2 ? 1 : -1) * (24 + (pr % 3) * 14 + mate * span * 1.25),
+        ph = pr * 0.166 - (mate * 0.7 * span) / lap,
+        reach = 5.6 * scl + 2, // (half the span, and what the beat lifts it by)
         at = (f) => {
           const wl = Math.abs(f.r.y) * (Math.abs(off) + 30);
           return [f.p.x + f.r.x * off + f.n.x * wl, f.p.z + f.r.z * off + f.n.z * wl];
         };
       const n = Math.max(64, Math.round(t.count / 3)),
         H = new Float32Array(n),
-        // (ITS ROUND, WORKED OUT ONCE: where it is over the ground and which way it heads, at the same corners as its heights. It
-        //  asked the road's spline for a frame (five new objects) every frame, for every bird: the most costly thing this world
-        //  did each frame after the cull. Between two corners it is the straight line; the corners are three road samples
-        //  apart, and the spline between them is straight to a centimetre.)
+        // (ITS ROUND, WORKED OUT ONCE: where it is over the ground and which way it heads, at the same corners as its heights.)
         X = new Float32Array(n),
         Z = new Float32Array(n),
         TX = new Float32Array(n),
@@ -4459,19 +4448,72 @@ export class MonsoonScenery extends SceneryBase {
         TZ[j] = f.t.z;
       }
       easeRing(H, (t.count * t.ds) / n, 0.35);
-      const g = this._flyer(
-        'macaw',
-        'macawwing',
-        (o, time) => {
-          const q = (((time * sp + ph) % 1) + 1) % 1;
-          o.position.set(ringAt(X, q), ringAt(H, q) + Math.sin(time * 0.8 + i) * 3, ringAt(Z, q));
-          o.rotation.set(0, Math.atan2(ringAt(TX, q), ringAt(TZ, q)), Math.sin(time * 0.6 + i) * 0.3);
-        },
-        { flap: 7, amp: 0.8, hinge: [0.5, 0.2, 0] },
-      );
-      g.scale.setScalar(scl);
+      // (a beat scales as the root of the size: about 1.2 a second for these; a mate a shade off its partner's, so the two drift)
+      birds.push({
+        X,
+        Z,
+        H,
+        TX,
+        TZ,
+        sp,
+        ph,
+        scl,
+        f: 1.25 * Math.sqrt(1.5 / scl) * (mate ? 1.035 : 1),
+        phase: pr * 1.9 + mate * 0.5,
+        glide: 0,
+        roll: 0,
+        w: 0,
+        vy: 0,
+        yaw: null,
+        y: null,
+        seed: i * 1.37,
+      });
     }
+    let macT = null;
+    this.movers.push({
+      grp: MAC.mesh,
+      fn: (o, time) => {
+        const dt = macT === null ? 0 : Math.min(0.1, Math.max(0, time - macT));
+        macT = time;
+        birds.forEach((B, i) => {
+          const q = (((time * B.sp + B.ph) % 1) + 1) % 1,
+            x = ringAt(B.X, q),
+            z = ringAt(B.Z, q),
+            h = ringAt(B.H, q) + Math.sin(time * 0.5 + B.seed) * 2,
+            yaw = Math.atan2(ringAt(B.TX, q), ringAt(B.TZ, q)),
+            v = B.sp * lap;
+          if (B.yaw !== null && dt > 0) {
+            let dy = yaw - B.yaw;
+            dy -= Math.round(dy / 6.2832) * 6.2832;
+            B.w += (dy / dt - B.w) * Math.min(1, dt * 3);
+            B.vy += ((h - B.y) / dt - B.vy) * Math.min(1, dt * 2);
+          }
+          B.yaw = yaw;
+          B.y = h;
+          // flap or glide: glides on the way down, and now and then on the level; never while climbing
+          const want = B.vy < -2.5 || (Math.sin(time * 0.11 + B.seed) > 0.8 && B.vy < 1) ? 1 : 0;
+          B.glide += (want - B.glide) * Math.min(1, dt * 1.4);
+          const amp = 0.82 + 0.18 * Math.min(1, Math.max(0, B.vy / 4));
+          B.phase += dt * 6.2832 * B.f * (1 - 0.95 * B.glide);
+          // leaning into the bend as a bird of its speed must (tan roll = v w / g), no more than forty degrees
+          const rollWant = Math.max(-0.7, Math.min(0.7, -Math.atan((v * B.w) / 9.81) * 0.5)) + 0.04 * Math.sin(time * 0.6 + B.seed);
+          B.roll += (rollWant - B.roll) * Math.min(1, dt * 2.5);
+          const fl = 1 - B.glide,
+            heave = -0.14 * B.scl * Math.sin(B.phase) * fl * amp,
+            pitch = Math.atan2(B.vy, v) * 0.8 + 0.04 * Math.cos(B.phase) * fl;
+          MAC.set(i, x, h + heave, z, yaw, pitch, B.roll, B.scl, B.phase, B.glide, B.roll * 0.35, amp);
+        });
+        MAC.commit();
+      },
+    });
     if (spent()) yield;
+    // THE DRAGONFLIES (A3; their flight from footage, A8: issues/reports/a8-wings.md): four wings in two pairs (props/flyers.js);
+    // each keeps to its stretch of the margin as an emperor dragonfly patrols: it HANGS in the air, wings counter-stroking, body
+    // pitched up and still, snapping its heading round to look; turns to face where it will go and ROLLS into the move (the
+    // NYT interception: the body is rolled first, then the dash); DARTS, nose down, the hind wings leading; on a long dart sets
+    // its wings flat and GLIDES a moment; then flares nose-up and stops dead in the next hover.
+    const DRG = new Flock(this, dragonflyGeo(), ['dragonfly', 'dragonwing'], 10, { dragonwing: 0.38 }),
+      flies = [];
     for (let i = 0; i < 10; i++) {
       if (spent(SL[10])) yield;
       // (over the bank, never over the road, where the road is the river; and over the bank as it is. It climbs from the water,
@@ -4516,21 +4558,82 @@ export class MonsoonScenery extends SceneryBase {
       }
       if (best.hi > 12) continue; // (nowhere near its stretch of river is low enough for one: then there is none there)
       const { H, pos, rx, rz, RW } = best;
-      const g = this._flyer(
-        'dragonfly',
-        'dragonwing',
-        (o, time) => {
-          const a = time * 0.7 + ph,
-            [x, z] = pos(a),
-            dx = rz * Math.sin(a) * R + rx * 2 * Math.cos(a * 2) * RW,
-            dz = -rx * Math.sin(a) * R + rz * 2 * Math.cos(a * 2) * RW;
-          o.position.set(x, ringAt(H, a / 6.2832) + Math.sin(time * 1.3 + ph) * 1.5, z);
-          o.rotation.set(0, Math.atan2(dx, dz), 0);
-        },
-        { flap: 30, amp: 0.5, hinge: [0.3, 0.2, 0] },
-      );
-      g.scale.setScalar(1.6);
+      flies.push({ H, pos, rx, rz, RW, R, ph, yaw: null, phase: i * 2.3, D: 1.5 + (i % 4) * 0.35, seed: i * 2.11 });
     }
+    let drT = null;
+    // where one is at time tt (its own clock): hovering at a place on its stretch, or darting to the next
+    const where = (Fl, tt, out) => {
+      const { H, pos, D } = Fl,
+        k = Math.floor(tt / D),
+        u = tt / D - k,
+        dart = Math.min(1, Math.max(0, (u - 0.62) / 0.38)),
+        e = dart * dart * dart * (dart * (dart * 6 - 15) + 10), // (smootherstep: off fast, stopping dead)
+        step = 0.8 + 0.5 * Math.sin(k * 1.7 + Fl.seed),
+        a = Fl.ph + (k * 0.95 + e * step) * 1.1,
+        [x, z] = pos(a),
+        hover = 1 - Math.sin(dart * Math.PI);
+      out.x = x + hover * 0.35 * Math.sin(tt * 0.7 + Fl.seed * 3);
+      out.z = z + hover * 0.35 * Math.cos(tt * 0.55 + Fl.seed);
+      out.y = ringAt(H, a / 6.2832) + Math.sin(tt * 1.3 + Fl.seed) * 0.4 * hover + 0.6 * (1 - hover);
+      out.k = k;
+      out.u = u;
+      out.dart = dart;
+      out.step = step;
+      return out;
+    };
+    const W0 = {},
+      W1 = {},
+      W2 = {};
+    this.movers.push({
+      grp: DRG.mesh,
+      fn: (o, time) => {
+        const dt = drT === null ? 0 : Math.min(0.1, Math.max(0, time - drT));
+        drT = time;
+        flies.forEach((Fl, i) => {
+          const tt = time + Fl.seed,
+            h = 0.04,
+            P = where(Fl, tt, W0),
+            Pa = where(Fl, tt - h, W1),
+            Pb = where(Fl, tt + h, W2),
+            vx = (Pb.x - Pa.x) / (2 * h),
+            vz = (Pb.z - Pa.z) / (2 * h),
+            ax = (Pb.x - 2 * P.x + Pa.x) / (h * h),
+            az = (Pb.z - 2 * P.z + Pa.z) / (h * h),
+            v = Math.hypot(vx, vz),
+            moving = Math.min(1, v / 14),
+            { pos } = Fl;
+          // its heading: hovering, it snaps round in small steps to look about, and before a dart turns to face the next place;
+          // darting, it faces its way
+          const an = Fl.ph + ((P.k + 1) * 0.95 + 0) * 1.1,
+            [nx, nz] = pos(an),
+            look = (P.u < 0.5 ? 0.3 : 0) * Math.sin(Math.floor(tt * 2.2) * 2.4 + Fl.seed * 5),
+            face = Math.atan2(nx - P.x, nz - P.z) + look,
+            want = moving > 0.3 ? Math.atan2(vx, vz) : face;
+          if (Fl.yaw === null) Fl.yaw = want;
+          let dy = want - Fl.yaw;
+          dy -= Math.round(dy / 6.2832) * 6.2832;
+          Fl.yaw += dy * Math.min(1, dt * 11);
+          // its roll and pitch from how it is being thrown about: rolled into the turn (the lift tilted toward where it goes),
+          // nose down to speed off and up to brake; pitched up hovering
+          const fx = Math.sin(Fl.yaw),
+            fz = Math.cos(Fl.yaw),
+            aFwd = ax * fx + az * fz,
+            aLeft = ax * fz - az * fx,
+            roll = -Math.max(-1.0, Math.min(1.0, Math.atan2(aLeft, 60) * 1.6 + dy * 0.8 * (1 - moving))), // (+: its left wing up)
+            pitch = Math.max(-0.45, Math.min(0.55, 0.3 * (1 - moving) - 0.12 * moving - aFwd / 260));
+          // the wings: counter-stroking hovering, the hind pair a quarter beat ahead darting; a long dart has a glide in it
+          const glide = P.step > 1.05 ? Math.max(0, 1 - Math.abs(P.dart - 0.55) / 0.14) : 0,
+            amp = 1 - 0.9 * Math.min(1, glide * 1.6);
+          Fl.phase += dt * 6.2832 * (5.2 + 0.6 * (1 - moving));
+          // (eased a little: the heading it wants jumps when it sets off, and the roll followed it in a twitch)
+          if (Fl.roll === undefined) ((Fl.roll = roll), (Fl.pitch = pitch));
+          Fl.roll += (roll - Fl.roll) * Math.min(1, dt * 12);
+          Fl.pitch += (pitch - Fl.pitch) * Math.min(1, dt * 12);
+          DRG.set(i, P.x, P.y, P.z, Fl.yaw, Fl.pitch, Fl.roll, 1.05, Fl.phase, 1 - moving, 0.12 * (1 - moving) - 0.05 * moving, amp);
+        });
+        DRG.commit();
+      },
+    });
   }
 }
 

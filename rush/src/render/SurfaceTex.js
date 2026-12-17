@@ -14,11 +14,15 @@ import { DECAL_U, D_DEPTH, D_METAL, DECAL_N } from './DecalTex.js';
 const N = 256;
 // (metres one repeat covers; how deep its relief is, in metres; how strongly it lightens and darkens; roughness and metal it adds)
 //            paint  metal  iron  concr  wood  mason  rock  cloth  foliage plaster snow  thatch ground
-const TILE = [3.0, 4.0, 3.0, 5.0, 2.4, 3.2, 11.0, 1.2, 5.0, 6.0, 6.0, 2.0, 7.0, 2.4, 8.0],
-  DEPTH = [0.003, 0.012, 0.012, 0.008, 0.012, 0.035, 0.3, 0.004, 0.14, 0.012, 0.06, 0.035, 0.07, 0.06, 0.012],
-  TONE = [0.1, 0.2, 0.34, 0.24, 0.3, 0.32, 0.3, 0.12, 0.36, 0.18, 0.15, 0.32, 0.3, 0.3, 0.62],
-  ROUGH = [0.0, -0.22, 0.06, 0.1, 0.02, 0.1, 0.12, 0.12, 0.1, 0.1, -0.1, 0.14, 0.1, 0.02, -0.16],
-  METAL = [0.0, 0.5, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5];
+//                                                                                                   hull  grass
+const TILE = [3.0, 4.0, 3.0, 5.0, 2.4, 3.2, 11.0, 1.2, 5.0, 6.0, 6.0, 2.0, 7.0, 2.4, 8.0, 3.4],
+  DEPTH = [0.003, 0.012, 0.012, 0.008, 0.012, 0.035, 0.3, 0.004, 0.14, 0.012, 0.06, 0.035, 0.07, 0.06, 0.012, 0.05],
+  TONE = [0.1, 0.2, 0.34, 0.24, 0.3, 0.32, 0.3, 0.12, 0.36, 0.18, 0.15, 0.32, 0.3, 0.3, 0.62, 0.5],
+  ROUGH = [0.0, -0.22, 0.06, 0.1, 0.02, 0.1, 0.12, 0.12, 0.1, 0.1, -0.1, 0.14, 0.1, 0.02, -0.16, 0.12],
+  METAL = [0.0, 0.5, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0];
+// (the land's slow variation, in the fourth channel of the grass layer: one repeat every MACRO metres, laid turned off the
+//  grid, so no line of it runs along the land's rows)
+const MACRO = 41.0;
 
 // ── noise that tiles ──
 const hash = (x, y, s) => {
@@ -341,6 +345,24 @@ const MAKE = {
       0,
     ];
   },
+  grass: (u, v) => {
+    // grass seen from above and from the seat: clumps with darker gaps between them, the speckle of blades (some dry and pale),
+    // a little bare soil in the gaps. The fourth channel is not the grass: it is the land's slow variation (see MACRO), a
+    // smooth noise of four octaves the land's shader reads at a scale twelve times larger.
+    const clump = fbm(u, v, 10, 3, 141),
+      tuft = vn(u, v, 48, 48, 142),
+      blade = vn(u, v, 128, 128, 143),
+      blade2 = vn(u + 0.37, v, 96, 160, 144),
+      dry = ss(0.78, 0.92, vn(u, v, 128, 96, 145)),
+      gap = ss(0.42, 0.25, clump * 0.6 + tuft * 0.4),
+      macro = fbm(u, v, 3, 4, 146);
+    return [
+      0.5 + (clump - 0.5) * 0.45 + (tuft - 0.5) * 0.25 + (blade - 0.5) * 0.3 + (blade2 - 0.5) * 0.2 + dry * 0.28 - gap * 0.3,
+      0.62 + (blade - 0.5) * 0.3 + gap * 0.15,
+      0.3 + clump * 0.3 + tuft * 0.2 + blade * 0.2 - gap * 0.2,
+      macro,
+    ];
+  },
   tile: (u, v) => {
     // roof tiles: eight courses to a repeat, each tile a barrel, each course lapped over the one below it and moved half a tile
     const c = Math.floor(v * 8),
@@ -458,6 +480,119 @@ const DECAL_SAMPLE = `
           #endif
         }`;
 
+// ── THE LAND'S GRAIN (the owner, 14 December, of the land on every circuit: "hills and area read as weirdly geometric with very
+// visible triangles either from how we modeled the ground or how we are handling our shading"). The land used to take the
+// props' way: each FACE laid the grain in its own two directions and chose ground or rock by its own slope, so the grain broke at
+// every edge of the 12 m grid and a slope near 37 degrees was ground and rock a triangle at a time. Now nothing here is taken from
+// the face:
+//  - the ground's grain lies flat, seen from above (one projection for the whole land: no seam anywhere); rock's on all three
+//    planes, each by how much the land faces it (strata level on every face);
+//  - which it is, ground, grass or rock, is a WEIGHT worked out at every pixel from the land's smooth normal and its slow
+//    variation, not from the triangle: rock comes in from 37 degrees to 54, a little earlier or later from place to place (the
+//    colour by the corner had it from 29 to 46, but measured over 24 m, so a bank of a few metres never came to it);
+//  - the colour too, where the land says what it is made of (`aLandA`, `aLandB`: Terrain.js `parts`): its soil colour and its
+//    rock colour are blended by that same weight, and the rock's strata (a band every 28 m of height) are drawn at the pixel,
+//    so neither follows the grid;
+//  - grass where the land is green (its own fine grain: clumps, blades, gaps), soil elsewhere and in bare patches;
+//  - and a slow variation 41 m a repeat over all of it, laid turned off the grid, strongest from 15 m to 120 m off, where the
+//    near grain has gone to its average and the land would otherwise be one tone a triangle.
+// Looks: 1 (the slow variation) + 3 a layer with relief (1 without), the layers looked at only where they have weight: on
+// open grass 4, on rock facing one way 4, where two meet up to 10.
+// land = [flat layer, steep layer, lightness above which the flat layer holds on any slope (snow) or 0, grass layer or -1]
+const LAND_FS_HEAD = () => `
+      varying vec4 vLandA;
+      varying vec4 vLandB;
+      vec4 landLook(vec2 uv, vec2 ux, vec2 uy, int L, float w, inout vec4 acc, inout vec2 d, inout float tone) {
+        float t = 1.0 / S_TILE[L];
+        uv *= t; ux *= t; uy *= t;
+        vec4 s = textureGrad(uSurf, vec3(uv, float(L)), ux, uy);
+        ${
+          RELIEF
+            ? `d += vec2(textureGrad(uSurf, vec3(uv + ux, float(L)), ux, uy).b - s.b, textureGrad(uSurf, vec3(uv + uy, float(L)), ux, uy).b - s.b) * S_DEPTH[L] * w;`
+            : ''
+        }
+        tone += (s.r * 2.0 - 1.0) * S_TONE[L] * w;
+        acc += s * w;
+        return s;
+      }`;
+const landGrain = (land) => {
+  const F = land[0] | 0,
+    R = land[1] | 0,
+    thr = +land[2] || 0,
+    G = land[3] === undefined ? -1 : land[3] | 0;
+  return `
+      {
+        vec3 q = vSurfP, qx = dFdx(q), qy = dFdy(q);
+        float snl = length(vSurfN);
+        vec3 sn = snl > 1e-4 ? vSurfN / snl : vec3(0.0, 1.0, 0.0);
+        float dist = length(vViewPosition);
+        // (the slow variation: x is its smooth noise, y a second, rougher one from the grass's own clumps at that scale)
+        const mat2 MR = mat2(0.8, -0.6, 0.6, 0.8);
+        vec2 mq = MR * q.xz * ${(1 / MACRO).toFixed(6)}, mx = MR * qx.xz * ${(1 / MACRO).toFixed(6)}, my = MR * qy.xz * ${(1 / MACRO).toFixed(6)};
+        vec4 mS = textureGrad(uSurf, vec3(mq, ${SURF.grass.toFixed(1)}), mx, my);
+        float mac = mS.a, mac2 = mS.r;
+        float up = abs(sn.y), tn = sqrt(max(1.0 - up * up, 0.0)) / max(up, 0.05);
+        bool parts = vLandB.a > 1.5;
+        vec3 col = diffuseColor.rgb;
+        float wR;
+        if (parts) {
+          wR = smoothstep(0.75, 1.35, tn + (mac - 0.5) * 0.5);
+          float n = vLandA.a, band = 0.78 + 0.15 * sin(q.y * 0.22 + n * 5.0) + (n - 0.5) * 0.3;
+          col = diffuse * mix(vLandA.rgb, vLandB.rgb * band, wR);
+        } else wR = smoothstep(0.75, 1.2, tn + (mac - 0.5) * 0.3);
+        ${thr ? `wR *= 1.0 - smoothstep(${(thr - 0.06).toFixed(3)}, ${(thr + 0.06).toFixed(3)}, dot(col, vec3(0.3333)));` : ''}
+        float wG = 0.0, bare = 0.0;
+        ${
+          G >= 0
+            ? `wG = smoothstep(0.012, 0.05, col.g - max(col.r, col.b)) * (1.0 - wR);
+        bare = smoothstep(0.6, 0.78, mac2) * smoothstep(0.35, 0.6, mac);
+        // (bare patches: the green turned toward the soil it grows in)
+        // (earth, not the green greyed: a warm brown, darker where the slow variation is low, as damp soil is; mixed in fully at
+        //  a patch's heart so it does not read as olive. The owner, 16 December: the patches were "not reading as soil")
+        float lum = dot(col, vec3(0.3, 0.59, 0.11));
+        vec3 dirt = lum * mix(vec3(0.95, 0.58, 0.3), vec3(1.3, 0.86, 0.46), mac);
+        col = mix(col, dirt, wG * bare * 0.9);
+        wG *= 1.0 - bare * 0.8;`
+            : ''
+        }
+        float wF = max(0.0, 1.0 - wR - wG);
+        vec4 acc = vec4(0.0); vec2 d = vec2(0.0); float tone = 0.0, ws = 0.0;
+        if (wF > 0.02) { landLook(q.xz, qx.xz, qy.xz, ${F}, wF, acc, d, tone); ws += wF; }
+        ${
+          G >= 0
+            ? `if (wG > 0.02) {
+          vec4 gs = landLook(q.xz, qx.xz, qy.xz, ${G}, wG, acc, d, tone); ws += wG;
+          // (grass is not one green: the pale blades are straw, and from patch to patch over tens of metres it is yellower or
+          //  bluer, by the slow variation)
+          float m = clamp((mac - 0.3) / 0.4, 0.0, 1.0);
+          col *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 1.1), vec3(1.2, 1.04, 0.62), m), wG);
+          col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.2, 1.15, 0.72), wG * smoothstep(0.66, 0.9, gs.r) * 0.35);
+        }`
+            : ''
+        }
+        if (wR > 0.02) {
+          // (rock on all three planes, each as much as the land faces it: a fourth power of the normal, so a face takes one
+          //  plane except where it turns)
+          vec3 t3 = sn * sn; t3 *= t3; t3 /= max(t3.x + t3.y + t3.z, 1e-6);
+          if (t3.x > 0.02) { landLook(q.zy, qx.zy, qy.zy, ${R}, wR * t3.x, acc, d, tone); ws += wR * t3.x; }
+          if (t3.z > 0.02) { landLook(q.xy, qx.xy, qy.xy, ${R}, wR * t3.z, acc, d, tone); ws += wR * t3.z; }
+          if (t3.y > 0.02) { landLook(q.xz, qx.xz, qy.xz, ${R}, wR * t3.y, acc, d, tone); ws += wR * t3.y; }
+        }
+        ws = max(ws, 1e-4);
+        gSurf = acc / ws;
+        gSurfL = wR > 0.5 ? ${R.toFixed(1)} : ${G >= 0 ? `wG > wF ? ${G.toFixed(1)} : ` : ''}${F.toFixed(1)};
+        ${
+          RELIEF
+            ? `float px = max(length(dFdx(vViewPosition)), 1e-5), py = max(length(dFdy(vViewPosition)), 1e-5);
+        gSurfD = clamp(d / ws / vec2(px, py), -1.6, 1.6) * (1.0 - smoothstep(90.0, 260.0, -vViewPosition.z)) * uSurfGain;`
+            : 'gSurfD = vec2(0.0);'
+        }
+        // (snow takes a third of it: on snow the slow variation read as dirt)
+        float slow = ((mac - 0.5) * 0.55 + (mac2 - 0.5) * 0.25) * (1.0 - wF * ${F === SURF.snow ? '0.65' : '0.0'});
+        diffuseColor.rgb = col * (1.0 + (tone / ws) * uSurfGain) * (1.0 + slow * (0.45 + 0.55 * smoothstep(15.0, 120.0, dist)) * uSurfGain);
+      }`;
+};
+
 /**
  * Put the grain into a lit material's shader (a MeshStandardMaterial with vertex colours whose geometry has `aSurf`).
  * Called from the material's onBeforeCompile; a material that has been through here must say so in its program key.
@@ -469,7 +604,7 @@ export function applySurface(sh, land = null) {
   sh.vertexShader = sh.vertexShader
     .replace(
       '#include <common>',
-      `#include <common>\n${land ? '' : 'attribute float aSurf;\n' + DECAL_VS_HEAD}\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;`,
+      `#include <common>\n${land ? 'attribute vec4 aLandA;\nattribute vec4 aLandB;\nvarying vec4 vLandA;\nvarying vec4 vLandB;' : 'attribute float aSurf;\n' + DECAL_VS_HEAD}\nvarying float vSurf;\nvarying vec3 vSurfP;\nvarying vec3 vSurfN;`,
     )
     .replace(
       '#include <begin_vertex>',
@@ -482,7 +617,7 @@ export function applySurface(sh, land = null) {
         vSurf = ${land ? '0.0' : 'aSurf'};
         vSurfP = position * sk;
         vSurfN = normal;
-        ${land ? '' : 'vDecal = aDecal;'}
+        ${land ? 'vLandA = aLandA;\n        vLandB = aLandB;' : 'vDecal = aDecal;'}
       }`,
     )
     .replace('#include <project_vertex>', '#include <project_vertex>' + (land ? '' : DECAL_PULL));
@@ -506,11 +641,13 @@ export function applySurface(sh, land = null) {
       const float S_TONE[${SURF_COUNT}] = ${arr(TONE)};
       const float S_ROUGH[${SURF_COUNT}] = ${arr(ROUGH)};
       const float S_METAL[${SURF_COUNT}] = ${arr(METAL)};
-      vec4 gSurf; float gSurfL; vec2 gSurfD;${land ? '' : DECAL_FS_HEAD}`,
+      vec4 gSurf; float gSurfL; vec2 gSurfD;${land ? LAND_FS_HEAD() : DECAL_FS_HEAD}`,
     )
     .replace(
       '#include <color_fragment>',
-      `#include <color_fragment>
+      land
+        ? '#include <color_fragment>\n' + landGrain(land)
+        : `#include <color_fragment>
       {
         // THE GRAIN LIES THE SAME WAY ON EVERY FACE, whichever way the face looks (the owner, of a roof whose tiles ran
         // across on one side and up and down on the next: "ensure you are texturing smart"). Each face is given its own

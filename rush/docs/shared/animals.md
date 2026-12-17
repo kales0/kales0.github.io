@@ -110,28 +110,39 @@ EVERY ENTRY IS NOT YET JUDGED AGAINST THE RULE UNLESS IT SAYS HIS WORDS JUDGE IT
 - The skaters on the lake are figures, not animals: the crowd rule (`general.md`, `../circuits/frostbite.md`).
 
 ### Cinder Crown (`scenery/Cinder.js`, `kits/cinder.js`)
-- MAGMA CRABS (rig: `world/Crabs.js`; obstacles of kind `crab` along the cave road of Glowstone Deep in
-  `layouts/cinder.js`). A body, eight legs of two bones each solved to feet planted on the road, two claws of two bones and
-  two fingers. It walks sideways; the feet are driven by how far it has actually gone, so a planted foot stays put, the gait
-  runs backwards when it goes back, and it stands when it stops. Standing, it settles and breathes; with a car coming it
-  turns to face it, rears, and its claws come up and work. Not yet judged.
-- FIREBIRDS (`props/firebird.js`; `_firebird` and `tick` in `Cinder.js`). Each is a volume of fire, not a model. Three keep
-  the crater on circles a third of a turn apart; up to three more have long circles elsewhere; others fly ellipses of their
-  own near the road at 22 to 32 m/s, banking with the turn. The wings beat on a sine. How many there are was not counted.
-  Not yet judged.
-- THE HEAD BESIDE EACH JUMP'S TAKE-OFF (`x_head`, kit): a head on a neck with slits of dull fire for eyes; shader `swing`.
-  Not yet judged.
+- MAGMA CRABS (rig `world/Crabs.js`; obstacles `crab` across Glowstone Deep's road). Rebuilt 16 December from footage (a
+  ghost crab and a shore crab walking, a mud crab's threat display) and the literature: a crab's carapace with toothed
+  edges and relief, eyes on stalks; walking legs of three segments (merus, carpus-propodus, dactyl), knees up and out;
+  chelipeds of four (merus, carpus, palm with its fixed finger, the movable finger). Walks sideways in an alternating
+  tetrapod, duty 0.58, a long stride (2.3 x half-width), feet planted from how far it has really gone, claws folded across
+  the face. Standing: feeds, one claw then the other, to the mouth; resets a leg now and then; breathes. A car ahead within
+  170 m: turns to face it, rises, claws up, out and open (meral spread), snapping; lunges when near. Five draws for all of
+  them, 10.8 k triangles a crab, posed only within 420 m. Judged in motion by the assistant on his card (strips in
+  issues/stills/a6-cinder/). Not yet judged by him.
+- FIREBIRDS (`props/firebird.js`; `_firebird` and `tick` in `Cinder.js`). Volumes of fire, one draw for every bird. Since
+  16 December each wing has a wrist (arm and hand, two sheets) and the beat is from a black stork's and a bald eagle's
+  footage: downstroke 45 %, hand lagging and bending below the arm at the bottom, hand swept back and folded on the
+  upstroke, twist; bursts of beats between glides (crater and far birds soar on the crater's heat, a beat or two every 7-14
+  s; road birds cruise, 3-5 beats between 2.5-6 s glides); body heaves on the downstroke; the tail's fire swings out in a
+  turn and lags each rise and fall; banking from their paths. Judged in motion by the assistant. Not yet judged by him.
+- THE HEAD BESIDE EACH JUMP'S TAKE-OFF (`x_head`, kit): a stone idol (basalt head and neck, slits of fire for eyes, one of
+  the Caldera's "watching idols"), not an animal. On Cinder it is never placed: both take-off spots are taken
+  (`occ.free` false), so no jump has one. Left as it is.
 - The dragon of the show (`shows/dragon.js`; props `ribs`, `skull`) is a skeleton: a ribcage that lights and a skull that
   lifts and breathes fire. Not a living animal; listed so that nobody goes looking for it.
 
 ### Obsidian Deeps (`scenery/Deeps.js`, `shows/deeps.js`)
-- THE CINDERBACK (a lava turtle on its own rock in the lake; props `tortshell`, `tortleg`, `torthead`, `tortjaw`,
-  `tortneck`; scenery `_titan`; posed by the show, state `st.ti`). Shell, four legs, head, jaw and eleven joints of neck and
-  tail, all movers placed by the show. It lies on its plastron until a car is a few seconds off (lying still it is not posed
-  again at all), then stands, shakes itself, rears and roars, breathes fire over the road and stamps one leg after another;
-  its head follows the car it minds, its jaw pants and gapes, a swelling goes along its neck as it breathes. `tools/titan-shot.mjs`
-  takes stills of it in a pose. HIS WORDS SHAPED IT (10 and 11 December, before the rule; some are below, all of them in
-  `../circuits/deeps-cinderback.md`). It has never been seen in motion by the assistant. Not yet judged against the rule.
+- THE CINDERBACK (...props `tortshell`, `tortleg` (forearm), `tortfoot`, `torthead`, `tortjaw`, `tortneck` (neck, tail and
+  the four upper legs); scenery `_titan`; posed by `world/cinderback-rig.js` for the show, state `st.ti`). REBUILT 16
+  December from footage stepped frame by frame (Commons: "Common snapping turtle in Iowa.webm" 10-13 s, "African Spurred
+  Tortoises (Geochelone sulcata).webm" 18.6-20.8 s, "Monster tortoise of galapagos video.webm" 3.4-7.2 s, "20150821 Aldabra
+  giant tortoises mating in Tierpark Hellabrunn.webm", "Macrochelys temminckii baiting.webm"): each leg shoulder, elbow and
+  wrist solved each frame to a foot planted on its rock; steps in diagonal pairs when a foot is out of place (rising,
+  turning up to 13 degrees to face the car, bracing for the rear, lying down); rises front first; weight off a lifted foot;
+  stamps with a forefoot from a bent wrist; rears as a Galapagos tortoise does in a height contest, neck up and mouth wide,
+  the skull tipping up as the jaw drops, and snaps shut; head turns at most 0.8 rad on its neck; tail swung by the body;
+  lying, it breathes with forelegs and head. Seen in motion by the assistant on his card (strips in
+  issues/stills/a5-cinderback/). Not yet judged by him.
 - The water drake (`x_drake` in the kit; rig `drake` in `Creatures.js`: six planted legs, a swinging spine, a head that
   watches cars) is NOT PLACED: no layout has a `drake` obstacle since the Deeps was rebuilt.
 - Not animals: the Cinderback's eggs (`titanegg`), the obsidian mask beside each jump (`x_head`), the squid on the neon sign.
@@ -167,12 +178,31 @@ EVERY ENTRY IS NOT YET JUDGED AGAINST THE RULE UNLESS IT SAYS HIS WORDS JUDGE IT
 - THE LEVIATHANS OF THE SHOW (`shows/breach.js`, the same model; one beside each of Breach Bay's two gaps): each goes over
   its gap on one arc in three and a half seconds, tipping and rolling, with spray where it leaves and meets the sea. Rigid.
   Not yet judged.
-- CALVES UNDER THE PACK ICE (rig `fin` in `Creatures.js`; obstacles of kind `fin`, two circles long, on The Pack in
-  `layouts/wake.js`). A back that comes up through the hole it keeps open, the fin on it, flukes that come up as the back
-  goes down, the broken plates round the hole shoved up ahead of it; it sounds to turn round. Not yet judged.
-- SEALS (`seal` in `Leviathan.js`; strewn on the floe by `_seals` in `Wake.js`, 370 asked for): shader `swing`. Not yet judged.
-- TERNS (fourteen; `tern`, `ternwing` in `Leviathan.js`; `skyLife` in `Wake.js`): flyers, each on a circle over one point
-  of the lap at a height worked out to clear the bergs, leaning into the turn. Not yet judged.
+- CALVES UNDER THE PACK ICE (rig `fin` in `world/Creatures.js`, the Wake-only part of that shared file; obstacles of kind
+  `fin`, two circles long, on The Pack in `layouts/wake.js`). ONE body from nose to flukes (back, stock, fin and flukes in one
+  mesh) bent in the vertex shader along the line it swims, from two numbers a copy written each frame. Its fin cuts along
+  through the slot of open water it keeps (the slot is now the length of what you hit, centred between the two circles);
+  once a crossing it ROLLS UP TO BREATHE as a killer whale does in a lead: the head breaks out climbing and the blow goes up
+  (`Wake._calfBlow`), the body follows its own path up so the back and the fin come up as the head goes under, and the back
+  rolls down and away behind the fin. As it slows at the end of its run it SOUNDS: the back arches, the stock and flukes come
+  up at the far end of the slot and slide straight down; it turns under the ice. Reference: "Killer Whales (orcas) on the Ice
+  Edge of McMurdo Sound, Antarctica" (YouTube, WhaleOfATime) 134.8-137.8 s at 0.2 s; the roll's 2 s scaled to 2.8 s by the
+  root of the size; the sounding from the whale's (e2). Judged in motion by the assistant on his card (two strips of 16
+  frames, 17 December; issues/reports/a9-wake.md). Not yet judged by him.
+- SEALS (`seal` in `Leviathan.js`, `LIFE.sealhaul` in `scenery/WakeLife.js`; strewn by `Wake._seals`). The neck bends: each
+  lies with its chin on the ice, breathing, and now and then (every 26-38 s, its own time) lifts its head on the neck (1.4 s),
+  holds it up and looks about with quick turns and small nods, the shoulders rolling toward the side it looks, and puts it down
+  again (1.2 s). The fore flippers stay on the ice. Reference: "Beautiful Weddell Seal Yawning and Eating Snow in Antarctica"
+  (YouTube, WhaleOfATime) 22-31 s at 0.6 s. The yawn is not done (the head is one closed skin). Judged in motion by the
+  assistant on his card (16 frames, 17 December). Not yet judged by him.
+- TERNS (fourteen; `scenery/WakeTerns.js`, one instanced draw, `LIFE.ternfly`; placed by `Wake.skyLife` on the same circles and
+  heights as before). A tern's body, black cap, red bill, forked tail with streamers, and long pointed wings that bend at the
+  wrist. The beat from slow-motion reference: high V at the top, the wing spread wide and swept forward on the downstroke,
+  folded at the wrist on the upstroke (the hand trailing back), flicked open at the top; short glides; now and then a hover
+  (slowing to a stop on its circle, pitched up, the tail spread, a quicker beat). Reference: "Arctic Tern Slow Motion Flight"
+  (YouTube, Hot Pocket Birding) 24-27.75 s at 0.25 s and "Arctic Tern Flying in Slow Motion" (YouTube, Art Villem Adojaan)
+  18.6-21.6 s at 0.2 s. Judged in motion by the assistant on his card (two strips over a whole beat, 17 December). Not yet
+  judged by him.
 - A whole whale 66 m long (`whale` in `Leviathan.js`) is built and NOT PLACED on any circuit (its own comment says so).
 - Not living: the skeleton over the grid and the Jawbone, the calf's skull beside each jump (`x_head`).
 
@@ -207,3 +237,66 @@ and the whole of it is in `../circuits/deeps-cinderback.md`.
 
 - 16 December: Wake's whale swims (`wake.md` 3), the Colossus is one curve with a travelling wave (`wake.md` 2), Frostbite's
   mammoths walk on four legs (`frostbite.md` 2). All from reference footage stepped frame by frame; none yet seen by him.
+
+- 16 December (a1, `issues/reports/a1-solstice.md`): Solstice's sky whales (a humpback, `props/skywhale.js`, `LIFE.skywhale`:
+  up-and-down stroke growing to the flukes, flippers, banking), birds (jointed wings, flap-and-glide, flocks on routes clear of
+  land and fliers, still one draw), sky jellies (bell pulse with jetting rise, threads taking the pulse late) and the paper
+  dragons (moved as a dance troupe works one, humps head to tail, pearl ahead) built from footage stepped frame by frame
+  (`scenery/SolsticeLife.js`). Not done: the show serpent, the serpent rings and heads by the jumps, the lantern carp. The paper
+  dragons read nearly black at dusk from the roadside. None judged by him yet.
+
+- 16 December (a2, a3: `issues/reports/a2-frostbite.md`, `a3-rapids.md`): Frostbite's penguins (world/Penguins.js: six bones
+  in the shader, a 0.3-0.5 s step rolling on the planted foot, files that walk out and slide home on their bellies, standers that
+  look about), the yeti (world/Yeti.js: skinned, weight shifts, a chest-beat display every 30 s from Wright et al. 2021), the
+  wyrms (world/Wyrms.js: condor-like gliding, banked turns, rare wingbeat bouts; no wing footage reached: owed). Rapids' turtles
+  (Creatures.js `turtle`: fore-flipper stroke 7.5 s, breath every 15-22 s), 27 leaping fish (props/leapfish.js), macaws in pairs
+  and dragonflies (props/flyers.js, one draw a kind). Dragonflies built without stepped footage. None judged by him yet.
+
+- 16 December (a7, `issues/reports/a7-solstice2.md`): Solstice's show serpent swims as a sea krait (the S nearly still over the
+  water while the body slides through it, head leading and watching cars), the serpent rings swim round themselves head first
+  with a new head (props/serpenthead.js), the lantern carp is a paper koi lantern on its float that swims like a koi
+  (props/lanterncarp.js), the paper dragons glow from inside. The jump heads (`x_head`, moray-like breath and gape) are built
+  but not placed on Solstice: Extras.js rejects both jumps' spots. The show serpent's head is still the old balls and cones.
+
+- 16 December (a8, `issues/reports/a8-wings.md`): the wyrms' beat from flying foxes in slow motion (six poses: high V, hand
+  lagging, fold to an arch, flick open), bouts of four beats from a condor's take-off, held 42-46 degree banks from a soaring
+  condor, the body wave held in the air as a flying snake's, the head steady as a filmed pterosaur's; the dragonflies' wings
+  and darts from four high-speed clips (hind pair a quarter beat ahead, flat down and edge-on up, roll before the dash, flare
+  and stop). All YouTube, stepped frame by frame. The wyrm's arm has no elbow (its tuck reads square from behind).
+
+- LEVIATHANS IN THE LEADS (`levswim`: the `leviathan` model of `world/Beasts.js` bent in the vertex shader, `LIFE.levswim` in
+  `scenery/WakeLife.js`; placed by `Wake._sea`, up to sixteen; breath and water from `Wake._levTick`). They SWIM as great whales
+  do at the surface: the head comes up at a shallow climb, the blow goes up as the blowholes clear, the back rolls forward over
+  the surface (the hump and the spines come up as the head goes down), and it arches and slides under; on a sounding the stock
+  lifts and the flukes stand nearly upright, water pouring off them, and slide straight down; under water an up-and-down stroke
+  (8 s) grows toward the stock with the flukes a quarter beat behind, the flippers sculling; rounds of 93 s each (a breath, a
+  sounding further on, back the other way 12 units to the side), every copy at a time of its own. Reference: the e2 whale clips
+  (`Humpback whales in Boston.webm` 28.5-33.25 s, `Boston Whale Watch Aug 2009.ogv` 12-20.5 s, Commons, 0.25 s steps), times
+  scaled x1.6 for the bigger animal. Judged in motion by the assistant on his card (two strips of 12 frames, 16 December). Not
+  yet judged by him.
+- THE LEVIATHANS OF THE SHOW (`shows/breach.js`, `LIFE.levbreach`): a BREACH, from "Best Breaching Humpback Whale Footage from
+  Maui 2025" (YouTube, Domenic Biagini) 98.4-104.2 s stepped at 0.25 s: out steep with white water boiling round it, the flippers
+  spreading wide as it rises, held up near 65 deg and rolling about its length, falling over on to its side and back, level on
+  the water head end first, the crash run from head to tail; it goes as the car is 3.4-4.6 s out, so the car jumps through the
+  crash. Judged in motion by the assistant (12 frames 0.36 s apart, 16 December). Not yet judged by him.
+
+- 16 December, his answers: Wake's leviathan flippers (a sixth of the length, a humpback's a third), the calf's fin (two
+  fifths of its length, an orca's a fifth) and the terns' size (wings 9.5 m) STAY: "these are alien versions of the animals
+  so they can be a bit different" (said of these three; not a licence for every animal). The seal's yawn is SKIPPED by the
+  assistant's decision (his: "if they have enough other animations it can be skipped, make a decision"): they breathe, lift
+  and turn their heads; a mouth would mean a new head.
+
+- THE HEADS BESIDE THE JUMPS (`x_head`, placed by `Extras.gapsStep` beside each jump's take-off where the spot is free):
+  removed and PUT BACK the same day (16 December). He: "I rather just review these case by case". Never placed on Cinder or
+  Solstice (the spot is always taken); on the other circuits not counted. To be shown to him circuit by circuit.
+- The wing has an ELBOW (17 December, b2, `issues/reports/b2-wyrm-elbow.md`): `wyrmwing` is a humerus and a forearm with a
+  knuckle between, and FOLD in `Wyrms.js` turns the forearm and hand about the elbow (forward in the wing's plane, and down),
+  besides the shoulder and the wrist; the arm's skin follows by its nearness (`aWy.w`). The upstroke draws the wrists in and
+  up at the elbows and hangs the hands outside them, as the flying foxes do (MbhFKcqNFUU 97.53-97.67 from behind, 75.40 and
+  76.53 from in front): from behind the tucked wings are the bats' "M" of two triangles, not the square frame of arms straight
+  up and hands straight down it was. Same draws (4 a wyrm), +87 triangles a wing. Not yet judged by him.
+- A pale veil shows over a wyrm in an occasional frame (seen in a8's and b2's strips; not traced). The wing's bones are square
+  boxes up close. Both on the list.
+- MAGMA CRABS since 17 December (b3): fire in the seams, joints, tips and eyes (glow mesh, and `aHot` in the limbs by the
+  crab's heat); lit by the world's `glowLights` (Cinder's crystals), two ways and an even glow, smooth as it walks. Still
+  five draws; 16.2k triangles a crab.

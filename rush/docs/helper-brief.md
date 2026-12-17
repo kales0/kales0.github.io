@@ -29,7 +29,10 @@ in it only when your task needs it (`docs/README.md` says where each subject liv
   `node tools/cam.mjs <id> "cx,cy,cz:tx,ty,tz" ... high`; `node tools/eval.mjs <id> "<js>"`; `node tools/lap-test.mjs <id> boost`
   only if you touched a show, a route, physics or the frame loop.
 - His graphics card (when the task says his Chrome is open): `docs/shared/review-on-his-card.md`. One tab of your own; never
-  close the group's first tab; rest your tab on `agents/builds/idle.html` when done.
+  close the group's first tab; rest your tab on `agents/builds/idle.html` whenever you are not
+  looking (parked on the blank page is fine), and never leave a tab sitting on the game or on a video: close every reference or
+  extra tab as soon as you are done with it (the owner, 16 December: "parking tabs in blank is fine my point was I saw tabs
+  seemingly left open on youtube, left open on the game, doing nothing").
 
 ## Spend tokens on the work, not on rereading
 - Read a big file once and take notes; search (`grep -n`) for the rest instead of reading files whole again.

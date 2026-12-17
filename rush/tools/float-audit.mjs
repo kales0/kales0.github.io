@@ -165,13 +165,17 @@ const out = await page.evaluate(() => {
   }
   // every one-off mesh that is solid and is not the land; what hangs in a group of its own is something a show or the game moves
   S.group.updateMatrixWorld(true);
+  // (A THING'S NEAR VERSION IS THE THING. An LOD shows its near level only when the camera is close, and the audit's camera is
+  //  wherever the game left it: the hillskin's near level, the turf the Rapids' tufts stand on, was hidden, and a thousand tufts
+  //  were reported touching nothing. Every LOD's near level counts as shown, wherever the camera is.)
+  const shown = (p) => p.visible || !!(p.parent && p.parent.isLOD && p.parent.levels.length && p.parent.levels[0].object === p);
   // (and what a world draws many of without going through its props: a city's towers. Their roofs carry things.)
   {
     const mine = new Set();
     for (const b of S.sc.built || []) for (const k of ['solid', 'glow', 'lo']) if (b[k]) mine.add(b[k]);
     const E = new Float32Array(16);
     S.group.traverse((o) => {
-      if (!o.isInstancedMesh || mine.has(o) || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
+      if (!o.isInstancedMesh || mine.has(o) || !shown(o) || !o.geometry || !o.geometry.attributes.position) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!mat || mat.transparent || mat.blending === 2 || mat === S.glowMat) return;
       const A = o.instanceMatrix.array,
@@ -188,7 +192,7 @@ const out = await page.evaluate(() => {
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!mat || mat.transparent || mat.blending === 2 || mat === S.glowMat) return;
     let vis = true;
-    for (let p = o; p && p !== S.group; p = p.parent) if (!p.visible) vis = false;
+    for (let p = o; p && p !== S.group; p = p.parent) if (!shown(p)) vis = false;
     if (!vis) return;
     add(o.name || '(a mesh with no name)', o.parent === S.group ? 'mesh' : 'mover', o.geometry, o.matrixWorld.elements, null);
   });
