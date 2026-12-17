@@ -993,7 +993,9 @@ Object.assign(SKY_PRESETS, {
 const GROUND_SEA = C(0.05, 0.2, 0.3);
 const DEFAULT_PLANET = {
   dir: [-0.62, 0.52, -0.42],
-  r: 0.155,
+  // (0.093: three fifths of the 0.155 it was. The owner, 17 December, of Solstice's: "this ringed planet is far too big in the
+  //  sky, maybe 60% as big, and we can see how that feels")
+  r: 0.093,
   rings: 1,
   ringN: [0.28, 0.9, 0.33],
   a: C(1.0, 0.8, 0.62),
@@ -1077,7 +1079,7 @@ export class Sky {
         uSunDisc: { value: new Vector3() },
         uPlanet: { value: planet },
         uRingN: { value: new Vector3(0.28, 0.9, 0.33).normalize() },
-        uPlanetR: { value: 0.155 },
+        uPlanetR: { value: 0.093 },
         uSpace: { value: 0 },
         uAurora: { value: 0 },
         ...auroraUniforms(),

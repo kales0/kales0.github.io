@@ -271,3 +271,10 @@ any other questions you need answered from the massive last batch of work ?"
 "the dark spots should kinda disappear into the sky .. not be darker then it"
 "was this irregular cut away a bug or from your testing?"; "..... look, the opening needs to look natual like part of the clouds, the clouds just need to generate less around the thing, that cut away is so dumb"; "it was just my fear someone could race and never see the planets or moons, and the clouds are so dense / solid"
 "ok as long as the distribution of clouds seems normal and this won't be a giant weirdly specific hole with the rest of the sky full of clouds"
+17 December: "did soltice (map1  prix 1) always have flying whales?"; "huh ok, well they have a issue on the fines, seeing the black lines that mean something is broken"
+"so I noticed the moons / planets in the sky are bigger when I don't look at them (e.g. they are on edge of screen) and smaller when I look directly at them.. seems kinda odd and disorienting
+
+anyways also this ringed planet is far too big in the sky, maybe 60% as big, and we can see how that feels"
+"planet size is better but the resizing on camera movie is odd  so we can return that functionaality to how it was"
+"you can raise the ambient light on Solstice map just a little, but less then it used to be for sure"; "no compare, I will"
+"for some reason the dragons in frostbite peaks are turning in the air by snapping to new bank angles immediately, making them look jittery and absurd, instead of smoothly transitioning"

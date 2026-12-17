@@ -4,7 +4,7 @@ The entry point for a new chat. Then `docs/README.md` (what to read for which jo
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797483801-70f0` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797485627-f159` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.
@@ -88,14 +88,14 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
 - LIGHT FROM SOURCES (his words of 16 December): Solstice at night (n1: stands lit by their lamps, the Barrel darker, Lantern Bay
   lit channels and buoys, a proper airliner), the Deeps (n2), Starfall and Dreadnought (n3), the tunnels of Wake and Frostbite and the ice cave (n4; Rapids has none), Cinder (n5) merged and published; every value
   changed, old and new, in `issues/reports/n2-deeps.md` and `n3-space.md`. The car's reflections: back as they were (b4). The general fill (Graphics' HemisphereLight) is per world now, `look.fill` (World._fill), 0.25 by
-  default; the night worlds take less: Solstice and the Deeps 0.08, Starfall and Dreadnought 0.06 (his: "make a subjective
+  default; the night worlds take less: Solstice 0.12 (raised from 0.08 on 17 December at his word, he compares it himself), the Deeps 0.08, Starfall and Dreadnought 0.06 (his: "make a subjective
   decision"; he keeps the shadow tint and bloom as they are). LIGHT SOURCES WERE NOT TO BE DIMMED in this task (his words; not a standing rule, lights may be adjusted later): n2 had cut the
   lava's light on the Deeps' rock (180 m, 0.6 to 110 m, 0.36) and n3 Dreadnought's exposure (1.08 to 1.0); both are back. His
   words: "lava is a light source, we got into this situation cause you lowered all the light sources and raised ambient light".
 - 16-17 December, from his answers: Frostbite's floodlights back along the chute (b1); the wyrm's wing has an elbow (b2);
   Cinder's crystals light the rock and crabs, the crabs carry fire (b3); the car reflects as before on every circuit (b4);
   a moon glows through thin cloud on every world (seen on his card on each; no haze over a crescent's dark side), Frostbite's moon
-  moved out of the sun's glare so it shows in a race, moons by day veiled by the sky (Rapids), no cut in the clouds round a moon (they form less there), and the Cinderback stands on its rock (b5); every circuit's animals redone from
+  moved out of the sun's glare so it shows in a race, moons by day veiled by the sky (Rapids), no cut in the clouds round a moon (they form less there), the ringed planet 60 % as big, and the Cinderback stands on its rock (b5); every circuit's animals redone from
   footage (a1-a9); the land drawn finer with grass grain and brown soil (l1).
 - Found, not his ask: after a forced context loss on the Deeps the picture stays dark (speed lines only) on his card, in the
   build before today's too (d6-mains report).

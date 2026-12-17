@@ -104,6 +104,50 @@ function flat(outline, t) {
   return g;
 }
 
+/**
+ * A FLIPPER as a fin really is (span along x, chord along z, leading edge toward -z): a streamlined section, thickest a third
+ * back, thinning to its edges, tapering in chord and thickness to a rounded tip; the humpback's tubercles as smooth bumps on
+ * the leading edge. Smooth normals, and faces out on both sides of the animal (`k` -1 is the mirror: wound the other way).
+ * (Replaces an extruded plank of a sawtooth outline: at a glance every tooth of it glinted, a dotted line down one edge, and
+ * the mirrored one was inside out, a black line down the other; the owner, 17 December: "they have a issue on the fines,
+ * seeing the black lines that mean something is broken".)
+ */
+function flipperGeo(k, L = 20, NS = 60, NC = 14) {
+  const pos = [],
+    idx = [];
+  for (let i = 0; i <= NS; i++) {
+    const t = i / NS,
+      tip = Math.sqrt(Math.max(0, 1 - Math.pow(t, 6))), // (rounds the tip)
+      c = 3.4 * (1 - t * 0.72) * (0.25 + 0.75 * tip),
+      bump = t > 0.12 && t < 0.92 ? 0.28 * Math.pow(Math.sin(t * Math.PI * 9), 2) * (1 - t * 0.5) : 0, // (tubercles)
+      lead = -c * 0.35 - bump,
+      trail = c * 0.65,
+      th = 0.55 * (1 - t * 0.6) * (0.3 + 0.7 * tip);
+    for (let j = 0; j < NC; j++) {
+      const a = (j / NC) * Math.PI * 2,
+        u = 0.5 - 0.5 * Math.cos(a), // 0 at the leading edge, 1 at the trailing
+        z = lead + (trail - lead) * u,
+        // (a section thickest a third of the way back, sharp at the trailing edge)
+        half = th * Math.sqrt(Math.max(0, u)) * (1 - u) * 2.6;
+      pos.push(k * t * L, Math.sin(a) >= 0 ? half : -half, z);
+    }
+  }
+  for (let i = 0; i < NS; i++)
+    for (let j = 0; j < NC; j++) {
+      const a = i * NC + j,
+        b = i * NC + ((j + 1) % NC),
+        c2 = a + NC,
+        d = b + NC;
+      if (k > 0) idx.push(a, b, c2, b, d, c2);
+      else idx.push(a, c2, b, b, c2, d);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 export function skyWhale(s, g, P) {
   const back = [0.16, 0.22, 0.32],
     belly = [0.86, 0.82, 0.74];
@@ -137,26 +181,9 @@ export function skyWhale(s, g, P) {
     -0.32,
     0,
   );
-  // the flippers, a third of the length: root under the shoulder, swept back and down, the leading edge knobbed
-  for (const k of [-1, 1]) {
-    const o = [];
-    const L = 20;
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10,
-        c = 3.4 * (1 - t * 0.72),
-        knob = i > 0 && i < 10 ? 0.35 * (i % 2) : 0;
-      o.push([k * t * L, -c * 0.35 - knob]);
-    }
-    for (let i = 10; i >= 0; i--) {
-      const t = i / 10,
-        c = 3.4 * (1 - t * 0.72);
-      o.push([k * t * L, c * 0.65]);
-    }
-    // laid out along x (span), its chord along z; then swept back 0.75 rad and the tip lowered (dihedral -0.18); pale (a
-    // humpback's flippers are mostly white)
-    const geo = flat(o, 0.55);
-    s.add(geo, 0xc4c0b8, k * 7.2, -4.2, -14, 0, k * -0.75, k * -0.18);
-  }
+  // the flippers, a third of the length: root under the shoulder, swept back 0.75 rad and the tip lowered (dihedral -0.18);
+  // pale (a humpback's flippers are mostly white)
+  for (const k of [-1, 1]) s.add(flipperGeo(k), 0xc4c0b8, k * 7.2, -4.2, -14, 0, k * -0.75, k * -0.18);
   // the dorsal hump and fin
   s.add(
     flat(

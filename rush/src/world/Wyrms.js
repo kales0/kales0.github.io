@@ -360,11 +360,26 @@ export function wyrmSetup(S, o, fog = null) {
     const c = ((((t * speed + s0) % (path.L / bouts)) + path.L) % (path.L / bouts)) / speed;
     return y + CLIMB * (c < BOUT ? sstep(c / BOUT) : 1 - sstep((c - BOUT) / (CYC - BOUT))) - CLIMB / 2;
   };
-  // the curvature, eased over a few seconds either side (the roll into and out of a turn takes its time)
+  // the curvature, eased over a few seconds either side (the roll into and out of a turn takes its time). Taken from how far
+  // its heading turns across the window, which changes smoothly as it flies on: the mean of nine samples of a curvature that
+  // is either nothing (a leg) or all of it (a turn) jumped by a ninth each time a sample crossed from one to the other, so the
+  // bank SNAPPED to a new angle nine times through every turn (the owner, 17 December: "the dragons in frostbite peaks are
+  // turning in the air by snapping to new bank angles immediately, making them look jittery and absurd, instead of smoothly
+  // transitioning"). Five overlapping windows, so the roll also starts and ends gently.
+  const W = speed * 1.8,
+    head = (s) => {
+      const a = path.at(s, 0);
+      return Math.atan2(a.hx, a.hz);
+    },
+    turn = (s) => {
+      let d = head(s + W) - head(s - W);
+      d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+      return d / (2 * W); // (dψ/ds over the window is the mean curvature: on a turn ψ = -a, and k = -1/r)
+    };
   const curv = (s) => {
     let k = 0;
-    for (let j = -4; j <= 4; j++) k += path.at(s + j * speed * 0.45, 0).k;
-    return k / 9;
+    for (let j = -2; j <= 2; j++) k += turn(s + j * W * 0.5);
+    return k / 5;
   };
   const fn = (grpo, t) => {
     const s = t * speed + s0,

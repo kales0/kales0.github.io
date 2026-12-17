@@ -300,3 +300,16 @@ and the whole of it is in `../circuits/deeps-cinderback.md`.
 - MAGMA CRABS since 17 December (b3): fire in the seams, joints, tips and eyes (glow mesh, and `aHot` in the limbs by the
   crab's heat); lit by the world's `glowLights` (Cinder's crystals), two ways and an even glow, smooth as it walks. Still
   five draws; 16.2k triangles a crab.
+- SOLSTICE'S SKY WHALES' FLIPPERS REBUILT (17 December): they were extruded planks of a sawtooth outline (the knobs); at a
+  glance every tooth glinted (a dotted line down one edge) and the mirrored one was inside out (a black line down the other).
+  His words: "they have a issue on the fines, seeing the black lines that mean something is broken". Now `flipperGeo` in
+  props/skywhale.js: a streamlined section, thickest a third back, tapering to a rounded tip, smooth bumps (tubercles) on the
+  leading edge, smooth normals, wound outward on both sides; 1680 triangles a flipper. Seen on his card from below, beside
+  and above: clean. Size, place and motion unchanged. (The whales have flown over Solstice since before 15 December; until
+  16 December as rigid blobs.)
+- THE WYRMS' BANK ROLLS SMOOTHLY (17 December): it was the mean of nine samples of the path's curvature, which is nothing on
+  a leg and all of it on a turn, so it jumped by a ninth each time a sample crossed over: measured on his card, steps of up
+  to 6.5 degrees in one frame. Now from how far the heading turns across the window (`curv` in Wyrms.js, five overlapping
+  windows): at most 0.07 degrees a frame on his card, the same banks (to about 46 degrees). His words: "the dragons in
+  frostbite peaks are turning in the air by snapping to new bank angles immediately, making them look jittery and absurd,
+  instead of smoothly transitioning". The body's bend into the turn takes the same smoothed curvature.

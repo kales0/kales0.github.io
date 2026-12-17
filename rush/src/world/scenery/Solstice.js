@@ -4233,7 +4233,9 @@ export const WORLD = {
   //  16 December: "general ambient lighting was jacked up without be asking for it", "shadows are fun, exciting". So the fill
   //  across is near nothing and the kerbs' light a little stronger: the road reads by its lit edges, its centre lights, the
   //  headlamps and the lamps over it, and is dark between them.)
-  look: { pipeFill: 0.012, pipeField: true, roadSpill: [0.075, 0.005], fill: 0.08 }, // (fill: the scene's general fill, 0.25 by default: Graphics)
+  // (fill: the scene's general fill, 0.25 by default: Graphics. 0.08 from 16 December, 0.12 from the 17th: the owner, "you can raise
+  //  the ambient light on Solstice map just a little, but less then it used to be for sure")
+  look: { pipeFill: 0.012, pipeField: true, roadSpill: [0.075, 0.005], fill: 0.12 },
   Scenery: SolsticeScenery,
   districts: SOLSTICE_DISTRICTS,
   labels: [

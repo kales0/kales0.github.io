@@ -205,3 +205,11 @@ This file says HOW each thing works. WHERE it is used and what the owner decided
   17 / 10 / 37 (its sky is clearer there of itself), Wake 25 / 14 / 26, Rapids 49 / 38 / 26. Planet disc clear, mean (least):
   the Deeps 81 % (14), Solstice 98 (80), Wake 89 (30), Rapids 60 (4); with no thinning 71 (0), 88 (34), 70 (2), 49 (0). A
   first try at 0.6 and twice as wide left Wake and Solstice at 8 % round the planet: a clear zone.
+- A SKY BODY'S SIZE ON SCREEN: tried 17 December and TAKEN BACK the same day. Drawing a moon at the same size anywhere on
+  the screen (it grows toward the edge of a flat, wide view) made it change size as the camera turned. His words, first: "the
+  moons / planets in the sky are bigger when I don't look at them (e.g. they are on edge of screen) and smaller when I look
+  directly at them.. seems kinda odd and disorienting"; then: "the resizing on camera movie is odd  so we can return that
+  functionaality to how it was". The true projection stays.
+- THE RINGED PLANET IS 60 % AS BIG (17 December): `DEFAULT_PLANET.r` 0.155 to 0.093 (Solstice and Rapids, and the golden,
+  dawn and noon skies). His: "this ringed planet is far too big in the sky, maybe 60% as big, and we can see how that feels".
+  The clouds' thinning round it shrinks with it (its reach is 3 radii + 0.2 rad).
