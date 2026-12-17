@@ -278,3 +278,8 @@ anyways also this ringed planet is far too big in the sky, maybe 60% as big, and
 "planet size is better but the resizing on camera movie is odd  so we can return that functionaality to how it was"
 "you can raise the ambient light on Solstice map just a little, but less then it used to be for sure"; "no compare, I will"
 "for some reason the dragons in frostbite peaks are turning in the air by snapping to new bank angles immediately, making them look jittery and absurd, instead of smoothly transitioning"
+"I was thinking of how far away the car feels when I am in the third person camera .. and I was thinking of games like mariokart where the camera is closer, car a bit lower on screen .. it does make sense for boosts to make us move a bit further away so you feel it but I was wondering if we wanted to try adjusting to something more liek this this or somewhere between the 2, right now our car feels far away? also can you make third person camera on by default instead of cockpit"
+"I also feel like I can see and appreciate the courses a but better in mariokart that is harder to qualtify, something about camera angle, height, and fov maybe.. I am not sure"
+"do you feel it matches the mario kart images I gave you as reference, did you try to measure thier fov or get the same perspective?"
+"I tried overlaying your first attempt with mario kart.. the car took less space then our car.. and they had the horizon a bit higher up, so the camera was angled slightly down to allow seeing more of the course  (blue line mario, red was us)"; "I assume you are addressing these issues"
+"what is taking so long ?"; "who cares just give me the new camera who knows if I even like it"

@@ -31,8 +31,28 @@ taste for cars and cameras is in `../02-owner-rules.md` ("Cars", "Cameras").
 - `CarModel.front` is how far the bodywork reaches ahead of the car's middle, measured when the car is built.
 
 ### Cameras (`render/CameraRig.js`)
-- Three views: cockpit (the default), chase, hood. The camera key (C) cycles them; look-behind (V) works in the chase view too
+- Three views: chase (the default since 17 December), cockpit, hood. The camera key (C) cycles them; look-behind (V) works in the chase view too
   (the arm cuts to the front of the car, it does not sweep through it). The choice is saved, and the main menu has a toggle.
+- CHASE DEFAULT: "can you make third person camera on by default instead of cockpit" (17 December). An install saved before
+  then is moved to chase once (`chaseDefault` in Settings); a choice made after stands.
+- THE CHASE CAMERA (17 December), after Mario Kart: "games like mariokart where the camera is closer, car a bit lower on
+  screen .. it does make sense for boosts to make us move a bit further away so you feel it .. or somewhere between the 2";
+  "I can see and appreciate the courses a but better in mariokart ... something about camera angle, height, and fov maybe".
+  - MATCHED TO MARIO KART 8, measured from his reference still (the start line's squares fitted to 1.6 px): 48.7 degrees
+    tall, tipped down 7.8 degrees, camera 1.8 kart-widths above the road, the kart's rear wheels 2.06 camera-heights ahead.
+    Ours: 4.45 m up, 10.6 m behind the car's centre, tipped down 7.8 degrees from the car's heading; field of view the setting
+    less 27 (47), plus 2 at full speed and 6 on a boost. Pulled back 0.4 m with speed and 4 m on a boost (the car shrinks to
+    about two thirds, as theirs does). Measured on his card at the start: horizon 34 per cent down (theirs 35), rear wheels
+    88 per cent down (theirs 86), car 14 per cent of the width (theirs 15.6). Overlay: `issues/reports/cam-overlay-mk.jpg`.
+    He said after his own overlay of the first try: our car took more room than theirs, and their horizon sat higher.
+  - The arm is smoothed as an OFFSET FROM THE CAR, not as a point in the world. As a world point it trailed the car by
+    speed/16 a frame, so with 7.4 m set it sat 12 to 14 m back at speed (measured on his card).
+  - KEPT ABOVE THE ROAD: where the road dips and climbs, the point behind along the car's heading is under the road; on
+    Frostbite the car vanished. The camera is held at least 2.2 m above the road behind (`CHASE_CLEAR`, the track's `locate`),
+    rising at once and settling slowly. Probe (`agents/builds/probe.js`, a segment test from car to camera against the scene):
+    Deeps, Cinder, Dreadnought, Rapids, Solstice clear; Frostbite 1 frame in 406 (the car half behind the rail in a banked
+    turn). Starfall and Wake NOT probed: he asked for the build first ("who cares just give me the new camera").
+  - Stills, before and after: `issues/reports/cam-before.jpg`, `cam-after.jpg`.
 - THE COCKPIT'S SHADERS ARE BUILT AT LOAD (`game/Warm.js _precompile`), so the first switch to the seat view builds none. His
   report: "when I toggle cameras mid race I find there is stutter when it switches to cockpit view, why is that?". Cause,
   measured: the cockpit is drawn by its own camera, which sees its own lights, so its six shaders were built on the spot (77

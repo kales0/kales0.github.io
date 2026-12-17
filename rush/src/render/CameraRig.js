@@ -4,11 +4,20 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { clamp, damp, lerp, saturate } from '../core/math.js';
 import { TUNE } from '../physics/tuning.js';
+import { TrackFrame } from '../track/Track.js';
+
+const CF = new TrackFrame();
+const CHASE_CLEAR = 2.2; // (the least the chase camera may sit above the road behind the car, in metres)
 
 const VIEWS = {
   cockpit: { pos: [0, 1.06, 0.3], first: true },
   hood: { pos: [0, 0.92, -0.95], first: false, hideCar: true },
-  chase: { pos: [0, 2.35, 7.4], first: false },
+  // (Mario Kart 8's camera, measured from the owner's reference still (the start line's squares fitted to 1.6 px): 48.7 degrees
+  //  tall, tipped down 7.8 degrees, the camera 1.8 kart-widths above the road and the kart's rear wheels 2.06 camera-heights
+  //  ahead of it. Scaled to our car (2.3 m across the rear wheels): 4.2 m up, 10.1 m behind the car's centre. The owner,
+  //  17 December: "games like mariokart where the camera is closer, car a bit lower on screen"; "I can see and appreciate the
+  //  courses a but better in mariokart ... something about camera angle, height, and fov maybe")
+  chase: { pos: [0, 4.45, 10.6], first: false, pitch: 7.8 }, // (a little further than the kart-width match: our car is long, and reads bigger)
 };
 export const VIEW_ORDER = ['cockpit', 'chase', 'hood'];
 
@@ -44,6 +53,7 @@ export class CameraRig {
     this.sway = 0;
     this.trauma = 0; // decaying impact shake
     this.chasePos = new Vector3();
+    this.lift = 0;
     this.chaseInit = false;
     this.lookBack = 0;
   }
@@ -112,26 +122,42 @@ export class CameraRig {
     const o = V.pos;
     if (this.view === 'chase') {
       // spring-arm: target sits behind/above along the smoothed basis
-      const dist = o[2] + this.kick * 1.1 + spN * 1.2;
+      const dist = o[2] + this.kick * 4.0 + spN * 0.4; // (speed pulls it back a little, a boost more, so a boost is felt)
       // (looking behind: the same arm swung round to the front of the car, looking back over it. It cuts there and back: it does not sweep through the car)
       const lb = lookBack ? 1 : 0;
       this._v
         .copy(pose.p)
         .addScaledVector(this.u, o[1])
         .addScaledVector(this.f, lb ? dist : -dist);
+      // (smoothed as an offset from the car, not as a point in the world: a point in the world trailed the car by its speed over
+      //  16 every frame, about 5 m more at full speed, so the camera sat 12 to 14 m back when 7.4 was set; measured on the owner's
+      //  card, 17 December. Now the distance is the one set here, and only turning and pitching swing it)
+      this._v.sub(pose.p);
       if (!this.chaseInit || lb !== this._lb) {
         this.chasePos.copy(this._v);
         this.chaseInit = true;
         this._lb = lb;
+        this.lift = 0;
       }
       this.chasePos.lerp(this._v, Math.min(1, 16 * dt));
-      this.pos.copy(this.chasePos);
-      this._tf
-        .copy(pose.p)
-        .addScaledVector(pose.u, 1.2)
-        .addScaledVector(pose.f, lb ? -6 : 6)
-        .sub(this.pos)
-        .normalize();
+      this.pos.copy(pose.p).add(this.chasePos);
+      // (kept above the road behind the car: where the road dips and climbs, the point 10 m behind along the car's own heading
+      //  is under the road behind it, and the car vanished; found on Frostbite with the probe, 17 December. It rises at once
+      //  and settles back slowly. Off the side of the road, or under another piece of it, it is left alone)
+      const path = body.path;
+      if (path && !lb) {
+        path.locate(this.pos.x, this.pos.y, this.pos.z, body.pu - dist / path.ds, CF);
+        const need = Math.abs(CF.d) < CF.halfWidth + 6 && CF.h > -6 ? Math.max(0, CHASE_CLEAR - CF.h) : 0;
+        this.lift = need > this.lift ? need : damp(this.lift, need, 3, dt);
+        this.pos.x += CF.nx * this.lift;
+        this.pos.y += CF.ny * this.lift;
+        this.pos.z += CF.nz * this.lift;
+      } else this.lift = 0;
+      if (lb) this._tf.copy(pose.p).addScaledVector(pose.u, 1.2).addScaledVector(pose.f, -6).sub(this.pos).normalize();
+      else {
+        const a = (V.pitch * Math.PI) / 180; // (a fixed tip down from the car's own heading, as Mario Kart's)
+        this._tf.copy(this.f).multiplyScalar(Math.cos(a)).addScaledVector(this.u, -Math.sin(a)).normalize();
+      }
     } else {
       this.pos
         .copy(pose.p)
@@ -171,6 +197,7 @@ export class CameraRig {
           .addScaledVector(this.f, -15)
           .addScaledVector(this.r, side * 9)
           .addScaledVector(this.u, 8.5);
+      this.chaseInit = false; // (chasePos holds a world point here; the chase arm takes it as an offset, so it starts afresh after)
       if (this.cineShot !== n) {
         this.cineShot = n;
         this.chasePos.copy(this._v);
@@ -189,8 +216,12 @@ export class CameraRig {
     cam.position.copy(this.pos);
 
     // FOV: widens with speed, punches on boost
-    const base = this.cine ? 48 : this.settings.get('fov') + (this.view === 'chase' ? -8 : 0);
-    const target = base + spN * spN * 20 + this.kick * 9 + (body.grounded ? 0 : 3);
+    // (chase: narrower, and widening less with speed, so the course ahead reads bigger, as in Mario Kart: the owner, 17 December,
+    //  "I can see and appreciate the courses a but better in mariokart ... something about camera angle, height, and fov maybe";
+    //  a boost still widens it the same 9 degrees, so a boost is felt)
+    const chase = this.view === 'chase' && !this.cine;
+    const base = this.cine ? 48 : this.settings.get('fov') + (chase ? -27 : 0); // (chase: 47, and 49 at full speed, Mario Kart's 48.7)
+    const target = base + spN * spN * (chase ? 2 : 20) + this.kick * (chase ? 6 : 9) + (body.grounded ? 0 : 3);
     this.fov = damp(this.fov, target, 5, dt);
     this.gfx.setFov(this.fov, lerp(base - 4, this.fov, 0.45));
   }

@@ -113,7 +113,7 @@ const DEFAULTS = {
   sky: 'golden',
   difficulty: 1, // 0 easy, 1 normal, 2 hard
   units: 'kmh',
-  camera: 'cockpit',
+  camera: 'chase', // (third person by default: the owner, 17 December, "can you make third person camera on by default instead of cockpit")
   paint: 0,
   autoAccel: false,
   records: {}, // { tracks: { <circuit>: { bestLap, bestPos, bestScore } }, cups, cupsBy: { <difficulty>: { <cup>: rank } } } (game/Loading.js `_migrateRecords`)
@@ -130,6 +130,11 @@ export class Settings {
         Object.assign(this.values, saved);
         // an install from before auto-detection keeps whatever tier it was already running
         if (saved.benchmarked === undefined) this.values.benchmarked = true;
+        // (third person became the default on 17 December: an install from before is moved to it once; its choice stands after)
+        if (saved.chaseDefault === undefined) {
+          this.values.camera = 'chase';
+          this.values.chaseDefault = true;
+        }
       }
     } catch {
       /* storage unavailable: run with defaults */

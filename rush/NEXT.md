@@ -4,7 +4,7 @@ The entry point for a new chat. Then `docs/README.md` (what to read for which jo
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 
 ## 1. State
-- PUBLISHED: `1797485627-f159` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
+- PUBLISHED: `1797489112-c8d6` (artifact slug `bf3fb6de-87ea-483c-9ff7-207155909de4`, title "Solstice Rush"). His folder's
   `index.html` is that build. He deploys it to kaitlyncallow.com/rush/ before testing: never question which build he is on.
 - His folder is the source of truth for a new chat: `C:\xampp\htdocs\kales0.github.io\rush` on "kaitlyn-pc". Stage `src/`,
   `tools/`, `package.json`, `package-lock.json`, `.prettierrc.json`, `npm install`, `node tools/build.mjs`.
@@ -17,6 +17,8 @@ A helper (subagent) reads `docs/helper-brief.md` and its task instead.
   - Cinder: the crystals' light on the cave ROAD is built but not called (`_caveRoadLight`): it lifted the road to one even
     grey; redo as pools of each crystal's colour with dark between (`circuits/cinder.md`).
   - Frostbite: a pale veil shows over a wyrm in an occasional frame (a8, b2 strips); not traced.
+  - CHASE CAMERA (17 December, matched to Mario Kart): Starfall and Wake not yet probed for the camera being blocked
+    (`docs/shared/cars-and-driving.md`, Cameras). He has not judged it yet: "who knows if I even like it".
   - THE JUMP HEADS (`x_head`): he will review them case by case ("I rather just review these case by case"). Find which
     circuits place one, a still of each, show him circuit by circuit.
 - HIS, LATER (not to start until he raises it):
