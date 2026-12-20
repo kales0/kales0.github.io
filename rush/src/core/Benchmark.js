@@ -2,6 +2,7 @@
 // target on a throwaway context and times it, then maps the result to a quality tier.
 // It only has to be roughly right: the renderer also watches real frame times and steps
 // down a tier if the machine turns out to be struggling.
+import { probeContext } from '../render/device/Probe.js';
 const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS = `#version 300 es
@@ -22,40 +23,22 @@ void main(){
 
 /** @returns {{ ms: number, gpu: string, tier: 'low'|'medium'|'high' } | null} */
 export function benchmarkGPU() {
-  let gl = null;
+  // (every WebGL call goes through the probe, render/device/Probe.js: its context is lost in the `finally`, before Graphics
+  //  makes the game's own. Deterministic mode never gets here: core/Settings.js marks the machine benchmarked.)
+  let probe = null;
   try {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 16;
-    gl = canvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-    if (!gl) return null;
-    const sh = (type, src) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      return s;
-    };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
-    const S = 512;
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, S, S);
-    const fb = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    gl.viewport(0, 0, S, S);
-    gl.useProgram(prog);
-    const seed = gl.getUniformLocation(prog, 'uSeed'),
-      px = new Uint8Array(4);
+    probe = probeContext({ size: 16 });
+    if (!probe) return null;
+    const prog = probe.program(VS, FS);
+    if (!prog) return null;
+    probe.target(512);
+    const u = { uSeed: 0 };
     const pass = (n, k) => {
       for (let i = 0; i < n; i++) {
-        gl.uniform1f(seed, k + i * 0.37);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        u.uSeed = k + i * 0.37;
+        probe.draw(prog, u, 3);
       }
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      probe.finish();
     };
     pass(1, 0); // warm-up: compile, upload, wake the GPU
     let best = Infinity;
@@ -66,9 +49,8 @@ export function benchmarkGPU() {
       if (t < best) best = t;
       if (t > 400) break; // clearly slow: no need to keep the user waiting
     }
-    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    const gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
-    const software = /swiftshader|llvmpipe|software|basic render/i.test(gpu);
+    const gpu = probe.gpuName;
+    const software = probe.software;
     const handheld = matchMedia('(pointer: coarse)').matches && Math.max(screen.width, screen.height) < 1400;
     let tier = best < 6 ? 'high' : best < 20 ? 'medium' : 'low';
     if (software) tier = 'low';
@@ -77,11 +59,6 @@ export function benchmarkGPU() {
   } catch {
     return null;
   } finally {
-    try {
-      const lose = gl && gl.getExtension('WEBGL_lose_context');
-      if (lose) lose.loseContext();
-    } catch {
-      /* ignore */
-    }
+    if (probe) probe.close();
   }
 }

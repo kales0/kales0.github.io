@@ -21,15 +21,14 @@ import { InstancedMesh, Sphere, Vector3 } from 'three';
  * copies all the same, so every twinned square was TWO draws a cascade instead of one, and every square carried callbacks
  * of its own (on the owner's card the frame is bound by the script that issues the draws, not by triangles: the merged
  * round-14 build drew 10-25 % fewer triangles and was slower). Now nothing is put on the meshes: before each cascade is
- * drawn (the cascade's own `updateMatrices`, wrapped once per light) each twinned square is given to that cascade in ONE
- * shape, by its `castShadow` and its twin's; the twins are shown only while the shadow maps are drawn (the renderer's shadow
- * pass, wrapped once), and everything is put back after it. One draw a square a cascade, as without twins.
+ * drawn (a rule given to the device's shadow pass, render/device/Device.js) each twinned square is given to that cascade in
+ * ONE shape, by its `castShadow` and its twin's; the twins are shown only while the shadow maps are drawn, and everything is
+ * put back after it. One draw a square a cascade, as without twins.
  * A square is twinned only where its far shape saves at least `MIN_SAVE` triangles over all its copies (less is nothing on
  * this card, and every object in the scene is a little script each frame).
  */
 const MIN_SAVE = 3000;
 const LIVE = new Set(); // (the twin lists of the sceneries that have them; one that is no longer in a scene is passed over)
-let HOOKED = null; // (the renderer whose shadow pass is wrapped)
 
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
@@ -121,14 +120,17 @@ function runOf(S, o, c, rr, L, floor) {
   return len;
 }
 
+// THE RULE given to the device's shadow pass (render/device/Device.js `addRule`), once per device: for the whole pass the
+// twins are shown and given their squares' counts (`begin`), before each cascade each square is put in one shape and the
+// casters that cannot shade the cascade's band are left out (`cascade`), and everything is put back after (`end`).
+const RULED = new WeakSet(); // (the devices given the rule)
 function hook(gfx) {
-  const r = gfx.renderer,
-    sm = r.shadowMap;
-  if (HOOKED === r) return;
-  HOOKED = r;
-  const inner = sm.render;
+  const dev = gfx.device;
+  if (!dev || RULED.has(dev)) return;
+  RULED.add(dev);
   let cam = null,
-    frame = 0;
+    frame = 0,
+    twinned = false;
   const off = []; // (casters left out of the cascade being drawn: put back before the next and after the last)
   const putBack = () => {
     for (const o of off) o.castShadow = true;
@@ -207,63 +209,40 @@ function hook(gfx) {
       }
     }
   };
-  const wrapLights = () => {
-    const ls = gfx.csm ? gfx.csm.lights : [];
-    for (const l of ls) {
-      const sh = l.shadow;
-      if (!sh || sh.__farHook) continue;
-      const um = sh.updateMatrices;
-      sh.updateMatrices = function (light, vp) {
-        um.call(this, light, vp);
-        if (cam) cascade(this);
-      };
-      sh.__farHook = true;
-    }
-  };
-  sm.render = function (...a) {
-    if (!sm.enabled || !sm.needsUpdate) return inner.apply(this, a);
-    frame++;
-    wrapLights();
-    cam = gfx.camera;
-    if (!LIVE.size || globalThis.__perf?.noShadowFar) {
-      // (no twins to deal: only the cascades' depth cull, `depthCull`)
-      try {
-        return inner.apply(this, a);
-      } finally {
-        putBack();
-        cam = null;
+  dev.shadows.addRule({
+    begin() {
+      // (counted only for frames on which the depth cull, its one user, runs: the shader warm-up's pass (`noShadowDepth`) must
+      //  not move the 120-frame refresh of the cached casters, or the frames after it cull another set than before it; and the
+      //  review switch `feature('shadowFar', false)` (`noShadowFar` alone) must not stop the refresh while the cull goes on)
+      if (!globalThis.__perf?.noShadowDepth) frame++;
+      cam = gfx.camera;
+      twinned = false;
+      if (!LIVE.size || globalThis.__perf?.noShadowFar) return; // (no twins to deal: only the cascades' depth cull, `depthCull`)
+      for (const L of LIVE) {
+        if (L.S.disposed) {
+          LIVE.delete(L);
+          continue;
+        }
+        // (a scenery taken out of the scene, or not yet in it, is left alone)
+        L.on = !!(L.S.group && L.S.group.parent);
+        if (!L.on) continue;
+        twinned = true;
+        for (const t of L.list) {
+          const s = t.sol;
+          t.base = s.visible && s.castShadow && s.count > 0;
+          t.tw.visible = t.base;
+          if (t.base) t.tw.count = s.count;
+        }
       }
-    }
-    let any = false;
-    for (const L of LIVE) {
-      if (L.S.disposed) {
-        LIVE.delete(L);
-        continue;
-      }
-      // (a scenery taken out of the scene, or not yet in it, is left alone)
-      L.on = !!(L.S.group && L.S.group.parent);
-      if (!L.on) continue;
-      any = true;
-      for (const t of L.list) {
-        const s = t.sol;
-        t.base = s.visible && s.castShadow && s.count > 0;
-        t.tw.visible = t.base;
-        if (t.base) t.tw.count = s.count;
-      }
-    }
-    if (!any) {
-      try {
-        return inner.apply(this, a);
-      } finally {
-        putBack();
-        cam = null;
-      }
-    }
-    try {
-      return inner.apply(this, a);
-    } finally {
+    },
+    // (the cascades are the sun's: CSM's lights. Any other shadow light is left alone)
+    cascade(shadow, light) {
+      if (cam && gfx.csm && gfx.csm.lights.includes(light)) cascade(shadow);
+    },
+    end() {
       putBack();
       cam = null;
+      if (!twinned) return;
       for (const L of LIVE) {
         if (!L.on) continue;
         for (const t of L.list) {
@@ -272,8 +251,8 @@ function hook(gfx) {
           t.tw.castShadow = false;
         }
       }
-    }
-  };
+    },
+  });
 }
 
 export function shadowFromFar(S, near = 90, coarse = 700) {
@@ -303,6 +282,7 @@ export function shadowFromFar(S, near = 90, coarse = 700) {
     tw.castShadow = false;
     tw.receiveShadow = false;
     tw.name = 'shadowtwin';
+    tw.userData.mayCast = true; // (it casts only by this rule's say: the shaders' warm-up, game/Warm.js `_warmShadows`, draws it)
     tw.count = 0;
     tw.visible = false;
     sol.parent.add(tw);

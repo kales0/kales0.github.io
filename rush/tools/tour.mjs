@@ -65,7 +65,7 @@ const info = await page
   .evaluate(() => {
     const g = window.__game,
       s = g.world.scenery;
-    return { stats: s.stats, at: s.at, tris: g.gfx.renderer.info.render.triangles, calls: g.gfx.renderer.info.render.calls };
+    return { stats: s.stats, at: s.at, tris: g.gfx.device.stats.triangles, calls: g.gfx.device.stats.calls };
   })
   .catch((e) => ({ err: e.message }));
 const sheet = await browser.newPage({ viewport: { width: 1280, height: Math.ceil(shots.length / 2) * 360 } });

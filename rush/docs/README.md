@@ -21,6 +21,11 @@ own memory has been summarised. If it is not in these files, assume it has been 
      - `ui-hud-audio.md`: menus, options, HUD, loading, sound.
      - `tools-and-testing.md`: every script in `tools/`; `review-on-his-card.md`: looking and timing on his graphics card.
      - `general.md`: what holds for every circuit and has no other home (crowd, the prop kit's traps, the interceptor).
+     - `render-architecture-plan.md`: the planned rebuild of shaders, materials and the render layer (current task).
+    - `shader-inventory.md` (made by `tools/shader-inventory.mjs`, do not edit) and `shader-inventory-notes.md`: every place
+      the game writes shader text or makes a shader, where each is used, and the hand readings: the rebuild's checklist.
+    - `device-inventory.md` (made by `tools/device-inventory.mjs`, do not edit): every place the game touches WebGL or three's
+      renderer internals: the checklist of the render rebuild's stage 2 (the device layer).
      - `technology.md`: modern engine technology the game could use (his list, the platform's limits, what is decided).
       Check it whenever a system is designed, rebuilt or fixed.
    - ANY fault he reports that the cloud cannot show: `shared/firefox.md` FIRST.

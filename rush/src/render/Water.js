@@ -22,7 +22,6 @@ import {
   BufferGeometry,
   DataTexture,
   DoubleSide,
-  HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -37,7 +36,6 @@ import {
   UniformsUtils,
   Vector3,
   Vector4,
-  WebGLRenderTarget,
   CustomBlending,
   MaxEquation,
   OneFactor,
@@ -162,7 +160,7 @@ export const WATER_FX = { uFx: { value: null }, uFxBox: { value: new Vector4(0, 
  * points: nothing, on any GPU.
  */
 export class WaterInteraction {
-  constructor(size = 512, span = 144) {
+  constructor(device, size = 512, span = 144) {
     this.size = size;
     this.span = span;
     this.cur = 0;
@@ -170,7 +168,7 @@ export class WaterInteraction {
     this.cz = 0;
     this.max = 320;
     this.rt = [0, 1].map(
-      () => new WebGLRenderTarget(size, size, { depthBuffer: false, type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter }),
+      () => device.target(size, size, { color: 'half' }), // (render/device/Device.js)
     );
     this.cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.pass = new Mesh(
@@ -219,10 +217,15 @@ export class WaterInteraction {
     this.sceneA.add(this.pass);
     this.sceneB = new Scene();
     this.sceneB.add(this.pts);
+    // (the two passes, drawn by the device: render/device/Device.js `draws`; their target is set each frame)
+    this._passes = [
+      { name: 'water-ripple', scene: this.sceneA, camera: this.cam, target: null, clear: false },
+      { name: 'water-stamps', scene: this.sceneB, camera: this.cam, target: null, clear: false },
+    ];
   }
   /** stamps: flat [x, z, radius in metres, strength 0…1, …] */
   /** flow: [x, z] metres a second the water is moving where the camera is. Everything in the map is carried along with it. */
-  update(renderer, dt, cx, cz, stamps, flow = null) {
+  update(device, dt, cx, cz, stamps, flow = null) {
     // The map is kept in the water's own coordinates (the world's, less how far the river has carried everything so far: `dx`, `dz`),
     // so carrying it downstream costs nothing and, above all, never resamples it. (It used to be shifted a fraction of a texel
     // every frame, which blurs it a little every frame: at 144 frames a second a wake was smeared to nothing in a moment, and only
@@ -256,14 +259,8 @@ export class WaterInteraction {
     g.attributes.position.needsUpdate = true;
     g.attributes.sd.needsUpdate = true;
     g.setDrawRange(0, n);
-    const was = renderer.getRenderTarget(),
-      ac = renderer.autoClear;
-    renderer.autoClear = false;
-    renderer.setRenderTarget(dst);
-    renderer.render(this.sceneA, this.cam);
-    if (n) renderer.render(this.sceneB, this.cam);
-    renderer.setRenderTarget(was);
-    renderer.autoClear = ac;
+    this._passes[0].target = this._passes[1].target = dst;
+    device.draws(this._passes, n ? 2 : 1);
     this.cur = 1 - this.cur;
     WATER_FX.uFx.value = dst.texture;
     WATER_FX.uFxBox.value.set(nx + DX - this.span / 2, nz + DZ - this.span / 2, this.span, 1);

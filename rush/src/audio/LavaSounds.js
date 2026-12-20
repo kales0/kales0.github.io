@@ -16,9 +16,11 @@
 //
 // Each is made in several takes that differ (lengths, where the fwoosh peaks, how much crackle), and each play picks a take
 // and a speed, so no two in a row are the same sound.
+import { streamFor } from '../core/Determinism.js';
+const rnd = streamFor('lava-sounds'); // (its own random stream in deterministic mode; Math.random otherwise)
 
 const TAU = Math.PI * 2;
-const noise = () => Math.random() * 2 - 1;
+const noise = () => rnd() * 2 - 1;
 /** a = the one-pole coefficient for a cutoff of `fc` Hz */
 const pole = (fc, sr) => 1 - Math.exp((-TAU * fc) / sr);
 const peakOf = (a) => {
@@ -101,7 +103,7 @@ function eruptTake(ctx, v) {
     dur = 2.1 + 0.9 * v,
     n = Math.floor(sr * dur),
     x = new Float32Array(n),
-    tp = 0.16 + 0.16 * v + Math.random() * 0.05, // (when the fwoosh is fullest: the fountain at its fastest)
+    tp = 0.16 + 0.16 * v + rnd() * 0.05, // (when the fwoosh is fullest: the fountain at its fastest)
     fall = 0.34 + 0.3 * v; // (how long it takes to die away)
   // the crust letting go
   mix(
@@ -157,7 +159,7 @@ function eruptTake(ctx, v) {
       last = 0;
     for (let i = 0; i < n; i++) {
       const t = i / sr;
-      if (t > 0.04 && Math.random() < ((50 + 60 * v) * Math.exp(-t / 0.7)) / sr) c = (Math.random() < 0.5 ? -1 : 1) * Math.pow(Math.random(), 2);
+      if (t > 0.04 && rnd() < ((50 + 60 * v) * Math.exp(-t / 0.7)) / sr) c = (rnd() < 0.5 ? -1 : 1) * Math.pow(rnd(), 2);
       c *= dec;
       o[i] = c - last * 0.6; // (a little of the low taken out of it: a snap, not a thump)
       last = c;
@@ -197,12 +199,12 @@ function impactTake(ctx, v) {
   // thick stuff thrown out of thick stuff, and the glops that follow
   {
     const o = bandNoise(n, sr, (t) => 300 + 1300 * Math.exp(-t / 0.18), 0.9, hit(0.025, 0.2)),
-      glops = 2 + Math.floor(Math.random() * 3),
+      glops = 2 + Math.floor(rnd() * 3),
       p = peakOf(o);
     for (let g = 0; g < glops; g++) {
-      const at = 0.1 + Math.random() * 0.5,
-        f0 = 250 + Math.random() * 250,
-        a = (0.35 + Math.random() * 0.4) * p,
+      const at = 0.1 + rnd() * 0.5,
+        f0 = 250 + rnd() * 250,
+        a = (0.35 + rnd() * 0.4) * p,
         gl = bandNoise(Math.floor(sr * 0.3), sr, (t) => f0 * (1 + 2.5 * t), 0.5, hit(0.008, 0.045)),
         gp = peakOf(gl),
         i0 = Math.floor(at * sr);

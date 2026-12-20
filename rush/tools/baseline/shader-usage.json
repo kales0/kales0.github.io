@@ -1,0 +1,5374 @@
+{
+ "method": "counters built into the game, on the owner's card (tools/shader-usage-card.mjs)",
+ "tiers": [
+  "low",
+  "medium",
+  "high",
+  "ultra"
+ ],
+ "circuits": [
+  "solstice",
+  "frostbite",
+  "cinder",
+  "starfall",
+  "rapids",
+  "wake",
+  "deeps",
+  "dreadnought"
+ ],
+ "skies": [
+  "golden",
+  "dawn",
+  "noon",
+  "dusk"
+ ],
+ "when": "2026-12-19T03:30:00Z",
+ "runs": {
+  "low|solstice": {
+   "info": {
+    "report": "ready golden 119",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "119"
+   },
+   "errs": []
+  },
+  "low|frostbite": {
+   "info": {
+    "report": "ready noon 85",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "85"
+   },
+   "errs": []
+  },
+  "low|cinder": {
+   "info": {
+    "report": "ready noon 97",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "97"
+   },
+   "errs": []
+  },
+  "low|starfall": {
+   "info": {
+    "report": "ready noon 87",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "87"
+   },
+   "errs": []
+  },
+  "low|rapids": {
+   "info": {
+    "report": "ready noon 89",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "89"
+   },
+   "errs": []
+  },
+  "low|wake": {
+   "info": {
+    "report": "ready noon 88",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "88"
+   },
+   "errs": []
+  },
+  "low|deeps": {
+   "info": {
+    "report": "ready noon 99",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "99"
+   },
+   "errs": []
+  },
+  "low|dreadnought": {
+   "info": {
+    "report": "ready noon 70",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "70"
+   },
+   "errs": []
+  },
+  "medium|solstice": {
+   "info": {
+    "report": "ready dawn 129",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "129"
+   },
+   "errs": []
+  },
+  "medium|frostbite": {
+   "info": {
+    "report": "ready noon 94",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "medium|cinder": {
+   "info": {
+    "report": "ready noon 103",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "medium|starfall": {
+   "info": {
+    "report": "ready noon 95",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "medium|rapids": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "medium|wake": {
+   "info": {
+    "report": "ready noon 95",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "medium|deeps": {
+   "info": {
+    "report": "ready noon 106",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "medium|dreadnought": {
+   "info": {
+    "report": "ready noon 77",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "77"
+   },
+   "errs": []
+  },
+  "high|solstice": {
+   "info": {
+    "report": "ready golden 130",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "130"
+   },
+   "errs": []
+  },
+  "high|frostbite": {
+   "info": {
+    "report": "ready noon 94",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "high|cinder": {
+   "info": {
+    "report": "ready noon 103",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "high|starfall": {
+   "info": {
+    "report": "ready noon 95",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "high|rapids": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "high|wake": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "high|deeps": {
+   "info": {
+    "report": "ready noon 106",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "high|dreadnought": {
+   "info": {
+    "report": "ready noon 76",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "76"
+   },
+   "errs": []
+  },
+  "ultra|solstice": {
+   "info": {
+    "report": "ready dusk 130",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "130"
+   },
+   "errs": []
+  },
+  "ultra|frostbite": {
+   "info": {
+    "report": "ready noon 94",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "ultra|cinder": {
+   "info": {
+    "report": "ready noon 103",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "ultra|starfall": {
+   "info": {
+    "report": "ready noon 95",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "ultra|rapids": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "ultra|wake": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "ultra|deeps": {
+   "info": {
+    "report": "ready noon 106",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "ultra|dreadnought": {
+   "info": {
+    "report": "ready noon 76",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "76"
+   },
+   "errs": []
+  },
+  "sky:golden|solstice": {
+   "info": {
+    "report": "ready golden 131",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "131"
+   },
+   "errs": []
+  },
+  "sky:golden|frostbite": {
+   "info": {
+    "report": "ready golden 94",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "sky:golden|cinder": {
+   "info": {
+    "report": "ready golden 103",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "sky:golden|starfall": {
+   "info": {
+    "report": "ready golden 95",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "sky:golden|rapids": {
+   "info": {
+    "report": "ready golden 96",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:golden|wake": {
+   "info": {
+    "report": "ready golden 96",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:golden|deeps": {
+   "info": {
+    "report": "ready golden 106",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "sky:golden|dreadnought": {
+   "info": {
+    "report": "ready golden 76",
+    "ready": true,
+    "settingSky": "golden",
+    "programs": "76"
+   },
+   "errs": []
+  },
+  "sky:dawn|solstice": {
+   "info": {
+    "report": "ready dawn 131",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "131"
+   },
+   "errs": []
+  },
+  "sky:dawn|frostbite": {
+   "info": {
+    "report": "ready dawn 94",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "sky:dawn|cinder": {
+   "info": {
+    "report": "ready dawn 103",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "sky:dawn|starfall": {
+   "info": {
+    "report": "ready dawn 95",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "sky:dawn|rapids": {
+   "info": {
+    "report": "ready dawn 96",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:dawn|wake": {
+   "info": {
+    "report": "ready dawn 96",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:dawn|deeps": {
+   "info": {
+    "report": "ready dawn 106",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "sky:dawn|dreadnought": {
+   "info": {
+    "report": "ready dawn 76",
+    "ready": true,
+    "settingSky": "dawn",
+    "programs": "76"
+   },
+   "errs": []
+  },
+  "sky:noon|solstice": {
+   "info": {
+    "report": "ready noon 131",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "131"
+   },
+   "errs": []
+  },
+  "sky:noon|frostbite": {
+   "info": {
+    "report": "ready noon 94",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "sky:noon|cinder": {
+   "info": {
+    "report": "ready noon 103",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "sky:noon|starfall": {
+   "info": {
+    "report": "ready noon 95",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "sky:noon|rapids": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:noon|wake": {
+   "info": {
+    "report": "ready noon 96",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:noon|deeps": {
+   "info": {
+    "report": "ready noon 106",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "sky:noon|dreadnought": {
+   "info": {
+    "report": "ready noon 76",
+    "ready": true,
+    "settingSky": "noon",
+    "programs": "76"
+   },
+   "errs": []
+  },
+  "sky:dusk|solstice": {
+   "info": {
+    "report": "ready dusk 130",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "130"
+   },
+   "errs": []
+  },
+  "sky:dusk|frostbite": {
+   "info": {
+    "report": "ready dusk 94",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "94"
+   },
+   "errs": []
+  },
+  "sky:dusk|cinder": {
+   "info": {
+    "report": "ready dusk 103",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "103"
+   },
+   "errs": []
+  },
+  "sky:dusk|starfall": {
+   "info": {
+    "report": "ready dusk 95",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "95"
+   },
+   "errs": []
+  },
+  "sky:dusk|rapids": {
+   "info": {
+    "report": "ready dusk 96",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:dusk|wake": {
+   "info": {
+    "report": "ready dusk 96",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "96"
+   },
+   "errs": []
+  },
+  "sky:dusk|deeps": {
+   "info": {
+    "report": "ready dusk 106",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "106"
+   },
+   "errs": []
+  },
+  "sky:dusk|dreadnought": {
+   "info": {
+    "report": "ready dusk 76",
+    "ready": true,
+    "settingSky": "dusk",
+    "programs": "76"
+   },
+   "errs": []
+  },
+  "flip|solstice": {
+   "info": {
+    "report": "ready  ultra:done:286 medium:done:405",
+    "ready": true,
+    "programs": "ultra:done:286 medium:done:405"
+   },
+   "errs": []
+  },
+  "flip|frostbite": {
+   "info": {
+    "report": "ready  ultra:done:201 medium:done:284",
+    "ready": true,
+    "programs": "ultra:done:201 medium:done:284"
+   },
+   "errs": []
+  },
+  "flip|cinder": {
+   "info": {
+    "report": "ready  ultra:done:224 medium:done:318",
+    "ready": true,
+    "programs": "ultra:done:224 medium:done:318"
+   },
+   "errs": []
+  },
+  "flip|starfall": {
+   "info": {
+    "report": "ready  ultra:done:201 medium:done:282",
+    "ready": true,
+    "programs": "ultra:done:201 medium:done:282"
+   },
+   "errs": []
+  },
+  "flip|rapids": {
+   "info": {
+    "report": "ready  ultra:done:208 medium:done:296",
+    "ready": true,
+    "programs": "ultra:done:208 medium:done:296"
+   },
+   "errs": []
+  },
+  "flip|wake": {
+   "info": {
+    "report": "ready  ultra:done:213 medium:done:298",
+    "ready": true,
+    "programs": "ultra:done:213 medium:done:298"
+   },
+   "errs": []
+  },
+  "flip|deeps": {
+   "info": {
+    "report": "ready  ultra:done:234 medium:done:331",
+    "ready": true,
+    "programs": "ultra:done:234 medium:done:331"
+   },
+   "errs": []
+  },
+  "flip|dreadnought": {
+   "info": {
+    "report": "ready  ultra:done:165 medium:done:233",
+    "ready": true,
+    "programs": "ultra:done:165 medium:done:233"
+   },
+   "errs": []
+  },
+  "menu": {
+   "info": {
+    "report": "ready  128 12 screens",
+    "ready": true,
+    "programs": "128 12 screens"
+   },
+   "errs": []
+  }
+ },
+ "rows": [
+  {
+   "kind": "writer",
+   "file": "src/render/CarModel.js",
+   "line": 850,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/DecalTex.js",
+   "line": 1180,
+   "used": {
+    "solstice": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/garage/props.js",
+   "line": 303,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/Ice.js",
+   "line": 25,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/Lava.js",
+   "line": 407,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/RoadDetail.js",
+   "line": 96,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/SurfaceTex.js",
+   "line": 601,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/SurfaceTex.js",
+   "line": 740,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/SurfaceTex.js",
+   "line": 796,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/TrackMesh.js",
+   "line": 492,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/TrackMesh.js",
+   "line": 587,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/TrackMesh.js",
+   "line": 598,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/TrackMesh.js",
+   "line": 708,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/TrackMesh.js",
+   "line": 826,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/TrackMesh.js",
+   "line": 2470,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/render/World.js",
+   "line": 18,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Colossus.js",
+   "line": 138,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Crabs.js",
+   "line": 412,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Creatures.js",
+   "line": 750,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Mammoths.js",
+   "line": 73,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Penguins.js",
+   "line": 167,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/props/pyramid.js",
+   "line": 818,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/props/rugs.js",
+   "line": 430,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Scatter.js",
+   "line": 1067,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 3624,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4794,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 5838,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 5871,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5002,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5053,
+   "used": {
+    "frostbite": [
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/IceCave.js",
+   "line": 709,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1575,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1612,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1636,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 211,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3534,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 4118,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/SceneryBase.js",
+   "line": 101,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/SceneryBase.js",
+   "line": 931,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/SceneryBase.js",
+   "line": 1378,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/SceneryBase.js",
+   "line": 2056,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/SceneryBase.js",
+   "line": 3376,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/shows/convoy.js",
+   "line": 366,
+   "used": {
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/shows/deeps.js",
+   "line": 100,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Wyrms.js",
+   "line": 108,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "writer",
+   "file": "src/world/Yeti.js",
+   "line": 169,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/CarModel.js",
+   "line": 868,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/CarModel.js",
+   "line": 893,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/DecalTex.js",
+   "line": 1179,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/garage/props.js",
+   "line": 302,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Graphics.js",
+   "line": 42,
+   "used": {},
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Graphics.js",
+   "line": 62,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium"
+    ],
+    "wake": [
+     "low",
+     "medium"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Graphics.js",
+   "line": 66,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Graphics.js",
+   "line": 350,
+   "used": {
+    "solstice": [
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Graphics.js",
+   "line": 357,
+   "used": {},
+   "only": [
+    "flip (solstice, frostbite, cinder, starfall, rapids, wake, deeps, dreadnought)"
+   ]
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Ice.js",
+   "line": 56,
+   "used": {},
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Ice.js",
+   "line": 57,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/Lava.js",
+   "line": 477,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/RoadDetail.js",
+   "line": 164,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/TrackMesh.js",
+   "line": 537,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/TrackMesh.js",
+   "line": 677,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/TrackMesh.js",
+   "line": 796,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/TrackMesh.js",
+   "line": 882,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/render/TrackMesh.js",
+   "line": 2469,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Colossus.js",
+   "line": 159,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Crabs.js",
+   "line": 444,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Crabs.js",
+   "line": 447,
+   "used": {},
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Creatures.js",
+   "line": 905,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Mammoths.js",
+   "line": 156,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Mammoths.js",
+   "line": 159,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Penguins.js",
+   "line": 368,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/props/pyramid.js",
+   "line": 817,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/props/rugs.js",
+   "line": 579,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Scatter.js",
+   "line": 1066,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 3623,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4793,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 5835,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 5868,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5001,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5052,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/IceCave.js",
+   "line": 708,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1574,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1611,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1635,
+   "used": {
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 208,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3531,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 4117,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 100,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 397,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 438,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 941,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 1377,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 2097,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/SceneryBase.js",
+   "line": 3375,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/shows/deeps.js",
+   "line": 99,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Wyrms.js",
+   "line": 107,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Yeti.js",
+   "line": 235,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Yeti.js",
+   "line": 238,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "install",
+   "file": "src/world/Yeti.js",
+   "line": 244,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/CarModel.js",
+   "line": 1106,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 553,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 570,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 652,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 658,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 828,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 911,
+   "used": {
+    "solstice": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 917,
+   "used": {
+    "solstice": [
+     "low"
+    ],
+    "frostbite": [
+     "low"
+    ],
+    "cinder": [
+     "low"
+    ],
+    "starfall": [
+     "low"
+    ],
+    "rapids": [
+     "low"
+    ],
+    "wake": [
+     "low"
+    ],
+    "deeps": [
+     "low"
+    ],
+    "dreadnought": [
+     "low"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 951,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/GarageStage.js",
+   "line": 982,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Ground.js",
+   "line": 236,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Ground.js",
+   "line": 256,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Lava.js",
+   "line": 145,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Lava.js",
+   "line": 230,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Lava.js",
+   "line": 307,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Maelstrom.js",
+   "line": 149,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Ocean.js",
+   "line": 343,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Particles.js",
+   "line": 129,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Plume.js",
+   "line": 72,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/PostFX.js",
+   "line": 507,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/PostFX.js",
+   "line": 533,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/PostFX.js",
+   "line": 534,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/PostFX.js",
+   "line": 535,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/PostFX.js",
+   "line": 715,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": [
+    "sky:golden (solstice)",
+    "sky:dawn (solstice)",
+    "sky:noon (solstice)"
+   ]
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/PostFX.js",
+   "line": 802,
+   "used": {},
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Sky.js",
+   "line": 1039,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Sky.js",
+   "line": 1070,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Swell.js",
+   "line": 174,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Swell.js",
+   "line": 203,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/TrackMesh.js",
+   "line": 983,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/TrackMesh.js",
+   "line": 3581,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Water.js",
+   "line": 178,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Water.js",
+   "line": 203,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Water.js",
+   "line": 363,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Water.js",
+   "line": 473,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Water.js",
+   "line": 552,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/render/Water.js",
+   "line": 639,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/cinderAir.js",
+   "line": 68,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/cinderAir.js",
+   "line": 153,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/cinderAir.js",
+   "line": 216,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/comet.js",
+   "line": 26,
+   "used": {
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/firebird.js",
+   "line": 270,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/plasma.js",
+   "line": 17,
+   "used": {
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/pyramid.js",
+   "line": 470,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/pyramid.js",
+   "line": 549,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/pyramid.js",
+   "line": 864,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/shiplights.js",
+   "line": 35,
+   "used": {
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/softflame.js",
+   "line": 305,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/spray.js",
+   "line": 143,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/props/standfield.js",
+   "line": 65,
+   "used": {
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4145,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4182,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4318,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4364,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 5535,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 5598,
+   "used": {
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 6787,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 6828,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 12437,
+   "used": {
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 599,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 1183,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 1273,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3859,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3957,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 4074,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/scenery/SolsticeLife.js",
+   "line": 192,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/SceneryBase.js",
+   "line": 1860,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/SceneryBase.js",
+   "line": 3085,
+   "used": {},
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/SceneryBase.js",
+   "line": 3191,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/SceneryBase.js",
+   "line": 3277,
+   "used": {
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/shows/avalanche.js",
+   "line": 245,
+   "used": {
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/ShowTools.js",
+   "line": 364,
+   "used": {
+    "solstice": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "frostbite": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "cinder": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "starfall": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "wake": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "deeps": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ],
+    "dreadnought": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/VeilMountain.js",
+   "line": 1297,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  },
+  {
+   "kind": "mat",
+   "file": "src/world/VeilMountain.js",
+   "line": 1355,
+   "used": {
+    "rapids": [
+     "low",
+     "medium",
+     "high",
+     "ultra"
+    ]
+   },
+   "only": []
+  }
+ ],
+ "complete": true
+}

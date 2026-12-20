@@ -1,4 +1,5 @@
 // Player settings with safe persistence (storage may be unavailable or throw).
+import { DET } from './Determinism.js';
 const KEY = 'solstice-rush:v1';
 
 // Each tier is a complete budget. Everything here except the sky bake can be switched live.
@@ -123,6 +124,13 @@ export class Settings {
   constructor() {
     this.values = { ...DEFAULTS, records: {} };
     this.listeners = [];
+    // (deterministic mode, core/Determinism.js: the defaults only, so the test does not depend on the player's settings and
+    //  does not change them; quality never steps on its own and the picture's size never follows the frame rate)
+    if (DET) {
+      Object.assign(this.values, { autoQuality: false, benchmarked: true, dynamicRes: false });
+      if (!QUALITY[this.values.quality]) this.values.quality = 'high';
+      return;
+    }
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
@@ -155,6 +163,7 @@ export class Settings {
     this.listeners.push(fn);
   }
   save() {
+    if (DET) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(this.values));
     } catch {

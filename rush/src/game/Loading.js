@@ -3,7 +3,6 @@
 import { began } from '../core/Slice.js';
 import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, SpotLight, Vector3 } from 'three';
 import { Settings, QUALITY, TIERS } from '../core/Settings.js';
-import { benchmarkGPU } from '../core/Benchmark.js';
 import { Input } from '../core/Input.js';
 import { clamp, damp, saturate, wrap } from '../core/math.js';
 import { Graphics, SUN_DIR } from '../render/Graphics.js';
@@ -224,7 +223,7 @@ export const Loading = {
     this.appliedQuality = name;
     this.gfx.setQuality(QUALITY[name]);
     this.world.applyQuality(QUALITY[name], false); // keep the sky that is already baked
-    this._precompile();
+    this._precompile({ shadows: false }); // (mid-race: not the shadow maps' pass, Warm.js `_precompile`)
     this.ui.toast(`Graphics lowered to ${QUALITY[name].label} to keep things smooth`);
     void ms;
   },

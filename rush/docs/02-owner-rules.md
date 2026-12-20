@@ -17,6 +17,16 @@ IF UNSURE WHICH PART A REMARK BELONGS IN, IT IS PART C. Never promote a remark t
 How to talk to him
 - "talk less". Never refer to him by the time of day, never mention the time of day. (His saved preferences.)
 - "I do not like repeating myself."
+- TESTS RUN ON HIS PC, IN CHROME, NOT IN THE CLOUD. 19 December: "stop doing cloud tests I have a pc right here!!!" and
+  "fucking what the fuck I keep saying use chrome!!". The cloud builds; every check (pictures, timings, tools' runs) is
+  done in his Chrome on his card. Keep Chrome busy: queue the next check before doing anything else, and look at a running
+  check every minute or so (a finished run must not sit idle). SCALE IT: many tabs at once (one circuit a tab), and subagents for work that can
+  go in parallel. 19 December: "also why not using multiple tabs, why not testing in parallal", "and you can use subagents",
+  "spin up many tabs many agents, maximize your effort". And: "if I say do it you DO IT".
+- NEVER WAIT BY SLEEPING. 19 December, after a `sleep 280` between checks: "why are you sleeping for 5 minutes at a time why
+  are you wasting MY GOD DAMN TIME" and "when I said delegate, do a dozen agents and dozen tabs in parallel". While checks
+  run, read every tab's state at once and keep working (the next build, the review, the commit, the docs); give helpers the
+  independent pieces (a dozen if there are a dozen); a check that has finished is read and the next queued in the same step.
 - Short replies, bottom line first. (carried)
 - Do not bring him technical trade-offs he cannot see: decide them. His words when asked whether the dash should be drawn
   one way or another: "the cockpit is mine what does that even mean, you made this entire game.. just make a decision here".
@@ -33,6 +43,14 @@ How to talk to him
   - never nothing, and never "I did not look". Economy means no wasted testing, not less care.
 
 How to work
+- REVIEW BY ANOTHER AGENT before calling anything done, 18 December: "if you think you are done you have another agent review
+  your work and judge you cause I frankly don't believe you won't cut corners any more, we do this right or not at all, and not
+  doing this is not a fucking option you got that- don't get in a endless review loop, so iterate a few times, if it is still
+  slop log the situation and check in".
+- NO REGRESSIONS, 18 December: "also don't you dare regress functionality, you can improve but I better not receive something
+  worse off".
+- ASK HIM to open or reconnect Chrome when the extension is not there; do not quietly switch browsers. 18 December: "again you
+  never asked for it, but chrome is open for you now, you keep forgetting to ask".
 - THE STANDARD. "you are forbidden from being like that you are useless to me if you cut corners or take cheap paths, why would I
   want a junior dev when I said you are supposed to be a 10x high tier super engineer?" No cheap paths: not in code, not in
   checking, not in documentation, not in an answer. When there is a proper way and a quick way, the proper way is the job.
@@ -336,3 +354,8 @@ performance". "stop cutting corners". Design for the standard a large studio wou
 ### Think in modern technology (17 December)
 "always be thinking of modern technologies and how they could add to our game". His list and the platform's limits are in
 `shared/technology.md`; any system designed, rebuilt or fixed is checked against it.
+
+### Assets will come from files too (17 December)
+"know this is a real game, I may someday be using models, sounds, texture provided, we cannot assume only models represented
+as code in future". Every system is built to take imported models, textures and sounds as readily as code-built ones
+(`shared/render-architecture-plan.md` 2b).

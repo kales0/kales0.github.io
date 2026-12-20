@@ -311,3 +311,19 @@ anyways also this ringed planet is far too big in the sky, maybe 60% as big, and
 "yes a fucking audit will be needed if this is the slop situation"
 "and always be thinking of modern technologies and how they could add to our game, that we are considering if any of the following should be utilized:" (followed by his list, kept whole in docs/shared/technology.md)
 "\"Firefox first shipped WebGPU support on July 22, 2025, starting with Firefox 141 on Windows\" why would you not have implemented this in WebGPU from day 1 then ?"
+"we'll not do the webgpu rewrite just yet, lets just keep focusing on developing this game for now cause it will be a lot of tokens I'"
+"we'll not do the webgpu rewrite just yet, lets just keep focusing on developing this game for now cause it will be a lot of tokens I'll decide when it is time"
+"knowing we may want to do webgpu someday could our webgl2 be better organized?"
+"\"These patch three.js's own shaders by text replacement, 85 times in all\"  that sounds absurd I would never have approved coding in that fashion"
+"ok I would like to make this reorganize our webgl2 code better the real task with the eye on that we may transition to webgpu someday"
+"well you can plan it out right now, not do the changes"
+"ensure you save this plan somewhere and ensure you research the code don't make assumptions and hallucinate things not there"
+"and know this is a real game, I may someday be using models, sounds, texture provided, we cannot assume only models represented as code in future"
+"'the game currently loads nothing from files' yeah, unhappily.. that was all your doing, you could save some or keep them as code, whatever makes sense, I would have assumed you were maintaining an assets folder but apparently not"
+
+18 December (render rebuild started):
+"ok what is next?"
+"get to it, don't you fucking dare cut corners or just say, eh this is all we need- assume i want more, I want the best there is, this is to be a top tier professional game engine, award winning, make it good"
+"if you think you are done you have another agent review your work and judge you cause I frankly don't believe you won't cut corners any more, we do this right or not at all, and not doing this is not a fucking option you got that- don't get in a endless review loop, so iterate a few times, if it is still slop log the situation and check in"
+"also don't you dare regress functionality, you can improve but I better not receive something worse off"
+"again you never asked for it, but chrome is open for you now, you keep forgetting to ask"

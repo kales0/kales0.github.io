@@ -1,0 +1,883 @@
+{
+ "_about": "Hand readings for docs/shared/shader-inventory.md, keyed by file:line of the row (tools/shader-inventory.mjs). For a WRITER, shadows/lamps/fog say what it CHANGES in its material ('' = nothing). For a MATERIAL, what it TAKES: lamps 'own sun' = its own shading by the sun direction, not three's lights; shadows '' = samples no shadow map; fog three/own/''. checked = read in the code by hand, 18-19 December. Re-read 19 December after the second review: every material whose fog was blank was searched for a fade by distance (Swell corrected; Sky's bake has its own horizon haze; standfield and others fade or cut by distance, which is not fog), and every writer for a light model of its own (Crabs; Cinder's painted light). THE FOG RULE: a material takes fog when its look changes by a fog law with distance (an exponential of distance), mixing toward a colour or, for added light, dimming it; a fade by a cut-off (smoothstep between two distances, or not drawn beyond one) is not fog. Round 3 of the review (19 December) added the crowd's and gliders' painted sun light.",
+ "src/render/CarModel.js:849": {
+  "purpose": "Fleet copies share one geometry: each vertex not of this copy's design is sent off screen (car body and its shadow-map depth material).",
+  "shadows": "casts: the copy's own shape",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/DecalTex.js:1179": {
+  "purpose": "Depth material for meshes with decals: decal triangles are sent off screen, so a decal casts no shadow on its own face.",
+  "shadows": "casts: decals left out",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/garage/props.js:302": {
+  "purpose": "Garage props: tints the painted parts after three's colour step (one material, many paints).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Ice.js:24": {
+  "purpose": "Ice: frost texture by world position or plane, cut-outs (alpha), relief, roughness and metalness of ice; decals through applyDecals.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Lava.js:406": {
+  "purpose": "Heat glow on rock near lava: per-vertex heat or height, grain, and an emissive glow that rises toward the lava.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/RoadDetail.js:95": {
+  "purpose": "The road's stones up close: road-tile coordinates, a stone pattern into colour, roughness and relief; changes three's physical lighting inputs.",
+  "shadows": "",
+  "lamps": "changes: physical light inputs (roughness/clearcoat)",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/SurfaceTex.js:600": {
+  "purpose": "THE GRAIN of every prop and the land: what a surface is made of (aSurf) drives colour, roughness, metalness and relief; decals pulled onto faces.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/SurfaceTex.js:739": {
+  "purpose": "Decals on a lit material without grain (ice): decal cut-out, tone, roughness, metal and relief.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/SurfaceTex.js:795": {
+  "purpose": "Lit windows: in the unlit glow material, each window pane gets its own light (bright, low, dark, screen-cold) by its number and building.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:491": {
+  "purpose": "The road's own spill light inside pipes: a coloured light added to three's direct and indirect diffuse at lights_fragment_end.",
+  "shadows": "",
+  "lamps": "adds: own light into three's lighting",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:586": {
+  "purpose": "Open areas: the ground at true size under the painted road, lanes and joints fading out as the road widens.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:596": {
+  "purpose": "Helper of the open-area hook: rewrites one line of another hook's code, and says so if that line has changed.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:707": {
+  "purpose": "The road shell's plating: panels, seams and rivets on the deck's flanks and belly; rails' inner faces dull.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:825": {
+  "purpose": "Pipe glass: a fresnel film, a frost band at the seam with the road, faint frost streaks; emissive.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:2469": {
+  "purpose": "Lake ice road (Wake): lane markings, rougher ploughed lane, and less environment light on it (iblIrradiance, radiance).",
+  "shadows": "",
+  "lamps": "changes: environment light (IBL) on the lane",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/World.js:17": {
+  "purpose": "Runs once on the sky material: with the reversed depth buffer the sky is pinned to the far plane (depth 0).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Colossus.js:137": {
+  "purpose": "Colossus body sway by bone weights (aBody): on the body, its glow and its shadow depth material.",
+  "shadows": "casts: swayed shape",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Crabs.js:411": {
+  "purpose": "Crabs: each crab lit by its own two crystal lights (a diffuse term and a sharp glint, uCrabL), added as emissive, and a heat glow on hot limbs (aHot); given to the grain as its extra hook.",
+  "shadows": "",
+  "lamps": "adds: own light model (two crystal lights per crab, as emissive)",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Creatures.js:749": {
+  "purpose": "Calves' pose: vertices and normals posed in the shader (fin and limb motion).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Mammoths.js:72": {
+  "purpose": "Mammoth skinning: bones in the shader, on the body (with grain), the glow and the shadow depth material.",
+  "shadows": "casts: skinned shape",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Penguins.js:166": {
+  "purpose": "Penguin skinning and per-instance pose (pgA, pgB), given to the grain as its extra hook.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/pyramid.js:817": {
+  "purpose": "Pyramid machinery motion: moving parts animated in the vertex shader (positions and normals).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/rugs.js:429": {
+  "purpose": "Rugs: dye pattern, shape cut-out, pile relief and sheen; changes physical light inputs.",
+  "shadows": "",
+  "lamps": "changes: physical light inputs (sheen)",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Scatter.js:1066": {
+  "purpose": "Scatter's baked far material: per-instance variation by world position, and a distance cut (aCut: the vertex sent off screen) put in at the fog_vertex line, which is only its anchor; the fog is unchanged.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:3623": {
+  "purpose": "Cinder terrain: lava veins glow (emissive) by slope; runs before heatGlow's change.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:4793": {
+  "purpose": "Cinder cave walls: knuckles and hollows drawn into the colour from world position, a crystal light on the knuckles' upper sides.",
+  "shadows": "",
+  "lamps": "adds: painted light (the upper sides of the bumps brightened in the colour, not a light)",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Deeps.js:5837": {
+  "purpose": "Deeps steps (accessor): lake-level glow on the walls (emissive) over the grain.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Deeps.js:5870": {
+  "purpose": "Deeps steps, second material (accessor): the same lake-level glow with projected position.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Frostbite.js:5001": {
+  "purpose": "Frostbite ice arches: each instance its own shape (aKind), normals, snow or glass ice, roughness, relief and a fresnel tint.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Frostbite.js:5052": {
+  "purpose": "The ice arches' shadow depth material: each instance's own shape into the shadow maps.",
+  "shadows": "casts: each instance's shape",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/IceCave.js:708": {
+  "purpose": "Ice cave lake ice: lit as the cave says: changes the light loop (begin and end) by cave position and adds a glow.",
+  "shadows": "",
+  "lamps": "changes: three's light loop (cave light)",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Leviathan.js:1574": {
+  "purpose": "Leviathan land: its own blend of smooth and faceted normals.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Leviathan.js:1611": {
+  "purpose": "Leviathan's ice bergs: the haze rises toward a limit with distance instead of to a wall (three's fog rewritten).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "changes: three's fog (limited by distance)",
+  "checked": true
+ },
+ "src/world/scenery/Leviathan.js:1635": {
+  "purpose": "Leviathan's wet surfaces and open water: wetness by height, swell rings as normal only, fog toward the horizon colour.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "changes: three's fog (toward horizon colour)",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:210": {
+  "purpose": "Solstice buildings (accessor): flood glow (emissive) under the grain.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:3533": {
+  "purpose": "Solstice towers (accessor): changes the uv at the vertex for the tower's pattern.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:4117": {
+  "purpose": "Solstice crowd lamps: dims the figures by stand (uCrowdDim, uStands).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:100": {
+  "purpose": "landShade: the land's blend of smooth and faceted normals (LAND_FACET_MIX).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:930": {
+  "purpose": "Far land (_rangeMat): three's fog held under a limit that rises with distance (0.1 at 1.5 km to 0.42 at 9 km).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "changes: three's fog (limited by distance)",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:1377": {
+  "purpose": "The crowd: figures' wear and cheering (arms up on a jump) in the vertex shader, colour per figure, lit by the sun.",
+  "shadows": "",
+  "lamps": "adds: painted light (each figure's vertex colour darkened by the sun's angle, FIG_COLOUR, before three lights it)",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:2055": {
+  "purpose": "Moving props (accessor, _lifeMat): bends, folds and sway per prop kind, normals for the folds, colour code; with the grain and windows.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:3375": {
+  "purpose": "Gliders: figures riding gliders, their motion in the vertex shader, and colour per figure with the sun's angle painted into it (FIG_COLOUR, as the crowd).",
+  "shadows": "",
+  "lamps": "adds: painted light (the sun's angle in the vertex colour, as the crowd)",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/shows/convoy.js:365": {
+  "purpose": "Runs once on Plume's material: a gain uniform (idle, lighting, full) put into its last line.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/shows/deeps.js:99": {
+  "purpose": "Deeps show boulders: lit like the rocks, plus a per-vertex glow (emissive).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Wyrms.js:107": {
+  "purpose": "Wyrms: body wave and wing fold in the vertex shader; windows and decals on their glow.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/Yeti.js:168": {
+  "purpose": "Yeti skinning: bones in the shader, on the body (with grain), the glow and the shadow depth material.",
+  "shadows": "casts: skinned shape",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/CarModel.js:1106": {
+  "purpose": "Car boost exhaust: a soft glowing volume from each nozzle, all jets in one mesh (ExhaustMaterial).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:553": {
+  "purpose": "Garage backdrop stars (points with colours).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:570": {
+  "purpose": "Garage backdrop nebula on a far sphere.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:652": {
+  "purpose": "Garage backdrop planets, one per car's world (kind per planet, its sun).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:658": {
+  "purpose": "Garage backdrop planet rings.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:828": {
+  "purpose": "Garage window panes: fingerprint smear and edge tint.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:911": {
+  "purpose": "Garage floor with reflection (three's Reflector given our floor shader): medium to ultra.",
+  "shadows": "",
+  "lamps": "own (garage light colour)",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:917": {
+  "purpose": "Garage floor without reflection (low): the same shader, a black reflection.",
+  "shadows": "",
+  "lamps": "own (garage light colour)",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:951": {
+  "purpose": "Garage ceiling light ring.",
+  "shadows": "",
+  "lamps": "own (garage light colour)",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/GarageStage.js:982": {
+  "purpose": "Garage dust motes.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Ground.js:236": {
+  "purpose": "Lava shoreline: crust and glow.",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "own",
+  "checked": true
+ },
+ "src/render/Ground.js:256": {
+  "purpose": "Ground material for lava lakes and frozen tarns in the scenery.",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "own",
+  "checked": true
+ },
+ "src/render/Lava.js:145": {
+  "purpose": "Lava running over rock (opaque).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Lava.js:230": {
+  "purpose": "Lava falls and lakes' body (three's fog).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "three",
+  "checked": true
+ },
+ "src/render/Lava.js:307": {
+  "purpose": "Lava smoke sheets over a lake.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Maelstrom.js:149": {
+  "purpose": "The maelstrom's water surface.",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Ocean.js:343": {
+  "purpose": "The open ocean: waves, sky reflection, fading into the sky's horizon colour (its own fog).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "own",
+  "checked": true
+ },
+ "src/render/Particles.js:129": {
+  "purpose": "Sparks (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Plume.js:72": {
+  "purpose": "Exhaust plumes (shows: convoy ships).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/PostFX.js:507": {
+  "purpose": "Post: motion blur (with the car mask) and history.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/PostFX.js:533": {
+  "purpose": "Post: bloom downsample.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/PostFX.js:534": {
+  "purpose": "Post: bloom upsample.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/PostFX.js:535": {
+  "purpose": "Post: composite (bloom, air and depth haze, exposure, tone map, grade).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "own (air and depth haze in post)",
+  "checked": true
+ },
+ "src/render/PostFX.js:715": {
+  "purpose": "Post: the light meter (how bright the place is, for headlamps by day).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/PostFX.js:802": {
+  "purpose": "Post: depth to distance read-back (a review tool, not used by the game).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Sky.js:1039": {
+  "purpose": "Sky bake: the sky cube (sun, clouds, ambient) drawn into a texture.",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "own (the sky's horizon haze, baked into it)",
+  "checked": true
+ },
+ "src/render/Sky.js:1070": {
+  "purpose": "Sky display: the baked sky, sun disc, planets.",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Swell.js:174": {
+  "purpose": "Swell crest foam.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Swell.js:203": {
+  "purpose": "Swell waves (one material per wave).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "own (fades into the sky's horizon colour by distance, as the ocean)",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:983": {
+  "purpose": "Boost pads' chevrons (glow).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/TrackMesh.js:3581": {
+  "purpose": "Under-road glow strips (pads' underside).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Water.js:178": {
+  "purpose": "Water interaction simulation pass (ripples, render target).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Water.js:203": {
+  "purpose": "Water interaction: drawing wakes into the ripple target.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/Water.js:363": {
+  "purpose": "Water surface (rivers, lakes; three's fog).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "three",
+  "checked": true
+ },
+ "src/render/Water.js:473": {
+  "purpose": "Water shoreline foam (three's fog).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "three",
+  "checked": true
+ },
+ "src/render/Water.js:552": {
+  "purpose": "Plunge pools under falls (three's fog).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "three",
+  "checked": true
+ },
+ "src/render/Water.js:639": {
+  "purpose": "Waterfalls (three's fog).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "three",
+  "checked": true
+ },
+ "src/world/props/cinderAir.js:68": {
+  "purpose": "Cinder air: smoke puffs.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/cinderAir.js:153": {
+  "purpose": "Cinder air: embers (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/cinderAir.js:216": {
+  "purpose": "Cinder air: lava crust sheets.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/comet.js:26": {
+  "purpose": "Comet tail (volume in a box).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/firebird.js:270": {
+  "purpose": "Firebird trails.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/plasma.js:17": {
+  "purpose": "Plasma jets.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/pyramid.js:470": {
+  "purpose": "Pyramid sea rafts on lava.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/pyramid.js:549": {
+  "purpose": "Pyramid heat ring on the sea.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/pyramid.js:864": {
+  "purpose": "Pyramid machinery beams (own distance fade).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "own (its added light dimmed by a fog law of its own density)",
+  "checked": true
+ },
+ "src/world/props/shiplights.js:35": {
+  "purpose": "Ship navigation lights (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/props/softflame.js:305": {
+  "purpose": "Soft flames (three's fog colour and density, its own formula).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "own (its added light dimmed by three's fog density; no fog colour)",
+  "checked": true
+ },
+ "src/world/props/spray.js:143": {
+  "purpose": "Spray columns (three's fog colour and density, its own formula; lit by the sun).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "own (three's fog uniforms)",
+  "checked": true
+ },
+ "src/world/props/standfield.js:65": {
+  "purpose": "Stand field: points of light in the stands; fades out with distance (1.5 to 2.6 km), which is not fog.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:4145": {
+  "purpose": "Cinder fire-fall heads.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:4182": {
+  "purpose": "Cinder fire-fall head glow.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:4318": {
+  "purpose": "Cinder fire falls: the rock behind red with their light (soft halo).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:4364": {
+  "purpose": "Cinder fire falls: boiling foot.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:5535": {
+  "purpose": "Cinder caldera halo.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Cinder.js:5598": {
+  "purpose": "Cinder caldera boil.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Deeps.js:6787": {
+  "purpose": "Deeps wall falls: halos.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Deeps.js:6828": {
+  "purpose": "Deeps wall falls: boil.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Deeps.js:12437": {
+  "purpose": "Deeps flood light cones.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:599": {
+  "purpose": "Solstice searchlights.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:1183": {
+  "purpose": "Solstice bay lights (points with reflection).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:1273": {
+  "purpose": "Solstice airliner lights (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:3859": {
+  "purpose": "Solstice airliner contrails.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:3957": {
+  "purpose": "Solstice sky lanterns (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/Solstice.js:4074": {
+  "purpose": "Solstice light spill (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/scenery/SolsticeLife.js:192": {
+  "purpose": "Solstice birds in the sky (flocks).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:1860": {
+  "purpose": "Weather: rain and snow streaks.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:3085": {
+  "purpose": "Base running-water ribbon material (never reached: Rapids overrides it).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "three",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:3191": {
+  "purpose": "Smoke columns (lit by the sun).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:3277": {
+  "purpose": "Chasers: lights running along strips (points).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/shows/avalanche.js:245": {
+  "purpose": "Avalanche snow sheet (its own fog).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "own",
+  "checked": true
+ },
+ "src/world/ShowTools.js:364": {
+  "purpose": "Show effects: instanced puffs and flashes (Fx).",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/VeilMountain.js:1297": {
+  "purpose": "Veil falls mist.",
+  "shadows": "",
+  "lamps": "",
+  "fog": "",
+  "checked": true
+ },
+ "src/world/VeilMountain.js:1355": {
+  "purpose": "Veil falls rainbow (by the sun).",
+  "shadows": "",
+  "lamps": "own sun",
+  "fog": "",
+  "checked": true
+ },
+ "src/render/CarModel.js:791": {
+  "purpose": "Each lit mesh of a car: before it is drawn, the scene's reflection strength is set to the cars' own (carEnvBefore).",
+  "checked": true
+ },
+ "src/render/CarModel.js:792": {
+  "purpose": "\u2026 and put back after it is drawn (carEnvAfter).",
+  "checked": true
+ },
+ "src/render/CarModel.js:946": {
+  "purpose": "The scene, before each frame: the fleet of rival cars synced to the camera (copies shown or hidden), chained to the scene's earlier callback.",
+  "checked": true
+ },
+ "src/world/SceneryBase.js:3231": {
+  "purpose": "Smoke points: before drawing, their pixel scale set from the target's height and the sun's direction for their light.",
+  "checked": true
+ },
+ "src/world/props/softflame.js:325": {
+  "purpose": "Soft flames: before drawing, which way round the depth buffer is, for the depth each pixel of fire is tested against.",
+  "checked": true
+ },
+ "src/world/scenery/Frostbite.js:5223": {
+  "purpose": "Frostbite's far beasts: the scene fog's density lowered while each of their meshes is drawn, so they stay dark shapes against the sky\u2026",
+  "checked": true
+ },
+ "src/world/scenery/Frostbite.js:5230": {
+  "purpose": "\u2026 and the fog put back straight after.",
+  "checked": true
+ },
+ "src/render/Graphics.js:100": {
+  "purpose": "The game's renderer (the race, the menu's backdrop).",
+  "checked": true
+ },
+ "src/render/GarageStage.js:522": {
+  "purpose": "The garage's own renderer and post path (bloom, output pass).",
+  "checked": true
+ },
+ "src/render/Trophy.js:393": {
+  "purpose": "The trophy room's renderer: car cards, the showroom turntable picture, trophies (a third WebGL context).",
+  "checked": true
+ }
+}

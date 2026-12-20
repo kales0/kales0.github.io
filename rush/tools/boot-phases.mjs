@@ -37,8 +37,8 @@ const per = ph.filter(([l]) => / · /.test(l));
 console.log('  per world: ' + per.map(([l, ms]) => l.replace(/.* · /, '') + ' ' + (ms / 1000).toFixed(1)).join(', '));
 console.log(
   await page.evaluate(() => {
-    const i = window.__game.gfx.renderer.info;
-    return 'held after boot: programs ' + i.programs.length + ', geometries ' + i.memory.geometries + ', textures ' + i.memory.textures;
+    const i = window.__game.gfx.device.stats;
+    return 'held after boot: programs ' + i.programs.length + ', geometries ' + i.geometries + ', textures ' + i.textures;
   }),
 );
 await browser.close();

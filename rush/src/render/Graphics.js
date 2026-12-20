@@ -7,26 +7,14 @@
 // THE NOSE FIRST; `__perf.noNoseFirst` draws the world first, as it was). The shadow maps are
 // drawn inside whichever of the two is the first render of the frame. From the chase view
 // there is no cockpit pass.
-import {
-  Color,
-  DirectionalLight,
-  FogExp2,
-  HemisphereLight,
-  Matrix4,
-  NoToneMapping,
-  PCFShadowMap,
-  PCFSoftShadowMap,
-  PerspectiveCamera,
-  Scene,
-  SRGBColorSpace,
-  Vector3,
-  WebGLRenderer,
-} from 'three';
+import { Color, DirectionalLight, FogExp2, HemisphereLight, Matrix4, NoToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Vector3 } from 'three';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
 import { PostFX, COCKPIT_DEPTH } from './PostFX.js';
 import { PX } from '../core/Px.js';
 import { setSurfaceRelief } from './SurfaceTex.js';
+import { DET } from '../core/Determinism.js';
 import { installGpuBy } from './CardProf.js';
+import { createDevice } from './device/Device.js';
 
 /**
  * Add a hook to a material's shader, keeping whatever hook it has (the shadow system's, or an accessor's, which then runs it
@@ -87,32 +75,25 @@ export class Graphics {
     // about the same RELATIVE precision at every distance (a few parts in ten million: well under a millimetre at a
     // kilometre). The shadow maps are drawn the old way (three r170's shadow lookup does not know the reversed buffer), the
     // sky is pinned to depth 0 (World.js), the post chain reads the reversed depth (PostFX.js), and every polygon offset is
-    // turned round and scaled to a float buffer's units (`_reverseHooks`). `#zrev=0` in the address draws it the old way.
+    // turned round and scaled to a float buffer's units (render/device/Device.js). `#zrev=0` in the address: the old way.
     const wantRev = !/[#&]zrev=0\b/.test((typeof location !== 'undefined' && location.hash) || '');
     // (`#noclip` in the address: behave as a browser without EXT_clip_control, to see that it falls back to the old buffer)
-    if (/[#&]noclip\b/.test((typeof location !== 'undefined' && location.hash) || '') && typeof WebGL2RenderingContext !== 'undefined') {
-      const ge = WebGL2RenderingContext.prototype.getExtension;
-      WebGL2RenderingContext.prototype.getExtension = function (n) {
-        return n === 'EXT_clip_control' ? null : ge.call(this, n);
-      };
-    }
-    const renderer = (this.renderer = new WebGLRenderer({
+    const noClip = /[#&]noclip\b/.test((typeof location !== 'undefined' && location.hash) || '');
+    // (the device: render/device/Device.js owns the depth buffer's direction and the shadow pass)
+    const device = (this.device = createDevice({
       canvas,
       antialias: false,
       alpha: false,
       stencil: false,
       depth: false,
       powerPreference: 'high-performance',
-      reverseDepthBuffer: wantRev,
+      reverse: wantRev,
+      noClipControl: noClip,
+      // (deterministic mode, core/Determinism.js: what the card would finish when it likes is done at once, in order, so two
+      //  loads of the same build draw the same frames: compiles block, reads are done at once. render/device/Device.js)
+      deterministic: !!DET,
     }));
-    this.reversed = renderer.capabilities.reverseDepthBuffer === true && renderer.state.buffers.depth.getReversed() === true;
-    this.canReverse = this.reversed; // (`setDepthMode` may turn it back the old way for the review tools' A/B; the game never does)
-    if (this.reversed) this._reverseHooks(renderer);
-    // (THE SHADOWS WHEN THE COCKPIT IS DRAWN FIRST: three picks the casters by the layers of the camera it is rendering with and
-    //  draws the maps in whatever depth range is set. When the first render of a frame is the cockpit's (`render`, the nose
-    //  first), the casters are picked by the world camera and the maps drawn in the world's range, exactly as before.)
-    this._shadowCam = null;
-    this._worldRange = [0, 1];
+    const renderer = (this.renderer = device.renderer);
     // OPAQUE THINGS BY SHADER, THEN BY MATERIAL, THEN NEAREST FIRST (round 17, helper "card"). three sorts opaque things nearest
     // first by their origin, so neighbours in the list keep changing shader, and each change of shader sends the card that
     // shader's uniforms and lights again. On the owner's card the picture does not wait on its pixels (drawn at a sixteenth of
@@ -120,16 +101,15 @@ export class Graphics {
     // browser hands it, so a shader change costs more than the depth test can save. Grouped by shader the changes go from
     // about 124 to 101 a frame at Solstice's start. renderOrder still comes first; transparent things are sorted as before.
     // `__perf.noProgSort`: three's own order.
-    const props = renderer.properties,
-      pk = (m) => {
-        if (m._pkv !== m.version) {
-          const pr = props.get(m).currentProgram;
-          if (!pr) return -1;
-          m._pk = pr.id;
-          m._pkv = m.version;
-        }
-        return m._pk;
-      };
+    const pk = (m) => {
+      if (m._pkv !== m.version) {
+        const pr = device.programOf(m);
+        if (!pr) return -1;
+        m._pk = pr.id;
+        m._pkv = m.version;
+      }
+      return m._pk;
+    };
     this._progSort = (a, b) => {
       if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
       if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
@@ -140,33 +120,23 @@ export class Graphics {
       if (a.z !== b.z) return a.z - b.z;
       return a.id - b.id;
     };
-    {
-      const sm = renderer.shadowMap,
-        smR = sm.render.bind(sm),
-        gl = renderer.getContext();
-      sm.render = (lights, scene, camera) => {
-        if (!this._shadowCam || !sm.enabled || !sm.needsUpdate) return smR(lights, scene, camera);
-        gl.depthRange(this._worldRange[0], this._worldRange[1]);
-        try {
-          return smR(lights, scene, this._shadowCam);
-        } finally {
-          // (back to the cockpit's slice, which the render that asked for the shadows is drawing in)
-          gl.depthRange(this.reversed ? 1 - COCKPIT_DEPTH : 0, this.reversed ? 1 : COCKPIT_DEPTH);
-        }
-      };
-    }
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = NoToneMapping; // tone mapping happens in the composite pass
-    renderer.shadowMap.autoUpdate = false;
-    renderer.info.autoReset = false;
-    this.maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    device.shadows.onRequest(); // (drawn once a frame, in its first render: `render`)
+    this.maxAnisotropy = device.caps.maxAnisotropy; // (the counts' rule and the caps: device.stats, device.caps)
 
     this.scene = new Scene();
     this.scene.fog = new FogExp2(new Color(0.95, 0.62, 0.42), 0.000105);
 
     this.camera = new PerspectiveCamera(74, 16 / 9, 0.6, 90000);
     this.cockpitCamera = new PerspectiveCamera(70, 16 / 9, 0.04, 14);
+    // (the frame's two passes into the scene target, drawn by the device (render/device/Device.js `draw`): the cockpit in its
+    //  slice of the depth range at the near end, in three's own order; the world behind it, in the shader order `_progSort`)
+    this._passes = {
+      cockpit: { name: 'cockpit', scene: this.scene, camera: this.cockpitCamera, target: null, clear: true, sort: null, depth: [0, COCKPIT_DEPTH], keep: true },
+      world: { name: 'world', scene: this.scene, camera: this.camera, target: null, clear: true, sort: null, depth: [COCKPIT_DEPTH, 1], keep: true },
+    };
     this.cockpitCamera.layers.set(1);
     this.cockpitVisible = false;
 
@@ -183,7 +153,8 @@ export class Graphics {
     fill.layers.enable(1);
     this.scene.add(fill);
 
-    this.post = new PostFX(renderer, { msaa: q.msaa, motionBlur: q.motionBlur, reversed: this.reversed, floatDepth: this.reversed });
+    this.post = new PostFX(renderer, { device, msaa: q.msaa, motionBlur: q.motionBlur, reversed: this.reversed, floatDepth: this.reversed });
+    device.depth.follow((v) => this.post.setReversed(v)); // (the post chain reads the depth buffer: first to follow a change)
     this.post.blurMat.uniforms.uSamples.value = q.blurSamples || 8;
     this.post.raysEnabled = q.rays;
     this.monitor = false; // set by the game while frame times are meaningful
@@ -243,62 +214,13 @@ export class Graphics {
     return cut;
   }
 
-  _depthModeHooks = [];
-
-  /** What the reversed depth buffer needs that three r170 does not do by itself. */
-  _reverseHooks(r) {
-    const gl = r.getContext(),
-      depth = r.state.buffers.depth,
-      clip = r.extensions.get('EXT_clip_control'),
-      setRev = (v) => {
-        depth.setReversed(v);
-        // (three r170's setReversed sets the clip control the WRONG WAY ROUND (it tests the old state): reversed got -1..1, so
-        //  every depth landed near 0.5 of the buffer, where a float has no more steps than the old 24 bits. Set here.)
-        clip.clipControlEXT(clip.LOWER_LEFT_EXT, v ? clip.ZERO_TO_ONE_EXT : clip.NEGATIVE_ONE_TO_ONE_EXT);
-        gl.clearDepth(v ? 0 : 1); // (three keeps the clear value already turned round and turns it again on every switch)
-        this._rev = v;
-        this._polyApply();
-      };
-    this._rev = true;
-    clip.clipControlEXT(clip.LOWER_LEFT_EXT, clip.ZERO_TO_ONE_EXT);
-    gl.clearDepth(0);
-    // (the shadow maps the old way round: three's shadow lookup compares against an unreversed projection)
-    const sm = r.shadowMap,
-      smRender = sm.render.bind(sm);
-    sm.render = (...a) => {
-      if (!sm.enabled || !sm.needsUpdate || !this.reversed) return smRender(...a);
-      setRev(false);
-      try {
-        smRender(...a);
-      } finally {
-        setRev(true);
-      }
-    };
-    // (FOR THE REVIEW TOOLS ONLY: the old way round and back again within one frozen moment, so that `__review.flicker` can
-    //  compare the two on exactly the same picture. The depth texture stays a float: near 1 a float has the old 24 bits' steps.)
-    this.setDepthMode = (v) => {
-      v = !!v;
-      if (v === this.reversed) return;
-      this.reversed = v;
-      setRev(v);
-      this.post.setReversed(v);
-      for (const f of this._depthModeHooks) f(v);
-    };
-    // (POLYGON OFFSETS, which pull a decal, a lamp face or the water's edge towards the eye, push it away when near is 1: they
-    //  are turned round. And a float buffer's unit is a part in eight million of the depth at hand, not a fixed step, so the
-    //  units are scaled: x48 holds a decal clear by about as much as before at 100 m and a few centimetres at 1 km, where the
-    //  24-bit step had grown to 40 cm and pulled distant decals through what stood in front of them.)
-    //  three remembers the last offset it asked for and does not ask again, so on every switch of direction the one in force is
-    //  asked for again the new way round (else the first offset after the shadow pass stayed unturned and pushed decals away).)
-    const po = gl.polygonOffset.bind(gl),
-      last = [0, 0],
-      apply = () => (this._rev ? po(-last[0], -last[1] * 48) : po(last[0], last[1]));
-    gl.polygonOffset = (f, u) => {
-      last[0] = f;
-      last[1] = u;
-      apply();
-    };
-    this._polyApply = apply;
+  /** Is the depth buffer the reversed float one? (render/device/Device.js: `device.depth`) */
+  get reversed() {
+    return this.device.depth.reversed;
+  }
+  /** Can the review tools turn it round (`device.depth.setMode`)? */
+  get canReverse() {
+    return this.device.depth.canReverse;
   }
 
   /** Whoever else has a hook on a lit material: each is called again after the shadow system has been rebuilt (`_buildLights`). */
@@ -347,8 +269,7 @@ export class Graphics {
 
   /** (Re)create the sun for a shadow mode: cascades, one map, or none. Safe to call live. */
   _buildLights(q) {
-    const r = this.renderer,
-      intensity = (this.preset ? this.preset.intensity : 3.4) * (this._shade ? this._shade[0] : 1);
+    const intensity = (this.preset ? this.preset.intensity : 3.4) * (this._shade ? this._shade[0] : 1);
     if (this.csm) {
       for (const l of this.csm.lights) l.dispose();
       this.csm.remove();
@@ -360,8 +281,7 @@ export class Graphics {
       this.sun.dispose();
       this.sun = null;
     }
-    r.shadowMap.enabled = q.shadows !== 'off';
-    r.shadowMap.type = q.softShadows ? PCFSoftShadowMap : PCFShadowMap;
+    this.device.shadows.setup({ enabled: q.shadows !== 'off', soft: q.softShadows });
     if (q.shadows === 'csm') {
       this.csm = new CSM({
         camera: this.camera,
@@ -480,6 +400,9 @@ export class Graphics {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let w = Math.max(320, Math.floor(this.canvas.clientWidth * dpr)),
       h = Math.max(180, Math.floor(this.canvas.clientHeight * dpr));
+    // (deterministic mode: one size whatever the window, `detsize=WxH` in the address or 1280x720, so pictures taken in any
+    //  browser window compare; the canvas is stretched to the window as it always is)
+    if (DET) [w, h] = DET.size || [1280, 720];
     // (THE QUALITY LEVEL DOES NOT CAP THE PICTURE'S SIZE ANY MORE. Low was held to 1280x720 and Medium to 1920x1080 whatever the
     //  screen, and stretched: on a 2560x1440 screen Medium was a 1080p picture blown up, which is what the owner meant by
     //  "anything below high is a blurry mess". The size is the player's (render scale); one ceiling for every level, 4K.)
@@ -614,10 +537,9 @@ export class Graphics {
 
   render(dt) {
     const r = this.renderer,
-      gl = r.getContext(),
       cam = this.camera,
       post = this.post;
-    r.info.reset();
+    this.device.stats.pictureBegins();
     this._dynamicRes(dt);
     cam.updateMatrixWorld();
     // cockpit camera rides exactly on the world camera
@@ -659,50 +581,43 @@ export class Graphics {
     // (the shader order for the world; the cockpit's few parts keep three's own order, so that its coplanar faces (the glowing
     //  rim in the tyre) settle their ties exactly as before)
     const sortW = globalThis.__perf?.noProgSort ? null : this._progSort;
-    r.setRenderTarget(post.sceneRT);
-    r.shadowMap.needsUpdate = r.shadowMap.enabled;
-    r.autoClear = true;
-    // (the cockpit's slice of the depth range is at the near end: 0..C the old way, 1-C..1 reversed)
-    const rev = this.reversed,
-      w0 = rev ? 0 : COCKPIT_DEPTH,
-      w1 = rev ? 1 - COCKPIT_DEPTH : 1;
-    this._worldRange[0] = w0;
-    this._worldRange[1] = w1;
+    this.device.shadows.drawNext();
+    // (the world and the cockpit are passes of the device into the scene target, each in its slice of the depth range: the
+    //  cockpit's at the near end, the world's behind it, near-to-far (`device.depth.range` turns it round for the reversed
+    //  buffer); each either clears the target first or draws over it)
+    const dev = this.device,
+      depth = dev.depth,
+      shadows = dev.shadows,
+      P = this._passes;
+    P.cockpit.target = P.world.target = post.sceneRT;
+    P.world.sort = sortW;
     // THE NOSE FIRST (round 17, helper "card"). From the seat the cockpit (the car's nose, the wheels, the dash) covers a
     // quarter of the picture and is the nearest thing in it. It used to be drawn LAST, over a world already drawn behind it,
     // so every pixel of road and land under the nose was shaded and then thrown away. Drawn FIRST, in its own slice of the
     // depth range (which is nearer than any of the world's), the depth test throws those world pixels away before their
     // shaders run. The same picture: the cockpit is opaque, and nothing of the world is drawn without the depth test. The
     // shadow maps are drawn in the first render of a frame: here that is the cockpit's, so they are drawn with the world
-    // camera's layers and in the world's depth range (`_shadowCam`, see the constructor). `__perf.noNoseFirst`: the old way.
+    // camera's layers and in the world's depth range (`device.shadows.drawWith`). `__perf.noNoseFirst`: the old way.
     if (this.cockpitVisible && !globalThis.__perf?.noNoseFirst) {
-      r.autoClear = false;
-      r.clear();
-      gl.depthRange(rev ? 1 - COCKPIT_DEPTH : 0, rev ? 1 : COCKPIT_DEPTH);
-      this._shadowCam = cam;
-      r.setOpaqueSort(null);
+      // (the shadow maps are drawn in this first render: with the world camera's layers, in the world's slice)
+      shadows.drawWith(cam, [COCKPIT_DEPTH, 1]);
+      P.cockpit.clear = true;
       try {
-        r.render(this.scene, this.cockpitCamera);
+        dev.draw(P.cockpit);
       } finally {
-        this._shadowCam = null;
+        shadows.drawWith(null);
       }
-      gl.depthRange(w0, w1);
-      r.setOpaqueSort(sortW);
-      r.render(this.scene, cam);
-      r.autoClear = true;
+      P.world.clear = false;
+      dev.draw(P.world);
     } else {
-      gl.depthRange(w0, w1);
-      r.setOpaqueSort(sortW);
-      r.render(this.scene, cam);
+      P.world.clear = true;
+      dev.draw(P.world);
       if (this.cockpitVisible) {
-        r.setOpaqueSort(null);
-        r.autoClear = false;
-        gl.depthRange(rev ? 1 - COCKPIT_DEPTH : 0, rev ? 1 : COCKPIT_DEPTH);
-        r.render(this.scene, this.cockpitCamera);
-        r.autoClear = true;
+        P.cockpit.clear = false;
+        dev.draw(P.cockpit);
       }
     }
-    gl.depthRange(0, 1);
+    depth.range(0, 1);
 
     const fx = this.fx,
       u = post.compositeMat.uniforms;

@@ -24,7 +24,7 @@ for (;;) {
   const s = await page.evaluate(() => {
     const G = window.__game,
       r = G.gfx.renderer;
-    return { u: G.race.player.u % G.world.track.count, f: r.info.render.frame, lost: r.getContext().isContextLost(), t: G.race.time, q: G.appliedQuality, sc: +G.gfx.scale.toFixed(2) };
+    return { u: G.race.player.u % G.world.track.count, f: G.gfx.device.stats.frame, lost: r.getContext().isContextLost(), t: G.race.time, q: G.appliedQuality, sc: +G.gfx.scale.toFixed(2) };
   });
   if (s.f === last) stuck++;
   else stuck = 0;

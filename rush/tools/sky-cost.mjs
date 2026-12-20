@@ -25,11 +25,11 @@ const time = async (on) =>
       window.__cam = { pos: p, look: [p[0] + Math.cos(a) * Math.cos(e) * 100, p[1] + Math.sin(e) * 100, p[2] + Math.sin(a) * Math.cos(e) * 100], fov: 70 };
       const keep = u.uCD.value.x;
       u.uCD.value.x = on ? keep : 0;
-      const gl = w.gfx.renderer.getContext();
+      const D = w.gfx.device;
       const ts = [];
       for (let i = 0; i < 14; i++) {
         await new Promise((r) => requestAnimationFrame(r));
-        gl.finish();
+        D.finish(); // (the card made to finish the frame)
         ts.push(performance.now());
       }
       u.uCD.value.x = keep;

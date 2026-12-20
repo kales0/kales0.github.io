@@ -2,12 +2,12 @@
 // or (where the browser can compile quietly) a little each frame behind the menu.
 // Part of Game: these are methods of it (Game.js adds them to its prototype), kept in their own file because they are one job.
 import { began } from '../core/Slice.js';
-import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, SpotLight, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, Object3D, SpotLight, Vector3 } from 'three';
 import { Settings, QUALITY, TIERS } from '../core/Settings.js';
-import { benchmarkGPU } from '../core/Benchmark.js';
 import { Input } from '../core/Input.js';
 import { clamp, damp, saturate, wrap } from '../core/math.js';
 import { Graphics, SUN_DIR } from '../render/Graphics.js';
+import { COCKPIT_DEPTH } from '../render/PostFX.js';
 import { World } from '../render/World.js';
 import { CarModel, makeGhost, makeShadowProxy, shadowGeo } from '../render/CarModel.js';
 import { roadTextures, roadTexturesReady, TRACK_LOOK } from '../render/TrackMesh.js';
@@ -27,6 +27,9 @@ import { TUNE, DISPLAY_SPEED_SCALE } from '../physics/tuning.js';
 
 import { DT, HASH, TF, themeOf, WARM_ORDER, WARM_WHEN_IDLE, warmWhenIdle, warmId } from './shared.js';
 
+// (three's own empty shadow hook, taken before any pass can set another in its place: see `_warmShadows`)
+const OBJECT3D_HOOK = Object3D.prototype.onBeforeShadow;
+
 export const Warm = {
   /**
    * Build a circuit and its whole world behind the loading screen, freeing the previous
@@ -38,7 +41,7 @@ export const Warm = {
    * real GPU that is the single slowest thing a frame can be asked to wait for. Held on to, each is compiled once per session.
    */
   _pinPrograms() {
-    for (const p of this.gfx.renderer.info.programs || [])
+    for (const p of this.gfx.device.stats.programs)
       if (!p._pinned) {
         p._pinned = true;
         p.usedTimes++;
@@ -50,8 +53,7 @@ export const Warm = {
    * to compile. One spare material per source, never thrown away, keeps the numbers (and so the programs) for good.
    */
   _keepShaders(meshes) {
-    const K = this._kept || (this._kept = new Map()),
-      R = this.gfx.renderer;
+    const K = this._kept || (this._kept = new Map());
     let made = null;
     for (const mesh of meshes)
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
@@ -67,14 +69,11 @@ export const Warm = {
         );
       }
     if (!made) return;
-    const prev = R.getRenderTarget();
-    R.setRenderTarget(this.gfx.post.sceneRT);
     try {
-      R.compile(made, this.gfx.camera, this.gfx.scene);
+      this.gfx.device.compile(made, this.gfx.camera, this.gfx.scene, this.gfx.post.sceneRT);
     } catch {
       /* nothing lost */
     }
-    R.setRenderTarget(prev);
     (this._keepers = this._keepers || []).push(made);
   },
   /**
@@ -87,12 +86,9 @@ export const Warm = {
    * loaded or previewed, behind its own loading bar, as it would be anyway.
    */
   *_warmWorld(id) {
-    const R = this.gfx.renderer,
+    const D = this.gfx.device, // (compiling and handing textures to the card: render/device/Device.js)
       W = this.world,
-      ready = (m) => {
-        const pr = R.properties.get(m).currentProgram;
-        return !pr || !pr.isReady || pr.isReady();
-      };
+      ready = (m) => D.ready(m);
     const at = (what) => {
       this._warmAt = what;
     }; // (what it is doing, for tools/warm-cost.mjs)
@@ -101,7 +97,7 @@ export const Warm = {
     yield* roadTexturesReady(this.gfx.maxAnisotropy, themeOf(id).look);
     for (const t of Object.values(roadTextures(this.gfx.maxAnisotropy, { ...TRACK_LOOK, ...(themeOf(id).look || {}) }))) {
       at('road texture to the card');
-      if (t && t.isTexture) R.initTexture(t);
+      if (t && t.isTexture) D.upload(t);
       yield;
     }
     at('road: laying out');
@@ -120,22 +116,20 @@ export const Warm = {
       yield r.value === 'wait' ? 'wait' : undefined;
     } while (!r.done);
     const st = r.value,
-      mats = new Set(),
-      prev = R.getRenderTarget();
+      mats = new Set();
     if (st.scenery.prewarm) {
       at('prewarm');
-      st.scenery.prewarm(R);
+      st.scenery.prewarm(D);
       yield;
     }
     for (const m of W.stagedMeshes(st)) {
       at('compile ' + (m.name || m.type));
-      R.setRenderTarget(this.gfx.post.sceneRT); // programs are keyed on the target's colour space
       try {
-        for (const x of R.compile(m, this.gfx.camera, this.gfx.scene)) mats.add(x);
+        // (programs are keyed on the target's colour space: the scene target's)
+        for (const x of D.compile(m, this.gfx.camera, this.gfx.scene, this.gfx.post.sceneRT)) mats.add(x);
       } catch {
         /* skip it */
       }
-      R.setRenderTarget(prev);
       yield;
     }
     at('waiting for the shaders');
@@ -145,6 +139,13 @@ export const Warm = {
     this._keepShaders(W.stagedMeshes(st));
     this._pinPrograms();
     yield;
+    // (its shadow maps' shaders too, behind a cup's loading screen only: the pass is one piece of work that cannot be sliced, and the
+    //  menu's frame is not to be held. A world warmed behind the menu has them made when it is shown or raced: `_precompile`.)
+    if (this._rushing()) {
+      at('shadow shaders');
+      this._warmShadows(W.stagedRoots(st));
+      yield;
+    }
     at('discard');
     this._retire(W.release(st)); // (freed a little at a time, like any world that has been replaced)
   },
@@ -223,7 +224,7 @@ export const Warm = {
    */
   _quietCompile() {
     if (this._quiet === undefined) {
-      this._quiet = !!this.gfx.renderer.extensions.has('KHR_parallel_shader_compile');
+      this._quiet = this.gfx.device.caps.parallelCompile;
       if (!this._quiet)
         console.info(
           '[warm] this browser cannot compile shaders in the background (no KHR_parallel_shader_compile): circuits are prepared behind loading screens, not behind the menu',
@@ -357,23 +358,240 @@ export const Warm = {
       }
     }
   },
-  /** Ask the driver to build all shader programs for the current scene, without blocking. */
-  _precompile() {
-    const r = this.gfx.renderer,
-      prev = r.getRenderTarget();
+  /**
+   * THE SHADOW MAPS' SHADERS. three r170's compile() never makes the programs the shadow pass draws with (each caster's depth
+   * material, three's own or its `customDepthMaterial`): it makes them the first time a caster is drawn into a map, and that was
+   * in the middle of races (measured on the owner's card, 19 December: MeshDepthMaterial programs linked at frames 1800, 3000 and
+   * later, as casters came into a cascade for the first time). Nor could compile() make them: they are keyed on the depth
+   * buffer's way round, and the pass draws the old way round (render/device/Device.js). So the shadow pass is DRAWN once, with
+   * every caster in it, into the maps (which the next frame draws again, as every frame does) and a target nobody looks at:
+   * every caster in the scene (or under `roots`, a staged world, put into the scene for the pass on a layer of its own),
+   * hidden or not (its material too), culled or not, and every mesh that MAY cast (`userData.mayCast`: set by whatever turns
+   * casting on and off as it goes, the far shapes' twins, world/ShadowFar.js, and the scatter's squares, which `_cull` lets
+   * cast only within 1200 m, world/Scatter.js), with the rules that leave casters out (ShadowFar's) off. Each caster is drawn once for each kind of map (depth; distance, a point light's), not into every
+   * cascade: the program does not depend on which, and none but a BatchedMesh draws a triangle (instance counts and draw
+   * ranges set to none for the pass; a BatchedMesh's are left alone, so it is drawn whole). The picture's own pass draws
+   * only what is never culled (its frustum is a thousand km out), into an 8x8
+   * target. Every
+   * flag is put back, by the pass's rule as it ends and again (idempotent) in a `finally` here, whatever is thrown.
+   */
+  _warmShadows(roots = null) {
+    const gfx = this.gfx,
+      D = gfx.device;
+    if (!D || !gfx.q || gfx.q.shadows === 'off') return;
+    const scene = gfx.scene,
+      LAYER = 6, // (one no camera of the game uses: Previews has 3 and 4)
+      // (a copy of a camera that sees nothing in the picture: its frustum 1 m deep, 1000 km out; its layers and pose as the original's)
+      blind = (c, k) => {
+        const x = this._shCams[k] || (this._shCams[k] = c.clone());
+        x.copy(c, false);
+        x.matrixWorldAutoUpdate = false;
+        x.near = 1e6;
+        x.far = 1e6 + 1;
+        x.updateProjectionMatrix();
+        return x;
+      };
+    this._shCams = this._shCams || {};
+    // THE CASTERS are chosen by the world camera's layers (or, for a staged world, by its own layer). THE LIGHTS a depth program is
+    // keyed on (their numbers) are those of the render the maps are drawn in: the frame's FIRST, which is the world's in the chase
+    // view and the cockpit's in the seat (nose first: Graphics.render, `device.shadows.drawWith`), and the cockpit camera sees
+    // only the lights on its layer (no headlamp). Card round 2 showed it: every depth program the pass had made was the world
+    // render's, and those wanted in a race in the seat were made mid-race. So the pass is drawn once in each kind of first render.
+    const casterCam = blind(gfx.camera, 'casters'),
+      firsts = [blind(gfx.camera, 'world')];
+    if (gfx.cockpitCamera) firsts.push(blind(gfx.cockpitCamera, 'cockpit'));
+    const perf = globalThis.__perf || {},
+      hadPerf = !!globalThis.__perf,
+      was = [perf.noShadowDepth, perf.noShadowFar],
+      added = [],
+      masks = [],
+      saved = [],
+      casters = [],
+      kinds = new Set(),
+      mats = new Set(), // (materials shown for the pass: all were hidden)
+      counts = [], // ([instanced mesh, its count]: none drawn in the pass)
+      ranges = new Map(), // (geometry → its draw range's count: none drawn in the pass)
+      hooks = [], // ([the object or class prototype that holds the hook a caster uses, the hook it held]: see `fresh`)
+      ownHooks = new Map(), // (caster → the hook it had, when it had one that does something)
+      held = new Map(), // (holder of a hook → the hook it held before the pass)
+      // (EVERY CASTER'S OWN PROGRAM. three r170 keeps one depth material for every caster (`_depthMaterial`, or a shared custom
+      //  one) and sets its side, map and alpha test for each before drawing; but it picks a new program only when a check in
+      //  setProgram says so (instanced or not, skinned or not, ...), and the side is not one of them. So which programs a pass
+      //  makes depends on which caster happens to be drawn after which: card round 3, a DoubleSide car body drawn straight
+      //  after an instanced square got the doubleSided program, mid-race, that no draw of the warm-up had asked for (it had come
+      //  after a front-sided mesh and kept its flipSided one). In the pass every caster's depth material is marked changed
+      //  just before it is drawn (`onBeforeShadow`, three's own hook), so each is given the program its own state asks for.)
+      fresh = (r, obj, cam, sc, geo, depthMat, group) => {
+        if (depthMat) depthMat.needsUpdate = true;
+        const own = ownHooks.get(obj);
+        if (own) own.call(obj, r, obj, cam, sc, geo, depthMat, group);
+      };
+    let restored = true,
+      castOn = true;
+    const restore = () => {
+      if (restored) return;
+      restored = true;
+      for (let i = saved.length - 1; i >= 0; i--) {
+        const s = saved[i];
+        s[0].visible = s[1];
+        if (s.length > 2) {
+          s[0].frustumCulled = s[2];
+          s[0].castShadow = s[3];
+        }
+      }
+      for (const m of mats) m.visible = false;
+      mats.clear();
+      for (let i = counts.length - 1; i >= 0; i--) counts[i][0].count = counts[i][1];
+      counts.length = 0;
+      for (const [g, n] of ranges) g.drawRange.count = n;
+      ranges.clear();
+      for (let i = hooks.length - 1; i >= 0; i--) hooks[i][0].onBeforeShadow = hooks[i][1];
+      hooks.length = 0;
+      ownHooks.clear();
+      held.clear();
+      saved.length = casters.length = 0;
+    };
+    const rule = {
+      begin() {
+        restored = false;
+        castOn = true;
+        kinds.clear();
+        for (const root of roots || [scene])
+          root.traverse((o) => {
+            if (o.isLight) return; // (the lights were chosen before the pass: left as they are)
+            if (!(o.isMesh || o.isLine || o.isPoints)) {
+              if (!o.visible) (saved.push([o, false]), (o.visible = true));
+              return;
+            }
+            const cast = o.castShadow || !!o.userData.mayCast;
+            saved.push([o, o.visible, o.frustumCulled, o.castShadow]);
+            o.visible = true;
+            o.frustumCulled = false;
+            o.castShadow = cast;
+            if (!cast) return;
+            casters.push(o);
+            {
+              // (THE HOOK IS SET WHERE IT IS HELD, never added to a caster and deleted again: a property deleted from an object
+              //  leaves V8 keeping that object in its slow "dictionary" form for good (measured in V8 12.4 with three r170's own
+              //  classes), and every caster would be read slowly in every frame after. Its hook is found up its chain: on a
+              //  class's prototype (Object3D's empty one, BatchedMesh's own) `fresh` is set there for the pass, for every object
+              //  of that class, and the prototype is given its hook back after; on the object itself (none in the game today) it
+              //  is set and put back there, a property it already had. Whatever hook it had is chained by `fresh`.)
+              let at = o;
+              while (at && !Object.prototype.hasOwnProperty.call(at, 'onBeforeShadow')) at = Object.getPrototypeOf(at);
+              if (at) {
+                if (!held.has(at)) (held.set(at, at.onBeforeShadow), hooks.push([at, at.onBeforeShadow]), (at.onBeforeShadow = fresh));
+                const prev = held.get(at);
+                if (prev && prev !== OBJECT3D_HOOK) ownHooks.set(o, prev);
+              }
+            }
+            // (COMPILED, NOT DRAWN: three r170's renderBufferDirect makes the program (setProgram) before it looks at what is to
+            //  be drawn; an instanced mesh of no copies then draws nothing at all (renderInstances returns on 0), any other a draw
+            //  of no vertices. So the pass costs its script, not the card's time on every caster's triangles.)
+            if (o.isInstancedMesh) (counts.push([o, o.count]), (o.count = 0));
+            else if (!o.isBatchedMesh && o.geometry && !ranges.has(o.geometry))
+              (ranges.set(o.geometry, o.geometry.drawRange.count), (o.geometry.drawRange.count = 0));
+            // (a material hidden now is passed over by the pass: shown for it too)
+            for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.visible && !mats.has(m)) (mats.add(m), (m.visible = true));
+          });
+      },
+      // (each map, before it is drawn: the first of its kind gets every caster, any other none)
+      cascade(shadow, light) {
+        const k = light.isPointLight ? 'distance' : 'depth',
+          on = !kinds.has(k);
+        kinds.add(k);
+        if (on !== castOn) for (const o of casters) o.castShadow = on;
+        castOn = on;
+      },
+      end: restore,
+    };
+    // (THE MAPS LEFT AS THEY WERE FOUND. The pass draws every map empty (no caster draws a triangle). A map that did not exist
+    //  before it is let go of again, so the next frame makes and draws it as it would have; and if the pass drew the far
+    //  cascade (it does only when that map is due a draw anyway), the far cascade, which the view holding still may skip for a
+    //  frame (Graphics._farCascade), is told it was not drawn last frame, so it is drawn. When the pass did not draw it, the
+    //  skip is left as it was, so the frames after the pass are the frames there would have been without it.)
+    const shadowsBefore = [];
+    scene.traverse((o) => {
+      if (o.isLight && o.shadow) shadowsBefore.push([o.shadow, !!o.shadow.map]);
+    });
+    const farL = gfx.csm?.lights,
+      farSh = farL && farL[farL.length - 1].shadow,
+      farDrawn = !!farSh && (farSh.autoUpdate !== false || farSh.needsUpdate);
     try {
-      r.setRenderTarget(this.gfx.post.sceneRT); // programs are keyed on the target's colour space
-      const p = r.compileAsync(this.gfx.scene, this.gfx.camera);
+      globalThis.__perf = perf;
+      perf.noShadowDepth = perf.noShadowFar = true; // (ShadowFar's rule leaves every caster as it is)
+      if (roots) {
+        // (a staged world: put into the scene for the pass, its meshes on a layer of their own, which only the casters' camera
+        //  sees; its own lights are left out, as they are of its other shaders' compile, `_warmWorld`)
+        roots = roots.filter((r) => r && !r.parent);
+        casterCam.layers.set(LAYER);
+        for (const r of roots) (scene.add(r), added.push(r));
+        for (const r of roots)
+          r.traverse((o) => {
+            if (!o.isLight) (masks.push([o, o.layers.mask]), o.layers.set(LAYER));
+          });
+      }
+      const pass = this._shPass || (this._shPass = { name: 'shadow-warm', scene, camera: null, target: D.like(gfx.post.sceneRT, 8, 8), clear: true });
+      pass.scene = scene;
+      D.shadows.addRule(rule);
+      for (const first of firsts) {
+        pass.camera = first;
+        D.shadows.drawWith(casterCam, [COCKPIT_DEPTH, 1]);
+        D.shadows.drawNext();
+        D.draw(pass);
+      }
+    } catch (e) {
+      console.warn('[warm] shadow shaders', e);
+    } finally {
+      D.shadows.drawWith(null);
+      D.shadows.removeRule(rule);
+      restore();
+      for (let i = masks.length - 1; i >= 0; i--) masks[i][0].layers.mask = masks[i][1];
+      for (const r of added) scene.remove(r);
+      if (was[0] === undefined) delete perf.noShadowDepth;
+      else perf.noShadowDepth = was[0];
+      if (was[1] === undefined) delete perf.noShadowFar;
+      else perf.noShadowFar = was[1];
+      if (!hadPerf) delete globalThis.__perf;
+      for (const [sh, had] of shadowsBefore)
+        if (!had && sh.map) {
+          sh.map.dispose();
+          sh.map = null;
+        }
+      if (farDrawn) gfx._skipLast = true;
+    }
+    this._pinPrograms();
+  },
+  /**
+   * Ask the driver to build all shader programs for the current scene, without blocking; then the shadow maps' (`_warmShadows`),
+   * unless `shadows` is false: the quality stepped down in a race (Loading.js `_stepDown`), where the pass would be a stall in
+   * the race itself. (After a lost context it is drawn: every program is gone and would be compiled at its first use anyway;
+   * no screen covers that moment, Game.js `_frame`, so the restore is the stall, once, instead of a stall per caster after it.)
+   */
+  _precompile({ shadows = true } = {}) {
+    const D = this.gfx.device,
+      key = this.gfx.post.sceneRT; // (programs are keyed on the target's colour space: the scene target's)
+    try {
+      const p = D.compileAsync(this.gfx.scene, this.gfx.camera, null, key);
       // (THE COCKPIT TOO. It is drawn by its own camera, which sees its own lights, so its six shaders are not the ones the
       //  line above builds; they were built the first time the seat view was shown, which for anyone who starts in the
       //  chase view is in the middle of a race. The owner, 14 December: "when I toggle cameras mid race I find there is
       //  stutter when it switches to cockpit view". Measured: 77 programs before the first switch, 83 after, none after that.)
       const ck = this.playerModel && this.playerModel.cockpit,
-        p2 = ck ? r.compileAsync(ck, this.gfx.cockpitCamera, this.gfx.scene) : null;
-      r.setRenderTarget(prev);
-      return Promise.all([p, p2]).catch(() => {});
+        p2 = ck ? D.compileAsync(ck, this.gfx.cockpitCamera, this.gfx.scene, key) : null;
+      // (and the post chain's passes, every one, not each the first time it is drawn: render/PostFX.js)
+      const p3 = this.gfx.post.compilePrograms({ bloom: !!(this.gfx.q && this.gfx.q.bloom) });
+      return Promise.all([p, p2, p3])
+        .catch(() => {})
+        .then(() => {
+          if (!shadows) return;
+          try {
+            this._warmShadows();
+          } catch (e) {
+            console.warn('[warm] shadow shaders', e); // (never in the way of what waits on this)
+          }
+        });
     } catch {
-      r.setRenderTarget(prev);
       return Promise.resolve();
     }
   },

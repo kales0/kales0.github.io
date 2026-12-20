@@ -1,0 +1,620 @@
+{
+ "rows": [
+  {
+   "cat": "CONTEXT",
+   "file": "src/game/Prof.js",
+   "line": 25,
+   "in": "installProf.hookUp",
+   "code": "r.getContext()",
+   "what": "the renderer's own context"
+  },
+  {
+   "cat": "CONTEXT",
+   "file": "src/render/CardProf.js",
+   "line": 87,
+   "in": "installGpuBy",
+   "code": "r.getContext()",
+   "what": "the renderer's own context"
+  },
+  {
+   "cat": "GL CALL",
+   "file": "src/game/Prof.js",
+   "line": 26,
+   "in": "installProf.hookUp",
+   "code": "gl.getExtension('EXT_disjoint_timer_query_webgl2')",
+   "what": "gl.getExtension"
+  },
+  {
+   "cat": "GL CALL",
+   "file": "src/game/Prof.js",
+   "line": 29,
+   "in": "installProf.hookUp",
+   "code": "gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)",
+   "what": "gl.bindBuffer"
+  },
+  {
+   "cat": "GL CALL",
+   "file": "src/game/Prof.js",
+   "line": 46,
+   "in": "hookUp.disjoint",
+   "code": "gl.getParameter(ext.GPU_DISJOINT_EXT)",
+   "what": "gl.getParameter"
+  },
+  {
+   "cat": "GL CALL",
+   "file": "src/render/CardProf.js",
+   "line": 88,
+   "in": "installGpuBy",
+   "code": "gl.getExtension('EXT_disjoint_timer_query_webgl2')",
+   "what": "gl.getExtension"
+  },
+  {
+   "cat": "GL CALL",
+   "file": "src/render/CardProf.js",
+   "line": 92,
+   "in": "installGpuBy",
+   "code": "gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)",
+   "what": "gl.bindBuffer"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/core/Determinism.js",
+   "line": 76,
+   "in": "install",
+   "code": "P.getExtension = function (name) { return name === 'KHR_parallel_shader_compile' ? null : ge.call(this, name);",
+   "what": "prototype patched: P.getExtension"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/core/Determinism.js",
+   "line": 79,
+   "in": "install",
+   "code": "P.getSupportedExtensions = function () { return (gs.call(this) || []).filter((n) => n !== 'KHR_parallel_shader",
+   "what": "prototype patched: P.getSupportedExtensions"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 52,
+   "in": "installProf.hookUp",
+   "code": "r.info",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 53,
+   "in": "installProf.hookUp",
+   "code": "r.info",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 119,
+   "in": "installProf.hookUp",
+   "code": "r.shadowMap",
+   "what": "renderer.shadowMap"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 121,
+   "in": "installProf.hookUp",
+   "code": "sm.render = (...a) => { // (every render call asks for the shadows; only the first of a frame draws them) if (",
+   "what": "renderer.shadowMap.render (written)"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 132,
+   "in": "installProf.hookUp",
+   "code": "r.setRenderTarget = (rt, ...a) => { // (each cascade begins by setting its own map as the target) if (rt && rt",
+   "what": "method replaced: r.setRenderTarget"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 310,
+   "in": "installProf.census",
+   "code": "r.properties",
+   "what": "renderer.properties"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 319,
+   "in": "installProf",
+   "code": "r.renderBufferDirect = function (cam, scene, geo, mat, ob) { census(ob, mat, geo); return rbd.apply(this, argu",
+   "what": "renderer method replaced: r.renderBufferDirect"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/game/Prof.js",
+   "line": 327,
+   "in": "installProf",
+   "code": "r.renderBufferDirect = rbd",
+   "what": "renderer method replaced: r.renderBufferDirect"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/render/CardProf.js",
+   "line": 66,
+   "in": "installGpuBy",
+   "code": "r.shadowMap",
+   "what": "renderer.shadowMap"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/render/CardProf.js",
+   "line": 69,
+   "in": "installGpuBy",
+   "code": "sm.render = function (...a) { inSh = true; try { return smR.apply(this, a); } finally { inSh = false; } }",
+   "what": "renderer.shadowMap.render (written)"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/render/CardProf.js",
+   "line": 110,
+   "in": "installGpuBy",
+   "code": "r.renderBufferDirect = function (cam, sc, geo, mat, ob) { const t = o.before(ob, mat); try { return rbd.apply(",
+   "what": "renderer method replaced: r.renderBufferDirect"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/render/CardProf.js",
+   "line": 119,
+   "in": "installGpuBy",
+   "code": "r.renderBufferDirect = rbd",
+   "what": "renderer method replaced: r.renderBufferDirect"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/render/CardProf.js",
+   "line": 122,
+   "in": "installGpuBy",
+   "code": "sm.render = smR",
+   "what": "renderer.shadowMap.render (written)"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/render/CardProf.js",
+   "line": 148,
+   "in": "installGpuBy",
+   "code": "sm.render = smR",
+   "what": "renderer.shadowMap.render (written)"
+  },
+  {
+   "cat": "RENDERER INTERNALS",
+   "file": "src/world/props/softflame.js",
+   "line": 326,
+   "in": "SoftFlames.constructor",
+   "code": "r.state",
+   "what": "renderer.state"
+  },
+  {
+   "cat": "READBACK",
+   "file": "src/game/Prof.js",
+   "line": 30,
+   "in": "installProf.hookUp",
+   "code": "gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)",
+   "what": "readPixels"
+  },
+  {
+   "cat": "READBACK",
+   "file": "src/render/CardProf.js",
+   "line": 93,
+   "in": "installGpuBy",
+   "code": "gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)",
+   "what": "readPixels"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 34,
+   "in": "hookUp.begin",
+   "code": "gl.createQuery()",
+   "what": "createQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 35,
+   "in": "hookUp.begin",
+   "code": "gl.beginQuery(ext.TIME_ELAPSED_EXT, q)",
+   "what": "beginQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 38,
+   "in": "hookUp.end",
+   "code": "gl.endQuery(ext.TIME_ELAPSED_EXT)",
+   "what": "endQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 39,
+   "in": "hookUp.ready",
+   "code": "gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)",
+   "what": "getQueryParameter"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 41,
+   "in": "hookUp.ms",
+   "code": "gl.getQueryParameter(q, gl.QUERY_RESULT)",
+   "what": "getQueryParameter"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 42,
+   "in": "hookUp.ms",
+   "code": "gl.deleteQuery(q)",
+   "what": "deleteQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/game/Prof.js",
+   "line": 45,
+   "in": "hookUp.drop",
+   "code": "gl.deleteQuery(q)",
+   "what": "deleteQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/render/CardProf.js",
+   "line": 97,
+   "in": "installGpuBy.begin",
+   "code": "gl.createQuery()",
+   "what": "createQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/render/CardProf.js",
+   "line": 98,
+   "in": "installGpuBy.begin",
+   "code": "gl.beginQuery(ext.TIME_ELAPSED_EXT, q)",
+   "what": "beginQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/render/CardProf.js",
+   "line": 101,
+   "in": "installGpuBy.end",
+   "code": "gl.endQuery(ext.TIME_ELAPSED_EXT)",
+   "what": "endQuery"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/render/CardProf.js",
+   "line": 102,
+   "in": "installGpuBy.ready",
+   "code": "gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)",
+   "what": "getQueryParameter"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/render/CardProf.js",
+   "line": 104,
+   "in": "installGpuBy.ms",
+   "code": "gl.getQueryParameter(q, gl.QUERY_RESULT)",
+   "what": "getQueryParameter"
+  },
+  {
+   "cat": "TIMING",
+   "file": "src/render/CardProf.js",
+   "line": 105,
+   "in": "installGpuBy.ms",
+   "code": "gl.deleteQuery(q)",
+   "what": "deleteQuery"
+  },
+  {
+   "cat": "TARGET",
+   "file": "src/render/GarageStage.js",
+   "line": 1285,
+   "in": "GarageStage._size",
+   "code": "this.floor.getRenderTarget().setSize(Math.round(w * pr * 0.5 * s), Math.round(h * pr * 0.5 * s))",
+   "what": "a target an addon owns, resized: this.floor.getRenderTarget()"
+  },
+  {
+   "cat": "STATE",
+   "file": "src/render/CardProf.js",
+   "line": 129,
+   "in": "installGpuBy.before",
+   "code": "r.getRenderTarget()",
+   "what": "getRenderTarget"
+  },
+  {
+   "cat": "STATE",
+   "file": "src/render/Graphics.js",
+   "line": 123,
+   "in": "Graphics.constructor",
+   "code": "renderer.setPixelRatio(1)",
+   "what": "setPixelRatio"
+  },
+  {
+   "cat": "STATE",
+   "file": "src/render/Graphics.js",
+   "line": 124,
+   "in": "Graphics.constructor",
+   "code": "renderer.outputColorSpace",
+   "what": "renderer.outputColorSpace"
+  },
+  {
+   "cat": "STATE",
+   "file": "src/render/Graphics.js",
+   "line": 125,
+   "in": "Graphics.constructor",
+   "code": "renderer.toneMapping",
+   "what": "renderer.toneMapping"
+  },
+  {
+   "cat": "STATE",
+   "file": "src/render/Graphics.js",
+   "line": 418,
+   "in": "Graphics.resize",
+   "code": "this.renderer.setSize(w, h, false)",
+   "what": "setSize"
+  },
+  {
+   "cat": "LIFECYCLE",
+   "file": "src/Game.js",
+   "line": 1093,
+   "in": "Game._blackBox",
+   "code": "cv.addEventListener('webglcontextlost', () => (this._boxLost = (this._boxLost || 0) + 1))",
+   "what": "webglcontextlost"
+  },
+  {
+   "cat": "ADDON",
+   "file": "src/render/GarageStage.js",
+   "line": 912,
+   "in": "GarageStage._build",
+   "code": "new Reflector(floorGeo, { shader: floorShader, textureWidth: 1024 * s, textureHeight: 1024 * s, multisample: h",
+   "what": "new Reflector"
+  },
+  {
+   "cat": "ADDON",
+   "file": "src/render/GarageStage.js",
+   "line": 1018,
+   "in": "GarageStage._build",
+   "code": "new EffectComposer(r)",
+   "what": "new EffectComposer"
+  },
+  {
+   "cat": "ADDON",
+   "file": "src/render/GarageStage.js",
+   "line": 1019,
+   "in": "GarageStage._build",
+   "code": "new RenderPass(scene, this.camera)",
+   "what": "new RenderPass"
+  },
+  {
+   "cat": "ADDON",
+   "file": "src/render/GarageStage.js",
+   "line": 1020,
+   "in": "GarageStage._build",
+   "code": "new UnrealBloomPass(new Vector2(512, 512), 0.34, 0.45, 1.05)",
+   "what": "new UnrealBloomPass"
+  },
+  {
+   "cat": "ADDON",
+   "file": "src/render/GarageStage.js",
+   "line": 1022,
+   "in": "GarageStage._build",
+   "code": "new OutputPass()",
+   "what": "new OutputPass"
+  },
+  {
+   "cat": "ADDON",
+   "file": "src/render/Graphics.js",
+   "line": 286,
+   "in": "Graphics._buildLights",
+   "code": "new CSM({ camera: this.camera, parent: this.scene, cascades: q.shadowSize >= 4096 ? 4 : 3, maxFar: 1100, mode:",
+   "what": "new CSM"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/base-card.mjs",
+   "line": 68,
+   "in": "",
+   "code": "changes.push(q + ':' + (g.gfx.device ? g.gfx.device.stats.programs : g.gfx.renderer.info.programs).length);",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/console-check.mjs",
+   "line": 28,
+   "in": "",
+   "code": "gl = r.getContext(),",
+   "what": "renderer.getContext"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/console-check.mjs",
+   "line": 29,
+   "in": "",
+   "code": "pr = r.properties.get(sh.fx.mat).currentProgram;",
+   "what": "renderer.properties"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/console-check.mjs",
+   "line": 31,
+   "in": "",
+   "code": "const out = ['link ' + gl.getProgramParameter(pr.program, gl.LINK_STATUS), (gl.getProgramInfoLog(pr.program) |",
+   "what": "gl.getProgramParameter"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/console-check.mjs",
+   "line": 32,
+   "in": "",
+   "code": "for (const s of gl.getAttachedShaders(pr.program) || [])",
+   "what": "gl.getAttachedShaders"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/console-check.mjs",
+   "line": 33,
+   "in": "",
+   "code": "out.push('shader ' + gl.getShaderParameter(s, gl.COMPILE_STATUS) + ' ' + (gl.getShaderInfoLog(s) || '').slice(",
+   "what": "gl.getShaderParameter"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/context-loss.mjs",
+   "line": 34,
+   "in": "",
+   "code": "const gl = window.__game.gfx.renderer.getContext();",
+   "what": "renderer.getContext"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/context-loss.mjs",
+   "line": 35,
+   "in": "",
+   "code": "window.__lose = gl.getExtension('WEBGL_lose_context');",
+   "what": "gl.getExtension"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/drive-watch.mjs",
+   "line": 27,
+   "in": "",
+   "code": "return { u: G.race.player.u % G.world.track.count, f: G.gfx.device.stats.frame, lost: r.getContext().isContext",
+   "what": "renderer.getContext"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/firefox-test.mjs",
+   "line": 41,
+   "in": "",
+   "code": "gl = R.getContext(),",
+   "what": "renderer.getContext"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/firefox-test.mjs",
+   "line": 42,
+   "in": "",
+   "code": "dbg = gl.getExtension('WEBGL_debug_renderer_info');",
+   "what": "gl.getExtension"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/firefox-test.mjs",
+   "line": 47,
+   "in": "",
+   "code": "renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),",
+   "what": "gl.getParameter"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/loss-card.mjs",
+   "line": 46,
+   "in": "",
+   "code": "const progs = (g) => (g.gfx.device ? g.gfx.device.stats.programs : g.gfx.renderer.info.programs);",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/loss-card.mjs",
+   "line": 71,
+   "in": "",
+   "code": "const c = g.gfx.renderer.domElement, W = c.width, H = c.height;",
+   "what": "renderer.domElement"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/loss-card.mjs",
+   "line": 105,
+   "in": "",
+   "code": "const gl = g.gfx.renderer.getContext(), lose = gl.getExtension('WEBGL_lose_context');",
+   "what": "renderer.getContext"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/loss-card.mjs",
+   "line": 158,
+   "in": "",
+   "code": "const gcv = st.renderer.domElement;",
+   "what": "renderer.domElement"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/loss-card.mjs",
+   "line": 174,
+   "in": "",
+   "code": "const gameGlLost = g.gfx.renderer.getContext().isContextLost();",
+   "what": "renderer.getContext"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/meter-card.mjs",
+   "line": 44,
+   "in": "",
+   "code": "const info = w.__game.gfx.renderer.info.render, waits = [], ms = [];",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/shader-usage-card.mjs",
+   "line": 169,
+   "in": "",
+   "code": "return { ready: true, programs: (g.gfx.device ? g.gfx.device.stats.programs : g.gfx.renderer.info.programs).le",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/shader-usage-card.mjs",
+   "line": 174,
+   "in": "",
+   "code": "for (const q of ['ultra', 'medium']) { g.settings.set('quality', q); const r = await w.__det.until(() => g.app",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/shader-usage-card.mjs",
+   "line": 180,
+   "in": "",
+   "code": "return { ready: !!up.ready, screens: opened.join(' '), programs: (g.gfx.device ? g.gfx.device.stats.programs :",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/shader-usage.mjs",
+   "line": 170,
+   "in": "",
+   "code": "return { ready: true, programs: (g.gfx.device ? g.gfx.device.stats.programs : g.gfx.renderer.info.programs).le",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/shader-usage.mjs",
+   "line": 182,
+   "in": "",
+   "code": "out.push(q + ':' + (r.ok ? 'done' : 'NOT DONE') + ':' + (g.gfx.device ? g.gfx.device.stats.programs : g.gfx.re",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/shader-usage.mjs",
+   "line": 203,
+   "in": "",
+   "code": "return { ready: !!up.ready, screens: opened.join(' '), programs: (g.gfx.device ? g.gfx.device.stats.programs :",
+   "what": "renderer.info"
+  },
+  {
+   "cat": "TOOLS (in page)",
+   "file": "tools/warm-card.mjs",
+   "line": 42,
+   "in": "",
+   "code": "const progs = (g) => (g.gfx.device ? g.gfx.device.stats.programs : g.gfx.renderer.info.programs);",
+   "what": "renderer.info"
+  }
+ ]
+}

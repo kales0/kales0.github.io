@@ -24,8 +24,7 @@ for (const id of ids) {
     id.padEnd(12) +
       (await page.evaluate(async () => {
         const G = window.__game,
-          R = G.gfx.renderer,
-          i = R.info,
+          i = G.gfx.device.stats, // (the frame's counts: the device starts them again as each frame begins)
           t = G.track,
           raf = () => new Promise((r) => requestAnimationFrame(r));
         for (let k = 0; k < 400 && !G.free; k++) {
@@ -34,7 +33,6 @@ for (const id of ids) {
         }
         let c1 = 0,
           t1 = 0;
-        i.autoReset = false;
         for (const f of [0.33, 0.5, 0.8]) {
           const u = Math.floor(t.count * f),
             x = t.pos[u * 3],
@@ -45,13 +43,11 @@ for (const id of ids) {
           G.free.yaw = Math.atan2(-(t.pos[u2 * 3] - x), -(t.pos[u2 * 3 + 2] - z));
           G.free.pitch = -0.2;
           for (let k = 0; k < 4; k++) await raf();
-          i.reset();
           await raf();
-          c1 += i.render.calls / 3;
-          t1 += i.render.triangles / 3;
+          c1 += i.calls / 3;
+          t1 += i.triangles / 3;
         }
         c1 = Math.round(c1);
-        i.autoReset = true;
         const S = G.world.scenery;
         let meshes = 0,
           mats = new Set(),
@@ -63,7 +59,7 @@ for (const id of ids) {
             for (const m of [].concat(o.material)) mats.add(m);
           }
         });
-        return ` draws/frame ${c1}  tris/frame ${(t1 / 1000).toFixed(0)}k  | objects ${meshes} (points ${pts})  materials ${mats.size}  programs ${i.programs.length}  geometries ${i.memory.geometries}  textures ${i.memory.textures} | props ${S.stats.props} in ${S.stats.draws} batches`;
+        return ` draws/frame ${c1}  tris/frame ${(t1 / 1000).toFixed(0)}k  | objects ${meshes} (points ${pts})  materials ${mats.size}  programs ${i.programs.length}  geometries ${i.geometries}  textures ${i.textures} | props ${S.stats.props} in ${S.stats.draws} batches`;
       })),
   );
   await page.close();

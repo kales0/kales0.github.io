@@ -32,8 +32,9 @@ const mem = async (tag) =>
     tag,
     JSON.stringify(
       await page.evaluate(() => ({
-        ...window.__game.gfx.renderer.info.memory,
-        programs: window.__game.gfx.renderer.info.programs.length,
+        geometries: window.__game.gfx.device.stats.geometries,
+        textures: window.__game.gfx.device.stats.textures,
+        programs: window.__game.gfx.device.stats.programs.length,
         mats: window.__game.gfx.materials.size,
       })),
     ),

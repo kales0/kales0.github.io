@@ -4,6 +4,8 @@
 import { clamp, saturate, makeRng } from '../core/math.js';
 import { TUNE } from '../physics/tuning.js';
 import { renderLava } from './LavaSounds.js';
+import { streamFor } from '../core/Determinism.js';
+const rnd = streamFor('audio'); // (its own random stream in deterministic mode; Math.random otherwise)
 
 const GEARS = [0, 24, 42, 60, 78, 97, 140];
 
@@ -47,14 +49,14 @@ export class AudioEngine {
       const len = ctx.sampleRate * 2,
         buf = ctx.createBuffer(1, len, ctx.sampleRate),
         d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < len; i++) d[i] = rnd() * 2 - 1;
       this.noise = buf;
       // reverb impulse: decaying stereo noise
       const rl = Math.floor(ctx.sampleRate * 2.4),
         ir = ctx.createBuffer(2, rl, ctx.sampleRate);
       for (let c = 0; c < 2; c++) {
         const x = ir.getChannelData(c);
-        for (let i = 0; i < rl; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 2.6);
+        for (let i = 0; i < rl; i++) x[i] = (rnd() * 2 - 1) * Math.pow(1 - i / rl, 2.6);
       }
       this.reverb = ctx.createConvolver();
       this.reverb.buffer = ir;
@@ -225,7 +227,7 @@ export class AudioEngine {
     const s = this.ctx.createBufferSource();
     s.buffer = this.noise;
     s.loop = true;
-    s.start(0, Math.random() * 1.5);
+    s.start(0, rnd() * 1.5);
     this._loopSrc.push(s);
     return s;
   }
@@ -473,7 +475,7 @@ export class AudioEngine {
       p.connect(vg);
       vg.connect(this._ui ? this.reverb : this._direct ? this.raceVerb : this.worldVerb);
     }
-    s.start(t, Math.random());
+    s.start(t, rnd());
     s.stop(t + dur + 0.1);
   }
 
@@ -565,11 +567,11 @@ export class AudioEngine {
     if ((L.length >= 12 && least >= v) || L.length >= 40) return false;
     // (no two alike: another take, another speed; and a near one is itself whatever else is going on, only the far ones
     //  give way to a crowd)
-    let take = Math.floor(Math.random() * takes.length);
+    let take = Math.floor(rnd() * takes.length);
     if (take === this._lavaLast && takes.length > 1) take = (take + 1) % takes.length;
     this._lavaLast = take;
     const buf = takes[take],
-      rate = (0.86 + Math.random() * 0.3) / Math.pow(Math.max(0.35, size), kind ? 0.38 : 0.3),
+      rate = (0.86 + rnd() * 0.3) / Math.pow(Math.max(0.35, size), kind ? 0.38 : 0.3),
       src = ctx.createBufferSource(),
       lp = ctx.createBiquadFilter(),
       g = ctx.createGain(),
@@ -729,7 +731,7 @@ export class AudioEngine {
       n.connect(f);
       f.connect(ng);
       ng.connect(fry);
-      n.start(t, Math.random());
+      n.start(t, rnd());
       n.stop(stop);
     }
     pre.connect(drive);
@@ -782,7 +784,7 @@ export class AudioEngine {
     const was = this._direct;
     this._direct = true;
     const v = Math.min(1, vol),
-      pan = (Math.random() - 0.5) * 0.7;
+      pan = (rnd() - 0.5) * 0.7;
     this._noise(5200, 900, 0.09, 0.8 * v, 0.4, pan, pan, 0.25); // the crack: the shot itself
     this._noise(1800, 260, 0.24, 0.75 * v, 0.5, pan, pan, 0.35); // and the bark behind it
     this._tone(190, 58, 0.34, 0.8 * v, 'triangle', pan, 0.3); // the punch: 190 Hz falling to 60
@@ -1028,7 +1030,7 @@ class Music {
     s.connect(f);
     f.connect(g);
     g.connect(this.out);
-    s.start(t, Math.random());
+    s.start(t, rnd());
     s.stop(t + dur + 0.02);
   }
 

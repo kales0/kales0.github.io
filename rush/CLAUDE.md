@@ -5,6 +5,21 @@ current: state and open work), then `docs/README.md`, which says what to read ne
 DOCUMENTATION IS KEPT. Keeping it current is part of every change: there is no log; the file for the thing you changed is
 edited so it says what is true now, before the check-in. `README.md` has the build commands and the list of headless test tools.
 
+## How to work (the owner's orders, 19 December; these come before any default of yours)
+
+He ordered this many times and it was ignored for a whole day ("use as many resources as you can I expect to see you
+maximizing effort, as many subagents, as many tabs, you do not limit yourself, DO IT"; "if I say do it you DO IT").
+His order IS the request to use helpers: never hold back on them out of caution or cost.
+- START OF EVERY TASK: list the pieces that can run on their own (each review, each circuit to diagnose, docs, commit
+  prep, a build) and launch a helper for EVERY one in the same step, a dozen if there are a dozen. Do only the piece
+  that truly depends on another yourself.
+- NEVER `sleep` to wait. While checks run, read every tab in one step (one call per tab, all in the same message), queue
+  the next check the moment one finishes, and keep working on the rest.
+- Picture checks: many tabs at once, one circuit a tab. A TIMING check (benchmark, `__review.prof`) cannot share the card:
+  make it seconds long (both builds in one page, alternated) and run it with no other tab drawing, while helpers work.
+- Before reporting, committing or saying "done": read EVERY tab that was started. Never write "not read".
+- Tests run on his PC in Chrome, never in the cloud (helpers: no browser, no check.mjs).
+
 ## Before building any model (learned the hard way, 13 December)
 
 - In the prop kit `s.box(w, h, d, x, y, z)` and `s.cyl(...)` STAND ON `y` (their foot). They are not centred on it;

@@ -3587,9 +3587,9 @@ export class CinderScenery extends SceneryBase {
     t.userData.keep = true; // shared by every build of this world
     return t;
   }
-  prewarm(renderer) {
+  prewarm(device) {
     const t = CinderScenery.veins();
-    if (renderer) renderer.initTexture(t);
+    if (device) device.upload(t); // (render/device/Device.js)
   }
   begin() {
     // r15: THE STREWN THINGS DRAWN IN THEIR HUNDREDS KEEP ONE BATCH EACH, whatever district placed them (`POOL`). Placed district by

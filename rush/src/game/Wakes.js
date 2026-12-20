@@ -2,7 +2,6 @@
 // Part of Game: these are methods of it (Game.js adds them to its prototype), kept in their own file because they are one job.
 import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, SpotLight, Vector3 } from 'three';
 import { Settings, QUALITY, TIERS } from '../core/Settings.js';
-import { benchmarkGPU } from '../core/Benchmark.js';
 import { Input } from '../core/Input.js';
 import { clamp, damp, saturate, wrap } from '../core/math.js';
 import { Graphics, SUN_DIR } from '../render/Graphics.js';

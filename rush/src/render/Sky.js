@@ -6,25 +6,7 @@
 // (image based lighting + reflections) so the car paint, road and ocean all agree with
 // what the player sees overhead. Sharp celestial detail — sun disc, ringed planet, moons,
 // stars — is evaluated analytically at display time, masked by baked cloud transmittance.
-import {
-  BackSide,
-  CubeCamera,
-  DataTexture,
-  FloatType,
-  NearestFilter,
-  HalfFloatType,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  Mesh,
-  RGBAFormat,
-  Scene,
-  ShaderMaterial,
-  SphereGeometry,
-  Vector3,
-  WebGLCubeRenderTarget,
-  PMREMGenerator,
-  IcosahedronGeometry,
-} from 'three';
+import { BackSide, DataTexture, FloatType, NearestFilter, Mesh, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Vector3, IcosahedronGeometry } from 'three';
 import { CLOUD_GLSL, applyCloud, cloudKind, cloudUniforms } from './Clouds.js';
 
 /** Aurora curtains seen along direction rd (y up). Needs nothing but uTime-like `t`. Self-contained so other shaders can reflect it. */
@@ -1012,8 +994,10 @@ export class Sky {
    * @param {import('three').WebGLRenderer} renderer
    * @param {{ sunDir: Vector3, size?: number, steps?: number }} opts
    */
-  constructor(renderer, { sunDir, size = 1024, steps = 72 }) {
+  constructor(renderer, { device, sunDir, size = 1024, steps = 72 }) {
     this.renderer = renderer;
+    this.device = device; // (the bake's passes: render/device/Device.js `draw`)
+    this._bakePass = { name: 'sky-bake', scene: null, camera: null, target: null, face: 0, clear: true };
     this.sunDir = sunDir; // shared, mutated in place when the time of day changes
     this.size = size;
     const pal = {
@@ -1028,13 +1012,7 @@ export class Sky {
     };
     this._pal = pal;
 
-    this.cubeRT = new WebGLCubeRenderTarget(size, {
-      type: HalfFloatType,
-      format: RGBAFormat,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-      magFilter: LinearFilter,
-    });
+    this.cubeRT = this._cube(size);
     this._bakeScene = new Scene();
     this._bakeMat = new ShaderMaterial({
       vertexShader: BAKE_VERT,
@@ -1062,7 +1040,7 @@ export class Sky {
       },
     });
     this._bakeScene.add(new Mesh(new IcosahedronGeometry(10, 3), this._bakeMat));
-    this._cubeCam = new CubeCamera(0.1, 100, this.cubeRT);
+    this._cubeCam = this.device.cubeCamera(0.1, 100, this.cubeRT);
     this._face = 0;
 
     // Planet placement: high over the infield, rings tipped towards the viewer.
@@ -1166,15 +1144,9 @@ export class Sky {
   prepare(name) {
     this.cancelPrepare();
     const p = SKY_PRESETS[name] || SKY_PRESETS.golden;
-    const rt = new WebGLCubeRenderTarget(this.size, {
-      type: HalfFloatType,
-      format: RGBAFormat,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-      magFilter: LinearFilter,
-    });
+    const rt = this._cube(this.size);
     rt.texture.generateMipmaps = false;
-    this._next = { name: SKY_PRESETS[name] ? name : 'golden', preset: p, rt, cam: new CubeCamera(0.1, 100, rt), tile: 0, envRT: null, done: false };
+    this._next = { name: SKY_PRESETS[name] ? name : 'golden', preset: p, rt, cam: this.device.cubeCamera(0.1, 100, rt), tile: 0, envRT: null, done: false };
     return rt.texture;
   }
   get nextTexture() {
@@ -1191,8 +1163,7 @@ export class Sky {
       p = N.preset,
       TILES = 8;
     if (N.tile >= 6 * TILES) {
-      this._pmrem = this._pmrem || new PMREMGenerator(r);
-      N.envRT = this._pmrem.fromCubemap(N.rt.texture);
+      N.envRT = this.device.pmrem().fromCubemap(N.rt.texture); // (one, kept by the device: its shaders are compiled once)
       N.done = true;
       return true;
     }
@@ -1252,15 +1223,12 @@ export class Sky {
     b.uPlanetR.value = pl.r;
     // one horizontal strip of the face
     const S = this.size,
-      h = Math.ceil(S / TILES),
-      prevTarget = r.getRenderTarget();
+      h = Math.ceil(S / TILES);
     N.rt.texture.generateMipmaps = N.tile === 6 * TILES - 1; // the mip chain is rebuilt once, after the last strip
     N.rt.scissorTest = true;
     N.rt.scissor.set(0, q * h, S, Math.min(h, S - q * h));
     N.rt.viewport.set(0, 0, S, S);
-    r.setRenderTarget(N.rt, face);
-    r.render(this._bakeScene, cam.children[face]);
-    r.setRenderTarget(prevTarget);
+    this._bake(N.rt, face, cam.children[face]);
     N.rt.scissorTest = false;
     N.rt.texture.generateMipmaps = true;
     // and back
@@ -1332,13 +1300,7 @@ export class Sky {
     if (size === this.size) return false;
     this.cubeRT.dispose();
     this.size = size;
-    this.cubeRT = new WebGLCubeRenderTarget(size, {
-      type: HalfFloatType,
-      format: RGBAFormat,
-      generateMipmaps: true,
-      minFilter: LinearMipmapLinearFilter,
-      magFilter: LinearFilter,
-    });
+    this.cubeRT = this._cube(size);
     this.material.uniforms.uSky.value = this.cubeRT.texture;
     this._face = 0;
     return true;
@@ -1350,6 +1312,21 @@ export class Sky {
   }
 
   /** Bake one cube face. Call until it returns true (lets the loading screen breathe). */
+  /** A sky cube: half floats, with its mipmaps (made by the device: render/device/Device.js). */
+  _cube(size) {
+    return this.device.cubeTarget(size, { color: 'half', depth: true, filter: 'mip', mipmaps: true });
+  }
+
+  /** One face (or a strip of one, by the target's scissor) of the bake: a pass of the device. */
+  _bake(target, face, camera) {
+    const p = this._bakePass;
+    p.scene = this._bakeScene;
+    p.target = target;
+    p.face = face;
+    p.camera = camera;
+    this.device.draw(p);
+  }
+
   bakeStep() {
     const r = this.renderer,
       cam = this._cubeCam;
@@ -1361,18 +1338,14 @@ export class Sky {
       }
       cam.updateMatrixWorld(true);
     }
-    const prevTarget = r.getRenderTarget();
     const tex = this.cubeRT.texture;
     tex.generateMipmaps = this._face === 5;
-    r.setRenderTarget(this.cubeRT, this._face);
-    r.render(this._bakeScene, cam.children[this._face]);
-    r.setRenderTarget(prevTarget);
+    this._bake(this.cubeRT, this._face, cam.children[this._face]);
     this._face++;
     if (this._face === 6) {
       tex.generateMipmaps = true;
-      this._pmrem = this._pmrem || new PMREMGenerator(r); // kept: its shaders are compiled once
       const old = this._envRT;
-      this._envRT = this._pmrem.fromCubemap(tex);
+      this._envRT = this.device.pmrem().fromCubemap(tex); // (one, kept by the device)
       this.envMap = this._envRT.texture;
       if (old) old.dispose();
       return true;

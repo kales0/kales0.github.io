@@ -80,13 +80,13 @@ for (const [name, opts] of plans) {
       }
       if (R.frames - f0 > 100 && !R.g0)
         R.g0 = [
-          G.gfx.renderer.info.memory.geometries,
-          G.gfx.renderer.info.memory.textures,
+          G.gfx.device.stats.geometries,
+          G.gfx.device.stats.textures,
           performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0,
         ];
       R.g1 = [
-        G.gfx.renderer.info.memory.geometries,
-        G.gfx.renderer.info.memory.textures,
+        G.gfx.device.stats.geometries,
+        G.gfx.device.stats.textures,
         performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0,
       ];
       const F = G._faults;

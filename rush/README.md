@@ -72,6 +72,10 @@ The five used most:
     node tools/eval.mjs <id> "<js>" [q]                   # run an expression in the page once a circuit is up
 
 `<id>` is a circuit id from the table above. Browser tools open the built page, so build first.
+For the render rebuild: `node tools/shader-inventory.mjs` (every place shader text is written and every shader made, by
+parser); `node tools/shader-usage-card.mjs build` then its runner page in Chrome (which circuits, tiers and skies use each, on
+the card; `tools/shader-usage.mjs` does the same headless by coverage); `node tools/program-share.mjs` (no two materials
+with different hooks share a compiled program); `node tools/det-test.mjs` (two headless loads give the same pictures).
 
 ## Debug URL hash options
 
@@ -88,6 +92,11 @@ Add them after `#`, joined with `&`, for example `dist/index.html#track=cinder&q
     fps                       frame counter in the top left corner (F3 toggles it too)
     pump=1                    frames driven by a 16 ms timer, not the browser's frame call (for tabs driven from outside)
     zrev=0                    the old depth buffer in place of the reversed float one
+    det=<seed>                DETERMINISTIC: seeded random, a virtual clock, frames run only by the harness
+                              (__review.up, __det.step), render size 1280x720, settings at defaults and not saved,
+                              workers off; for the reference pictures (__review.base: docs/shared/render-architecture-plan.md,
+                              "Checking a stage"). Never for timing.
+    detsize=<w>x<h>           with det: render at that size in place of 1280x720
     noclip                    act as a browser without EXT_clip_control (to see the fallback to the old depth buffer)
     settle=0|1|2              flush parts: 0 not moved apart, 1 the default, 2 a thin part steps out whole
     landfacets=1              land drawn flat-shaded everywhere, the old way

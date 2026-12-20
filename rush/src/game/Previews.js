@@ -4,7 +4,6 @@
 import { began } from '../core/Slice.js';
 import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, SpotLight, Vector3 } from 'three';
 import { Settings, QUALITY, TIERS } from '../core/Settings.js';
-import { benchmarkGPU } from '../core/Benchmark.js';
 import { Input } from '../core/Input.js';
 import { clamp, damp, saturate, wrap } from '../core/math.js';
 import { Graphics, SUN_DIR } from '../render/Graphics.js';
@@ -215,20 +214,18 @@ export const Previews = {
       }
       case 'compile': {
         pv.worked = true;
-        const prev = R.getRenderTarget();
-        R.setRenderTarget(this.gfx.post.sceneRT); // programs are keyed on the target's colour space
         try {
+          // (programs are keyed on the target's colour space: the scene target's. render/device/Device.js)
           while (pv.i < pv.meshes.length && performance.now() - T < 1.2 * pv.scale)
-            for (const m of R.compile(pv.meshes[pv.i++], this.gfx.camera, this.gfx.scene)) pv.mats.add(m);
+            for (const m of this.gfx.device.compile(pv.meshes[pv.i++], this.gfx.camera, this.gfx.scene, this.gfx.post.sceneRT)) pv.mats.add(m);
         } catch {
           pv.i = pv.meshes.length;
         }
-        R.setRenderTarget(prev);
         if (pv.i >= pv.meshes.length) {
           pv.phase = 'link';
           pv.until = this.realTime + 8;
           if (window.__pvLog) {
-            const np = (R.info.programs || []).filter((p) => !p._pinned);
+            const np = this.gfx.device.stats.programs.filter((p) => !p._pinned);
             (window.__pvLog.newPrograms = window.__pvLog.newPrograms || []).push(np.length);
             if (np.length) console.log('NEWPROG ' + np.map((p) => p.name + '/' + p.type).join(', '));
           }
@@ -241,13 +238,11 @@ export const Previews = {
       }
       case 'link': {
         let ready = true;
-        for (const m of pv.mats) {
-          const pr = R.properties.get(m).currentProgram;
-          if (pr && pr.isReady && !pr.isReady()) {
+        for (const m of pv.mats)
+          if (!this.gfx.device.ready(m)) {
             ready = false;
             break;
           }
-        }
         if (ready || this.realTime > pv.until) {
           W.park(pv.st, PARK);
           this.gfx.scene.traverse((o) => {
@@ -274,8 +269,7 @@ export const Previews = {
           cam.copy(this.gfx.camera, false);
           cam.layers.set(WARM);
           if (!this._warmRT) {
-            this._warmRT = this.gfx.post.sceneRT.clone();
-            this._warmRT.setSize(8, 8);
+            this._warmRT = this.gfx.device.like(this.gfx.post.sceneRT, 8, 8); // (the scene target's kind: the same program keys)
           }
           const many = Math.max(1, Math.round(pv.K * pv.scale));
           while (pv.i < pv.meshes.length && batch.length < many) batch.push(pv.meshes[pv.i++]);
@@ -285,13 +279,12 @@ export const Previews = {
             m.visible = true;
             m.layers.set(WARM);
           }
-          const prev = R.getRenderTarget(),
-            au = R.shadowMap.autoUpdate;
-          R.shadowMap.autoUpdate = false;
-          R.setRenderTarget(this._warmRT);
-          R.render(this.gfx.scene, cam);
-          R.setRenderTarget(prev);
-          R.shadowMap.autoUpdate = au;
+          // (a pass of the device, into a small target nobody looks at, that never draws the shadow maps: render/device/Device.js)
+          const wp = this._warmPass || (this._warmPass = { name: 'preview-warm', scene: null, camera: null, target: null, clear: true, noShadowMaps: true });
+          wp.scene = this.gfx.scene;
+          wp.camera = cam;
+          wp.target = this._warmRT;
+          this.gfx.device.draw(wp);
           for (const m of batch) {
             [m.frustumCulled, m.visible] = m.userData.was;
             delete m.userData.was;

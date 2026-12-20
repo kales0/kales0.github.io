@@ -17,7 +17,7 @@ export class World {
   constructor(gfx) {
     this.gfx = gfx;
     const q = gfx.q;
-    this.sky = new Sky(gfx.renderer, { sunDir: SUN_DIR, size: q.skySize, steps: q.skySteps });
+    this.sky = new Sky(gfx.renderer, { device: gfx.device, sunDir: SUN_DIR, size: q.skySize, steps: q.skySteps });
     this.sky.mesh.renderOrder = 1000;
     // (the sky is pinned to the far plane, z = w: with the depth buffer reversed (Graphics.js) the far plane is depth 0, and z = w
     //  would put the sky in front of everything)
@@ -30,7 +30,7 @@ export class World {
       m.vertexShader = vs;
       m.uniforms.uSkyRev = { value: 1 };
       m.needsUpdate = true;
-      gfx._depthModeHooks.push((v) => (m.uniforms.uSkyRev.value = v ? 1 : 0));
+      gfx.device.depth.follow((v) => (m.uniforms.uSkyRev.value = v ? 1 : 0));
     }
     this.sky.setCloudSlices(q.cloudSlices);
     gfx.scene.add(this.sky.mesh);
@@ -83,10 +83,14 @@ export class World {
     for (const p of st.scenery.build()) yield p === 'wait' ? 'wait' : undefined;
     return st;
   }
+  /** The roots of a staged build (its ground, road and scenery). */
+  stagedRoots(st) {
+    return [st.ground && st.ground.mesh, st.trackMesh && st.trackMesh.group, st.scenery && st.scenery.group].filter(Boolean);
+  }
   /** Every drawable in a staged build. */
   stagedMeshes(st) {
     const out = [];
-    for (const o of [st.ground && st.ground.mesh, st.trackMesh.group, st.scenery.group])
+    for (const o of this.stagedRoots(st))
       if (o)
         o.traverse((m) => {
           if (m.isMesh || m.isPoints || m.isLine) out.push(m);
@@ -313,7 +317,7 @@ export class World {
     if (this.scenery) this.scenery.update(dt, this.time, camera, focus);
     // water: whatever is on it this frame (the cars, from Game; anything the scenery adds) is written into the foam map
     if (this.theme && this.theme.look && this.theme.look.river) {
-      if (!this.waterFx) this.waterFx = new WaterInteraction();
+      if (!this.waterFx) this.waterFx = new WaterInteraction(this.gfx.device);
       const c = focus || camera.position,
         st = this.waterStamps || (this.waterStamps = []),
         more = this.scenery && this.scenery.waterStamps;
@@ -321,7 +325,7 @@ export class World {
         for (const v of more) st.push(v);
         more.length = 0;
       }
-      this.waterFx.update(this.gfx.renderer, dt, c.x, c.z, st, focus ? this.waterFlow : null);
+      this.waterFx.update(this.gfx.device, dt, c.x, c.z, st, focus ? this.waterFlow : null);
       st.length = 0;
     }
   }

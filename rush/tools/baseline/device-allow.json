@@ -1,0 +1,137 @@
+{
+ "_what": "Direct WebGL / renderer uses allowed outside src/render/device/ while stage 2 finishes (tools/check.mjs, the device rule): per file and kind, how many, and why. Lower n (or drop the entry) as each site moves; a site not here fails the check.",
+ "sites": [
+  {
+   "file": "src/game/Prof.js",
+   "kind": "context",
+   "n": 1,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/game/Prof.js",
+   "kind": "gl",
+   "n": 10,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/game/Prof.js",
+   "kind": "readback",
+   "n": 1,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/game/Prof.js",
+   "kind": "info",
+   "n": 2,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/render/CardProf.js",
+   "kind": "context",
+   "n": 1,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/render/CardProf.js",
+   "kind": "gl",
+   "n": 8,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/render/CardProf.js",
+   "kind": "readback",
+   "n": 1,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "src/world/SceneryBase.js",
+   "kind": "context",
+   "n": 1,
+   "reason": "group 6"
+  },
+  {
+   "file": "tools/base-card.mjs",
+   "kind": "info",
+   "n": 1,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "tools/console-check.mjs",
+   "kind": "context",
+   "n": 1,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/console-check.mjs",
+   "kind": "gl",
+   "n": 3,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/context-loss.mjs",
+   "kind": "context",
+   "n": 1,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/context-loss.mjs",
+   "kind": "gl",
+   "n": 1,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/drive-watch.mjs",
+   "kind": "context",
+   "n": 1,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/firefox-test.mjs",
+   "kind": "context",
+   "n": 1,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/firefox-test.mjs",
+   "kind": "gl",
+   "n": 2,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/loss-card.mjs",
+   "kind": "info",
+   "n": 1,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "tools/loss-card.mjs",
+   "kind": "context",
+   "n": 2,
+   "reason": "tool needs the raw context (no device call yet)"
+  },
+  {
+   "file": "tools/meter-card.mjs",
+   "kind": "info",
+   "n": 1,
+   "reason": "tool on three (device.stats.frame to replace it)"
+  },
+  {
+   "file": "tools/shader-usage-card.mjs",
+   "kind": "info",
+   "n": 3,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "tools/shader-usage.mjs",
+   "kind": "info",
+   "n": 3,
+   "reason": "fallback until next publish"
+  },
+  {
+   "file": "tools/warm-card.mjs",
+   "kind": "info",
+   "n": 1,
+   "reason": "fallback until next publish"
+  }
+ ]
+}

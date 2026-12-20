@@ -43,7 +43,7 @@ for (const s of list.split(',')) {
       all += n;
     });
     return {
-      frame: { tris: g.gfx.renderer.info.render.triangles, calls: g.gfx.renderer.info.render.calls },
+      frame: { tris: g.gfx.device.stats.triangles, calls: g.gfx.device.stats.calls },
       visible: Math.round(all),
       top: [...by.entries()]
         .sort((a, b) => b[1].tris - a[1].tris)

@@ -10394,10 +10394,11 @@ export class DeepsScenery extends NarrowsScenery {
     arm(P[name].solid);
     arm(P[name].lod);
     (this._mainsAgain = this._mainsAgain || []).push({ name, bin, Fi });
-    if (this._mainsBack || typeof window === 'undefined') return;
+    const dev = this.gfx && this.gfx.device;
+    if (this._mainsBack || !dev) return;
     this._mainsBack = () => {
       if (!this.group || !this.group.parent) {
-        window.removeEventListener('webglcontextrestored', this._mainsBack, true);
+        dev.off(this._mainsBack);
         return;
       }
       for (const o of this._mainsAgain) {
@@ -10416,7 +10417,7 @@ export class DeepsScenery extends NarrowsScenery {
         if (fresh.glow) fresh.glow.dispose();
       }
     };
-    window.addEventListener('webglcontextrestored', this._mainsBack, true);
+    dev.onRestored(this._mainsBack); // (the context given back: render/device/Device.js)
   }
   /** A cableway across the canyon at lap position u, `lift` over the road: a station on each wall, two ropes, cabins on them. */
   _cableway(u, lift, rng, inHouse) {

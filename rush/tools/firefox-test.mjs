@@ -42,7 +42,7 @@ if (ready) {
       dbg = gl.getExtension('WEBGL_debug_renderer_info');
     return {
       workers: window.__jobs.jobsMode(),
-      parallelCompile: R.extensions.has('KHR_parallel_shader_compile'),
+      parallelCompile: G.gfx.device.caps.parallelCompile,
       quietCompile: G._quietCompile ? G._quietCompile() : null,
       renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
       showing: G.trackId,

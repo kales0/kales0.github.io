@@ -18,7 +18,7 @@ await page.goto('file://' + process.cwd() + '/dist/index.html#q=' + (process.arg
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(500);
 const mem = () =>
   page.evaluate(() => {
-    const m = window.__game.gfx.renderer.info.memory;
+    const m = window.__game.gfx.device.stats;
     return m.geometries + ' geometries, ' + m.textures + ' textures';
   });
 const st = () =>

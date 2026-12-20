@@ -15,6 +15,8 @@
 // It answers each with { sr: 2, id, out } to whoever asked.
 // (the same bundle runs in the worker threads, where there is no window: nothing here is for them)
 import { installProf } from './Prof.js';
+import { DET } from '../core/Determinism.js';
+import { installBaseline } from './Baseline.js';
 import { DECAL_U } from '../render/DecalTex.js';
 
 /** The instanced lists that hold a prop square's copies: its near shape's and, if it has one, its far shape's (each drawing its first `count`). */
@@ -23,7 +25,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   // `&pump=1` in the address: frames are asked for by a timer, sixty a second, not by the browser's own call for a frame. (A
   // browser driven from outside holds many tabs "visible" at once and gives each two or three frames a second: a circuit
   // then takes minutes to load, because loading is paced by frames, and a still is taken before the picture has settled.)
-  if (/[#&]pump=1\b/.test(location.hash)) {
+  if (!DET && /[#&]pump=1\b/.test(location.hash)) {
     window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);
     window.cancelAnimationFrame = (id) => clearTimeout(id);
   }
@@ -56,8 +58,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           track: g && g.track && g.track.id,
           at: sc && sc.at,
           stats: sc && sc.stats,
-          tris: g && g.gfx.renderer.info.render.triangles,
-          calls: g && g.gfx.renderer.info.render.calls,
+          tris: g && g.gfx.device.stats.triangles,
+          calls: g && g.gfx.device.stats.calls,
           size: [innerWidth, innerHeight, devicePixelRatio],
           length: g && g.track && Math.round(g.track.length),
           errs,
@@ -71,7 +73,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         g.debugTeleport(num(d.s), num(d.v, 70), 0, typeof d.route === 'string' ? d.route.slice(0, 40) : '');
         // (the driver's seat is what was asked for: a reviewer's stills turned to the view from behind part-way round a lap.
         //  `state` tells a helper when the race itself has ended and the page must be opened again)
-        if (g.rig && g.state === 'race') g.rig.firstPerson = true;
+        if (g.rig && g.state === 'race') g.rig.view = 'cockpit'; // (was `firstPerson = true`, which has only a getter: it did nothing, so 'at' showed the chase view; fixed 18 December)
         return { s: num(d.s), state: g.state };
       case 'cam': {
         const c =
@@ -111,7 +113,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           h = Math.max(36, Math.min(540, num(d.h, 180)));
         return await new Promise((res) =>
           requestAnimationFrame(() => {
-            const src = g.gfx.renderer.domElement,
+            const src = g.gfx.device.picture,
               cv = document.createElement('canvas');
             cv.width = w;
             cv.height = h;
@@ -119,7 +121,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             const k = Math.max(w / src.width, h / src.height),
               sw = w / k,
               sh = h / k;
-            cv.getContext('2d').drawImage(src, (src.width - sw) / 2, (src.height - sh) * Math.max(0, Math.min(1, num(d.ay, 0.5))), sw, sh, 0, 0, w, h); // (`ay`: 0 keeps the top of the picture, 1 the bottom)
+            g.gfx.device.capture(cv.getContext('2d'), (src.width - sw) / 2, (src.height - sh) * Math.max(0, Math.min(1, num(d.ay, 0.5))), sw, sh, 0, 0, w, h); // (`ay`: 0 keeps the top of the picture, 1 the bottom)
             res({ jpg: cv.toDataURL('image/jpeg', Math.max(0.3, Math.min(0.95, num(d.q, 0.72)))) });
           }),
         );
@@ -151,11 +153,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   //   await __review.sheet([s…], '' | 'drone' | 'high', cols?, tileW?, tileH?)   the car at each s; a sheet of stills over the page
   //   __review.hide()   __review.at(s)   __review.drone(s, high?)   __review.cam({ pos, look, fov } | null)   __review.state()
   {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // (the harness's own waits are in real time, also in deterministic mode, where the page's timers wait for frames)
+    const rto = DET ? DET.real.setTimeout : (f, ms) => setTimeout(f, ms);
+    const wait = (ms) => new Promise((r) => rto(r, ms));
     // FRAMES BY HAND. `steps(n)` runs n frames of the game now, a sixtieth of a second apart on a clock of its own, without
     // waiting for the browser to ask for one; `tile` copies the picture in the same breath it was drawn in.
     let vnow = 0;
     const steps = (n) => {
+      if (DET) {
+        // (deterministic mode: frames on the virtual clock, timers and all)
+        for (let i = 0; i < n; i++) DET.frame();
+        return;
+      }
       const g = window.__game,
         f = g.__real || g._frame.bind(g);
       vnow = Math.max(vnow, g.last || 0, performance.now());
@@ -173,14 +182,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (k + 10 < n) await breath();
       }
       steps(1);
-      const src = window.__game.gfx.renderer.domElement,
+      const src = window.__game.gfx.device.picture,
         cv = document.createElement('canvas');
       cv.width = w;
       cv.height = h;
       const k = Math.max(w / src.width, h / src.height),
         sw = w / k,
         sh = h / k;
-      cv.getContext('2d').drawImage(src, (src.width - sw) / 2, (src.height - sh) * ay, sw, sh, 0, 0, w, h);
+      window.__game.gfx.device.capture(cv.getContext('2d'), (src.width - sw) / 2, (src.height - sh) * ay, sw, sh, 0, 0, w, h);
       return cv;
     };
     const over = () => {
@@ -208,6 +217,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         // (a build that throws while it loads never becomes ready: a helper's tab then hung on this for 45 s and the error
         //  showed only later; now the wait ends a few seconds after an error with the circuit still not ready, and says so)
         let bad = 0;
+        if (DET) {
+          // (deterministic mode: nothing moves unless frames are run, so the frames are run here, on the virtual clock, until
+          //  the circuit is ready or the build throws; at most 10 virtual minutes)
+          const r = await DET.until(() => window.__ready === true || errs.length > 0, 36000);
+          if (window.__ready !== true)
+            return {
+              ready: false,
+              errs: errs.slice(0, 8),
+              det: DET.state(),
+              note: r.ok ? 'the build threw while loading' : 'not ready after 10 virtual minutes',
+            };
+          DET.frame();
+          await act({ cmd: 'hud', off: true });
+          return { ...(await act({ cmd: 'stat' })), det: DET.state() };
+        }
         for (let i = 0; i < 120 && window.__ready !== true; i++) {
           await wait(1000);
           if (errs.length && ++bad >= 6) return { ready: false, errs: errs.slice(0, 8), note: 'the build threw while loading' };
@@ -246,7 +270,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       async flicker(s, n = 10, step = 0.02, o = {}) {
         const g = window.__game,
           G = g.gfx,
-          src = G.renderer.domElement,
+          src = G.device.picture,
           cam = G.camera;
         if (o.cam) await act({ cmd: 'cam', cam: o.cam });
         else await act({ cmd: 'drone', s, high: !!o.high });
@@ -270,7 +294,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           seqs = [];
         let dist = null;
         const shot = () => {
-          cx.drawImage(src, 0, 0);
+          G.device.capture(cx, 0, 0);
           const d = cx.getImageData(0, 0, W, H).data,
             l = new Float32Array(W * H);
           for (let i = 0; i < l.length; i++) l[i] = 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2];
@@ -278,7 +302,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         };
         try {
           for (const mode of modes) {
-            if (G.setDepthMode) G.setDepthMode(mode);
+            G.device.depth.setMode(mode);
             // (the first pass only warms: a texture or program met for the first time at this place arrives over real time and
             //  made a first measure up to three times the next; the second pass, after a pause, is the one measured)
             for (let k = 0; k < n; k++) {
@@ -287,20 +311,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
               G.render(0);
               await breath();
             }
-            await new Promise((r) => setTimeout(r, 400));
+            await new Promise((r) => rto(r, 400));
             const L = [];
             for (let k = 0; k < n; k++) {
               cam.position.copy(P).addScaledVector(R, k * step);
               cam.quaternion.copy(Q);
               G.render(0);
               L.push(shot());
-              if (k === n >> 1 && !dist) dist = G.post.distances();
+              if (k === n >> 1 && !dist) dist = await G.post.distances();
               await breath();
             }
             seqs.push(L);
           }
         } finally {
-          if (G.setDepthMode) G.setDepthMode(mode0);
+          G.device.depth.setMode(mode0);
           Object.assign(G.fx, fx);
           cam.position.copy(P);
           cam.quaternion.copy(Q);
@@ -379,7 +403,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       //  `o.tol` (sum of RGB, default 30) and by anything at all, and the largest difference. Nothing moves between the two.)
       async abFeature(s, name, o = {}) {
         const G = window.__game.gfx,
-          src = G.renderer.domElement;
+          src = G.device.picture;
         if (o.cam) await act({ cmd: 'cam', cam: o.cam });
         else if (o.seat) await act({ cmd: 'at', s });
         else await act({ cmd: 'drone', s, high: !!o.high });
@@ -395,10 +419,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           bl = G.fx.blur,
           grab = () => {
             G.render(0);
-            cx.drawImage(src, 0, 0);
+            G.device.capture(cx, 0, 0);
             return cx.getImageData(0, 0, W, H).data;
           },
-          wait = () => new Promise((r) => setTimeout(r, 300));
+          wait = () => new Promise((r) => rto(r, 300));
         G.fx.blur = 0;
         let a, b, c;
         try {
@@ -439,7 +463,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       //  reversed RIGHT, until the next look.)
       async ab(s, o = {}) {
         const G = window.__game.gfx,
-          src = G.renderer.domElement;
+          src = G.device.picture;
         document.getElementById('abshow')?.remove();
         if (!G.canReverse) return { err: 'no reversed buffer' };
         if (o.cam) await act({ cmd: 'cam', cam: o.cam });
@@ -457,23 +481,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           bl = G.fx.blur,
           grab = () => {
             G.render(0);
-            cx.drawImage(src, 0, 0);
+            G.device.capture(cx, 0, 0);
             return cx.getImageData(0, 0, W, H).data;
           },
-          wait = () => new Promise((r) => setTimeout(r, 300));
+          wait = () => new Promise((r) => rto(r, 300));
         G.fx.blur = 0;
         let a, b;
         try {
-          G.setDepthMode(true);
+          G.device.depth.setMode(true);
           grab();
           await wait();
           a = grab();
-          G.setDepthMode(false);
+          G.device.depth.setMode(false);
           grab();
           await wait();
           b = grab();
         } finally {
-          G.setDepthMode(true);
+          G.device.depth.setMode(true);
           G.fx.blur = bl;
         }
         const T = 64,
@@ -561,16 +585,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       },
       // (milliseconds a frame, by hand: n frames one after another and the card made to finish them)
       async time(frames = 120) {
-        const g = window.__game,
-          gl = g.gfx.renderer.getContext(),
-          px = new Uint8Array(4),
+        const D = window.__game.gfx.device,
           n = Math.max(10, Math.min(600, frames));
         steps(5);
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        D.finish();
         const t0 = performance.now();
         for (let i = 0; i < n; i += 10) {
           steps(10);
-          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          D.finish();
         }
         return { frames: n, mean: +((performance.now() - t0) / n).toFixed(2), note: 'by hand, ten frames between each wait for the card; other tabs share it' };
       },
@@ -609,6 +631,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         return list.length;
       },
     };
+    installBaseline(window.__review, { act, steps }); // (reference pictures and comparing with them: game/Baseline.js)
     // RESTING. A page a helper has open draws nothing between looks (several are open at once on the one graphics card): the
     // game runs while a look is being taken and for a moment after, then holds its last picture. `__review.run(true)` lets it
     // run on; `run(false)` rests it.
@@ -616,6 +639,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       let parked = false,
         parkT = 0;
       const hook = () => {
+        if (DET) return; // (deterministic mode: frames run only when the harness runs them, so there is nothing to rest)
         const g = window.__game;
         if (g && !g.__rest) {
           const real = (g.__real = g._frame.bind(g));
@@ -662,7 +686,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         else if (name === 'farGlow') {
           P.noFarGlow = !on;
           for (const b of S.sc.built) if (b.lg) on ? b.lg.layers.enable(0) : b.lg.layers.disable(0);
-        } else if (name === 'zrev') G.gfx.setDepthMode && G.gfx.setDepthMode(on);
+        } else if (name === 'zrev') G.gfx.device.depth.setMode(on);
         else if (name === 'a2c') {
           for (const m of [S.propMat, S.propMatDecal]) if (m) ((m.alphaToCoverage = on), (m.needsUpdate = true));
           P.noA2C = !on;
@@ -875,24 +899,29 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           W = COLS * CW,
           H = ROWS * CH;
         pick = pick.slice(from, from + COLS * ROWS);
-        const r = G.gfx.renderer,
-          scene = G.gfx.scene,
+        const scene = G.gfx.scene,
           keep = [];
         for (const c of scene.children) {
           if (c.isLight || (c.type === 'Object3D' && c.children.length && c.children.every((k) => k.isLight))) continue;
           keep.push([c, c.visible]);
           c.visible = false;
         }
-        const RT = new G.gfx.post.sceneRT.constructor(W, H, { depthBuffer: true, type: 1015 });
+        const RT = G.gfx.device.target(W, H, { color: 'float', depth: true });
         RT.scissorTest = true;
-        const ac = r.autoClear,
-          tm = r.toneMapping,
-          ex = r.toneMappingExposure;
-        r.autoClear = false;
+        // (each tile a pass of the device into its corner of the sheet, cleared to the sheet's colour first; the target bound
+        //  before is put back after each: render/device/Device.js)
+        const tile = { name: 'review-sheet', scene, camera: null, target: RT, clear: true, clearColor: [0x05070a, 1] };
         const C = G.gfx.camera.constructor,
           Mesh = G.playerModel.group.children.find((o) => o.isMesh)?.constructor || G.world.sky.mesh.constructor,
           made = [],
           a0 = (turn * Math.PI) / 180;
+        let restored = false;
+        const restore = () => {
+          if (restored) return;
+          restored = true;
+          for (const m of made) scene.remove(m);
+          for (const [c, v] of keep) c.visible = v;
+        };
         try {
           pick.forEach((e, k) => {
             const col = k % COLS,
@@ -929,14 +958,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
               y = H - (row + 1) * CH;
             RT.viewport.set(x, y, CW, CH);
             RT.scissor.set(x, y, CW, CH);
-            r.setRenderTarget(RT);
-            r.setClearColor(0x05070a, 1);
-            r.clear(true, true, true);
-            r.render(scene, cc);
+            tile.camera = cc;
+            G.gfx.device.draw(tile);
             for (const m of mine) m.visible = false;
           });
           const buf = new Float32Array(W * H * 4);
-          r.readRenderTargetPixels(RT, 0, 0, W, H, buf);
+          // (the copy is taken now and arrives later: everything the sheet changed is put back before waiting for it, so no
+          //  frame of the game is drawn with the sheet's scene or settings)
+          const read = G.gfx.device.read(RT, 0, 0, W, H, buf);
+          restore();
+          await read;
           let cv = document.getElementById('sr-sheet');
           if (!cv) {
             cv = document.createElement('canvas');
@@ -973,13 +1004,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           });
           cv.style.display = 'block';
         } finally {
-          r.setRenderTarget(null);
+          restore();
           RT.dispose();
-          for (const m of made) scene.remove(m);
-          r.autoClear = ac;
-          r.toneMapping = tm;
-          r.toneMappingExposure = ex;
-          for (const [c, v] of keep) c.visible = v;
         }
         return {
           shown: pick.map((e) => ({ name: e.name, count: e.count, size: +e.size.toFixed(1), tris: e.tris, anim: String(e.anim), near: Math.round(e.near) })),

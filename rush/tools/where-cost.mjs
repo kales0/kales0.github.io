@@ -14,10 +14,10 @@ const r = await page.evaluate(async () => {
   const g = window.__game,
     W = g.world,
     sc = W.scenery,
-    info = g.gfx.renderer.info;
+    info = g.gfx.device.stats;
   const snap = async () => {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    return [info.render.calls, Math.round(info.render.triangles / 1000)];
+    return [info.calls, Math.round(info.triangles / 1000)];
   };
   const out = {};
   out.all = await snap();

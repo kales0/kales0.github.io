@@ -44,7 +44,7 @@ for (let run = 0; run < +runs; run++) {
     const s = await page.evaluate(() => {
       const G = window.__game,
         p = G.race.player;
-      return { u: p.u % G.world.track.count, a: p.a, f: G.gfx.renderer.info.render.frame, t: G.race.time, st: G.race.state, v: p.speed, g: p.grounded, hw: 0 };
+      return { u: p.u % G.world.track.count, a: p.a, f: G.gfx.device.stats.frame, t: G.race.time, st: G.race.state, v: p.speed, g: p.grounded, hw: 0 };
     });
     at = Math.round(s.u);
     if (!s.g) air++;

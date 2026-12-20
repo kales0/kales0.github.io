@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { readdirSync, statSync } from 'node:fs';
 import { syncRegistry } from './registry.mjs';
+import { threeUuid } from './esbuild-three-uuid.mjs';
 
 // the circuits are whatever files are in src/track/layouts, the worlds whatever files in src/world/scenery export WORLD;
 // what is kept per circuit elsewhere (pictures, accepted findings) is put in step with them here
@@ -20,6 +21,9 @@ const dev = process.argv.includes('--dev');
 // Every build has a NAME (shown by the game beside anything that goes wrong in it: Game._fault), and the map from its one long
 // line back to the source is kept under maps/ by that name: `node tools/where.mjs <name> <line>:<col>` says which line of which
 // file a report from the owner's machine is about. (Kept out of dist/: the game does not need it and nor does anybody playing it.)
+// DETERMINISM: THREE'S UUIDS: three's generateUUID draws from a stream of its own in det mode (tools/esbuild-three-uuid.mjs says why
+// and how; the build FAILS if the rewrite did not happen exactly once in the file that holds it).
+const uuid = threeUuid();
 const BUILD = Math.floor(Date.now() / 1000).toString(36);
 let result;
 try {
@@ -36,7 +40,9 @@ try {
     outfile: 'game.js',
     logLevel: 'silent',
     metafile: true,
+    plugins: [uuid.plugin],
   });
+  uuid.check();
 } catch (e) {
   rmSync(out, { force: true });
   for (const x of (e.errors || []).slice(0, 6))
@@ -61,7 +67,10 @@ if (!dev && outMap) {
   // where the script starts in the page (a report gives a line and column of the PAGE)
   const before = html.slice(0, html.indexOf(js)).split('\n');
   mkdirSync('maps', { recursive: true });
-  writeFileSync('maps/' + BUILD + '.json', JSON.stringify({ build: BUILD, line0: before.length, col0: before[before.length - 1].length, map: JSON.parse(outMap.text) }));
+  writeFileSync(
+    'maps/' + BUILD + '.json',
+    JSON.stringify({ build: BUILD, line0: before.length, col0: before[before.length - 1].length, map: JSON.parse(outMap.text) }),
+  );
   const kept = readdirSync('maps').sort();
   for (const f of kept.slice(0, Math.max(0, kept.length - 12))) rmSync('maps/' + f); // (the last dozen builds)
 }

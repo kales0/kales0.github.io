@@ -174,12 +174,12 @@ export class Game {
     // THE GRAPHICS CARD DROPPING THE GAME (a driver reset, the browser's GPU process dying): the picture stops where it was
     // while everything else carries on. It is said on the screen; and when the card comes back three.js builds everything
     // again as it is next drawn, EXCEPT what was drawn once and kept: the sky. That is baked again here, a face a frame.
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault(); // (so that the browser gives it back)
+    // (the device hears the canvas and asks the browser to give the context back: render/device/Device.js)
+    this.gfx.device.onLost(() => {
       this._ctxLost = true;
       this._fault('graphics', new Error('the graphics card dropped the game (WebGL context lost); waiting for it to come back'));
     });
-    canvas.addEventListener('webglcontextrestored', () => {
+    this.gfx.device.onRestored(() => {
       this._ctxLost = false;
       this._ctxBack = true; // (picked up at the top of the next frame: `_frame`)
       if (this.ui && this.ui.toast) this.ui.toast('Graphics restored');
@@ -223,11 +223,11 @@ export class Game {
     window.__propTable = propTableFor;
     window.__jobs = { runJob, jobHandlers, jobsMode };
     window.__debugInfo = () => ({
-      calls: this.gfx.renderer.info.render.calls,
-      tris: this.gfx.renderer.info.render.triangles,
+      calls: this.gfx.device.stats.calls,
+      tris: this.gfx.device.stats.triangles,
       props: this.world.scenery ? this.world.scenery.stats : null,
       scale: this.gfx.scale,
-      mem: this.gfx.renderer.info.memory,
+      mem: { geometries: this.gfx.device.stats.geometries, textures: this.gfx.device.stats.textures },
     });
   }
 
@@ -335,19 +335,8 @@ export class Game {
     this.shadowProxy = makeShadowProxy(this.playerModel.design);
     this.playerModel.group.add(this.shadowProxy);
     // (r17: the proxy only casts the car's shadow; in the picture it drew nothing (no colour, no depth) and was still a draw.
-    //  Its material is shown only while the shadow maps are drawn)
-    const proxyMat = this.shadowProxy.material,
-      sm = gfx.renderer.shadowMap,
-      smRender = sm.render.bind(sm);
-    proxyMat.visible = false;
-    sm.render = (...a) => {
-      proxyMat.visible = true;
-      try {
-        return smRender(...a);
-      } finally {
-        proxyMat.visible = false;
-      }
-    };
+    //  It is shown only while the shadow maps are drawn: render/device/Device.js)
+    gfx.device.shadows.castsOnly(this.shadowProxy);
     this.rivalModels = [];
     this.rivalPaint = [];
     for (let i = 0; i < 7; i++) {
@@ -680,6 +669,7 @@ export class Game {
   }
 
   _frame(now) {
+    this.gfx.device.stats.frameBegins(); // (the passes' counts are the game frame's: render/device/Device.js)
     if (this._ctxBack && this.world && this.state !== 'loading') {
       // the card is back: the sky again, then every program
       if (this._ctxBack === true) {
@@ -803,6 +793,8 @@ export class Game {
         if (this.world.rebakeStep()) pq.phase = 2;
       } else if (pq.phase === 2) {
         pq.phase = 3;
+        // (the old tier's shader variants let go first, so only the new tier's are kept: render/device/Device.js)
+        gfx.device.releasePrograms([gfx.scene, this.playerModel && this.playerModel.cockpit]);
         this._precompile().then(() => {
           pq.phase = 4;
         });
@@ -1101,12 +1093,12 @@ export class Game {
         cv.addEventListener('webglcontextlost', () => (this._boxLost = (this._boxLost || 0) + 1));
         localStorage.removeItem('rush.box.clean');
       }
-      const r = gfx.renderer.info,
+      const r = gfx.device.stats,
         f = this.free,
         c = gfx.camera.position;
       localStorage.setItem(
         'rush.box',
-        `${this.trackId} ${this.state}${f ? ' free' : ''} at ${c.x | 0},${c.y | 0},${c.z | 0} · ${Math.round(now / 1000)} s in · geo ${r.memory.geometries} tex ${r.memory.textures} prog ${r.programs ? r.programs.length : 0} draws ${r.render.calls} tris ${Math.round(r.render.triangles / 1000)}k · lost ${this._boxLost || 0} · faults ${this._faults ? this._faults.seen.size : 0} · n ${++this._boxN}`,
+        `${this.trackId} ${this.state}${f ? ' free' : ''} at ${c.x | 0},${c.y | 0},${c.z | 0} · ${Math.round(now / 1000)} s in · geo ${r.geometries} tex ${r.textures} prog ${r.programs.length} draws ${r.calls} tris ${Math.round(r.triangles / 1000)}k · lost ${this._boxLost || 0} · faults ${this._faults ? this._faults.seen.size : 0} · n ${++this._boxN}`,
       );
     } catch {}
   }

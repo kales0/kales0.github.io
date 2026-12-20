@@ -6,6 +6,7 @@
 // A worker runs THE GAME'S OWN SCRIPT (the page's #game-src, started from its text): src/main.js sees that it has no page and
 // serves jobs instead of starting a game. So a job may use any code the game has, as long as it needs no page: the one rule is
 // that no module touches `document` or `window` as it loads (tools/jobs-test.mjs fails if one does).
+import { DET } from './Determinism.js';
 const JOBS = {};
 /** Register a job: fn(payload, inWorker) → { result, transfer?: [] }. Called by jobs/index.js, on the page and in the worker alike. */
 export function defineJob(name, fn) {
@@ -20,6 +21,11 @@ let pool = null,
 const waiting = new Map();
 function start() {
   if (pool || dead) return;
+  if (DET) {
+    // (deterministic mode, core/Determinism.js: jobs on the page, in the order asked; results are identical either way)
+    dead = true;
+    return;
+  }
   try {
     const src = typeof document !== 'undefined' && document.getElementById('game-src');
     if (!src || !src.textContent || src.textContent.length < 50 || typeof Worker === 'undefined') {

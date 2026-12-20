@@ -2,7 +2,6 @@
 // or gold — shown turning on the podium and photographed once per finish for the menus.
 // It has its own tiny renderer so it never touches the race's frame graph.
 import {
-  ACESFilmicToneMapping,
   CatmullRomCurve3,
   Color,
   ConeGeometry,
@@ -14,17 +13,15 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PMREMGenerator,
   Scene,
   SphereGeometry,
-  SRGBColorSpace,
   TorusGeometry,
   TubeGeometry,
   Vector2,
   Vector3,
-  WebGLRenderer,
   MeshBasicMaterial,
 } from 'three';
+import { createDevice } from './device/Device.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { carLights, CarReflections, renderGlow, addGlow, CAR_EXPOSURE, CAR_ENV } from './CarLight.js';
 
@@ -390,17 +387,26 @@ export class TrophyRoom {
     if (this.ok !== null) return this.ok;
     try {
       const canvas = (this.canvas = document.createElement('canvas'));
-      const r = (this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }));
-      r.setPixelRatio(1);
-      r.autoClear = false;
-      r.setClearColor(0x000000, 0);
-      r.toneMapping = ACESFilmicToneMapping;
-      r.toneMappingExposure = 1.1;
-      r.outputColorSpace = SRGBColorSpace;
+      // (its own device on its own context, the normal depth buffer: render/device/Device.js, group 6; every draw a pass, cleared
+      //  by the pass, at the exposure of what it shows: `_exposure`)
+      const dev = (this.device = createDevice({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'low-power',
+        reverse: false,
+        clearColor: [0x000000, 0],
+        toneMapping: 'aces',
+        exposure: 1.1,
+      }));
+      this.renderer = dev.renderer; // (three's renderer, for the review tools: tools/program-share.mjs)
+      this._exposure = 1.1;
+      this._pass = { name: 'trophy', scene: null, camera: null, target: null, clear: true, viewport: [0, 0, 1, 1], scissor: null, exposure: 1.1 };
+      this._pass.scissor = this._pass.viewport;
       const scene = (this.scene = new Scene());
-      const pm = new PMREMGenerator(r);
-      scene.environment = pm.fromScene(new RoomEnvironment(), 0.02).texture;
-      pm.dispose();
+      // (a maker of its own for this bake, let go of after it; the cars' maps get the device's kept one: CarReflections. So the
+      //  objects three makes here, each with an id drawn from Math.random, are the ones made before group 6: render/device/Device.js)
+      scene.environment = dev.environment(() => new RoomEnvironment(), 0.02).texture;
       const key = new DirectionalLight(0xfff0d8, 2.6);
       key.position.set(3, 5, 4);
       scene.add(key);
@@ -418,7 +424,7 @@ export class TrophyRoom {
         l.visible = false;
         scene.add(l);
       }
-      this.carMaps = new CarReflections(r);
+      this.carMaps = new CarReflections(dev);
       this.camera = new PerspectiveCamera(26, 1, 0.1, 80);
       this.pivot = new Group();
       scene.add(this.pivot);
@@ -453,17 +459,13 @@ export class TrophyRoom {
     if (w > this._w || h > this._h) {
       this._w = Math.max(this._w, w);
       this._h = Math.max(this._h, h);
-      this.renderer.setSize(this._w, this._h, false);
+      this.device.size(this._w, this._h);
     }
+    this.device.stats.pictureBegins(); // (one picture: this thing, and its glow if it is a car)
     this._drawAt(obj, angle, 0, 0, w, h, view, t);
   }
   _drawAt(obj, angle, x, y, w, h, view, t = 0) {
-    const r = this.renderer,
-      c = this.camera;
-    r.setViewport(x, y, w, h);
-    r.setScissor(x, y, w, h);
-    r.setScissorTest(true);
-    r.clear();
+    const c = this.camera;
     c.fov = view.fov;
     c.aspect = w / h;
     c.position.set(...view.cam);
@@ -476,12 +478,21 @@ export class TrophyRoom {
     this.pivot.rotation.set(view.tilt || 0, angle, (view.lean || 0) * Math.cos(t * 0.31));
     this.pivot.position.y = Math.sin(t * (view.bobRate || 0.9)) * (view.bob || 0);
     this.glint.position.set(Math.cos(t * 0.9) * 5, 3.5 + Math.sin(t * 0.53) * 2, Math.sin(t * 0.9) * 5 + 3);
-    r.render(this.scene, c);
+    // (the slot w x h at x, y of the canvas, cleared see-through first)
+    const p = this._pass,
+      v = p.viewport;
+    v[0] = x;
+    v[1] = y;
+    v[2] = w;
+    v[3] = h;
+    p.scene = this.scene;
+    p.camera = c;
+    p.exposure = this._exposure;
+    this.device.draw(p);
   }
   /** A car (its group carries `userData.car`, the CarModel) in the cars' light, in its world's colours; anything else in the trophies'. */
   _light(obj) {
     const car = obj.userData && obj.userData.car,
-      r = this.renderer,
       s = this.scene;
     for (const l of this.carRig.all) l.visible = !!car;
     for (const l of this.trophyLights) l.visible = !car;
@@ -489,22 +500,22 @@ export class TrophyRoom {
       this.carRig.world(car.design);
       s.environment = this.carMaps.get(car.design);
       s.environmentIntensity = CAR_ENV;
-      r.toneMappingExposure = CAR_EXPOSURE;
+      this._exposure = CAR_EXPOSURE;
     } else {
       s.environment = this.trophyEnv;
       s.environmentIntensity = 1;
-      r.toneMappingExposure = 1.1;
+      this._exposure = 1.1;
     }
   }
   /** Copy what _draw just rendered into a 2D context. */
   _blit(ctx, w, h) {
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(this.canvas, 0, this._h - h, w, h, 0, 0, w, h);
+    this.device.capture(ctx, 0, this._h - h, w, h, 0, 0, w, h);
     // a car: the halo on its lit parts, as the garage's bloom draws it (render/CarLight.js)
     const car = this._shown && this._shown.userData && this._shown.userData.car;
     if (car) {
-      renderGlow(this.renderer, this.scene, this.camera, this._shown);
-      addGlow(ctx, this.canvas, 0, this._h - h, w, h);
+      renderGlow(this.device, this.scene, this.camera, this._shown, [0, 0, w, h], this._exposure);
+      addGlow(ctx, this.device, 0, this._h - h, w, h);
     }
   }
 
@@ -615,7 +626,7 @@ export class TrophyRoom {
   }
   _drawBoard(dt) {
     const B = this._board,
-      r = this.renderer,
+      dev = this.device,
       c = this.canvas;
     if (!B.host.isConnected || (B.screen && !B.screen.classList.contains('show'))) {
       this.endBoard();
@@ -626,12 +637,12 @@ export class TrophyRoom {
     const W = Math.max(2, Math.round(H.width * dpr)),
       Ht = Math.max(2, Math.round(H.height * dpr));
     if (c.width !== W || c.height !== Ht) {
-      r.setSize(W, Ht, false);
+      dev.size(W, Ht);
       this._w = W;
       this._h = Ht;
     }
-    r.setScissorTest(false);
-    r.clear();
+    dev.stats.pictureBegins(); // (the board's frame: one picture, every slot in it)
+    dev.clear();
     B.angle += dt * B.view.speed;
     for (const s of B.slots) {
       const q = s.el.getBoundingClientRect();

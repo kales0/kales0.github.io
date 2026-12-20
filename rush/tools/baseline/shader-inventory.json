@@ -1,0 +1,6679 @@
+{
+ "check": {
+  "writes": 75,
+  "writesInRows": 75,
+  "replacesRooted": 165,
+  "replacesInRows": 165,
+  "strayReplaces": [],
+  "replacesLoose": 4,
+  "notLinked": [],
+  "unresolvedMaterials": [],
+  "unclassifiedAddons": [],
+  "staleNotes": [],
+  "unrecognisedMaterialUses": []
+ },
+ "callbacks": [
+  {
+   "file": "src/render/CarModel.js",
+   "line": 791,
+   "slot": "onBeforeRender",
+   "on": "m",
+   "in": "(given to o.traverse)",
+   "comment": "Each lit mesh of a car: before it is drawn, the scene's reflection strength is set to the cars' own (carEnvBefore)."
+  },
+  {
+   "file": "src/render/CarModel.js",
+   "line": 792,
+   "slot": "onAfterRender",
+   "on": "m",
+   "in": "(given to o.traverse)",
+   "comment": "… and put back after it is drawn (carEnvAfter)."
+  },
+  {
+   "file": "src/render/CarModel.js",
+   "line": 946,
+   "slot": "onBeforeRender",
+   "on": "scene",
+   "in": "Fleet.constructor",
+   "comment": "The scene, before each frame: the fleet of rival cars synced to the camera (copies shown or hidden), chained to the scene's earlier callback."
+  },
+  {
+   "file": "src/world/SceneryBase.js",
+   "line": 3231,
+   "slot": "onBeforeRender",
+   "on": "pts",
+   "in": "SceneryBase._smoke",
+   "comment": "Smoke points: before drawing, their pixel scale set from the target's height and the sun's direction for their light."
+  },
+  {
+   "file": "src/world/props/softflame.js",
+   "line": 325,
+   "slot": "onBeforeRender",
+   "on": "mesh",
+   "in": "SoftFlames.constructor",
+   "comment": "Soft flames: before drawing, which way round the depth buffer is, for the depth each pixel of fire is tested against."
+  },
+  {
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5223,
+   "slot": "onBeforeRender",
+   "on": "o",
+   "in": "fog",
+   "comment": "Frostbite's far beasts: the scene fog's density lowered while each of their meshes is drawn, so they stay dark shapes against the sky…"
+  },
+  {
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5230,
+   "slot": "onAfterRender",
+   "on": "o",
+   "in": "fog",
+   "comment": "… and the fog put back straight after."
+  }
+ ],
+ "renderers": [
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 522,
+   "in": "GarageStage._build",
+   "comment": "The garage's own renderer and post path (bloom, output pass)."
+  },
+  {
+   "file": "src/render/Graphics.js",
+   "line": 100,
+   "in": "Graphics.constructor",
+   "comment": "The game's renderer (the race, the menu's backdrop)."
+  },
+  {
+   "file": "src/render/Trophy.js",
+   "line": 393,
+   "in": "TrophyRoom._init",
+   "comment": "The trophy room's renderer: car cards, the showroom turntable picture, trophies (a third WebGL context)."
+  }
+ ],
+ "writers": [
+  {
+   "key": "src/render/CarModel.js:849",
+   "file": "src/render/CarModel.js",
+   "line": 849,
+   "name": "shapeHook",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [
+    "common",
+    "project_vertex"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "aShape",
+    "iShape"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "addHook",
+     "where": "src/render/CarModel.js:868"
+    },
+    {
+     "kind": "assign",
+     "where": "src/render/CarModel.js:893"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "casts: the copy's own shape",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Fleet copies share one geometry: each vertex not of this copy's design is sent off screen (car body and its shadow-map depth material).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/CarModel.js",
+    "line": 850,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/render/DecalTex.js:1179",
+   "file": "src/render/DecalTex.js",
+   "line": 1179,
+   "name": "DEPTH_MAT.onBeforeCompile",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [
+    "common",
+    "project_vertex"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "aDecal"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/render/DecalTex.js:1179"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "casts: decals left out",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Depth material for meshes with decals: decal triangles are sent off screen, so a decal casts no shadow on its own face.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/DecalTex.js",
+    "line": 1180,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/garage/props.js:302",
+   "file": "src/render/garage/props.js",
+   "line": 302,
+   "name": "paint.onBeforeCompile",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [
+    "color_fragment"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/render/garage/props.js:302"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Garage props: tints the painted parts after three's colour step (one material, many paints).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/garage/props.js",
+    "line": 303,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/Ice.js:24",
+   "file": "src/render/Ice.js",
+   "line": 24,
+   "name": "hook",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "alphamap_fragment",
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uFrost"
+   ],
+   "attributes": [
+    "aDecal"
+   ],
+   "defines": [
+    "ICET"
+   ],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/render/Ice.js:56"
+    },
+    {
+     "kind": "addHook",
+     "where": "src/render/Ice.js:57"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Ice: frost texture by world position or plane, cut-outs (alpha), relief, roughness and metalness of ice; decals through applyDecals.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/Ice.js",
+    "line": 25,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/Lava.js:406",
+   "file": "src/render/Lava.js",
+   "line": 406,
+   "name": "apply",
+   "writes": 2,
+   "replaces": 6,
+   "chunks": [
+    "color_fragment",
+    "common",
+    "emissivemap_fragment",
+    "normal_fragment_maps",
+    "project_vertex"
+   ],
+   "uniforms": [
+    "(spots)",
+    "uFar",
+    "uHeat",
+    "uLit",
+    "uSpotC",
+    "uSpotD",
+    "uSpotN",
+    "uSpotP"
+   ],
+   "attributes": [
+    "heat"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/Lava.js:477"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/render/Lava.js:481"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Heat glow on rock near lava: per-vertex heat or height, grain, and an emissive glow that rises toward the lava.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/Lava.js",
+    "line": 407,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/RoadDetail.js:95",
+   "file": "src/render/RoadDetail.js",
+   "line": 95,
+   "name": "ours",
+   "writes": 2,
+   "replaces": 8,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "lights_physical_fragment",
+    "map_fragment",
+    "normal_fragment_maps",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uRoadStones"
+   ],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/RoadDetail.js:164"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/render/RoadDetail.js:168"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "yes",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "changes: physical light inputs (roughness/clearcoat)",
+   "fog": "",
+   "purpose": "The road's stones up close: road-tile coordinates, a stone pattern into colour, roughness and relief; changes three's physical lighting inputs.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/RoadDetail.js",
+    "line": 96,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/SurfaceTex.js:600",
+   "file": "src/render/SurfaceTex.js",
+   "line": 600,
+   "name": "applySurface",
+   "writes": 2,
+   "replaces": 8,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uSurf",
+    "uSurfGain"
+   ],
+   "attributes": [
+    "aDecal",
+    "aLandA",
+    "aLandB",
+    "aSurf"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/world/SceneryBase.js:401"
+    },
+    {
+     "kind": "called by writer apply",
+     "where": "src/world/SceneryBase.js:2057"
+    },
+    {
+     "kind": "called by writer (anonymous)",
+     "where": "src/world/scenery/Deeps.js:5839"
+    },
+    {
+     "kind": "called by writer (anonymous)",
+     "where": "src/world/scenery/Deeps.js:5872"
+    },
+    {
+     "kind": "called by writer (anonymous)",
+     "where": "src/world/scenery/Solstice.js:212"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "THE GRAIN of every prop and the land: what a surface is made of (aSurf) drives colour, roughness, metalness and relief; decals pulled onto faces.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/SurfaceTex.js",
+    "line": 601,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/render/SurfaceTex.js:739",
+   "file": "src/render/SurfaceTex.js",
+   "line": 739,
+   "name": "applyDecals",
+   "writes": 2,
+   "replaces": 8,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull"
+   ],
+   "attributes": [
+    "aDecal"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "called by writer hook",
+     "where": "src/render/Ice.js:53"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Decals on a lit material without grain (ice): decal cut-out, tone, roughness, metal and relief.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/SurfaceTex.js",
+    "line": 740,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/render/SurfaceTex.js:795",
+   "file": "src/render/SurfaceTex.js",
+   "line": 795,
+   "name": "applyWindows",
+   "writes": 2,
+   "replaces": 5,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "project_vertex"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull"
+   ],
+   "attributes": [
+    "aDecal",
+    "aSurf"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/Mammoths.js:159"
+    },
+    {
+     "kind": "assign",
+     "where": "src/world/SceneryBase.js:438"
+    },
+    {
+     "kind": "assign",
+     "where": "src/world/Yeti.js:238"
+    },
+    {
+     "kind": "called from gmat.onBeforeCompile",
+     "where": "src/world/Mammoths.js:160"
+    },
+    {
+     "kind": "called by writer apply",
+     "where": "src/world/SceneryBase.js:2056"
+    },
+    {
+     "kind": "called by writer mat.onBeforeCompile",
+     "where": "src/world/Wyrms.js:108"
+    },
+    {
+     "kind": "called from gmat.onBeforeCompile",
+     "where": "src/world/Yeti.js:239"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Lit windows: in the unlit glow material, each window pane gets its own light (bright, low, dark, screen-cold) by its number and building.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/SurfaceTex.js",
+    "line": 796,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/render/TrackMesh.js:491",
+   "file": "src/render/TrackMesh.js",
+   "line": 491,
+   "name": "ours",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "lights_fragment_end"
+   ],
+   "uniforms": [
+    "uPipe",
+    "uSpill"
+   ],
+   "attributes": [
+    "aPipe"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/TrackMesh.js:537"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/render/TrackMesh.js:534"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/render/TrackMesh.js:674"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/render/TrackMesh.js:793"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/render/TrackMesh.js:879"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "yes",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "adds: own light into three's lighting",
+   "fog": "",
+   "purpose": "The road's own spill light inside pipes: a coloured light added to three's direct and indirect diffuse at lights_fragment_end.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 492,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/TrackMesh.js:586",
+   "file": "src/render/TrackMesh.js",
+   "line": 586,
+   "name": "ours",
+   "writes": 2,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "map_fragment",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uRoadPlain"
+   ],
+   "attributes": [
+    "aLane"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/TrackMesh.js:677"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Open areas: the ground at true size under the painted road, lanes and joints fading out as the road widens.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 587,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/TrackMesh.js:596",
+   "file": "src/render/TrackMesh.js",
+   "line": 596,
+   "name": "swap",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/TrackMesh.js:677"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:601"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:609"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:636"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:648"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:663"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:665"
+    },
+    {
+     "kind": "called by writer ours",
+     "where": "src/render/TrackMesh.js:666"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Helper of the open-area hook: rewrites one line of another hook's code, and says so if that line has changed.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 598,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/render/TrackMesh.js:707",
+   "file": "src/render/TrackMesh.js",
+   "line": 707,
+   "name": "ours",
+   "writes": 2,
+   "replaces": 6,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "metalnessmap_fragment",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "aPan"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/TrackMesh.js:796"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "The road shell's plating: panels, seams and rivets on the deck's flanks and belly; rails' inner faces dull.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 708,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/TrackMesh.js:825",
+   "file": "src/render/TrackMesh.js",
+   "line": 825,
+   "name": "ours",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "emissivemap_fragment"
+   ],
+   "uniforms": [
+    "uGlassField",
+    "uGlassT"
+   ],
+   "attributes": [
+    "gm"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/render/TrackMesh.js:882"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Pipe glass: a fresnel film, a frost band at the seam with the road, faint frost streaks; emissive.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 826,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/render/TrackMesh.js:2469",
+   "file": "src/render/TrackMesh.js",
+   "line": 2469,
+   "name": "mat.onBeforeCompile",
+   "writes": 2,
+   "replaces": 6,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "lights_fragment_maps",
+    "map_fragment",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDash",
+    "uFrost",
+    "uHole",
+    "uLine",
+    "uPack"
+   ],
+   "attributes": [
+    "lane"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/render/TrackMesh.js:2469"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "yes",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "changes: environment light (IBL) on the lane",
+   "fog": "",
+   "purpose": "Lake ice road (Wake): lane markings, rougher ploughed lane, and less environment light on it (iblIrradiance, radiance).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 2470,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/render/World.js:17",
+   "file": "src/render/World.js",
+   "line": 17,
+   "name": "World.constructor",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [],
+   "uniforms": [
+    "uSkyRev"
+   ],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "writes an existing material (runs where its function runs)"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "yes",
+    "time": "yes"
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Runs once on the sky material: with the reversed depth buffer the sky is pinned to the far plane (depth 0).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/render/World.js",
+    "line": 18,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/Colossus.js:137",
+   "file": "src/world/Colossus.js",
+   "line": 137,
+   "name": "hook",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [
+    "begin_vertex",
+    "common"
+   ],
+   "uniforms": [
+    "uBodyT"
+   ],
+   "attributes": [
+    "aBody"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/Colossus.js:159"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "casts: swayed shape",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Colossus body sway by bone weights (aBody): on the body, its glow and its shadow depth material.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Colossus.js",
+    "line": 138,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/Crabs.js:411",
+   "file": "src/world/Crabs.js",
+   "line": 411,
+   "name": "extra",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "emissivemap_fragment"
+   ],
+   "uniforms": [
+    "uCrabGain",
+    "uCrabL",
+    "uLimbFire"
+   ],
+   "attributes": [
+    "aHot",
+    "iCrab"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/Crabs.js:444"
+    },
+    {
+     "kind": "assign",
+     "where": "src/world/Crabs.js:447"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "adds: own light model (two crystal lights per crab, as emissive)",
+   "fog": "",
+   "purpose": "Crabs: each crab lit by its own two crystal lights (a diffuse term and a sharp glint, uCrabL), added as emissive, and a heat glow on hot limbs (aHot); given to the grain as its extra hook.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Crabs.js",
+    "line": 412,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/Creatures.js:749",
+   "file": "src/world/Creatures.js",
+   "line": 749,
+   "name": "calfHook",
+   "writes": 1,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "common"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "aCalf",
+    "aCalf2"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "addHook",
+     "where": "src/world/Creatures.js:905"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Calves' pose: vertices and normals posed in the shader (fin and limb motion).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Creatures.js",
+    "line": 750,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/world/Mammoths.js:72",
+   "file": "src/world/Mammoths.js",
+   "line": 72,
+   "name": "skinShader",
+   "writes": 3,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "common"
+   ],
+   "uniforms": [
+    "uMamRig"
+   ],
+   "attributes": [
+    "aBone",
+    "aBw"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/Mammoths.js:156"
+    },
+    {
+     "kind": "assign",
+     "where": "src/world/Mammoths.js:159"
+    },
+    {
+     "kind": "called from gmat.onBeforeCompile",
+     "where": "src/world/Mammoths.js:161"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "casts: skinned shape",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Mammoth skinning: bones in the shader, on the body (with grain), the glow and the shadow depth material.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Mammoths.js",
+    "line": 73,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/world/Penguins.js:166",
+   "file": "src/world/Penguins.js",
+   "line": 166,
+   "name": "penguinShader",
+   "writes": 1,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "common"
+   ],
+   "uniforms": [
+    "uPgNear",
+    "uPgT"
+   ],
+   "attributes": [
+    "aBone",
+    "aBw",
+    "pgA",
+    "pgB"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/Penguins.js:368"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Penguin skinning and per-instance pose (pgA, pgB), given to the grain as its extra hook.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Penguins.js",
+    "line": 167,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/world/props/pyramid.js:817",
+   "file": "src/world/props/pyramid.js",
+   "line": 817,
+   "name": "mat.onBeforeCompile",
+   "writes": 2,
+   "replaces": 2,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex"
+   ],
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "aC",
+    "aL",
+    "aM"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/props/pyramid.js:817"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": "yes"
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Pyramid machinery motion: moving parts animated in the vertex shader (positions and normals).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/props/pyramid.js",
+    "line": 818,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/props/rugs.js:429",
+   "file": "src/world/props/rugs.js",
+   "line": 429,
+   "name": "ours",
+   "writes": 2,
+   "replaces": 7,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "emissivemap_fragment",
+    "lights_physical_fragment",
+    "normal_fragment_maps"
+   ],
+   "uniforms": [
+    "uDecalMS",
+    "uRug",
+    "uRugNoise"
+   ],
+   "attributes": [
+    "aDyeA",
+    "aDyeB",
+    "aDyeC",
+    "aDyeD",
+    "aFar",
+    "aRug",
+    "aRugUv",
+    "aShape"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/world/props/rugs.js:579"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/world/props/rugs.js:583"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "yes",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "changes: physical light inputs (sheen)",
+   "fog": "",
+   "purpose": "Rugs: dye pattern, shape cut-out, pile relief and sheen; changes physical light inputs.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/props/rugs.js",
+    "line": 430,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/Scatter.js:1066",
+   "file": "src/world/Scatter.js",
+   "line": 1066,
+   "name": "mat.onBeforeCompile",
+   "writes": 1,
+   "replaces": 3,
+   "chunks": [
+    "common",
+    "fog_vertex"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "aCut",
+    "aWxz"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/Scatter.js:1066"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "three",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Scatter's baked far material: per-instance variation by world position, and a distance cut (aCut: the vertex sent off screen) put in at the fog_vertex line, which is only its anchor; the fog is unchanged.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Scatter.js",
+    "line": 1067,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/scenery/Cinder.js:3623",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 3623,
+   "name": "this.terrainMat.onBeforeCompile",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [
+    "emissivemap_fragment"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/scenery/Cinder.js:3623"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Cinder terrain: lava veins glow (emissive) by slope; runs before heatGlow's change.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 3624,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/scenery/Cinder.js:4793",
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4793,
+   "name": "inner.material.onBeforeCompile",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/scenery/Cinder.js:4793"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "adds: painted light (the upper sides of the bumps brightened in the colour, not a light)",
+   "fog": "",
+   "purpose": "Cinder cave walls: knuckles and hollows drawn into the colour from world position, a crystal light on the knuckles' upper sides.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 4794,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/scenery/Deeps.js:5837",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 5837,
+   "name": "(anonymous)",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "emissivemap_fragment",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uSurf",
+    "uSurfGain"
+   ],
+   "attributes": [
+    "aDecal",
+    "aLandA",
+    "aLandB",
+    "aSurf"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/world/scenery/Deeps.js:5835"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Deeps steps (accessor): lake-level glow on the walls (emissive) over the grain.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 5838,
+    "col": 12
+   }
+  },
+  {
+   "key": "src/world/scenery/Deeps.js:5870",
+   "file": "src/world/scenery/Deeps.js",
+   "line": 5870,
+   "name": "(anonymous)",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "emissivemap_fragment",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uSurf",
+    "uSurfGain"
+   ],
+   "attributes": [
+    "aDecal",
+    "aLandA",
+    "aLandB",
+    "aSurf"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/world/scenery/Deeps.js:5868"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Deeps steps, second material (accessor): the same lake-level glow with projected position.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 5871,
+    "col": 12
+   }
+  },
+  {
+   "key": "src/world/scenery/Frostbite.js:5001",
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5001,
+   "name": "mat.onBeforeCompile",
+   "writes": 2,
+   "replaces": 7,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "common",
+    "map_fragment",
+    "normal_fragment_maps",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uFrost"
+   ],
+   "attributes": [
+    "aKind",
+    "aNor2",
+    "aPos2",
+    "iGreat"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/scenery/Frostbite.js:5001"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Frostbite ice arches: each instance its own shape (aKind), normals, snow or glass ice, roughness, relief and a fresnel tint.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Frostbite.js",
+    "line": 5002,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/scenery/Frostbite.js:5052",
+   "file": "src/world/scenery/Frostbite.js",
+   "line": 5052,
+   "name": "depth.onBeforeCompile",
+   "writes": 2,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "common"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "aKind",
+    "aNor2",
+    "aPos2",
+    "iGreat"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/scenery/Frostbite.js:5052"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "casts: each instance's shape",
+   "lamps": "",
+   "fog": "",
+   "purpose": "The ice arches' shadow depth material: each instance's own shape into the shadow maps.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Frostbite.js",
+    "line": 5053,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/scenery/IceCave.js:708",
+   "file": "src/world/scenery/IceCave.js",
+   "line": 708,
+   "name": "(given to addHook)",
+   "writes": 2,
+   "replaces": 7,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "emissivemap_fragment",
+    "lights_fragment_begin",
+    "lights_fragment_end"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "cave"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "addHook",
+     "where": "src/world/scenery/IceCave.js:708"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "yes",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "changes: three's light loop (cave light)",
+   "fog": "",
+   "purpose": "Ice cave lake ice: lit as the cave says: changes the light loop (begin and end) by cave position and adds a glow.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/IceCave.js",
+    "line": 709,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/scenery/Leviathan.js:1574",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1574,
+   "name": "M.onBeforeCompile",
+   "writes": 2,
+   "replaces": 2,
+   "chunks": [
+    "normal_fragment_begin"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [
+    "ICET"
+   ],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/scenery/Leviathan.js:1574"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": "yes"
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Leviathan land: its own blend of smooth and faceted normals.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Leviathan.js",
+    "line": 1575,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/scenery/Leviathan.js:1611",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1611,
+   "name": "(given to this._grain)",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [
+    "fog_fragment"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/scenery/Leviathan.js:1611"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "three",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "changes: three's fog (limited by distance)",
+   "purpose": "Leviathan's ice bergs: the haze rises toward a limit with distance instead of to a wall (three's fog rewritten).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Leviathan.js",
+    "line": 1612,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/scenery/Leviathan.js:1635",
+   "file": "src/world/scenery/Leviathan.js",
+   "line": 1635,
+   "name": "(given to this._grain)",
+   "writes": 2,
+   "replaces": 5,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "fog_fragment",
+    "normal_fragment_maps"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/scenery/Leviathan.js:1635"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "three",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "changes: three's fog (toward horizon colour)",
+   "purpose": "Leviathan's wet surfaces and open water: wetness by height, swell rings as normal only, fog toward the horizon colour.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Leviathan.js",
+    "line": 1636,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/scenery/Solstice.js:210",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 210,
+   "name": "(anonymous)",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [
+    "begin_vertex",
+    "color_fragment",
+    "common",
+    "emissivemap_fragment",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uFlood",
+    "uSurf",
+    "uSurfGain"
+   ],
+   "attributes": [
+    "aDecal",
+    "aLandA",
+    "aLandB",
+    "aSurf"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/world/scenery/Solstice.js:208"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Solstice buildings (accessor): flood glow (emissive) under the grain.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 211,
+    "col": 14
+   }
+  },
+  {
+   "key": "src/world/scenery/Solstice.js:3533",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3533,
+   "name": "(anonymous)",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [
+    "uv_vertex"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/world/scenery/Solstice.js:3531"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Solstice towers (accessor): changes the uv at the vertex for the tower's pattern.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 3534,
+    "col": 10
+   }
+  },
+  {
+   "key": "src/world/scenery/Solstice.js:4117",
+   "file": "src/world/scenery/Solstice.js",
+   "line": 4117,
+   "name": "m.onBeforeCompile",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [
+    "common"
+   ],
+   "uniforms": [
+    "uCrowdDim",
+    "uStands"
+   ],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/scenery/Solstice.js:4117"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Solstice crowd lamps: dims the figures by stand (uCrowdDim, uStands).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 4118,
+    "col": 8
+   }
+  },
+  {
+   "key": "src/world/SceneryBase.js:100",
+   "file": "src/world/SceneryBase.js",
+   "line": 100,
+   "name": "(given to addHook)",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [
+    "normal_fragment_begin"
+   ],
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "addHook",
+     "where": "src/world/SceneryBase.js:100"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "landShade: the land's blend of smooth and faceted normals (LAND_FACET_MIX).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 101,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/SceneryBase.js:930",
+   "file": "src/world/SceneryBase.js",
+   "line": 930,
+   "name": "look",
+   "writes": 1,
+   "replaces": 2,
+   "chunks": [
+    "fog_fragment"
+   ],
+   "uniforms": [
+    "rangeHaze"
+   ],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/SceneryBase.js:941"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "three",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "changes: three's fog (limited by distance)",
+   "purpose": "Far land (_rangeMat): three's fog held under a limit that rises with distance (0.1 at 1.5 km to 0.42 at 9 km).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 931,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/SceneryBase.js:1377",
+   "file": "src/world/SceneryBase.js",
+   "line": 1377,
+   "name": "mat.onBeforeCompile",
+   "writes": 1,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "color_vertex",
+    "common"
+   ],
+   "uniforms": [
+    "uSkin",
+    "uSun",
+    "uTime"
+   ],
+   "attributes": [
+    "aSurf"
+   ],
+   "defines": [
+    "instanceMatrix"
+   ],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/SceneryBase.js:1377"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "yes",
+    "time": "yes"
+   },
+   "shadows": "",
+   "lamps": "adds: painted light (each figure's vertex colour darkened by the sun's angle, FIG_COLOUR, before three lights it)",
+   "fog": "",
+   "purpose": "The crowd: figures' wear and cheering (arms up on a jump) in the vertex shader, colour per figure, lit by the sun.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 1378,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/SceneryBase.js:2055",
+   "file": "src/world/SceneryBase.js",
+   "line": 2055,
+   "name": "apply",
+   "writes": 3,
+   "replaces": 5,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "color_fragment",
+    "common",
+    "metalnessmap_fragment",
+    "normal_fragment_maps",
+    "project_vertex",
+    "roughnessmap_fragment"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uLife",
+    "uSurf",
+    "uSurfGain"
+   ],
+   "attributes": [
+    "aDecal",
+    "aLandA",
+    "aLandB",
+    "aSurf"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "accessor",
+     "where": "src/world/SceneryBase.js:2097"
+    },
+    {
+     "kind": "called from (anonymous)",
+     "where": "src/world/SceneryBase.js:2101"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Moving props (accessor, _lifeMat): bends, folds and sway per prop kind, normals for the folds, colour code; with the grain and windows.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 2056,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/SceneryBase.js:3375",
+   "file": "src/world/SceneryBase.js",
+   "line": 3375,
+   "name": "mat.onBeforeCompile",
+   "writes": 1,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "color_vertex",
+    "common"
+   ],
+   "uniforms": [
+    "uG",
+    "uSkin",
+    "uSun",
+    "uTime"
+   ],
+   "attributes": [
+    "aFig",
+    "aSurf",
+    "iFig"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/SceneryBase.js:3375"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "yes",
+    "time": "yes"
+   },
+   "shadows": "",
+   "lamps": "adds: painted light (the sun's angle in the vertex colour, as the crowd)",
+   "fog": "",
+   "purpose": "Gliders: figures riding gliders, their motion in the vertex shader, and colour per figure with the sun's angle painted into it (FIG_COLOUR, as the crowd).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 3376,
+    "col": 6
+   }
+  },
+  {
+   "key": "src/world/shows/convoy.js:365",
+   "file": "src/world/shows/convoy.js",
+   "line": 365,
+   "name": "shipPlumes",
+   "writes": 1,
+   "replaces": 1,
+   "chunks": [],
+   "uniforms": [
+    "uGain"
+   ],
+   "attributes": [],
+   "defines": [],
+   "links": [
+    {
+     "kind": "called from setup",
+     "where": "src/world/shows/convoy.js:238"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": "yes"
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Runs once on Plume's material: a gain uniform (idle, lighting, full) put into its last line.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/shows/convoy.js",
+    "line": 366,
+    "col": 2
+   }
+  },
+  {
+   "key": "src/world/shows/deeps.js:99",
+   "file": "src/world/shows/deeps.js",
+   "line": 99,
+   "name": "m.onBeforeCompile",
+   "writes": 2,
+   "replaces": 4,
+   "chunks": [
+    "begin_vertex",
+    "common",
+    "emissivemap_fragment"
+   ],
+   "uniforms": [],
+   "attributes": [
+    "glow"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/shows/deeps.js:99"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Deeps show boulders: lit like the rocks, plus a per-vertex glow (emissive).",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/shows/deeps.js",
+    "line": 100,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/Wyrms.js:107",
+   "file": "src/world/Wyrms.js",
+   "line": 107,
+   "name": "mat.onBeforeCompile",
+   "writes": 2,
+   "replaces": 5,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "color_fragment",
+    "common",
+    "project_vertex"
+   ],
+   "uniforms": [
+    "uDecal",
+    "uDecalMS",
+    "uDecalOff",
+    "uDecalPull",
+    "uWyA",
+    "uWyE",
+    "uWyH",
+    "uWyK",
+    "uWyP",
+    "uWyT",
+    "uWyV"
+   ],
+   "attributes": [
+    "aDecal",
+    "aSurf",
+    "aWy"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "assign",
+     "where": "src/world/Wyrms.js:107"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Wyrms: body wave and wing fold in the vertex shader; windows and decals on their glow.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Wyrms.js",
+    "line": 108,
+    "col": 4
+   }
+  },
+  {
+   "key": "src/world/Yeti.js:168",
+   "file": "src/world/Yeti.js",
+   "line": 168,
+   "name": "skinShader",
+   "writes": 3,
+   "replaces": 3,
+   "chunks": [
+    "begin_vertex",
+    "beginnormal_vertex",
+    "common"
+   ],
+   "uniforms": [
+    "uYB"
+   ],
+   "attributes": [
+    "aBone",
+    "aBw"
+   ],
+   "defines": [],
+   "links": [
+    {
+     "kind": "passed to _grain()",
+     "where": "src/world/Yeti.js:235"
+    },
+    {
+     "kind": "assign",
+     "where": "src/world/Yeti.js:238"
+    },
+    {
+     "kind": "assign",
+     "where": "src/world/Yeti.js:244"
+    },
+    {
+     "kind": "called from gmat.onBeforeCompile",
+     "where": "src/world/Yeti.js:240"
+    }
+   ],
+   "auto": {
+    "shadows": "",
+    "lamps": "",
+    "fog": "",
+    "sun": "",
+    "time": ""
+   },
+   "shadows": "casts: skinned shape",
+   "lamps": "",
+   "fog": "",
+   "purpose": "Yeti skinning: bones in the shader, on the body (with grain), the glow and the shadow depth material.",
+   "purposeBy": "hand",
+   "checked": true,
+   "at": {
+    "file": "src/world/Yeti.js",
+    "line": 169,
+    "col": 2
+   }
+  }
+ ],
+ "installs": [
+  {
+   "rel": "src/render/CarModel.js",
+   "line": 868,
+   "at": {
+    "file": "src/render/CarModel.js",
+    "line": 868,
+    "col": 6
+   },
+   "kind": "addHook",
+   "in": "own",
+   "target": "m",
+   "fn": "shapeHook",
+   "writers": [
+    "src/render/CarModel.js:849 shapeHook"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/CarModel.js:868",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/CarModel.js",
+   "line": 893,
+   "at": {
+    "file": "src/render/CarModel.js",
+    "line": 893,
+    "col": 6
+   },
+   "kind": "assign",
+   "in": "Fleet.constructor",
+   "target": "fleetDepth",
+   "fn": "shapeHook",
+   "writers": [
+    "src/render/CarModel.js:849 shapeHook"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/CarModel.js:893",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/DecalTex.js",
+   "line": 1179,
+   "at": {
+    "file": "src/render/DecalTex.js",
+    "line": 1179,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "decalDepthMat",
+   "target": "DEPTH_MAT",
+   "fn": "inline",
+   "writers": [
+    "src/render/DecalTex.js:1179 DEPTH_MAT.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/DecalTex.js:1179",
+   "purpose": "Depth material for meshes with decals: decal triangles are sent off screen, so a decal casts no shadow on its own face.",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/garage/props.js",
+   "line": 302,
+   "at": {
+    "file": "src/render/garage/props.js",
+    "line": 302,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "buildGarageProps",
+   "target": "paint",
+   "fn": "inline",
+   "writers": [
+    "src/render/garage/props.js:302 paint.onBeforeCompile"
+   ],
+   "comment": "── merge, skin, light ──",
+   "cacheKey": false,
+   "key": "src/render/garage/props.js:302",
+   "purpose": "Garage props: tints the painted parts after three's colour step (one material, many paints).",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/Graphics.js",
+   "line": 42,
+   "at": {
+    "file": "src/render/Graphics.js",
+    "line": 42,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "addHook",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [],
+   "comment": "an accessor: ours goes on top of it, and what is set into the slot still goes to it",
+   "cacheKey": false,
+   "key": "src/render/Graphics.js:42",
+   "purpose": "an accessor: ours goes on top of it, and what is set into the slot still goes to it",
+   "machinery": true
+  },
+  {
+   "rel": "src/render/Graphics.js",
+   "line": 62,
+   "at": {
+    "file": "src/render/Graphics.js",
+    "line": 62,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "addHook",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/render/Graphics.js:62",
+   "purpose": "",
+   "machinery": true
+  },
+  {
+   "rel": "src/render/Graphics.js",
+   "line": 66,
+   "at": {
+    "file": "src/render/Graphics.js",
+    "line": 66,
+    "col": 9
+   },
+   "kind": "assign",
+   "in": "addHook",
+   "target": "mat",
+   "fn": "fn",
+   "writers": [],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/render/Graphics.js:66",
+   "purpose": "",
+   "machinery": true
+  },
+  {
+   "rel": "src/render/Graphics.js",
+   "line": 350,
+   "at": {
+    "file": "src/render/Graphics.js",
+    "line": 350,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "Graphics._shadowHook",
+   "target": "m",
+   "fn": "both",
+   "writers": [],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/render/Graphics.js:350",
+   "purpose": "",
+   "machinery": true
+  },
+  {
+   "rel": "src/render/Graphics.js",
+   "line": 357,
+   "at": {
+    "file": "src/render/Graphics.js",
+    "line": 357,
+    "col": 73
+   },
+   "kind": "assign",
+   "in": "Graphics._ownHooksBack",
+   "target": "m",
+   "fn": "own",
+   "writers": [],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/render/Graphics.js:357",
+   "purpose": "",
+   "machinery": true
+  },
+  {
+   "rel": "src/render/Ice.js",
+   "line": 56,
+   "at": {
+    "file": "src/render/Ice.js",
+    "line": 56,
+    "col": 88
+   },
+   "kind": "assign",
+   "in": "iceLook",
+   "target": "mat",
+   "fn": "hook",
+   "writers": [
+    "src/render/Ice.js:24 hook"
+   ],
+   "comment": "its sample goes in straight after the colour, before the ice: the ice is left out under a decal) (`#iceshadow=0` in the address: the hook REPLACES the shadow system's, as before round 16, for an A/B of what the shadows cost",
+   "cacheKey": true,
+   "key": "src/render/Ice.js:56",
+   "purpose": "its sample goes in straight after the colour, before the ice: the ice is left out under a decal) (`#iceshadow=0` in the address: the hook REPLACES the shadow system's, as before round 16, for an A/B of what the shadows cost",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/Ice.js",
+   "line": 57,
+   "at": {
+    "file": "src/render/Ice.js",
+    "line": 57,
+    "col": 7
+   },
+   "kind": "addHook",
+   "in": "iceLook",
+   "target": "mat",
+   "fn": "hook",
+   "writers": [
+    "src/render/Ice.js:24 hook"
+   ],
+   "comment": "`#iceshadow=0` in the address: the hook REPLACES the shadow system's, as before round 16, for an A/B of what the shadows cost",
+   "cacheKey": true,
+   "key": "src/render/Ice.js:57",
+   "purpose": "`#iceshadow=0` in the address: the hook REPLACES the shadow system's, as before round 16, for an A/B of what the shadows cost",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/Lava.js",
+   "line": 477,
+   "at": {
+    "file": "src/render/Lava.js",
+    "line": 477,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/render/Lava.js:406 apply"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/Lava.js:477",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/RoadDetail.js",
+   "line": 164,
+   "at": {
+    "file": "src/render/RoadDetail.js",
+    "line": 164,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/render/RoadDetail.js:95 ours"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/RoadDetail.js:164",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/TrackMesh.js",
+   "line": 537,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 537,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/render/TrackMesh.js:491 ours"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/TrackMesh.js:537",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/TrackMesh.js",
+   "line": 677,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 677,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/render/TrackMesh.js:586 ours",
+    "src/render/TrackMesh.js:596 swap"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/TrackMesh.js:677",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/TrackMesh.js",
+   "line": 796,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 796,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/render/TrackMesh.js:707 ours"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/TrackMesh.js:796",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/TrackMesh.js",
+   "line": 882,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 882,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/render/TrackMesh.js:825 ours"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/render/TrackMesh.js:882",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/render/TrackMesh.js",
+   "line": 2469,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 2469,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "TrackMesh._buildLake",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/render/TrackMesh.js:2469 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/render/TrackMesh.js:2469",
+   "purpose": "Lake ice road (Wake): lane markings, rougher ploughed lane, and less environment light on it (iblIrradiance, radiance).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Colossus.js",
+   "line": 159,
+   "at": {
+    "file": "src/world/Colossus.js",
+    "line": 159,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "buildColossus",
+   "target": "m",
+   "fn": "h.hook",
+   "writers": [
+    "src/world/Colossus.js:137 hook"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Colossus.js:159",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Crabs.js",
+   "line": 444,
+   "at": {
+    "file": "src/world/Crabs.js",
+    "line": 444,
+    "col": 4
+   },
+   "kind": "passed to _grain()",
+   "in": "crabMaterial",
+   "target": "mat",
+   "fn": "extra",
+   "writers": [
+    "src/world/Crabs.js:411 extra"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Crabs.js:444",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Crabs.js",
+   "line": 447,
+   "at": {
+    "file": "src/world/Crabs.js",
+    "line": 447,
+    "col": 9
+   },
+   "kind": "assign",
+   "in": "crabMaterial",
+   "target": "mat",
+   "fn": "extra",
+   "writers": [
+    "src/world/Crabs.js:411 extra"
+   ],
+   "comment": "its own program: nothing else has this shader",
+   "cacheKey": true,
+   "key": "src/world/Crabs.js:447",
+   "purpose": "its own program: nothing else has this shader",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Creatures.js",
+   "line": 905,
+   "at": {
+    "file": "src/world/Creatures.js",
+    "line": 905,
+    "col": 6
+   },
+   "kind": "addHook",
+   "in": "finTick",
+   "target": "me.material",
+   "fn": "calfHook",
+   "writers": [
+    "src/world/Creatures.js:749 calfHook"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Creatures.js:905",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Mammoths.js",
+   "line": 156,
+   "at": {
+    "file": "src/world/Mammoths.js",
+    "line": 156,
+    "col": 2
+   },
+   "kind": "passed to _grain()",
+   "in": "mammothsSetup",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/Mammoths.js:72 skinShader"
+   ],
+   "comment": "the materials: the props' own, with the skinning put in (the lit one keeps its grain and the shadow system's hook",
+   "cacheKey": true,
+   "key": "src/world/Mammoths.js:156",
+   "purpose": "the materials: the props' own, with the skinning put in (the lit one keeps its grain and the shadow system's hook",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Mammoths.js",
+   "line": 159,
+   "at": {
+    "file": "src/world/Mammoths.js",
+    "line": 159,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "mammothsSetup",
+   "target": "gmat",
+   "fn": "inline",
+   "writers": [
+    "src/render/SurfaceTex.js:795 applyWindows",
+    "src/world/Mammoths.js:72 skinShader"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Mammoths.js:159",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Penguins.js",
+   "line": 368,
+   "at": {
+    "file": "src/world/Penguins.js",
+    "line": 368,
+    "col": 4
+   },
+   "kind": "passed to _grain()",
+   "in": "penguinsSetup",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/Penguins.js:166 penguinShader"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Penguins.js:368",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/props/pyramid.js",
+   "line": 817,
+   "at": {
+    "file": "src/world/props/pyramid.js",
+    "line": 817,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "hook",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/props/pyramid.js:817 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/props/pyramid.js:817",
+   "purpose": "Pyramid machinery motion: moving parts animated in the vertex shader (positions and normals).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/props/rugs.js",
+   "line": 579,
+   "at": {
+    "file": "src/world/props/rugs.js",
+    "line": 579,
+    "col": 4
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/world/props/rugs.js:429 ours"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/props/rugs.js:579",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Scatter.js",
+   "line": 1066,
+   "at": {
+    "file": "src/world/Scatter.js",
+    "line": 1066,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "Scatter._bakeMat",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/Scatter.js:1066 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Scatter.js:1066",
+   "purpose": "Scatter's baked far material: per-instance variation by world position, and a distance cut (aCut: the vertex sent off screen) put in at the fog_vertex line, which is only its anchor; the fog is unchanged.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Cinder.js",
+   "line": 3623,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 3623,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "CinderScenery.begin",
+   "target": "this.terrainMat",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Cinder.js:3623 this.terrainMat.onBeforeCompile"
+   ],
+   "comment": "r13b: it faded from 39 degrees and was gone by 59, so every steep flank of the island lost its veins with the crater's walls. Now the veins keep full strength up to 53 degrees (drawn out at most two thirds again, which reads as a vein) and are gone by 68, w…",
+   "cacheKey": false,
+   "key": "src/world/scenery/Cinder.js:3623",
+   "purpose": "Cinder terrain: lava veins glow (emissive) by slope; runs before heatGlow's change.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Cinder.js",
+   "line": 4793,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 4793,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "CinderScenery._cave",
+   "target": "inner.material",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Cinder.js:4793 inner.material.onBeforeCompile"
+   ],
+   "comment": "those of round 14, to the third decimal (mean 0.079 / 0.042 / 0.053 then and now): what it lacked was relief. Rock on the scale of a metre is drawn INTO it from where each pixel is: knuckles and hollows, a light from the crystals on the knuckles' upper side…",
+   "cacheKey": true,
+   "key": "src/world/scenery/Cinder.js:4793",
+   "purpose": "Cinder cave walls: knuckles and hollows drawn into the colour from world position, a crystal light on the knuckles' upper sides.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Deeps.js",
+   "line": 5835,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 5835,
+    "col": 8
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/world/scenery/Deeps.js:5837 (anonymous)"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/scenery/Deeps.js:5835",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Deeps.js",
+   "line": 5868,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 5868,
+    "col": 8
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/world/scenery/Deeps.js:5870 (anonymous)"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/scenery/Deeps.js:5868",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Frostbite.js",
+   "line": 5001,
+   "at": {
+    "file": "src/world/scenery/Frostbite.js",
+    "line": 5001,
+    "col": 6
+   },
+   "kind": "assign",
+   "in": "FrostbiteScenery._iceArch",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Frostbite.js:5001 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/scenery/Frostbite.js:5001",
+   "purpose": "Frostbite ice arches: each instance its own shape (aKind), normals, snow or glass ice, roughness, relief and a fresnel tint.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Frostbite.js",
+   "line": 5052,
+   "at": {
+    "file": "src/world/scenery/Frostbite.js",
+    "line": 5052,
+    "col": 6
+   },
+   "kind": "assign",
+   "in": "FrostbiteScenery._iceArch",
+   "target": "depth",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Frostbite.js:5052 depth.onBeforeCompile"
+   ],
+   "comment": "into the shadow maps the same way: each instance its own shape",
+   "cacheKey": true,
+   "key": "src/world/scenery/Frostbite.js:5052",
+   "purpose": "The ice arches' shadow depth material: each instance's own shape into the shadow maps.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/IceCave.js",
+   "line": 708,
+   "at": {
+    "file": "src/world/scenery/IceCave.js",
+    "line": 708,
+    "col": 2
+   },
+   "kind": "addHook",
+   "in": "iceCave",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/IceCave.js:708 (given to addHook)"
+   ],
+   "comment": "── the material: the lake's ice (render/Ice.js), lit as the cave says ────────────────────────────────────────────────",
+   "cacheKey": true,
+   "key": "src/world/scenery/IceCave.js:708",
+   "purpose": "Ice cave lake ice: lit as the cave says: changes the light loop (begin and end) by cave position and adds a glow.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Leviathan.js",
+   "line": 1574,
+   "at": {
+    "file": "src/world/scenery/Leviathan.js",
+    "line": 1574,
+    "col": 6
+   },
+   "kind": "assign",
+   "in": "LeviathanScenery._land",
+   "target": "M",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Leviathan.js:1574 M.onBeforeCompile"
+   ],
+   "comment": "this land has its own blend of smooth and facet, below: SceneryBase `landShade`",
+   "cacheKey": true,
+   "key": "src/world/scenery/Leviathan.js:1574",
+   "purpose": "Leviathan land: its own blend of smooth and faceted normals.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Leviathan.js",
+   "line": 1611,
+   "at": {
+    "file": "src/world/scenery/Leviathan.js",
+    "line": 1611,
+    "col": 6
+   },
+   "kind": "passed to _grain()",
+   "in": "LeviathanScenery._land",
+   "target": "haze",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Leviathan.js:1611 (given to this._grain)"
+   ],
+   "comment": "is seen up to the berg's foot. Their own material, the props' with that one change; the same triangles.",
+   "cacheKey": true,
+   "key": "src/world/scenery/Leviathan.js:1611",
+   "purpose": "Leviathan's ice bergs: the haze rises toward a limit with distance instead of to a wall (three's fog rewritten).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Leviathan.js",
+   "line": 1635,
+   "at": {
+    "file": "src/world/scenery/Leviathan.js",
+    "line": 1635,
+    "col": 6
+   },
+   "kind": "passed to _grain()",
+   "in": "LeviathanScenery._land",
+   "target": "wet",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Leviathan.js:1635 (given to this._grain)"
+   ],
+   "comment": "and on the open water itself, the disc at 4 cm in the prop's own space, a swell of low rings pushed out from the head with a cross-chop over them, as slope only: the sun and the sky break up on it as they do on water, not on a lid",
+   "cacheKey": true,
+   "key": "src/world/scenery/Leviathan.js:1635",
+   "purpose": "Leviathan's wet surfaces and open water: wetness by height, swell rings as normal only, fog toward the horizon colour.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Solstice.js",
+   "line": 208,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 208,
+    "col": 10
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/world/scenery/Solstice.js:210 (anonymous)"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/scenery/Solstice.js:208",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Solstice.js",
+   "line": 3531,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 3531,
+    "col": 6
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/world/scenery/Solstice.js:3533 (anonymous)"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/scenery/Solstice.js:3531",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/scenery/Solstice.js",
+   "line": 4117,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 4117,
+    "col": 6
+   },
+   "kind": "assign",
+   "in": "SolsticeScenery._crowdLamps",
+   "target": "m",
+   "fn": "inline",
+   "writers": [
+    "src/world/scenery/Solstice.js:4117 m.onBeforeCompile"
+   ],
+   "comment": "the figure's shader has changed: keep the old way, the dim on the material",
+   "cacheKey": true,
+   "key": "src/world/scenery/Solstice.js:4117",
+   "purpose": "Solstice crowd lamps: dims the figures by stand (uCrowdDim, uStands).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 100,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 100,
+    "col": 2
+   },
+   "kind": "addHook",
+   "in": "landShade",
+   "target": "m",
+   "fn": "inline",
+   "writers": [
+    "src/world/SceneryBase.js:100 (given to addHook)"
+   ],
+   "comment": "a define is part of the program's key: no clash with the plain land, nor between circuits with angles of their own",
+   "cacheKey": false,
+   "key": "src/world/SceneryBase.js:100",
+   "purpose": "landShade: the land's blend of smooth and faceted normals (LAND_FACET_MIX).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 397,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 397,
+    "col": 8
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/SceneryBase.js:397",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 438,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 438,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "SceneryBase.build",
+   "target": "this.glowMat",
+   "fn": "applyWindows",
+   "writers": [
+    "src/render/SurfaceTex.js:795 applyWindows"
+   ],
+   "comment": "disappear as I turn my cameras a little\"). A pane IN the face of its wall has that wall's own slope and needs only the constant part.",
+   "cacheKey": true,
+   "key": "src/world/SceneryBase.js:438",
+   "purpose": "disappear as I turn my cameras a little\"). A pane IN the face of its wall has that wall's own slope and needs only the constant part.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 941,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 941,
+    "col": 4
+   },
+   "kind": "passed to _grain()",
+   "in": "SceneryBase._rangeMat",
+   "target": "m",
+   "fn": "look",
+   "writers": [
+    "src/world/SceneryBase.js:930 look"
+   ],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/world/SceneryBase.js:941",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 1377,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 1377,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "SceneryBase._buildCrowd",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/SceneryBase.js:1377 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/world/SceneryBase.js:1377",
+   "purpose": "The crowd: figures' wear and cheering (arms up on a jump) in the vertex shader, colour per figure, lit by the sun.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 2097,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 2097,
+    "col": 6
+   },
+   "kind": "accessor",
+   "in": "install",
+   "target": "mat",
+   "fn": "accessor",
+   "writers": [
+    "src/world/SceneryBase.js:2055 apply"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/SceneryBase.js:2097",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 3375,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 3375,
+    "col": 4
+   },
+   "kind": "assign",
+   "in": "SceneryBase._gliders",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/SceneryBase.js:3375 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": false,
+   "key": "src/world/SceneryBase.js:3375",
+   "purpose": "Gliders: figures riding gliders, their motion in the vertex shader, and colour per figure with the sun's angle painted into it (FIG_COLOUR, as the crowd).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/shows/deeps.js",
+   "line": 99,
+   "at": {
+    "file": "src/world/shows/deeps.js",
+    "line": 99,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "boulderMat",
+   "target": "m",
+   "fn": "inline",
+   "writers": [
+    "src/world/shows/deeps.js:99 m.onBeforeCompile"
+   ],
+   "comment": "Lit like the rocks around it, plus what each vertex gives off (`glow`).",
+   "cacheKey": true,
+   "key": "src/world/shows/deeps.js:99",
+   "purpose": "Deeps show boulders: lit like the rocks, plus a per-vertex glow (emissive).",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Wyrms.js",
+   "line": 107,
+   "at": {
+    "file": "src/world/Wyrms.js",
+    "line": 107,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "hook",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/Wyrms.js:107 mat.onBeforeCompile"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Wyrms.js:107",
+   "purpose": "Wyrms: body wave and wing fold in the vertex shader; windows and decals on their glow.",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Yeti.js",
+   "line": 235,
+   "at": {
+    "file": "src/world/Yeti.js",
+    "line": 235,
+    "col": 2
+   },
+   "kind": "passed to _grain()",
+   "in": "yetiSetup",
+   "target": "mat",
+   "fn": "inline",
+   "writers": [
+    "src/world/Yeti.js:168 skinShader"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Yeti.js:235",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Yeti.js",
+   "line": 238,
+   "at": {
+    "file": "src/world/Yeti.js",
+    "line": 238,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "yetiSetup",
+   "target": "gmat",
+   "fn": "inline",
+   "writers": [
+    "src/render/SurfaceTex.js:795 applyWindows",
+    "src/world/Yeti.js:168 skinShader"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Yeti.js:238",
+   "purpose": "",
+   "machinery": false
+  },
+  {
+   "rel": "src/world/Yeti.js",
+   "line": 244,
+   "at": {
+    "file": "src/world/Yeti.js",
+    "line": 244,
+    "col": 2
+   },
+   "kind": "assign",
+   "in": "yetiSetup",
+   "target": "dmat",
+   "fn": "inline",
+   "writers": [
+    "src/world/Yeti.js:168 skinShader"
+   ],
+   "comment": "",
+   "cacheKey": true,
+   "key": "src/world/Yeti.js:244",
+   "purpose": "",
+   "machinery": false
+  }
+ ],
+ "mats": [
+  {
+   "file": "src/render/CarModel.js",
+   "line": 1106,
+   "at": {
+    "file": "src/render/CarModel.js",
+    "line": 1106,
+    "col": 20
+   },
+   "type": "ExhaustMaterial (extends ShaderMaterial)",
+   "in": "CarModel.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "CustomBlending",
+   "resolved": true,
+   "vertex": "EX_VS",
+   "fragment": "EX_FS",
+   "uniforms": [
+    "uBoost",
+    "uDia",
+    "uMouth",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "boost exhaust: a soft glowing volume out of each nozzle's throat (see ExhaustMaterial), all jets in one mesh",
+   "key": "src/render/CarModel.js:1106",
+   "purpose": "Car boost exhaust: a soft glowing volume from each nozzle, all jets in one mesh (ExhaustMaterial).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 553,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 553,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "GarageStage._build",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [],
+   "attributes": [
+    "color"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/GarageStage.js:553",
+   "purpose": "Garage backdrop stars (points with colours).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 570,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 570,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "GarageStage._build",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uFade",
+    "uNebA",
+    "uNebB",
+    "uSeed"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [
+    "colorspace_fragment",
+    "tonemapping_fragment"
+   ],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/GarageStage.js:570",
+   "purpose": "Garage backdrop nebula on a far sphere.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 652,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 652,
+    "col": 35
+   },
+   "type": "ShaderMaterial",
+   "in": "(given to SYSTEMS.map)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "PLANET_VS",
+   "fragment": "PLANET_FS",
+   "uniforms": [
+    "uA",
+    "uB",
+    "uC",
+    "uFade",
+    "uKind",
+    "uRingN",
+    "uSkySun",
+    "uSpace",
+    "uSpin",
+    "uStorm",
+    "uSun",
+    "uTime",
+    "uToSky"
+   ],
+   "attributes": [],
+   "defines": [
+    "KIND"
+   ],
+   "chunks": [
+    "colorspace_fragment",
+    "tonemapping_fragment"
+   ],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/GarageStage.js:652",
+   "purpose": "Garage backdrop planets, one per car's world (kind per planet, its sun).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 658,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 658,
+    "col": 12
+   },
+   "type": "ShaderMaterial",
+   "in": "(given to SYSTEMS.map)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "RING_VS",
+   "fragment": "RINGS_FS",
+   "uniforms": [
+    "uFade"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/GarageStage.js:658",
+   "purpose": "Garage backdrop planet rings.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 828,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 828,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "paneMat",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uHW",
+    "uK",
+    "uY0",
+    "uY1"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "fingerprint smear, and the faintest tint at the edge where the glass is thickest",
+   "key": "src/render/GarageStage.js:828",
+   "purpose": "Garage window panes: fingerprint smear and edge tint.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 911,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 911,
+    "col": 14
+   },
+   "type": "Reflector (addon, given a shader)",
+   "in": "GarageStage._build",
+   "name": "'GarageFloor'",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "FLOOR_VS",
+   "fragment": "FLOOR_FS",
+   "uniforms": [
+    "color",
+    "tDiffuse",
+    "textureMatrix",
+    "uLight",
+    "uRefl",
+    "uSecond",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [
+    "colorspace_fragment",
+    "tonemapping_fragment"
+   ],
+   "shadows": "",
+   "lamps": "own (garage light colour)",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/GarageStage.js:911",
+   "purpose": "Garage floor with reflection (three's Reflector given our floor shader): medium to ultra.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 917,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 917,
+    "col": 33
+   },
+   "type": "ShaderMaterial",
+   "in": "GarageStage._build",
+   "name": "'GarageFloor'",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "FLOOR_VS",
+   "fragment": "FLOOR_FS",
+   "uniforms": [
+    "color",
+    "tDiffuse",
+    "textureMatrix",
+    "uLight",
+    "uRefl",
+    "uSecond",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [
+    "colorspace_fragment",
+    "tonemapping_fragment"
+   ],
+   "shadows": "",
+   "lamps": "own (garage light colour)",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/GarageStage.js:917",
+   "purpose": "Garage floor without reflection (low): the same shader, a black reflection.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 951,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 951,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "GarageStage._build",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "RING_VS",
+   "fragment": "RING_FS",
+   "uniforms": [
+    "uGain",
+    "uLight",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [
+    "colorspace_fragment",
+    "tonemapping_fragment"
+   ],
+   "shadows": "",
+   "lamps": "own (garage light colour)",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/GarageStage.js:951",
+   "purpose": "Garage ceiling light ring.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 982,
+   "at": {
+    "file": "src/render/GarageStage.js",
+    "line": 982,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "GarageStage._build",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uScale",
+    "uTime"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/GarageStage.js:982",
+   "purpose": "Garage dust motes.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Ground.js",
+   "line": 236,
+   "at": {
+    "file": "src/render/Ground.js",
+    "line": 236,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "lavaShoreMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "glow ? AdditiveBlending ",
+   "resolved": true,
+   "vertex": "SHORE_VERT",
+   "fragment": "inline",
+   "uniforms": [
+    "uSky",
+    "uSun",
+    "uSunCol",
+    "uTime"
+   ],
+   "attributes": [
+    "aH"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "own",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "The two materials of a lava shoreline (see above): `part` is 'crust' or 'glow'.",
+   "key": "src/render/Ground.js:236",
+   "purpose": "Lava shoreline: crust and glow.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Ground.js",
+   "line": 256,
+   "at": {
+    "file": "src/render/Ground.js",
+    "line": 256,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "makeGroundMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "inline",
+   "uniforms": [
+    "uAuFast",
+    "uAuT",
+    "uAurora",
+    "uCut",
+    "uCutBox",
+    "uSky",
+    "uSun",
+    "uSunCol",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [
+    "AU_N"
+   ],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "own",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "Material alone, for lava lakes and frozen tarns placed in the scenery.",
+   "key": "src/render/Ground.js:256",
+   "purpose": "Ground material for lava lakes and frozen tarns in the scenery.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Lava.js",
+   "line": 145,
+   "at": {
+    "file": "src/render/Lava.js",
+    "line": 145,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "lavaFlowMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uCool",
+    "uGain",
+    "uHot",
+    "uLava",
+    "uMid",
+    "uSpeed",
+    "uTime"
+   ],
+   "attributes": [
+    "fq"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "Lava RUNNING OVER ROCK. Opaque: a body, not a sheet. `uv` is (metres across, metres from where it began), `fq` is (0 at the margin … 1 in the middle, a number that makes one flow differ from the next). Towards its margins it has cooled to a rind that is nea…",
+   "key": "src/render/Lava.js:145",
+   "purpose": "Lava running over rock (opaque).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Lava.js",
+   "line": 230,
+   "at": {
+    "file": "src/render/Lava.js",
+    "line": 230,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "lavaFallMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uAdv",
+    "uCool",
+    "uGain",
+    "uHot",
+    "uLava",
+    "uLip",
+    "uMid",
+    "uOpen",
+    "uPart",
+    "uReach",
+    "uRoll",
+    "uS",
+    "uSkew",
+    "uTime"
+   ],
+   "attributes": [
+    "fq"
+   ],
+   "defines": [
+    "ropes",
+    "uPart"
+   ],
+   "chunks": [
+    "common",
+    "fog_fragment",
+    "fog_pars_fragment",
+    "fog_pars_vertex",
+    "fog_vertex"
+   ],
+   "shadows": "",
+   "lamps": "",
+   "fog": "three",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Lava.js:230",
+   "purpose": "Lava falls and lakes' body (three's fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Lava.js",
+   "line": 307,
+   "at": {
+    "file": "src/render/Lava.js",
+    "line": 307,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "mistMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uDisc",
+    "uGain",
+    "uK",
+    "uLava",
+    "uTime",
+    "uY"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "`disc`: [x, z, r]: the smoke of ONE lake, a crater's: the sheet lies where the lake is instead of going with the camera, and thins away at the lake's edge",
+   "key": "src/render/Lava.js:307",
+   "purpose": "Lava smoke sheets over a lake.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Maelstrom.js",
+   "line": 149,
+   "at": {
+    "file": "src/render/Maelstrom.js",
+    "line": 149,
+    "col": 20
+   },
+   "type": "ShaderMaterial",
+   "in": "Maelstrom.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "FRAG",
+   "uniforms": [
+    "uDay",
+    "uGrain",
+    "uSky",
+    "uSun",
+    "uTime"
+   ],
+   "attributes": [
+    "aS"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Maelstrom.js:149",
+   "purpose": "The maelstrom's water surface.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Ocean.js",
+   "line": 343,
+   "at": {
+    "file": "src/render/Ocean.js",
+    "line": 343,
+    "col": 20
+   },
+   "type": "ShaderMaterial",
+   "in": "Ocean.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "FRAG",
+   "uniforms": [
+    "uCalm",
+    "uCalmBox",
+    "uDay",
+    "uHole",
+    "uSea",
+    "uSeaG",
+    "uSeaN",
+    "uSeaT",
+    "uSeaW",
+    "uSky",
+    "uSun",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "own",
+   "sun": "yes",
+   "time": "",
+   "comment": "",
+   "key": "src/render/Ocean.js:343",
+   "purpose": "The open ocean: waves, sky reflection, fading into the sky's horizon colour (its own fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Particles.js",
+   "line": 129,
+   "at": {
+    "file": "src/render/Particles.js",
+    "line": 129,
+    "col": 15
+   },
+   "type": "ShaderMaterial",
+   "in": "Sparks.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "P_VERT",
+   "fragment": "P_FRAG",
+   "uniforms": [
+    "uPxK"
+   ],
+   "attributes": [
+    "color",
+    "size"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/Particles.js:129",
+   "purpose": "Sparks (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Plume.js",
+   "line": 72,
+   "at": {
+    "file": "src/render/Plume.js",
+    "line": 72,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "plumeMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "CustomBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "pl",
+    "tint"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Plume.js:72",
+   "purpose": "Exhaust plumes (shows: convoy ships).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/PostFX.js",
+   "line": 507,
+   "at": {
+    "file": "src/render/PostFX.js",
+    "line": 507,
+    "col": 19
+   },
+   "type": "RawShaderMaterial",
+   "in": "via makeMaterial(BLUR_FRAG)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "blending !== NoBlending",
+   "blending": "NoBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "BLUR_FRAG",
+   "uniforms": [
+    "tColor",
+    "tDepth",
+    "tHist",
+    "uCam",
+    "uCar",
+    "uCockpit",
+    "uHist",
+    "uHistD",
+    "uHistK",
+    "uProjXY",
+    "uReproject",
+    "uRev",
+    "uSamples",
+    "uStrength",
+    "uViewToPrev"
+   ],
+   "attributes": [
+    "position"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/PostFX.js:507",
+   "purpose": "Post: motion blur (with the car mask) and history.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/PostFX.js",
+   "line": 533,
+   "at": {
+    "file": "src/render/PostFX.js",
+    "line": 533,
+    "col": 19
+   },
+   "type": "RawShaderMaterial",
+   "in": "via makeMaterial(DOWN_FRAG)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "blending !== NoBlending",
+   "blending": "NoBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "DOWN_FRAG",
+   "uniforms": [
+    "tSrc",
+    "uFirst",
+    "uTexel",
+    "uThreshold"
+   ],
+   "attributes": [
+    "position"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/PostFX.js:533",
+   "purpose": "Post: bloom downsample.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/PostFX.js",
+   "line": 534,
+   "at": {
+    "file": "src/render/PostFX.js",
+    "line": 534,
+    "col": 17
+   },
+   "type": "RawShaderMaterial",
+   "in": "via makeMaterial(UP_FRAG)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "blending !== NoBlending",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "UP_FRAG",
+   "uniforms": [
+    "tSrc",
+    "uTexel",
+    "uWeight"
+   ],
+   "attributes": [
+    "position"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/PostFX.js:534",
+   "purpose": "Post: bloom upsample.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/PostFX.js",
+   "line": 535,
+   "at": {
+    "file": "src/render/PostFX.js",
+    "line": 535,
+    "col": 24
+   },
+   "type": "RawShaderMaterial",
+   "in": "via makeMaterial(COMPOSITE_FRAG)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "blending !== NoBlending",
+   "blending": "NoBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "COMPOSITE_FRAG",
+   "uniforms": [
+    "tBloom",
+    "tBloomWide",
+    "tColor",
+    "tDepth",
+    "uAO",
+    "uAir",
+    "uAirCol",
+    "uBloom",
+    "uBoost",
+    "uCam",
+    "uExposure",
+    "uFade",
+    "uFlash",
+    "uImpact",
+    "uLampD",
+    "uLampP",
+    "uProjY",
+    "uResolution",
+    "uRev",
+    "uRoar",
+    "uRoarAt",
+    "uSpeed",
+    "uSunScreen",
+    "uTime",
+    "uVignette"
+   ],
+   "attributes": [
+    "position"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "own (air and depth haze in post)",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/PostFX.js:535",
+   "purpose": "Post: composite (bloom, air and depth haze, exposure, tone map, grade).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/PostFX.js",
+   "line": 715,
+   "at": {
+    "file": "src/render/PostFX.js",
+    "line": 715,
+    "col": 24
+   },
+   "type": "RawShaderMaterial",
+   "in": "via makeMaterial(METER_FRAG)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "blending !== NoBlending",
+   "blending": "NoBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "METER_FRAG",
+   "uniforms": [
+    "tColor"
+   ],
+   "attributes": [
+    "position"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/PostFX.js:715",
+   "purpose": "Post: the light meter (how bright the place is, for headlamps by day).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/PostFX.js",
+   "line": 802,
+   "at": {
+    "file": "src/render/PostFX.js",
+    "line": 802,
+    "col": 22
+   },
+   "type": "RawShaderMaterial",
+   "in": "via makeMaterial(DIST_FRAG)",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "blending !== NoBlending",
+   "blending": "NoBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "DIST_FRAG",
+   "uniforms": [
+    "tDepth",
+    "uCam",
+    "uRaw",
+    "uRev"
+   ],
+   "attributes": [
+    "position"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/PostFX.js:802",
+   "purpose": "Post: depth to distance read-back (a review tool, not used by the game).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Sky.js",
+   "line": 1039,
+   "at": {
+    "file": "src/render/Sky.js",
+    "line": 1039,
+    "col": 20
+   },
+   "type": "ShaderMaterial",
+   "in": "Sky.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "BAKE_VERT",
+   "fragment": "BAKE_FRAG",
+   "uniforms": [
+    "uAmbBot",
+    "uAmbTop",
+    "uAureole",
+    "uCloudSun",
+    "uClouds",
+    "uCover",
+    "uCumulus",
+    "uEmber",
+    "uGold",
+    "uGround",
+    "uMid",
+    "uNebA",
+    "uNebB",
+    "uPeach",
+    "uPlanet",
+    "uPlanetR",
+    "uRose",
+    "uSeed",
+    "uSpace",
+    "uSteps",
+    "uSun",
+    "uUpper",
+    "uZenith"
+   ],
+   "attributes": [],
+   "defines": [
+    "SUNLIGHT"
+   ],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "own (the sky's horizon haze, baked into it)",
+   "sun": "yes",
+   "time": "",
+   "comment": "",
+   "key": "src/render/Sky.js:1039",
+   "purpose": "Sky bake: the sky cube (sun, clouds, ambient) drawn into a texture.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Sky.js",
+   "line": 1070,
+   "at": {
+    "file": "src/render/Sky.js",
+    "line": 1070,
+    "col": 20
+   },
+   "type": "ShaderMaterial",
+   "in": "Sky.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "DISPLAY_FRAG",
+   "uniforms": [
+    "uAuFast",
+    "uAuT",
+    "uAureole",
+    "uAurora",
+    "uCA",
+    "uCB",
+    "uCBot",
+    "uCC",
+    "uCD",
+    "uCE",
+    "uCL",
+    "uCN",
+    "uCSun",
+    "uCTop",
+    "uEmber",
+    "uGold",
+    "uMid",
+    "uMoonGlow",
+    "uPeach",
+    "uPlA",
+    "uPlB",
+    "uPlC",
+    "uPlStorm",
+    "uPlanet",
+    "uPlanetR",
+    "uRingN",
+    "uRings",
+    "uRose",
+    "uSky",
+    "uSpace",
+    "uStars",
+    "uSun",
+    "uSunDisc",
+    "uTime",
+    "uUpper",
+    "uZenith"
+   ],
+   "attributes": [],
+   "defines": [
+    "AU_N",
+    "PL_DAY"
+   ],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "Planet placement: high over the infield, rings tipped towards the viewer.",
+   "key": "src/render/Sky.js:1070",
+   "purpose": "Sky display: the baked sky, sun disc, planets.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Swell.js",
+   "line": 174,
+   "at": {
+    "file": "src/render/Swell.js",
+    "line": 174,
+    "col": 18
+   },
+   "type": "ShaderMaterial",
+   "in": "Swell.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "RING_VERT",
+   "fragment": "RING_FRAG",
+   "uniforms": [
+    "uDay",
+    "uTime",
+    "uWind"
+   ],
+   "attributes": [
+    "aQ",
+    "aT"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Swell.js:174",
+   "purpose": "Swell crest foam.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Swell.js",
+   "line": 203,
+   "at": {
+    "file": "src/render/Swell.js",
+    "line": 203,
+    "col": 18
+   },
+   "type": "ShaderMaterial",
+   "in": "Swell.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "FRAG",
+   "uniforms": [
+    "uCalm",
+    "uCalmBox",
+    "uDay",
+    "uDeep",
+    "uDir",
+    "uLit",
+    "uPos",
+    "uSea",
+    "uSeaG",
+    "uSeaT",
+    "uSeaW",
+    "uShape",
+    "uSky",
+    "uSun",
+    "uThin",
+    "uTime"
+   ],
+   "attributes": [
+    "uvw"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "own (fades into the sky's horizon colour by distance, as the ocean)",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Swell.js:203",
+   "purpose": "Swell waves (one material per wave).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/TrackMesh.js",
+   "line": 983,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 983,
+    "col": 18
+   },
+   "type": "ShaderMaterial",
+   "in": "TrackMesh.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "PAD_VERT",
+   "fragment": "PAD_FRAG",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "color",
+    "pk"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/TrackMesh.js:983",
+   "purpose": "Boost pads' chevrons (glow).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/TrackMesh.js",
+   "line": 3581,
+   "at": {
+    "file": "src/render/TrackMesh.js",
+    "line": 3581,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "TrackMesh._buildPads",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "PADMAT_VERT",
+   "fragment": "PADMAT_FRAG",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "aux"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/TrackMesh.js:3581",
+   "purpose": "Under-road glow strips (pads' underside).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Water.js",
+   "line": 178,
+   "at": {
+    "file": "src/render/Water.js",
+    "line": 178,
+    "col": 6
+   },
+   "type": "ShaderMaterial",
+   "in": "WaterInteraction.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uK",
+    "uPrev",
+    "uShift"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/render/Water.js:178",
+   "purpose": "Water interaction simulation pass (ripples, render target).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Water.js",
+   "line": 203,
+   "at": {
+    "file": "src/render/Water.js",
+    "line": 203,
+    "col": 6
+   },
+   "type": "ShaderMaterial",
+   "in": "WaterInteraction.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "CustomBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [],
+   "attributes": [
+    "sd"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "whatever the frame rate: nothing builds up frame on frame any more.",
+   "key": "src/render/Water.js:203",
+   "purpose": "Water interaction: drawing wakes into the ripple target.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Water.js",
+   "line": 363,
+   "at": {
+    "file": "src/render/Water.js",
+    "line": 363,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "waterMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "alpha < 1 || fade > 0",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uA",
+    "uB",
+    "uE",
+    "uEnv",
+    "uFoam",
+    "uFoamT",
+    "uFx",
+    "uFxBox",
+    "uK",
+    "uNrm",
+    "uS",
+    "uSky",
+    "uSun",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "fall",
+    "wp"
+   ],
+   "defines": [
+    "CO"
+   ],
+   "chunks": [
+    "common",
+    "fog_fragment",
+    "fog_pars_fragment",
+    "fog_pars_vertex",
+    "fog_vertex"
+   ],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "three",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Water.js:363",
+   "purpose": "Water surface (rivers, lakes; three's fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Water.js",
+   "line": 473,
+   "at": {
+    "file": "src/render/Water.js",
+    "line": 473,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "shoreMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uFoam",
+    "uFoamT",
+    "uNrm",
+    "uShal",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "k"
+   ],
+   "defines": [],
+   "chunks": [
+    "common",
+    "fog_fragment",
+    "fog_pars_fragment",
+    "fog_pars_vertex",
+    "fog_vertex"
+   ],
+   "shadows": "",
+   "lamps": "",
+   "fog": "three",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Water.js:473",
+   "purpose": "Water shoreline foam (three's fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Water.js",
+   "line": 552,
+   "at": {
+    "file": "src/render/Water.js",
+    "line": 552,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "plungeMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uAqua",
+    "uFoam",
+    "uFoamT",
+    "uNrm",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "k"
+   ],
+   "defines": [],
+   "chunks": [
+    "common",
+    "fog_fragment",
+    "fog_pars_fragment",
+    "fog_pars_vertex",
+    "fog_vertex"
+   ],
+   "shadows": "",
+   "lamps": "",
+   "fog": "three",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Water.js:552",
+   "purpose": "Plunge pools under falls (three's fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/render/Water.js",
+   "line": 639,
+   "at": {
+    "file": "src/render/Water.js",
+    "line": 639,
+    "col": 9
+   },
+   "type": "ShaderMaterial",
+   "in": "fallMaterial",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uA",
+    "uB",
+    "uEnv",
+    "uFoam",
+    "uFoamT",
+    "uLip",
+    "uNrm",
+    "uS",
+    "uSky",
+    "uSoft",
+    "uSun",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "fq"
+   ],
+   "defines": [
+    "CO"
+   ],
+   "chunks": [
+    "common",
+    "fog_fragment",
+    "fog_pars_fragment",
+    "fog_pars_vertex",
+    "fog_vertex"
+   ],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "three",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/render/Water.js:639",
+   "purpose": "Waterfalls (three's fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/cinderAir.js",
+   "line": 68,
+   "at": {
+    "file": "src/world/props/cinderAir.js",
+    "line": 68,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "puffs",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uA",
+    "uB",
+    "uCol",
+    "uD",
+    "uLava",
+    "uLow",
+    "uLowH",
+    "uTime"
+   ],
+   "attributes": [
+    "aBase",
+    "aSeed",
+    "aWind"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/cinderAir.js:68",
+   "purpose": "Cinder air: smoke puffs.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/cinderAir.js",
+   "line": 153,
+   "at": {
+    "file": "src/world/props/cinderAir.js",
+    "line": 153,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "embers",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uC",
+    "uHot",
+    "uMid",
+    "uPxK",
+    "uTime",
+    "uY"
+   ],
+   "attributes": [
+    "aSeed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/cinderAir.js:153",
+   "purpose": "Cinder air: embers (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/cinderAir.js",
+   "line": 216,
+   "at": {
+    "file": "src/world/props/cinderAir.js",
+    "line": 216,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "crust",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uC",
+    "uCool",
+    "uHot",
+    "uLava",
+    "uMid",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/cinderAir.js:216",
+   "purpose": "Cinder air: lava crust sheets.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/comet.js",
+   "line": 26,
+   "at": {
+    "file": "src/world/props/comet.js",
+    "line": 26,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "cometTail",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uLag",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/comet.js:26",
+   "purpose": "Comet tail (volume in a box).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/firebird.js",
+   "line": 270,
+   "at": {
+    "file": "src/world/props/firebird.js",
+    "line": 270,
+    "col": 4
+   },
+   "type": "ShaderMaterial",
+   "in": "make",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "FRAG",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "flap",
+    "trail"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/firebird.js:270",
+   "purpose": "Firebird trails.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/plasma.js",
+   "line": 17,
+   "at": {
+    "file": "src/world/props/plasma.js",
+    "line": 17,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "plasmaJets",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "par"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/plasma.js:17",
+   "purpose": "Plasma jets.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/pyramid.js",
+   "line": 470,
+   "at": {
+    "file": "src/world/props/pyramid.js",
+    "line": 470,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "seaRafts",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uHot",
+    "uLava",
+    "uMid",
+    "uR",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/pyramid.js:470",
+   "purpose": "Pyramid sea rafts on lava.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/pyramid.js",
+   "line": 549,
+   "at": {
+    "file": "src/world/props/pyramid.js",
+    "line": 549,
+    "col": 4
+   },
+   "type": "ShaderMaterial",
+   "in": "heatRing",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uLava",
+    "uTime"
+   ],
+   "attributes": [
+    "aE"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "the sea, not added to it: over a bright sea, light added does not show; the dark of the crust does.",
+   "key": "src/world/props/pyramid.js:549",
+   "purpose": "Pyramid heat ring on the sea.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/pyramid.js",
+   "line": 864,
+   "at": {
+    "file": "src/world/props/pyramid.js",
+    "line": 864,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "machinery",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uHot",
+    "uLava",
+    "uTime"
+   ],
+   "attributes": [
+    "aB",
+    "aU"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "own (its added light dimmed by a fog law of its own density)",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/pyramid.js:864",
+   "purpose": "Pyramid machinery beams (own distance fade).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/shiplights.js",
+   "line": 35,
+   "at": {
+    "file": "src/world/props/shiplights.js",
+    "line": 35,
+    "col": 4
+   },
+   "type": "ShaderMaterial",
+   "in": "shipLights",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uPxK",
+    "uTime"
+   ],
+   "attributes": [
+    "color",
+    "par"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/shiplights.js:35",
+   "purpose": "Ship navigation lights (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/softflame.js",
+   "line": 305,
+   "at": {
+    "file": "src/world/props/softflame.js",
+    "line": 305,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SoftFlames.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "FRAG",
+   "uniforms": [
+    "fogColor",
+    "fogDensity",
+    "uLife",
+    "uRev",
+    "uTime"
+   ],
+   "attributes": [
+    "aFl",
+    "aLoc",
+    "aLook"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "own (its added light dimmed by three's fog density; no fog colour)",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/softflame.js:305",
+   "purpose": "Soft flames (three's fog colour and density, its own formula).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/spray.js",
+   "line": 143,
+   "at": {
+    "file": "src/world/props/spray.js",
+    "line": 143,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SprayColumns.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "true",
+   "blending": "CustomBlending",
+   "resolved": true,
+   "vertex": "VERT",
+   "fragment": "FRAG",
+   "uniforms": [
+    "fogColor",
+    "fogDensity",
+    "uSun",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "aSp"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "own (three's fog uniforms)",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "DynamicDrawUsage",
+   "key": "src/world/props/spray.js:143",
+   "purpose": "Spray columns (three's fog colour and density, its own formula; lit by the sun).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/props/standfield.js",
+   "line": 65,
+   "at": {
+    "file": "src/world/props/standfield.js",
+    "line": 65,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "field",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/props/standfield.js:65",
+   "purpose": "Stand field: points of light in the stands; fades out with distance (1.5 to 2.6 km), which is not fog.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4145,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 4145,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "CinderScenery._fallHeads",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uLava",
+    "uTime"
+   ],
+   "attributes": [
+    "aK"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Cinder.js:4145",
+   "purpose": "Cinder fire-fall heads.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4182,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 4182,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "CinderScenery._fallHeads",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Cinder.js:4182",
+   "purpose": "Cinder fire-fall head glow.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4318,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 4318,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "CinderScenery._fireFallsDraw",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uLava",
+    "uTime"
+   ],
+   "attributes": [
+    "fq"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "the rock behind it, red with its light (the crater's `fall light`: soft at both edges, so no rectangle shows",
+   "key": "src/world/scenery/Cinder.js:4318",
+   "purpose": "Cinder fire falls: the rock behind red with their light (soft halo).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Cinder.js",
+   "line": 4364,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 4364,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "CinderScenery._fireFallsDraw",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Cinder.js:4364",
+   "purpose": "Cinder fire falls: boiling foot.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Cinder.js",
+   "line": 5535,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 5535,
+    "col": 10
+   },
+   "type": "ShaderMaterial",
+   "in": "CinderScenery._caldera",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uLava",
+    "uTime"
+   ],
+   "attributes": [
+    "aF"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Cinder.js:5535",
+   "purpose": "Cinder caldera halo.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Cinder.js",
+   "line": 5598,
+   "at": {
+    "file": "src/world/scenery/Cinder.js",
+    "line": 5598,
+    "col": 10
+   },
+   "type": "ShaderMaterial",
+   "in": "CinderScenery._caldera",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Cinder.js:5598",
+   "purpose": "Cinder caldera boil.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Deeps.js",
+   "line": 6787,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 6787,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "DeepsScenery._wallFallsDraw",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [
+    "fq"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Deeps.js:6787",
+   "purpose": "Deeps wall falls: halos.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Deeps.js",
+   "line": 6828,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 6828,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "DeepsScenery._wallFallsDraw",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Deeps.js:6828",
+   "purpose": "Deeps wall falls: boil.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Deeps.js",
+   "line": 12437,
+   "at": {
+    "file": "src/world/scenery/Deeps.js",
+    "line": 12437,
+    "col": 6
+   },
+   "type": "ShaderMaterial",
+   "in": "DeepsScenery._floods",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [],
+   "attributes": [
+    "aD",
+    "aL",
+    "aR",
+    "tint"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "from 55 to 92 per cent of the way), so where the cone goes into the road or a wall nothing is left to cut off.",
+   "key": "src/world/scenery/Deeps.js:12437",
+   "purpose": "Deeps flood light cones.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Solstice.js",
+   "line": 599,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 599,
+    "col": 19
+   },
+   "type": "ShaderMaterial",
+   "in": "SolsticeScenery.afterScatter",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "its length instead of stopping.",
+   "key": "src/world/scenery/Solstice.js:599",
+   "purpose": "Solstice searchlights.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Solstice.js",
+   "line": 1183,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 1183,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SolsticeScenery._bayLights",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uPxK"
+   ],
+   "attributes": [
+    "color",
+    "refl"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "",
+   "key": "src/world/scenery/Solstice.js:1183",
+   "purpose": "Solstice bay lights (points with reflection).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Solstice.js",
+   "line": 1273,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 1273,
+    "col": 8
+   },
+   "type": "ShaderMaterial",
+   "in": "SolsticeScenery._airliner",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uNight",
+    "uPxK",
+    "uTime"
+   ],
+   "attributes": [
+    "color",
+    "kind"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Solstice.js:1273",
+   "purpose": "Solstice airliner lights (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3859,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 3859,
+    "col": 21
+   },
+   "type": "ShaderMaterial",
+   "in": "SolsticeScenery._skyLife",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "",
+   "comment": "airliners with contrails, high overhead",
+   "key": "src/world/scenery/Solstice.js:3859",
+   "purpose": "Solstice airliner contrails.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Solstice.js",
+   "line": 3957,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 3957,
+    "col": 22
+   },
+   "type": "ShaderMaterial",
+   "in": "SolsticeScenery._skyLife",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uPxK",
+    "uTime"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Solstice.js:3957",
+   "purpose": "Solstice sky lanterns (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/Solstice.js",
+   "line": 4074,
+   "at": {
+    "file": "src/world/scenery/Solstice.js",
+    "line": 4074,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SolsticeScenery._spill",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uCol",
+    "uP",
+    "uPxK",
+    "uTime"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/Solstice.js:4074",
+   "purpose": "Solstice light spill (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/scenery/SolsticeLife.js",
+   "line": 192,
+   "at": {
+    "file": "src/world/scenery/SolsticeLife.js",
+    "line": 192,
+    "col": 14
+   },
+   "type": "ShaderMaterial",
+   "in": "skyBirds",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "",
+   "blending": "",
+   "resolved": true,
+   "vertex": "BIRD_VS",
+   "fragment": "inline",
+   "uniforms": [
+    "uC0",
+    "uC1",
+    "uC2",
+    "uS",
+    "uTime"
+   ],
+   "attributes": [
+    "part",
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/scenery/SolsticeLife.js:192",
+   "purpose": "Solstice birds in the sky (flocks).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/SceneryBase.js",
+   "line": 1860,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 1860,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SceneryBase._weather",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "additive ? AdditiveBlend",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uAlpha",
+    "uBox",
+    "uCam",
+    "uCol",
+    "uMax",
+    "uPx",
+    "uSize",
+    "uStreak",
+    "uSway",
+    "uTime",
+    "uTw",
+    "uVel"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/SceneryBase.js:1860",
+   "purpose": "Weather: rain and snow streaks.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/SceneryBase.js",
+   "line": 3085,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 3085,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SceneryBase._flowMat",
+   "name": "",
+   "lights": "",
+   "fogFlag": "true",
+   "transparent": "alpha < 1",
+   "blending": "",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uA",
+    "uB",
+    "uFoam",
+    "uP",
+    "uQ",
+    "uTime",
+    "uTint"
+   ],
+   "attributes": [
+    "fall"
+   ],
+   "defines": [],
+   "chunks": [
+    "common",
+    "fog_fragment",
+    "fog_pars_fragment",
+    "fog_pars_vertex",
+    "fog_vertex"
+   ],
+   "shadows": "",
+   "lamps": "",
+   "fog": "three",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/SceneryBase.js:3085",
+   "purpose": "Base running-water ribbon material (never reached: Rapids overrides it).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/SceneryBase.js",
+   "line": 3191,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 3191,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SceneryBase._smoke",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "additive ? AdditiveBlend",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uAlpha",
+    "uAmbC",
+    "uCol",
+    "uLit",
+    "uP",
+    "uPx",
+    "uQ",
+    "uSunC",
+    "uSunV",
+    "uTime",
+    "uWind"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "",
+   "sun": "yes",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/SceneryBase.js:3191",
+   "purpose": "Smoke columns (lit by the sun).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/SceneryBase.js",
+   "line": 3277,
+   "at": {
+    "file": "src/world/SceneryBase.js",
+    "line": 3277,
+    "col": 16
+   },
+   "type": "ShaderMaterial",
+   "in": "SceneryBase._chasers",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "AdditiveBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uPxK",
+    "uS",
+    "uTime"
+   ],
+   "attributes": [
+    "color",
+    "phase"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/SceneryBase.js:3277",
+   "purpose": "Chasers: lights running along strips (points).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/shows/avalanche.js",
+   "line": 245,
+   "at": {
+    "file": "src/world/shows/avalanche.js",
+    "line": 245,
+    "col": 6
+   },
+   "type": "ShaderMaterial",
+   "in": "setup",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "CustomBlending",
+   "resolved": true,
+   "vertex": "AV_VERT",
+   "fragment": "SHEET_FRAG",
+   "uniforms": [
+    "uFog",
+    "uLit",
+    "uNoise",
+    "uS0",
+    "uS1",
+    "uT",
+    "uTime"
+   ],
+   "attributes": [
+    "aP"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "own",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/shows/avalanche.js:245",
+   "purpose": "Avalanche snow sheet (its own fog).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/ShowTools.js",
+   "line": 364,
+   "at": {
+    "file": "src/world/ShowTools.js",
+    "line": 364,
+    "col": 15
+   },
+   "type": "ShaderMaterial",
+   "in": "Fx.constructor",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "CustomBlending",
+   "resolved": true,
+   "vertex": "FX_VERT",
+   "fragment": "FX_FRAG",
+   "uniforms": [
+    "uLit",
+    "uNoise",
+    "uRamp",
+    "uRows",
+    "uTime"
+   ],
+   "attributes": [],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/ShowTools.js:364",
+   "purpose": "Show effects: instanced puffs and flashes (Fx).",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/VeilMountain.js",
+   "line": 1297,
+   "at": {
+    "file": "src/world/VeilMountain.js",
+    "line": 1297,
+    "col": 18
+   },
+   "type": "ShaderMaterial",
+   "in": "buildPlunge",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "NormalBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uCol",
+    "uNrm",
+    "uOut",
+    "uPxK",
+    "uTime",
+    "uWind"
+   ],
+   "attributes": [
+    "seed"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "",
+   "fog": "",
+   "sun": "",
+   "time": "yes",
+   "comment": "",
+   "key": "src/world/VeilMountain.js:1297",
+   "purpose": "Veil falls mist.",
+   "purposeBy": "hand",
+   "checked": true
+  },
+  {
+   "file": "src/world/VeilMountain.js",
+   "line": 1355,
+   "at": {
+    "file": "src/world/VeilMountain.js",
+    "line": 1355,
+    "col": 17
+   },
+   "type": "ShaderMaterial",
+   "in": "buildPlunge",
+   "name": "",
+   "lights": "",
+   "fogFlag": "",
+   "transparent": "true",
+   "blending": "NormalBlending",
+   "resolved": true,
+   "vertex": "inline",
+   "fragment": "inline",
+   "uniforms": [
+    "uGain",
+    "uSun"
+   ],
+   "attributes": [
+    "kh"
+   ],
+   "defines": [],
+   "chunks": [],
+   "shadows": "",
+   "lamps": "own sun",
+   "fog": "",
+   "sun": "yes",
+   "time": "",
+   "comment": "",
+   "key": "src/world/VeilMountain.js:1355",
+   "purpose": "Veil falls rainbow (by the sun).",
+   "purposeBy": "hand",
+   "checked": true
+  }
+ ],
+ "addons": [
+  {
+   "file": "src/render/CarModel.js",
+   "line": 41,
+   "module": "utils/BufferGeometryUtils.js",
+   "names": "mergeGeometries",
+   "what": "geometry only"
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 58,
+   "module": "objects/Reflector.js",
+   "names": "Reflector",
+   "what": "the garage floor's mirror (its default shader is not used: ours is given, see Materials)"
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 59,
+   "module": "postprocessing/EffectComposer.js",
+   "names": "EffectComposer",
+   "what": "the garage's pass chain (its copy shader)"
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 60,
+   "module": "postprocessing/RenderPass.js",
+   "names": "RenderPass",
+   "what": "no shader of its own"
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 61,
+   "module": "postprocessing/UnrealBloomPass.js",
+   "names": "UnrealBloomPass",
+   "what": "the garage's bloom: blur and composite shaders of its own"
+  },
+  {
+   "file": "src/render/GarageStage.js",
+   "line": 62,
+   "module": "postprocessing/OutputPass.js",
+   "names": "OutputPass",
+   "what": "the garage's tone mapping and colour space pass"
+  },
+  {
+   "file": "src/render/Graphics.js",
+   "line": 25,
+   "module": "csm/CSM.js",
+   "names": "CSM",
+   "what": "patches every lit material's shadow lookup (cascades): replaced by our own cascade lookup (plan, layer C)"
+  },
+  {
+   "file": "src/render/Trophy.js",
+   "line": 28,
+   "module": "environments/RoomEnvironment.js",
+   "names": "RoomEnvironment",
+   "what": "the trophy's lighting environment: standard materials, no shader of its own"
+  },
+  {
+   "file": "src/render/garage/kit.js",
+   "line": 23,
+   "module": "geometries/RoundedBoxGeometry.js",
+   "names": "RoundedBoxGeometry",
+   "what": "geometry only"
+  },
+  {
+   "file": "src/render/garage/kit.js",
+   "line": 24,
+   "module": "utils/BufferGeometryUtils.js",
+   "names": "mergeGeometries",
+   "what": "geometry only"
+  },
+  {
+   "file": "src/world/scenery/Starfall.js",
+   "line": 42,
+   "module": "utils/BufferGeometryUtils.js",
+   "names": "mergeVertices, mergeGeometries",
+   "what": "geometry only"
+  }
+ ],
+ "replacesLoose": [
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 3818,
+   "in": "(top level)",
+   "pattern": "'{ vec3 en = abs(vEmN)'"
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 3818,
+   "in": "(top level)",
+   "pattern": "'vec3(0.22, 0.03, 0.02), 0.5 * eh);'"
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 3818,
+   "in": "(top level)",
+   "pattern": "'totalEmissiveRadiance += mix(vec3(2.0, 0.14, 0.02"
+  },
+  {
+   "rel": "src/world/SceneryBase.js",
+   "line": 3818,
+   "in": "(top level)",
+   "pattern": "/\\* \\(0\\.6 \\+ 0\\.8 \\* et\\.a\\); \\}\\s*$/"
+  }
+ ],
+ "replaceFiles": [
+  "src/render/CarModel.js",
+  "src/render/DecalTex.js",
+  "src/render/Ice.js",
+  "src/render/Lava.js",
+  "src/render/RoadDetail.js",
+  "src/render/SurfaceTex.js",
+  "src/render/TrackMesh.js",
+  "src/render/World.js",
+  "src/render/garage/props.js",
+  "src/world/Colossus.js",
+  "src/world/Crabs.js",
+  "src/world/Creatures.js",
+  "src/world/Mammoths.js",
+  "src/world/Penguins.js",
+  "src/world/Scatter.js",
+  "src/world/SceneryBase.js",
+  "src/world/Wyrms.js",
+  "src/world/Yeti.js",
+  "src/world/props/pyramid.js",
+  "src/world/props/rugs.js",
+  "src/world/scenery/Cinder.js",
+  "src/world/scenery/Deeps.js",
+  "src/world/scenery/Frostbite.js",
+  "src/world/scenery/IceCave.js",
+  "src/world/scenery/Leviathan.js",
+  "src/world/scenery/Solstice.js",
+  "src/world/shows/convoy.js",
+  "src/world/shows/deeps.js"
+ ]
+}

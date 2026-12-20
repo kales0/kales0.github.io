@@ -12,25 +12,17 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  ClampToEdgeWrapping,
-  DepthTexture,
-  FloatType,
-  HalfFloatType,
-  LinearFilter,
+  Group,
   Matrix4,
   Mesh,
-  NearestFilter,
   NoBlending,
   AdditiveBlending,
   OrthographicCamera,
   RawShaderMaterial,
-  RGBAFormat,
   Scene,
-  UnsignedIntType,
   Vector2,
   Vector3,
   Vector4,
-  WebGLRenderTarget,
   GLSL3,
 } from 'three';
 
@@ -476,8 +468,9 @@ function makeMaterial(frag, uniforms, blending = NoBlending) {
 export const COCKPIT_DEPTH = 0.02; // slice of the depth range reserved for the cockpit pass
 
 export class PostFX {
-  constructor(renderer, { msaa = 4, bloomLevels = 6, motionBlur = true, reversed = false, floatDepth = false } = {}) {
+  constructor(renderer, { device, msaa = 4, bloomLevels = 6, motionBlur = true, reversed = false, floatDepth = false } = {}) {
     this.renderer = renderer;
+    this.device = device; // (reads of the card's pixels: render/device/Device.js)
     this.reversed = reversed; // (the depth buffer: Graphics.js)
     this.floatDepth = floatDepth;
     this.msaa = msaa;
@@ -559,6 +552,14 @@ export class PostFX {
       uRev: { value: reversed ? 1 : 0 },
       uProjY: { value: 1.5 },
     });
+    // (the light meter's pass and its 1x1 target, made here with the rest: made at its first reading, its shader was compiled on
+    //  the eighth frame of a race, a stall in the race itself (measured on the owner's card, 19 December))
+    this.meterRT = this.device.target(1, 1);
+    this.meterMat = makeMaterial(METER_FRAG, { tColor: { value: null } });
+    // THE PASSES OF THE CHAIN, ONE MESH EACH, for `compilePrograms` (never drawn: only handed to the compiler)
+    this._compileMesh = new Map();
+    for (const m of [this.blurMat, this.downMat, this.upMat, this.compositeMat, this.meterMat]) this._compileMesh.set(m, new Mesh(geo, m));
+    this._compileSet = new Group();
 
     this.sceneRT = null;
     this.blurRT = null;
@@ -570,6 +571,23 @@ export class PostFX {
     this._v4 = new Vector4();
   }
 
+  /**
+   * The shader programs of the passes this tier's chain draws, made now (with the world's, behind a loading screen: Warm.js
+   * `_precompile`), so that no pass is compiled the first time it is drawn → a promise. The composite and the light meter always;
+   * the blur when there is motion blur or the far resolve; the bloom pyramid when the tier has bloom (`bloom`: Graphics' `q.bloom`).
+   * A change of tier runs `_precompile` again (Game.js, `pendingQuality`; Loading.js `_stepDown`), which makes the new tier's.
+   * (Their programs do not depend on the target: raw shaders.) `distances` is left out: it is the review tools' alone.
+   */
+  compilePrograms({ bloom = true } = {}) {
+    const g = this._compileSet,
+      want = [this.compositeMat, this.meterMat];
+    if (this.motionBlur || this.farAA.on) want.push(this.blurMat);
+    if (bloom && this.bloomEnabled) want.push(this.downMat, this.upMat);
+    g.clear();
+    for (const m of want) g.add(this._compileMesh.get(m));
+    return this.device.compileAsync(g, this._cam, this._scene, null);
+  }
+
   setSize(w, h) {
     w = Math.max(8, w | 0);
     h = Math.max(8, h | 0);
@@ -577,20 +595,9 @@ export class PostFX {
     this.width = w;
     this.height = h;
     this.dispose();
-    const depth = new DepthTexture(w, h, this.floatDepth ? FloatType : UnsignedIntType); // (reversed: a 32-bit float buffer, the point of reversing it)
-    depth.minFilter = depth.magFilter = NearestFilter;
-    this.sceneRT = new WebGLRenderTarget(w, h, {
-      type: HalfFloatType,
-      format: RGBAFormat,
-      samples: this.msaa,
-      depthTexture: depth,
-      depthBuffer: true,
-      stencilBuffer: false,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-      wrapS: ClampToEdgeWrapping,
-      wrapT: ClampToEdgeWrapping,
-    });
+    // (its depth a texture the chain reads: reversed, a 32-bit float buffer, the point of reversing it. Targets are made by the
+    //  device from a description: render/device/Device.js)
+    this.sceneRT = this.device.target(w, h, { color: 'half', samples: this.msaa, depth: this.floatDepth ? 'float-texture' : 'texture' });
     // blur and bloom targets are created on first use, so tiers that skip them pay nothing
     this._hasPrev = false;
   }
@@ -611,8 +618,8 @@ export class PostFX {
     }
   }
 
-  _targetOpts() {
-    return { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter };
+  _target(w, h) {
+    return this.device.target(w, h, { color: 'half' });
   }
   _ensureMips() {
     if (this.mips.length) return;
@@ -621,7 +628,7 @@ export class PostFX {
     for (let i = 0; i < this.bloomLevels; i++) {
       mw = Math.max(2, mw >> 1);
       mh = Math.max(2, mh >> 1);
-      this.mips.push(new WebGLRenderTarget(mw, mh, this._targetOpts()));
+      this.mips.push(this._target(mw, mh));
     }
   }
 
@@ -640,10 +647,15 @@ export class PostFX {
     this.blurRT = null;
   }
 
-  _pass(material, target) {
+  // (one full-screen pass of the device (render/device/Device.js `draw`), by name; drawn over what the target holds unless
+  //  `clear`; the target stays bound after, as the chain expects)
+  _pass(material, target, name, clear = false) {
     this._tri.material = material;
-    this.renderer.setRenderTarget(target);
-    this.renderer.render(this._scene, this._cam);
+    const p = this._p || (this._p = { name: '', scene: this._scene, camera: this._cam, target: null, clear: false, keep: true });
+    p.name = name;
+    p.target = target;
+    p.clear = clear;
+    this.device.draw(p);
   }
 
   /**
@@ -654,8 +666,6 @@ export class PostFX {
    */
   render(camera, dt, blurAmount, outW, outH) {
     const r = this.renderer;
-    const autoClear = r.autoClear;
-    r.autoClear = false;
     let color = this.sceneRT.texture;
 
     // camera motion blur, and the far resolve in the same pass (BLUR_FRAG)
@@ -681,7 +691,7 @@ export class PostFX {
       u.uStrength.value = blurOn ? Math.min(2.5, 1 / 75 / Math.max(dt, 1 / 400)) * blurAmount : 0;
       let target;
       if (aa) {
-        for (let i = 0; i < 2; i++) if (!this._histRT[i]) this._histRT[i] = new WebGLRenderTarget(this.width, this.height, this._targetOpts());
+        for (let i = 0; i < 2; i++) if (!this._histRT[i]) this._histRT[i] = this._target(this.width, this.height);
         target = this._histRT[this._histI];
         u.tHist.value = this._histRT[1 - this._histI].texture;
         u.uHist.value = this._histOk ? this.farAA.w : 0;
@@ -694,12 +704,12 @@ export class PostFX {
         this._histOk = true;
         this._prevVPh.copy(this._vp);
       } else {
-        if (!this.blurRT) this.blurRT = new WebGLRenderTarget(this.width, this.height, this._targetOpts());
+        if (!this.blurRT) this.blurRT = this._target(this.width, this.height);
         target = this.blurRT;
         u.uHist.value = 0;
         this._histOk = false;
       }
-      this._pass(this.blurMat, target);
+      this._pass(this.blurMat, target, 'post-blur');
       color = target.texture;
     } else this._histOk = false;
     this._prevVP.copy(this._vp);
@@ -710,18 +720,14 @@ export class PostFX {
     this.lightAge++;
     if (this._metering && ++this._meterWait > 240) this._metering = false;
     if (this.meterOn && !this._metering && (++this._meterN & 7) === 0) {
-      if (!this.meterRT) {
-        this.meterRT = new WebGLRenderTarget(1, 1, { depthBuffer: false });
-        this.meterMat = makeMaterial(METER_FRAG, { tColor: { value: null } });
-      }
       const buf = new Uint8Array(4),
         ticket = ++this._meterTicket;
       this.meterMat.uniforms.tColor.value = color;
-      this._pass(this.meterMat, this.meterRT);
+      this._pass(this.meterMat, this.meterRT, 'meter');
       this._metering = true;
       this._meterWait = 0;
-      this.renderer
-        .readRenderTargetPixelsAsync(this.meterRT, 0, 0, 1, 1, buf)
+      this.device
+        .read(this.meterRT, 0, 0, 1, 1, buf)
         .then(() => {
           if (ticket !== this._meterTicket) return; // (given up on, and asked again since)
           const un = (v) => Math.pow(2, (v / 255) * 16 - 12);
@@ -753,7 +759,7 @@ export class PostFX {
         u.tSrc.value = src;
         u.uTexel.value.set(1 / sw, 1 / sh);
         u.uFirst.value = i === 0 ? 1 : 0;
-        this._pass(this.downMat, mips[i]);
+        this._pass(this.downMat, mips[i], 'post-bloom-down');
         src = mips[i].texture;
         sw = mips[i].width;
         sh = mips[i].height;
@@ -763,7 +769,7 @@ export class PostFX {
         u.tSrc.value = mips[i].texture;
         u.uTexel.value.set(1 / mips[i].width, 1 / mips[i].height);
         u.uWeight.value = 1.0;
-        this._pass(this.upMat, mips[i - 1]);
+        this._pass(this.upMat, mips[i - 1], 'post-bloom-up');
       }
     }
 
@@ -773,8 +779,7 @@ export class PostFX {
     cu.uResolution.value.set(outW, outH);
     if (!bloomOn) cu.uBloom.value = 0;
     if (!bloomOn || !this.raysEnabled) cu.uSunScreen.value.z = 0; // sun rays and lens ghosts read the bloom pyramid
-    this._pass(this.compositeMat, null);
-    r.autoClear = autoClear;
+    this._pass(this.compositeMat, null, 'post-composite');
   }
 
   /** A new shot: the next frame is drawn without the last one (no motion blur across the cut, no far resolve from another place). */
@@ -783,7 +788,7 @@ export class PostFX {
     this._histOk = false;
   }
 
-  /** The depth buffer's direction (Graphics.setDepthMode: review tools only). */
+  /** The depth buffer's direction (`device.depth.setMode`, render/device/Device.js: review tools only). */
   setReversed(v) {
     this.reversed = v;
     this.blurMat.uniforms.uRev.value = this.compositeMat.uniforms.uRev.value = v ? 1 : 0;
@@ -792,15 +797,16 @@ export class PostFX {
 
   /**
    * For the review tools: metres from the eye of every pixel of the last frame, one byte each (log2(m + 1) * 15), bottom row
-   * first, at the size the world is drawn. Not used by the game.
+   * first, at the size the world is drawn, as a promise (the card's pixels arrive later: render/device/Device.js `read`).
+   * Not used by the game.
    */
-  distances(raw = false) {
+  async distances(raw = false) {
     const r = this.renderer,
       w = this.width,
       h = this.height;
     if (!this._distMat) {
       this._distMat = makeMaterial(DIST_FRAG, { tDepth: { value: null }, uCam: { value: new Vector3() }, uRev: { value: 0 }, uRaw: { value: 0 } });
-      this._distRT = new WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
+      this._distRT = this.device.target(w, h, { filter: 'nearest' });
     }
     if (this._distRT.width !== w || this._distRT.height !== h) this._distRT.setSize(w, h);
     const u = this._distMat.uniforms;
@@ -808,12 +814,15 @@ export class PostFX {
     u.uCam.value.copy(this.compositeMat.uniforms.uCam.value);
     u.uRev.value = this.reversed ? 1 : 0;
     u.uRaw.value = raw ? 1 : 0;
-    const prev = r.getRenderTarget();
-    this._pass(this._distMat, this._distRT);
+    // (cleared first, and the target bound before put back after: the review tools call this between frames)
+    const dp = this._dp || (this._dp = { name: 'distances', scene: this._scene, camera: this._cam, target: this._distRT, clear: true });
+    this._tri.material = this._distMat;
+    dp.target = this._distRT;
+    this.device.draw(dp);
     const px = new Uint8Array(w * h * 4),
-      out = new Uint8Array(w * h);
-    r.readRenderTargetPixels(this._distRT, 0, 0, w, h, px);
-    r.setRenderTarget(prev);
+      out = new Uint8Array(w * h),
+      read = this.device.read(this._distRT, 0, 0, w, h, px); // (the copy is taken now; it arrives later)
+    await read;
     if (raw) return { w, h, px };
     for (let i = 0; i < out.length; i++) out[i] = px[i * 4];
     return { w, h, data: out };

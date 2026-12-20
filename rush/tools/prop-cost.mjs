@@ -55,8 +55,8 @@ const out = await page.evaluate(() => {
     all += t;
   }
   return {
-    frame: g.gfx.renderer.info.render.triangles,
-    calls: g.gfx.renderer.info.render.calls,
+    frame: g.gfx.device.stats.triangles,
+    calls: g.gfx.device.stats.calls,
     props: Math.round(all),
     shadowed: Math.round(sh),
     top: Object.entries(T)

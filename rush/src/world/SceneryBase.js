@@ -5,6 +5,7 @@ import { PX } from '../core/Px.js';
 import { Floats, Corners } from '../render/Grow.js';
 import { propKit, heavyBatch } from './PropDef.js';
 import { normalsSteps } from './NormalsSteps.js';
+import { Device } from '../render/device/Device.js';
 import { spent, slots } from '../core/Slice.js';
 import { extraProps, routesStep, obstaclesStep, gapsStep, underStep, forksStep, extrasLife } from './Extras.js';
 import { showSetup, showTick } from './Shows.js';
@@ -40,7 +41,6 @@ import {
   Frustum,
   UniformsLib,
   UniformsUtils,
-  Vector2,
   Vector3,
 } from 'three';
 import { Geo, withLod } from './Geo.js';
@@ -381,8 +381,8 @@ export class SceneryBase {
     // (`alphaToCoverage`: a decal's cut-out edge is smoothed over the samples of a multisampled picture: render/SurfaceTex.js.
     //  Everything else is drawn with an alpha of one, as before: full coverage.)
     this.propMat = reg(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, alphaToCoverage: true, ...this.propLook }));
-    // (the review tools turn the depth buffer round within one frozen moment (Graphics `setDepthMode`): the decals' pull follows)
-    if (gfx._depthModeHooks && !gfx._depthModeHooks.includes(setDecalDepth)) gfx._depthModeHooks.push(setDecalDepth);
+    // (the review tools turn the depth buffer round within one frozen moment (`device.depth.setMode`): the decals' pull follows)
+    if (gfx.device) gfx.device.depth.follow(setDecalDepth);
     setDecalDepth(!!gfx.reversed);
     if (spent()) yield;
     // (every prop has the grain of what it is made of, and the land the grain of ground where it lies flat and of rock
@@ -3229,9 +3229,11 @@ export class SceneryBase {
     const gfx = this.gfx,
       sun = this.sunDir;
     pts.onBeforeRender = (renderer, scene, camera) => {
-      const rt = renderer.getRenderTarget(),
-        H = rt ? rt.height : renderer.getDrawingBufferSize(_smokeV2).y,
-        maxPt = _smokeMax || (_smokeMax = renderer.getContext().getParameter(renderer.getContext().ALIASED_POINT_SIZE_RANGE)[1] || 64);
+      // (the height drawn into and the largest point: from the device of whichever renderer draws it, render/device/Device.js;
+      //  every renderer has one since group 6, the garage's and the trophy room's too)
+      const D = Device.of(renderer),
+        H = D.targetHeight(),
+        maxPt = D.caps.maxPointSize;
       // (520 px a metre was right for a picture 1080 high through 74 degrees: the same at that size, true at any other)
       U.uPx.value.set(0.7257 * 0.5 * H * camera.projectionMatrix.elements[5], Math.min(maxPt, Math.max(96, H * 0.16)), 0);
       if (!lit) return;
@@ -3602,8 +3604,6 @@ export class SceneryBase {
 }
 
 const ROT = (a, p) => `{ float c = cos(${a}), s = sin(${a}); ${p} = vec2(${p}.x * c - ${p}.y * s, ${p}.x * s + ${p}.y * c); }`;
-const _smokeV2 = new Vector2();
-let _smokeMax = 0; // (the largest point the card will draw, asked once: `_smoke`)
 /**
  * Vertex (v) and fragment (f) snippets for each kind of motion. `lp` is the instance's phase, `uLife` the time. (Exported so that a world can
  * add a motion that belongs to one of its own models: Leviathan.js adds `whale`, the whale's swim, made from that model's own table.)

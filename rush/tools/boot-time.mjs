@@ -17,7 +17,7 @@ console.log(
   'boot',
   ((Date.now() - t0) / 1000).toFixed(1),
   's; programs held',
-  await page.evaluate(() => window.__game.gfx.renderer.info.programs.length),
+  await page.evaluate(() => window.__game.gfx.device.stats.programs.length),
   errs.slice(0, 3).join(' | ') || 'no errors',
 );
 await browser.close();

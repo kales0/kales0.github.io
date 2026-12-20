@@ -1,3 +1,4 @@
+import './core/Determinism.js'; // (first of all: off unless the address asks for it, `det=`; see the file)
 import { Game } from './Game.js';
 import './jobs/index.js';
 import { serveJobs } from './core/Jobs.js'; // (what the worker threads can do: the page knows the same jobs, for when there are no workers)

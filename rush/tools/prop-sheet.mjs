@@ -89,9 +89,9 @@ const pick = names.slice(+from, +from + +count);
 for (let sheet = 0; sheet * COLS * ROWS < pick.length; sheet++) {
   const cells = pick.slice(sheet * COLS * ROWS, (sheet + 1) * COLS * ROWS);
   await page.evaluate(
-    ([i0, n, COLS, CW, CH, H]) => {
+    async ([i0, n, COLS, CW, CH, H]) => {
       const G = window.__game,
-        r = G.gfx.renderer,
+        D = G.gfx.device, // (the game's device: its targets, passes and reads, src/render/device/Device.js)
         scene = G.gfx.scene,
         cam = G.gfx.camera.clone(),
         keep = [];
@@ -108,16 +108,13 @@ for (let sheet = 0; sheet * COLS * ROWS < pick.length; sheet++) {
       //  copied to the canvas), so a sheet drawn straight to the canvas showed whichever part of a prop was added last on
       //  top, in front or not: lit windows through walls, the back of a dish on its face. A helper found it on 12 December.)
       const W = COLS * CW,
-        RT = new G.gfx.post.sceneRT.constructor(W, H, { depthBuffer: true, type: 1015 });
+        RT = D.target(W, H, { color: 'float', depth: true });
       RT.scissorTest = true;
-      r.autoClear = false;
-      const tm = r.toneMapping,
-        ex = r.toneMappingExposure;
-      r.toneMapping = 4; // ACES
-      r.toneMappingExposure = 1.25;
+      // (each tile a pass into its corner, cleared to the sheet's colour first, ACES at 1.25 as the screen would show it)
+      const tile = { name: 'tool-sheet', scene, camera: null, target: RT, clear: true, clearColor: [0x05070a, 1], toneMapping: 'aces', exposure: 1.25 };
       const C = cam.constructor,
         Mesh = G.playerModel.group.children.find((o) => o.isMesh)?.constructor || G.world.sky.mesh.constructor,
-        dpr = r.getPixelRatio();
+        dpr = D.pixelRatio;
       for (let k = 0; k < n; k++) {
         const e = window.__props[i0 + k],
           col = k % COLS,
@@ -153,17 +150,14 @@ for (let sheet = 0; sheet * COLS * ROWS < pick.length; sheet++) {
           y = H - (row + 1) * CH;
         RT.viewport.set(x, y, CW, CH);
         RT.scissor.set(x, y, CW, CH);
-        r.setRenderTarget(RT);
-        r.setClearColor(0x05070a, 1);
-        r.clear(true, true, true);
-        r.render(scene, cc);
+        tile.camera = cc;
+        D.draw(tile);
         for (const m of made) m.visible = false;
       }
       // out of the target and onto the page: tone-mapped here (a target holds the light as it is, not as a screen shows it)
       {
         const buf = new Float32Array(W * H * 4);
-        r.readRenderTargetPixels(RT, 0, 0, W, H, buf);
-        r.setRenderTarget(null);
+        await D.read(RT, 0, 0, W, H, buf);
         RT.dispose();
         let cv = document.getElementById('__sheet');
         if (!cv) {
@@ -188,8 +182,6 @@ for (let sheet = 0; sheet * COLS * ROWS < pick.length; sheet++) {
           }
         g2.putImageData(im, 0, 0);
       }
-      r.toneMapping = tm;
-      r.toneMappingExposure = ex;
       for (const [c, v] of keep) c.visible = v;
       // the names
       let box = document.getElementById('__labels');

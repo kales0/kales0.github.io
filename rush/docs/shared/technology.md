@@ -53,6 +53,9 @@ WebGPU renderer takes its shaders through its node system (TSL), so the move mea
 evaluation (NEXT.md) is to weigh that cost against what it opens (GPU-driven drawing for the draw-call bound, compute).
 
 ## Decided so far
+- WEBGPU: NOT NOW (17 December): "we'll not do the webgpu rewrite just yet, lets just keep focusing on developing this game
+for now cause it will be a lot of tokens I'll decide when it is time". The game stays on WebGL2; new work is written so a later move is not made harder
+(shader logic kept in few, shared places).
 Nothing yet. (Already in the game, to be written up properly by the evaluation, not assumed adequate: PBR materials
 (three's standard material), cascaded shadow maps, HDR rendering with tone mapping, camera motion blur by reprojection,
 a temporal resolve for far pixels, bloom, LOD and far versions of props, frustum culling, worker threads for prop building,

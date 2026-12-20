@@ -13,7 +13,6 @@
 // Tiers (the game's quality setting): high draws the floor's reflection, the pedestal's shadow and a bloom pass; medium the
 // reflection at a lower size and no bloom; low none of the three, at a lower resolution.
 import {
-  ACESFilmicToneMapping,
   AdditiveBlending,
   BackSide,
   BoxGeometry,
@@ -39,10 +38,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
-  PMREMGenerator,
   Points,
   Quaternion,
   RingGeometry,
@@ -53,7 +50,6 @@ import {
   TorusGeometry,
   Vector2,
   Vector3,
-  WebGLRenderer,
 } from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -61,6 +57,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildGarageProps } from './garage/props.js';
+import { createDevice } from './device/Device.js';
+import { DET } from '../core/Determinism.js';
 import { HOMEWORLDS, carLights, carStudio, renderGlow, addGlow, CAR_EXPOSURE, CAR_ENV } from './CarLight.js';
 
 // (the four worlds and the light a car is shown in: render/CarLight.js, one rig for every picture of a car)
@@ -518,15 +516,19 @@ export class GarageStage {
     canvas.className = 'garage3d';
     this.host.appendChild(canvas);
     // (alpha: the bay itself is drawn opaque; the car cards' pictures, taken on this same stage, are see-through: `portrait`)
-    const r = (this.renderer = new WebGLRenderer({ canvas, antialias: !hi, powerPreference: 'high-performance', alpha: true }));
-    r.setClearColor(0x000000, 1);
-    r.toneMapping = ACESFilmicToneMapping;
-    r.toneMappingExposure = CAR_EXPOSURE;
-    r.outputColorSpace = SRGBColorSpace;
-    if (hi) {
-      r.shadowMap.enabled = true;
-      r.shadowMap.type = PCFSoftShadowMap;
-    }
+    // (its own device on its own context, the normal depth buffer: render/device/Device.js, group 6)
+    const dev = (this.device = createDevice({
+      canvas,
+      antialias: !hi,
+      powerPreference: 'high-performance',
+      alpha: true,
+      reverse: false,
+      clearColor: [0x000000, 1],
+      toneMapping: 'aces',
+      exposure: CAR_EXPOSURE,
+    }));
+    const r = (this.renderer = dev.renderer); // (for the bloom's composer and the floor's reflector, three's addons, until stage 4)
+    if (hi) dev.shadows.setup({ enabled: true, soft: true });
     const scene = (this.scene = new Scene());
     this.camera = new PerspectiveCamera(27, 1, 0.1, 12000);
     this.accents = []; // materials that take the world's light: [material, gain, 'light' | 'second']
@@ -1008,7 +1010,7 @@ export class GarageStage {
     this.rimB = rig.rimB;
 
     // reflections in the paint: the same studio, baked whenever the world changes
-    this.pmrem = new PMREMGenerator(r);
+    this.pmrem = dev.pmrem();
     this.studio = carStudio();
 
     // ── the picture: bloom on every tier but low, as in a race (its strength the player's 'bloom' setting, read each frame) ──
@@ -1069,11 +1071,11 @@ export class GarageStage {
     const sized = this.ok && this._size();
     this._warming = was;
     if (!sized) return '';
-    const r = this.renderer,
+    const dev = this.device,
       W = w * 2,
       H = h * 2,
-      bw = r.domElement.width,
-      bh = r.domElement.height;
+      bw = dev.picture.width,
+      bh = dev.picture.height;
     if (bw < W || bh < H) return '';
     const shown = this.scene.children.map((o) => o.visible);
     this.scene.children.forEach((o) => (o.visible = !!o.isLight || o === this.key.target));
@@ -1098,29 +1100,23 @@ export class GarageStage {
     this.rig.world(world);
     let url = '';
     try {
-      r.setRenderTarget(null);
-      r.setViewport(0, 0, W / r.getPixelRatio(), H / r.getPixelRatio());
-      r.setScissor(0, 0, W / r.getPixelRatio(), H / r.getPixelRatio());
-      r.setScissorTest(true);
-      r.setClearColor(0x000000, 0);
-      r.clear();
-      r.render(this.scene, cam);
+      // (the lower left W x H of the picture, cleared see-through: a picture of its own)
+      dev.stats.pictureBegins();
+      const rect = [0, 0, W, H];
+      dev.draw({ name: 'portrait', scene: this.scene, camera: cam, target: null, clear: true, clearColor: [0x000000, 0], viewport: rect, scissor: rect });
       const c = (this._shotCanvas ||= document.createElement('canvas'));
       c.width = w;
       c.height = h;
       const g = c.getContext('2d');
       g.clearRect(0, 0, w, h);
-      g.drawImage(r.domElement, 0, bh - H, W, H, 0, 0, w, h);
+      dev.capture(g, 0, bh - H, W, H, 0, 0, w, h);
       // (and the halo the bay's bloom gives the car's lit parts)
-      renderGlow(r, this.scene, cam, obj);
-      addGlow(g, r.domElement, 0, bh - H, W, H, w, h);
+      renderGlow(dev, this.scene, cam, obj, rect);
+      addGlow(g, dev, 0, bh - H, W, H, w, h);
       url = c.toDataURL('image/png');
     } catch {
       url = '';
     }
-    r.setScissorTest(false);
-    r.setClearColor(0x000000, 1);
-    r.setViewport(0, 0, this._w, this._h);
     this.rimA.color.copy(ra);
     this.rimB.color.copy(rb);
     this.scene.remove(slot);
@@ -1204,7 +1200,7 @@ export class GarageStage {
         // (compiled here, at once: on Direct3D through ANGLE the real compiling happens at the first draw anyway, so compiling
         //  "in parallel" first only added time, measured on the owner's laptop, 15 December. What made it short was one program
         //  per planet kind: see PLANET_FS)
-        this.renderer.compile(this.scene, this.camera);
+        this.device.compile(this.scene, this.camera, undefined, null);
         this._frame(performance.now()); // (and what only a drawn frame makes: the shadow's, the reflection's, the bloom's)
       }
     } catch (e) {
@@ -1261,21 +1257,25 @@ export class GarageStage {
   }
 
   _size() {
-    const r = this.renderer,
-      // (behind the loading screen the menus are not laid out yet: the window's size, which is what the garage will have)
-      w = this.canvas.clientWidth || (this._warming ? window.innerWidth : 0),
+    // (behind the loading screen the menus are not laid out yet: the window's size, which is what the garage will have)
+    let w = this.canvas.clientWidth || (this._warming ? window.innerWidth : 0),
       h = this.canvas.clientHeight || (this._warming ? window.innerHeight : 0);
     // (the size the picture is drawn at is the player's, as in a race: the screen's own density times the render scale they
     //  chose, render/Graphics.js `_topScale`. Never capped and never cut by the quality level: the owner, 15 December, "why
     //  would we cap? if someone has a 4k monitor they get a 4k game")
-    const pr = (window.devicePixelRatio || 1) * this._dyn();
+    let pr = (window.devicePixelRatio || 1) * this._dyn();
     if (w < 2 || h < 2) return false;
+    // (deterministic mode, core/Determinism.js: one picture size whatever the window, as in a race (render/Graphics.js
+    //  resize); the canvas is stretched to its box, which `setSize(.., false)` leaves to the page's own style)
+    if (DET) {
+      [w, h] = DET.size || [1280, 720];
+      pr = 1;
+    }
     if (w !== this._w || h !== this._h || pr !== this._pr) {
       this._w = w;
       this._h = h;
       this._pr = pr;
-      r.setPixelRatio(pr);
-      r.setSize(w, h, false);
+      this.device.size(w, h, pr);
       if (this.composer) {
         this.composer.setPixelRatio(pr);
         this.composer.setSize(w, h);
@@ -1293,6 +1293,7 @@ export class GarageStage {
     // (the garage was closed: rest until it is opened again)
     if (this.isUp && !this.isUp() && !this._warming) return this.stop();
     if (!this._size()) return;
+    this.device.stats.pictureBegins(); // (the bay's picture: its counts start here, the world's re-bake and reflection in them)
     const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000)); // (the first frame's stamp can be older than start()'s clock)
     this._last = now;
     this.t += dt;
@@ -1354,7 +1355,7 @@ export class GarageStage {
     if (this.composer && bl > 0) {
       this.bloom.strength = 0.34 * bl;
       this.composer.render(dt);
-    } else this.renderer.render(this.scene, c);
+    } else this.device.draw(this._pass || (this._pass = { name: 'garage', scene: this.scene, camera: c, target: null, clear: true }));
     this._frameAvg = (this._frameAvg ?? dt) + (Math.min(dt, 0.05) - (this._frameAvg ?? dt)) * 0.05;
     if (tf) this.timing.first = performance.now() - tf; // (the first frame drawn: the shaders are compiled in it)
   }
@@ -1396,8 +1397,7 @@ export class GarageStage {
   dispose() {
     this.stop();
     try {
-      this.renderer.dispose();
-      this.renderer.forceContextLoss();
+      this.device.dispose(); // (on purpose: the loss is not heard, and the context is not asked back)
     } catch {
       /* fine */
     }

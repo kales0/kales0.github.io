@@ -297,9 +297,9 @@ export function roadTextures(maxAniso, th) {
   return ROAD_TEX.get(key);
 }
 /** Paint a theme's road textures ahead of need (behind the first loading screen), so no later build has to stop for it. */
-export function warmRoad(maxAniso, theme, renderer = null) {
+export function warmRoad(maxAniso, theme, device = null) {
   const tex = roadTextures(maxAniso, { ...TRACK_LOOK, ...(theme || {}) });
-  if (renderer) for (const t of Object.values(tex)) if (t && t.isTexture) renderer.initTexture(t);
+  if (device) for (const t of Object.values(tex)) if (t && t.isTexture) device.upload(t); // (render/device/Device.js)
 }
 /** Wrap what the painter made (canvases, or the bitmaps a worker sent back, which arrive already turned the way the GPU wants them). */
 function roadTexSet(maxAniso, made) {

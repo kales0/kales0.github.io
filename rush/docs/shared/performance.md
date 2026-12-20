@@ -332,6 +332,10 @@ PER-CIRCUIT LEVERS (the place they are used belongs in the circuit's file; named
   (`src/game/Remote.js`) is driven; always `&nodr&pump=1`.
 - `await __review.prof(n)` (`game/Prof.js`): n frames by hand; script and card ms, draws and triangles BY PASS (update, each
   shadow cascade, the picture, post). The method that held: median of five `prof(60)`, the tab alone.
+  - ITS WAIT FOR THE CARD failed until 19 December on the five circuits that meter by day (Frostbite, Cinder, Rapids, Wake,
+    Deeps): a light-meter read on its way left three's pixel buffer bound and the wait was refused, so the WALL time there
+    was the script's alone. Fixed (`device.finish()`); with the wait, the wall on those five follows the card's time, the
+    longer of the two at high. Figures from before for them: tools/baseline/README.md, "The profiler's wait".
 - `__review.feature(name, on)`: one thing off and on in the same page. Names: `views`, `plainMat`, `squareLod`, `shadowFar`,
   `shadowDepth`, `landMerge`, `moverInst`, `crowd`, `crowdBatch`, `glowBake`, `farGlow`, `fleet`, `roadRuns`, `roadNear`,
   `roadFix`, `dashSkip`, `dashSoft`, `decals`, `zrev`, `a2c`. It returns the state of every switch.

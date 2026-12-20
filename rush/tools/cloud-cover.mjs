@@ -92,30 +92,28 @@ await page.evaluate(() => {
 });
 const measure = (preset, t, cov) =>
   page.evaluate(
-    ([preset, t, cov]) => {
-      const { S, U, scene, cam, RT, V3, PIX, rts } = window.__cc,
-        r = window.__game.world.gfx.renderer;
+    async ([preset, t, cov]) => {
+      const { S, U, scene, cam, V3, PIX, rts } = window.__cc,
+        D = window.__game.world.gfx.device; // (the game's device: src/render/device/Device.js)
       if (S.presetName !== preset) S.setPreset(preset);
       if (cov != null) U.uCA.value.x = cov;
       U.uTime.value = t;
-      const draw = (N, mode, s) => {
-        const rt = rts[N] || (rts[N] = new RT(N, N));
+      const pass = { name: 'tool-clouds', scene, camera: cam, target: null, clear: true };
+      const draw = async (N, mode, s) => {
+        const rt = rts[N] || (rts[N] = D.target(N, N, { depth: true }));
         U.uDbgMode.value = mode;
         U.uDbgS.value = s;
         U.uLodK.value = mode < 0.5 ? PIX / (2.83 / N) : PIX / ((2 * s) / N);
-        const prev = r.getRenderTarget();
-        r.setRenderTarget(rt);
-        r.clear();
-        r.render(scene, cam);
+        pass.target = rt;
+        D.draw(pass);
         const px = new Uint8Array(N * N * 4);
-        r.readRenderTargetPixels(rt, 0, 0, N, N, px);
-        r.setRenderTarget(prev);
+        await D.read(rt, 0, 0, N, N, px);
         return px;
       };
       const out = { on: U.uCD.value.x };
       // the hemisphere
       {
-        const px = draw(512, 0, 1);
+        const px = await draw(512, 0, 1);
         let n = 0,
           c = 0,
           bands = [0, 0, 0, 0, 0, 0],
@@ -167,7 +165,7 @@ const measure = (preset, t, cov) =>
         U.uDbgT1.value.copy(t1);
         U.uDbgT2.value.copy(t2);
         const tanR = R / Math.sqrt(1 - R * R);
-        const px = draw(256, 1, tanR * 1.15);
+        const px = await draw(256, 1, tanR * 1.15);
         let n = 0,
           clear = 0,
           tr = 0;
@@ -180,7 +178,7 @@ const measure = (preset, t, cov) =>
         out.disc = n ? clear / n : null;
         out.discT = n ? tr / n : null;
         if (U.uRings.value > 0.5) {
-          const pr = draw(256, 1, tanR * 2.6);
+          const pr = await draw(256, 1, tanR * 2.6);
           let rn = 0,
             rc = 0;
           for (let k = 0; k < pr.length; k += 4)

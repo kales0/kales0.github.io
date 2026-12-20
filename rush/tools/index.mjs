@@ -18,6 +18,11 @@ const GROUPS = [
     ['check.mjs', 'errs.mjs', 'console-check.mjs', 'boot-check.mjs', 'fingerprint.mjs'],
   ],
   [
+    'The render rebuild (docs/shared/render-architecture-plan.md)',
+    'The reference it is checked against (deterministic loads), and the list of every shader hook and custom material with where each is used.',
+    ['det-test.mjs', 'base-card.mjs', 'warm-card.mjs', 'loss-card.mjs', 'bench-card.mjs', 'cost-card.mjs', 'meter-card.mjs', 'shader-inventory.mjs', 'shader-usage-card.mjs', 'shader-usage.mjs', 'program-share.mjs', 'device-inventory.mjs'],
+  ],
+  [
     'Driving tests',
     'A car taken round the road: the physics alone, then the whole game with the shows running.',
     ['sim-test.mjs', 'lap-test.mjs', 'race-test.mjs', 'jump-test.mjs', 'drive-watch.mjs', 'hand-drive.mjs', 'show-stress.mjs'],
@@ -338,6 +343,7 @@ if (loose.length)
 const DATA = {
   'check-known.json': 'the road-audit findings that are by design, by circuit, with why (read by `check.mjs`)',
   'fingerprints/': 'what each world is made of, one file a circuit (`fingerprint.mjs`)',
+  'baseline/': 'the render rebuild\'s reference record (README: build, pictures, noise floor, frame cost) and the shader inventory and usage data (`shader-inventory.mjs`, `shader-usage.mjs`)',
   'thumbs.json': "where each circuit's course picture is taken, and what it is of (`thumbs.mjs`)",
 };
 const data = readdirSync(DIR)

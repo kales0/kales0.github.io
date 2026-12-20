@@ -501,6 +501,8 @@ export class Scatter {
               im.setColorAt(k, c.setRGB(b.cols[o], b.cols[o + 1], b.cols[o + 2]));
             }
           im.castShadow = shadow;
+          // (it may cast, though `_cull` stops it while its square is far: the shaders' warm-up, game/Warm.js `_warmShadows`, draws it)
+          if (shadow) im.userData.mayCast = true;
           im.receiveShadow = !!isSolid;
           if (mat.transparent && isSolid) im.renderOrder = 4;
           im.matrixAutoUpdate = false;
@@ -530,6 +532,7 @@ export class Scatter {
           lo.boundingSphere = solid.boundingSphere.clone();
           lo.boundingBox = solid.boundingBox.clone();
           lo.castShadow = solid.castShadow;
+          if (def.cast) lo.userData.mayCast = true; // (likewise: `_cull` lets it cast only from near by)
           lo.receiveShadow = true;
           lo.renderOrder = solid.renderOrder;
           lo.matrixAutoUpdate = false;

@@ -12,7 +12,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
-  PMREMGenerator,
   Scene,
   SphereGeometry,
   SpotLight,
@@ -92,10 +91,10 @@ export function carStudio() {
   };
 }
 
-/** The studio baked for each world once, on a given renderer: `get(i)` is world i's reflection map. */
+/** The studio baked for each world once, on a given device (render/device/Device.js): `get(i)` is world i's reflection map. */
 export class CarReflections {
-  constructor(renderer) {
-    this.pmrem = new PMREMGenerator(renderer);
+  constructor(device) {
+    this.pmrem = device.pmrem();
     this.studio = carStudio();
     this.maps = [];
   }
@@ -117,9 +116,12 @@ export class CarReflections {
 // (the rest of the car only HIDES what is behind it: it writes depth, never colour or alpha. Drawn black, it laid a dark smear
 //  round the car and a black box round its flames once blurred and added: "why is the black outline back on the main menu?")
 const _black = new MeshBasicMaterial({ color: 0x000000, colorWrite: false });
+const _glowPass = { name: 'glow', scene: null, camera: null, target: null, clear: true, clearColor: [0x000000, 0], viewport: null, scissor: null, exposure: undefined };
 const _glows = (m) => !!(m && m.userData && m.userData.glow); // (CarModel marks its lit materials)
-/** Render only the glowing parts of `obj` (with `scene` and `camera` as set up for the picture just drawn). */
-export function renderGlow(renderer, scene, camera, obj) {
+/** Render only the glowing parts of `obj` (with `scene` and `camera` as set up for the picture just drawn) on `device`, into
+ *  `rect` ([x, y, w, h] of the drawing buffer, as the picture was), cleared see-through first, at the picture's `exposure` (left
+ *  as the device has it if not given). */
+export function renderGlow(device, scene, camera, obj, rect, exposure) {
   const kept = [];
   const hidden = [];
   obj.traverse((o) => {
@@ -142,16 +144,23 @@ export function renderGlow(renderer, scene, camera, obj) {
   const bg = scene.background,
     env = scene.environment;
   scene.background = null;
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  renderer.render(scene, camera);
-  scene.background = bg;
-  scene.environment = env;
-  for (const [o, m] of kept) o.material = m;
-  for (const o of hidden) o.visible = true;
+  try {
+    const p = _glowPass;
+    p.scene = scene;
+    p.camera = camera;
+    p.viewport = p.scissor = rect;
+    p.exposure = exposure;
+    device.draw(p);
+  } finally {
+    scene.background = bg;
+    scene.environment = env;
+    for (const [o, m] of kept) o.material = m;
+    for (const o of hidden) o.visible = true;
+  }
 }
-/** Lay the glow just rendered (`src`, region sx, sy, w, h of it) over `ctx`'s picture of the same size, blurred and added. */
-export function addGlow(ctx, src, sx, sy, w, h, dw = w, dh = h) {
+/** Lay the glow just rendered on `device` (region sx, sy, w, h of its picture) over `ctx`'s picture of the same size, blurred
+ *  and added. */
+export function addGlow(ctx, device, sx, sy, w, h, dw = w, dh = h) {
   if (!('filter' in ctx)) return; // (no canvas filters here: the picture stays without its halo)
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -161,7 +170,7 @@ export function addGlow(ctx, src, sx, sy, w, h, dw = w, dh = h) {
   ]) {
     ctx.globalAlpha = a;
     ctx.filter = `blur(${Math.max(1, dw * r).toFixed(1)}px)`;
-    ctx.drawImage(src, sx, sy, w, h, 0, 0, dw, dh);
+    device.capture(ctx, sx, sy, w, h, 0, 0, dw, dh);
   }
   ctx.restore();
 }

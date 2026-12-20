@@ -1,4 +1,4 @@
-# Solstice Rush: START HERE (17 December 2026)
+# Solstice Rush: START HERE (18 December 2026)
 
 The entry point for a new chat. Then `docs/README.md` (what to read for which job, and how the documentation is kept).
 A helper (subagent) reads `docs/helper-brief.md` and its task instead.
@@ -11,7 +11,39 @@ A helper (subagent) reads `docs/helper-brief.md` and its task instead.
 - Old copies anywhere (`rush-dec9.html`, `agents/avalanche-before-round13.js`, old trees) are reference only: "just be very
   careful you don't get confused and think the old sourse is our current code".
 - No `.gitignore` in `rush/`. Nothing can be deleted on his PC.
-- NOTHING RUNNING (17 December). Every helper's work of 16-17 December is merged; reports in `issues/reports/` (n1-n5
+- STAGE 2 STUTTER FIX, 19 December: FINISHED AND IN HIS FOLDER (src/game/Warm.js and src/world/ShadowFar.js committed from
+  the build checked as `agents/builds/gwarm9.html`; the source equals it). Not republished.
+  - WHAT IT IS: `Warm._warmShadows` compiles every shadow-depth program at load, so none compiles mid-race (before: Frostbite
+    1, Solstice 1, a car body). It leaves no shadow state for later frames (ShadowFar's refresh counter, the maps it made, the
+    far-cascade skip) and sets its hook on the prototype that holds it, so no caster gains or loses a property (V8 keeps
+    them in the fast form). Independent reviews: gwarm7 PASS WITH FIXES (applied in gwarm8), gwarm9 PASS.
+  - CHECKED ON HIS CARD, gwarm9: 0 programs compiled mid-race on all 8 circuits and in both cups; context loss PASS on all 8
+    and the garage; pictures against gwarm8's own (high, medium, ultra, quality change; all 8 circuits and the garage, 33
+    sets): draw, triangle and program counts UNCHANGED on every frame, pixels within 1 level except one frame each on Wake
+    medium and ultra (the spray sparkle, up to 111/129), Deeps medium (6), Rapids high (4), Frostbite high (2). gwarm9 moves
+    no pixel by design (only where the hook is held). The same Wake and Deeps spots came out within 1 level when gwarm8 was
+    rerun alone (w8m2), so they are flaky; the Rapids and Frostbite frames were not looked at or rerun.
+    gwarm8 against the ref20 family: draws and triangles IDENTICAL on every frame; programs +6 to +9 and geometries +88 to
+    +333 (the warm pass builds more; same in gwarm5); pictures within 1 level except Cinder (below) and the flaky spots
+    above. gwarm8: 0 mid-race compiles on all 8 circuits, context loss PASS on all 8 and the garage.
+    WAKE ULTRA reference: r20u frame 3 was a bad capture; r20u2 is the Wake ultra reference from now on.
+  - CINDER, OPEN (CAUSE NOT FOUND): with the warm pass, frame 17 of the det-mode capture draws a faint glow on one branch tip
+    of a distant dead tree (275-340 pixels up to 6-7 levels, every quality; frame 2, 11 pixels up to 2); g67u (without the
+    pass) matches the reference. Ruled out on the card: leftover shadow state (gwarm8 = gwarm5, 0 pixels apart), random
+    numbers (the pass draws none), the virtual clock (the det state at frames 2 and 17 is identical in both builds, and
+    gwarm10, which kept the pass off the clock, still differs: Cinder high 7 levels on 2 frames; that change was dropped,
+    not in the source). Only seen in det captures; it looked the same at 4x zoom.
+  - NOT DONE: the in-page `__review.prof` check (agents/prof-ownprop.js; LIVE probe should read "fast at start") and the
+    benchmark A/B (g5c2u against gwarm9, one page, alternated): both need the card with nothing else drawing. `tools/check.mjs`
+    quick on his PC (with `tools/baseline/device-allow.json`). Then stage 2's final check rule, and after the next publish
+    the fallbacks' removal. Known gap kept on purpose: `_stepDown` skips the shadow pass, so a step to another shadow type
+    compiles its depth programs once, mid-race.
+  - ASSISTANT'S SUGGESTIONS (not agreed): rerun Rapids high and Frostbite high alone; for Cinder, compare the tree material's
+    uniforms between g67u and gwarm9 at frame 17, or re-take the Cinder references with the warm pass.
+- RENDER REBUILD (item 000b) UNDER WAY, 18 December: stages 0 and 1 of `docs/shared/render-architecture-plan.md` (see its
+  Status). No change to normal play: everything added is behind `det=` (deterministic mode) or in tools. His PC has
+  `agents/builds/det.html` (the published game plus det mode) for the reference pictures, set `ref` in his Chrome.
+- NOTHING ELSE RUNNING (17 December). Every helper's work of 16-17 December is merged; reports in `issues/reports/` (n1-n5
   lighting, l1 land, a1-a9 animals, b1-b5 his answers). Working copies and bases under /home/claude are scratch.
 - LEFT OVER FROM THAT WORK (the assistant's to do, not new asks):
   - Cinder: the crystals' light on the cave ROAD is built but not called (`_caveRoadLight`): it lifted the road to one even
@@ -56,8 +88,44 @@ shared code; every prop from the circuit's story; animals move as animals; helpe
    to our game, that we are considering if any of the following should be utilized", with a list of about 110: ray and path
    tracing, GI, Lumen, Nanite, virtual shadow maps, upscalers, ECS, job systems, streaming, culling, physics, AI, audio,
    APIs and tooling; kept whole in `docs/shared/technology.md`). Each item: does it fit this game in a browser, what it
-   would add, what it costs, ranked; WebGPU first, since it is the door to most of the list. Goes to him before anything is
-   adopted. Standing from now: every design or rebuild checks that list.
+   would add, what it costs, ranked; WebGPU is decided for now: NOT YET ("we'll not do the webgpu rewrite just yet ... it will be a lot of tokens I'll decide when it is time"); the
+   rest is weighed for WebGL2. Goes to him before anything is adopted. Standing from now: every design or rebuild checks that list.
+000b. [THE CURRENT TASK: his words, 17 December, "ok I would like to make this reorganize our webgl2 code better the real
+   task with the eye on that we may transition to webgpu someday"] SHADER AND MATERIAL ARCHITECTURE (his objection, 17 December: "\"These patch three.js's own shaders by text replacement,
+   85 times in all\"  that sounds absurd I would never have approved coding in that fashion"; and "knowing we may want to do
+   webgpu someday could our webgl2 be better organized?"). Measured: GLSL in 45 files; 64 `onBeforeCompile` hooks in 24 files
+   doing 85 text replacements in three's shaders; 67 shader materials built separately in 29 files; raw WebGL calls in 4
+   files. (Corrected 19 December by parser: 46 functions write shader text, 165 replaces in 28 files; 74 materials with
+   shaders of their own.) To build: (1) ONE shader library (lighting, surface grain, fog, glow, decals written once, composed); (2) ONE
+   material system (scenery asks for what a surface is, one builder makes it; the text patches become our own material
+   definitions); (3) ONE render interface (targets, readbacks, passes, timing: the only code that touches WebGL); (4) scenery
+   describes, the renderer draws (with maps as data). A later move to WebGPU then rewrites (1) to (3) only. Planned with the
+   audit (item 000); every circuit compared on his card before and after; no change to how anything looks.
+   THE PLAN (researched in the code, 17 December): `docs/shared/render-architecture-plan.md` (what is there, with the searches
+   that found it; the four layers; the order of work; how each stage is checked).
+   PROGRESS (19 December): stage 0 done and taken again after the review (set `ref19` of all 8 circuits and the garage
+   from 3 angles, on his card, with the build kept as `agents/builds/det-ref-847c7cf3.html`; a second load of each passes;
+   `tools/baseline/README.md`). Stage 1: the first version FAILED review on 18 December (missed hooks handed to `_grain`, a
+   subclassed material, the Reflector floor, two run-once writers; no purpose or lamp column; the count wrong). Rebuilt:
+   `docs/shared/shader-inventory.md` lists 46 writers (165 replaces on shader text in 28 files, complete by construction),
+   53 installs and 74 materials, every row read by hand for purpose, inputs, shadows, lamps and fog; which circuits, tiers
+   and skies use each was measured on his card (73 runs); `docs/shared/shader-inventory-notes.md` says why 5 rows are used
+   nowhere and 6 at some tiers only. Found on the way (for the audit, item 000): a change of quality leaves the old shader
+   programs alive (Solstice 119 → 286 → 405 → 579 as each tier was visited): a bounded cache of three's, not a leak; FIXED
+   19 December (Graphics.js `releasePrograms` during a quality change; now about 200 to 270, no piling up; same pictures as
+   without it); the rest is for stage 4. REVIEWED: four rounds by a separate agent; the last passed stages 0 and 1.
+   STAGE 2 STARTED (19 December): `docs/shared/device-inventory.md` (tools/device-inventory.mjs) lists the sites that
+   reach WebGL or three's renderer internals (360 rows, 315 in 22 source files and 45 in tools' page code); found:
+   five modules each replace the shadow map's `render`. The device design is in the plan (stage 2), a small frame graph.
+   REVIEWED: two rounds; the second passed both with fixes, which are made.
+   GROUP 1 (depth and shadows) DONE: src/render/device/Device.js; pictures pass at every tier, after a live quality change,
+   with `#noclip` and `#noshfar`; reviewed (PASS); frame cost the same (tools/baseline/README.md, "Group 1").
+   GROUP 3 (stats and caps) DONE: `device.stats`, `device.caps`; `ref19` with its draw counts passes everywhere; reviewed.
+   GROUP 4 (readbacks, the fence, timers, draw observers) DONE; its review found the profiler's wait never worked on the five
+   circuits that meter by day: fixed, and their frame-cost figures replaced (tools/baseline/README.md).
+   GROUP 5 split: 5a PASSES (`device.draw`, counts by pass name, the ones before the picture too) BUILT, checks running;
+   then 5b the target pool and context loss, 5c compiling.
+   NEXT: 5a's checks and review, then 5b, on his card.
 000. CODEBASE AUDIT FOR SHORTCUTS (his ask, 17 December: "yes a fucking audit will be needed if this is the slop situation";
    "from day 1 I said proper game engine like a professional company would do"). Go through all of `src/` and `tools/` and
    list every place that falls short of what a professional engine would do, with what the proper version is, its cost, and

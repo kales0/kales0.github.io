@@ -8,9 +8,7 @@ export function installGpuBy() {
     const W = window,
       g = W.__game,
       gfx = g.gfx,
-      r = gfx.renderer,
-      gl = r.getContext(),
-      ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      r = gfx.renderer;
     const S = g.world && g.world.scenery,
       TM = g.world && g.world.trackMesh,
       kind = new Map();
@@ -61,31 +59,83 @@ export function installGpuBy() {
       if (/^movers:/.test(ob.name || '')) return ['mover', ob.name + ':' + mt];
       return [mv ? 'mover' : inS ? 'scen-other' : 'world-other', (path || ob.type) + ':' + mt + (ob.isInstancedMesh ? ':inst' : '')];
     };
+    // (draws of the shadow pass are not the picture's: the device says when it runs (render/device/Device.js); a build from
+    //  before the device, which this may be pasted into, has its pass wrapped for the time of the run)
+    const dev = gfx.device;
     let inSh = false;
     const sm = r.shadowMap,
       smR = sm.render;
-    sm.render = function (...a) {
-      inSh = true;
-      try {
-        return smR.apply(this, a);
-      } finally {
-        inSh = false;
-      }
-    };
-    const rbd = r.renderBufferDirect,
-      pend = [];
+    if (!dev)
+      sm.render = function (...a) {
+        inSh = true;
+        try {
+          return smR.apply(this, a);
+        } finally {
+          inSh = false;
+        }
+      };
+    const shadowing = dev ? () => dev.shadows.drawing : () => inSh;
+    // (each draw of the picture timed on the card's clock: the device tells of each draw and keeps the clock
+    //  (render/device/Device.js `observeDraws`, `timers`, `finish`); a build from before the device gets the same made here)
+    let T, finish, watch, unwatch;
+    if (dev) {
+      T = dev.timers;
+      finish = () => dev.finish();
+      watch = (o) => dev.observeDraws(o);
+      unwatch = (o) => dev.unobserveDraws(o);
+    } else {
+      const gl = r.getContext(),
+        ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'),
+        px = new Uint8Array(4),
+        rbd = r.renderBufferDirect;
+      finish = () => {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); // (a read on its way leaves a pixel buffer bound: render/device/Device.js)
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      };
+      T = ext && {
+        begin() {
+          const q = gl.createQuery();
+          gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+          return q;
+        },
+        end: () => gl.endQuery(ext.TIME_ELAPSED_EXT),
+        ready: (q) => !!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE),
+        ms(q) {
+          const ns = gl.getQueryParameter(q, gl.QUERY_RESULT);
+          gl.deleteQuery(q);
+          return ns / 1e6;
+        },
+      };
+      watch = (o) => {
+        r.renderBufferDirect = function (cam, sc, geo, mat, ob) {
+          const t = o.before(ob, mat);
+          try {
+            return rbd.apply(this, arguments);
+          } finally {
+            o.after(t);
+          }
+        };
+      };
+      unwatch = () => (r.renderBufferDirect = rbd);
+    }
+    if (!T) {
+      if (!dev) sm.render = smR;
+      return { err: 'no GPU timer in this browser (EXT_disjoint_timer_query_webgl2)' };
+    }
+    const pend = [];
     let on = false;
-    r.renderBufferDirect = function (cam, sc, geo, mat, ob, grp) {
-      if (!on || inSh || r.getRenderTarget() !== gfx.post.sceneRT) return rbd.apply(this, arguments);
-      const q = gl.createQuery();
-      gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-      try {
-        return rbd.apply(this, arguments);
-      } finally {
-        gl.endQuery(ext.TIME_ELAPSED_EXT);
-        pend.push([q, what(ob), mat.transparent]);
-      }
+    const observer = {
+      before(ob, mat) {
+        if (!on || shadowing() || r.getRenderTarget() !== gfx.post.sceneRT) return null;
+        return [T.begin(), ob, mat];
+      },
+      after(t) {
+        if (!t) return;
+        T.end();
+        pend.push([t[0], what(t[1]), t[2].transparent]);
+      },
     };
+    watch(observer);
     const f = g.__real || g._frame.bind(g);
     let vnow = Math.max(g.last || 0, performance.now());
     try {
@@ -94,22 +144,20 @@ export function installGpuBy() {
       for (let i = 0; i < n; i++) f((vnow += 1000 / 60));
       on = false;
     } finally {
-      r.renderBufferDirect = rbd;
-      sm.render = smR;
+      unwatch(observer);
+      if (!dev) sm.render = smR;
     }
-    const px = new Uint8Array(4);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    finish();
     for (let t = 0; t < 400; t++) {
       const l = pend[pend.length - 1];
-      if (!l || gl.getQueryParameter(l[0], gl.QUERY_RESULT_AVAILABLE)) break;
+      if (!l || T.ready(l[0])) break;
       await new Promise((res) => setTimeout(res, 5));
     }
     const fam = {},
       obj = {};
     let tot = 0;
     for (const [q, [k, nm]] of pend) {
-      const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
-      gl.deleteQuery(q);
+      const ms = T.ms(q);
       tot += ms;
       fam[k] = (fam[k] || 0) + ms;
       obj[k + ' ' + nm] = (obj[k + ' ' + nm] || 0) + ms;
@@ -134,7 +182,8 @@ export function installGpuBy() {
   //  differ by more than `tol` (sum of RGB), by anything, and the largest difference. Take the still first (`at`, `cam`).)
   window.__abPerf = async (key, tol = 30) => {
     const G = window.__game.gfx,
-      src = G.renderer.domElement,
+      D = G.device, // (the picture and its copy: the device's; a build from before it, the renderer's canvas)
+      src = D ? D.picture : G.renderer.domElement,
       W = src.width,
       H = src.height,
       P = (globalThis.__perf = globalThis.__perf || {});
@@ -145,7 +194,8 @@ export function installGpuBy() {
       bl = G.fx.blur;
     const grab = () => {
       G.render(0);
-      cx.drawImage(src, 0, 0);
+      if (D) D.capture(cx, 0, 0);
+      else cx.drawImage(src, 0, 0);
       return cx.getImageData(0, 0, W, H).data;
     };
     const wait = () => new Promise((r) => setTimeout(r, 300));

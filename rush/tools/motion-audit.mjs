@@ -155,7 +155,13 @@ for (let step = 0; step < N; step += CH) {
         c.updateMatrixWorld(true);
         G.gfx.cockpitVisible = false;
         G.gfx.render(1 / 60);
-        const url = G.gfx.renderer.domElement.toDataURL('image/png'); // (in the same breath as the drawing: a canvas forgets its picture)
+        // (copied in the same breath as the drawing: a canvas forgets its picture)
+        const D = G.gfx.device,
+          cv = document.createElement('canvas');
+        cv.width = D.picture.width;
+        cv.height = D.picture.height;
+        D.capture(cv.getContext('2d'), 0, 0);
+        const url = cv.toDataURL('image/png');
         c.position.copy(keep[0]);
         c.quaternion.copy(keep[1]);
         return url;
